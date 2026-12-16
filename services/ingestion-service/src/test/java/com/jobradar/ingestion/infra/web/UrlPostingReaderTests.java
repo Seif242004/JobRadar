@@ -1,0 +1,140 @@
+package com.jobradar.ingestion.infra.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jobradar.contracts.events.ApplyChannel;
+import com.jobradar.ingestion.application.port.PageReadException;
+import com.jobradar.ingestion.application.port.PageReadException.Reason;
+import com.jobradar.ingestion.domain.AtsJobRef;
+import com.jobradar.ingestion.domain.ManualSource;
+import com.jobradar.ingestion.domain.RawPosting;
+import com.jobradar.ingestion.infra.http.FetchResponse;
+import com.jobradar.ingestion.infra.http.RobotsCache;
+import com.jobradar.ingestion.infra.source.AtsJobSource;
+import com.jobradar.ingestion.support.Fixtures;
+import com.jobradar.ingestion.support.Fixtures.FakeHttp;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class UrlPostingReaderTests {
+
+    private static final String JOB_PAGE = "<html><head><meta property=\"og:site_name\" content=\"Acme\"></head>"
+            + "<body><main><h1>Backend Engineer</h1><p>Java and Postgres in Cairo.</p></main></body></html>";
+
+    private final FakeHttp http = new FakeHttp();
+    private final List<AtsJobRef> atsCalls = new ArrayList<>();
+    private final AtsJobSource greenhouse = new AtsJobSource() {
+        @Override
+        public String atsType() {
+            return "greenhouse";
+        }
+
+        @Override
+        public Optional<RawPosting> fetchJob(AtsJobRef ref, int perMinute) {
+            atsCalls.add(ref);
+            return ref.jobId().equals("1")
+                    ? Optional.of(new RawPosting("greenhouse", "gitlab:1", "GitLab", "Backend Engineer", "Remote", null,
+                            "desc", ApplyChannel.ATS, "https://job-boards.greenhouse.io/gitlab/jobs/1", null, null, null))
+                    : Optional.empty();
+        }
+    };
+
+    private UrlPostingReader reader(UrlGuard guard) {
+        RobotsCache robots = new RobotsCache(http, Fixtures.noWaitLimiter(), Clock.systemUTC(), Duration.ofHours(1), 0);
+        return new UrlPostingReader(http, Fixtures.noWaitLimiter(), robots, List.of(greenhouse), 0, guard);
+    }
+
+    private final UrlPostingReader reader = reader(UrlGuard.ALLOW_ALL);
+
+    @Test
+    void aCompanyPageIsReadAndKeyedByItsCanonicalUrl() {
+        http.on("https://acme.com/robots.txt", FetchResponse.status(404));
+        http.on("https://acme.com/careers/backend", FetchResponse.ok(JOB_PAGE));
+
+        RawPosting raw = reader.read(URI.create("https://acme.com/careers/backend"));
+
+        assertThat(raw.source()).isEqualTo(ManualSource.SOURCE);
+        assertThat(raw.externalId()).isEqualTo(ManualSource.urlId("https://acme.com/careers/backend"));
+        assertThat(raw.title()).isEqualTo("Backend Engineer");
+        assertThat(raw.companyName()).isEqualTo("Acme");
+        assertThat(raw.applyUrl()).isEqualTo("https://acme.com/careers/backend");
+    }
+
+    @Test
+    void aKnownAtsJobLinkIsReadThroughTheAtsApi() {
+        RawPosting raw = reader.read(URI.create("https://job-boards.greenhouse.io/gitlab/jobs/1?gh_src=abc"));
+
+        assertThat(raw.source()).isEqualTo("greenhouse");
+        assertThat(raw.externalId()).isEqualTo("gitlab:1");
+        assertThat(atsCalls).containsExactly(new AtsJobRef("greenhouse", "gitlab", "1"));
+        assertThat(http.requested).isEmpty();
+    }
+
+    @Test
+    void aClosedAtsJobIsUnreadable() {
+        assertReason(() -> reader.read(URI.create("https://boards.greenhouse.io/gitlab/jobs/2")), Reason.UNREADABLE);
+    }
+
+    @Test
+    void jobBoardsAreNeverFetched() {
+        assertReason(() -> reader.read(URI.create("https://www.linkedin.com/jobs/view/1")), Reason.BLOCKED_HOST);
+        assertReason(() -> reader.read(URI.create("https://wuzzuf.net/jobs/p/abc")), Reason.BLOCKED_HOST);
+        assertThat(UrlPostingReader.blocked(URI.create("https://jobs.lever.co/acme/1"))).isFalse();
+        assertThat(http.requested).isEmpty();
+    }
+
+    @Test
+    void robotsTxtIsRespected() {
+        http.on("https://acme.com/robots.txt", FetchResponse.ok("User-agent: *\nDisallow: /careers\n"));
+
+        assertReason(() -> reader.read(URI.create("https://acme.com/careers/backend")), Reason.ROBOTS_DISALLOWED);
+        assertThat(http.requested).containsExactly("https://acme.com/robots.txt");
+    }
+
+    @Test
+    void everyRedirectHopIsVetted() {
+        http.on("https://short.example/robots.txt", FetchResponse.status(404));
+        http.on("https://short.example/x", new FetchResponse(301, "", null, "https://www.linkedin.com/jobs/view/1"));
+
+        assertReason(() -> reader.read(URI.create("https://short.example/x")), Reason.BLOCKED_HOST);
+    }
+
+    @Test
+    void redirectsAreFollowedToThePage() {
+        http.on("https://acme.com/robots.txt", FetchResponse.status(404));
+        http.on("https://acme.com/j/1", new FetchResponse(302, "", null, "/careers/backend"));
+        http.on("https://acme.com/careers/backend", FetchResponse.ok(JOB_PAGE));
+
+        assertThat(reader.read(URI.create("https://acme.com/j/1")).title()).isEqualTo("Backend Engineer");
+    }
+
+    @Test
+    void privateAddressesAreRefusedByTheGuard() {
+        UrlPostingReader guarded = reader(UrlGuard.PUBLIC_ONLY);
+
+        assertReason(() -> guarded.read(URI.create("http://127.0.0.1/admin")), Reason.BLOCKED_HOST);
+        assertReason(() -> guarded.read(URI.create("http://169.254.169.254/latest/meta-data")), Reason.BLOCKED_HOST);
+        assertThat(http.requested).isEmpty();
+    }
+
+    @Test
+    void errorsAndEmptyPagesAreReported() {
+        http.on("https://acme.com/robots.txt", FetchResponse.status(404));
+        http.on("https://acme.com/gone", FetchResponse.status(410));
+        http.on("https://acme.com/blank", FetchResponse.ok("<html><body><p>nothing</p></body></html>"));
+
+        assertReason(() -> reader.read(URI.create("https://acme.com/gone")), Reason.UNREACHABLE);
+        assertReason(() -> reader.read(URI.create("https://acme.com/blank")), Reason.UNREADABLE);
+    }
+
+    private static void assertReason(Runnable call, Reason reason) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(PageReadException.class,
+                e -> assertThat(e.reason()).isEqualTo(reason));
+    }
+}
