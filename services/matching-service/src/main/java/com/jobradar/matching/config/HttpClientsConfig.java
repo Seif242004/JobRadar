@@ -68,7 +68,10 @@ public class HttpClientsConfig {
                 .baseUrl(baseUrl.toString())
                 // First, so the starter's interceptor finds the header set and does not forward a user token.
                 .requestInterceptors(list -> list.addFirst(tokens))
+                // HTTP/1.1: the JDK client otherwise tries an h2c upgrade on cleartext POSTs, which the
+                // ranker's ASGI server (uvicorn) rejects as an invalid request.
                 .requestFactory(ClientHttpRequestFactoryBuilder.jdk()
+                        .withHttpClientCustomizer(http -> http.version(java.net.http.HttpClient.Version.HTTP_1_1))
                         .build(HttpClientSettings.defaults().withTimeouts(connect, read)))
                 .build();
     }
