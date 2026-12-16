@@ -1,0 +1,254 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+@import '@fontsource-variable/figtree/index.css';
+
+/*
+ * Design tokens. Raw values live in CSS custom properties so one attribute on <html>
+ * (data-theme) swaps the whole palette; @theme inline exposes them to Tailwind utilities
+ * (bg-surface, text-ink-2, border-line, ...). Band colours are the only saturated hues
+ * besides the accent: they carry meaning (hot, warm, backlog, deadline) everywhere.
+ */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0f1b2d;
+  --surface: #15243a;
+  --raised: #1b2d47;
+  --line: #26395a;
+  --line-strong: #3a5680;
+  --ink: #e6eef5;
+  --ink-2: #a9bacd;
+  --ink-3: #8499b1;
+  --accent: #2fc1b4;
+  --accent-strong: #5fd6cb;
+  --accent-ink: #052421;
+  --accent-soft: rgb(47 193 180 / 0.14);
+  --hot: #ff6884;
+  --warm: #f2b04c;
+  --backlog: #93a9cf;
+  --deadline: #b892f4;
+  --danger: #ff7a7a;
+  --danger-soft: rgb(255 122 122 / 0.12);
+  --success: #5fd39a;
+  --focus: #8fe3db;
+  --scope-bg: #0a1524;
+  --scope-ring: #1f3a52;
+  --scrim: rgb(5 10 20 / 0.6);
+  --shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.45);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #eef3f1;
+  --surface: #ffffff;
+  --raised: #f5f8f7;
+  --line: #d3ddda;
+  --line-strong: #a9bab5;
+  --ink: #13233a;
+  --ink-2: #3c4e66;
+  --ink-3: #56677d;
+  --accent: #0b7d74;
+  --accent-strong: #08665f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(11 125 116 / 0.1);
+  --hot: #c6244a;
+  --warm: #8f5a00;
+  --backlog: #45608f;
+  --deadline: #6e3fc2;
+  --danger: #b3261e;
+  --danger-soft: rgb(179 38 30 / 0.08);
+  --success: #1c7c4c;
+  --focus: #0b7d74;
+  --scope-bg: #10243a;
+  --scope-ring: #24425f;
+  --scrim: rgb(19 35 58 / 0.45);
+  --shadow-overlay: 0 18px 48px rgb(19 35 58 / 0.18);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-hot: var(--hot);
+  --color-warm: var(--warm);
+  --color-backlog: var(--backlog);
+  --color-deadline: var(--deadline);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-scope: var(--scope-bg);
+  --color-scrim: var(--scrim);
+}
+
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+
+  /* Type scale (1.2 minor third from 15px body). */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.6rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.8rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.1rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 1;
+
+  /* Radius by hierarchy: controls are tight, panels softer, the scope is round. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* One visible focus style everywhere; mouse clicks do not show it. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+  ::selection {
+    background: var(--accent-soft);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  dialog::backdrop {
+    background: var(--scrim);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  background: var(--raised);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.stream-caret .prose-answer > :last-child::after,
+.stream-caret:empty::after {
+  content: '';
+  display: inline-block;
+  width: 0.5ch;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--accent);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+/* Markdown answers from the copilot. */
+.prose-answer {
+  max-width: 68ch;
+}
+.prose-answer p,
+.prose-answer ul,
+.prose-answer ol,
+.prose-answer pre,
+.prose-answer table {
+  margin-block: 0.5rem;
+}
+.prose-answer ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose-answer ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.prose-answer a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-answer code {
+  background: var(--raised);
+  border-radius: var(--radius-xs);
+  padding: 0.05rem 0.3rem;
+  font-size: 0.9em;
+}
+.prose-answer pre {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+.prose-answer strong {
+  font-weight: 650;
+}
+.prose-answer table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.prose-answer th,
+.prose-answer td {
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+}

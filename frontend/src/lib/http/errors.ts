@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+/** RFC 9457 problem detail, as every JobRadar service returns it. */
+export const problemSchema = z.object({
+  type: z.string().optional(),
+  title: z.string().optional(),
+  status: z.number().optional(),
+  detail: z.string().optional(),
+  instance: z.string().optional(),
+  errors: z
+    .array(z.object({ field: z.string().optional(), message: z.string().optional() }).loose())
+    .optional(),
+});
+export type Problem = z.infer<typeof problemSchema>;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly problem: Problem;
+
+  constructor(status: number, problem: Problem) {
+    super(problem.detail ?? problem.title ?? `Request failed with status ${status}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.problem = problem;
+  }
+
+  /** The last path segment of the problem type, e.g. "daily-cap-reached". */
+  get code(): string | undefined {
+    return this.problem.type?.split('/').pop();
+  }
+}
+
+/** The server answered, but not with the shape this client was built against. */
+export class ContractError extends Error {
+  readonly issues: z.core.$ZodIssue[];
+  constructor(path: string, issues: z.core.$ZodIssue[]) {
+    super(`Unexpected response from ${path}`);
+    this.name = 'ContractError';
+    this.issues = issues;
+  }
+}
+
+/** Raised when the session cannot be refreshed; the app sends the user back to sign in. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Your session ended. Sign in again to continue.');
+    this.name = 'SessionExpiredError';
+  }
+}
+
+export function messageOf(error: unknown): string {
+  if (error instanceof ApiError || error instanceof SessionExpiredError) return error.message;
+  if (error instanceof ContractError) return 'The server sent something this app does not understand yet.';
+  if (error instanceof TypeError) return 'Cannot reach JobRadar. Check your connection and try again.';
+  if (error instanceof Error) return error.message;
+  return 'Something went wrong.';
+}

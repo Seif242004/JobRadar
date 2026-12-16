@@ -1,0 +1,44 @@
+import type { ApplicationStatus } from './applications';
+import type { MatchFilters } from './matching';
+
+/**
+ * One factory for every query key, so invalidations are typed and a mutation can target exactly
+ * the lists it affects (e.g. approving invalidates applications but not matches).
+ */
+export const qk = {
+  me: ['me'] as const,
+  profile: ['profile'] as const,
+  drafts: ['profile', 'drafts'] as const,
+  suggestions: ['profile', 'suggestions'] as const,
+  matches: {
+    all: ['matches'] as const,
+    list: (filters: MatchFilters) => ['matches', 'list', filters] as const,
+    radar: (trackId?: string) => ['matches', 'radar', trackId ?? 'all'] as const,
+    detail: (postingId: string) => ['matches', 'detail', postingId] as const,
+    stats: ['matches', 'stats'] as const,
+  },
+  posting: (id: string) => ['postings', id] as const,
+  cv: {
+    all: ['cv'] as const,
+    list: (postingId?: string) => ['cv', 'list', postingId ?? 'all'] as const,
+    detail: (id: string) => ['cv', 'detail', id] as const,
+  },
+  ats: (postingId: string) => ['ats', postingId] as const,
+  applications: {
+    all: ['applications'] as const,
+    list: (status?: ApplicationStatus) => ['applications', 'list', status ?? 'all'] as const,
+    stats: ['applications', 'stats'] as const,
+  },
+  notifications: {
+    all: ['notifications'] as const,
+    list: ['notifications', 'list'] as const,
+  },
+  channels: ['channels'] as const,
+  notificationPrefs: ['notifications', 'prefs'] as const,
+  agent: {
+    all: ['agent'] as const,
+    list: ['agent', 'list'] as const,
+    detail: (id: string) => ['agent', 'detail', id] as const,
+  },
+  llmUsage: (days: number) => ['llm', 'usage', days] as const,
+};

@@ -1,0 +1,119 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { ComponentType } from 'react';
+import {
+  createBrowserRouter,
+  createMemoryRouter,
+  redirect,
+  type LoaderFunctionArgs,
+  type RouteObject,
+} from 'react-router';
+import { profileApi } from '@/api/profile';
+import { qk } from '@/api/queryKeys';
+import { refreshSession } from '@/lib/http/client';
+import { session } from '@/lib/http/session';
+import { AppShell } from './AppShell';
+import { BootScreen } from './BootScreen';
+import { NotFound, RouteError } from './RouteError';
+
+/** Restores the session from the refresh token after a reload; otherwise sends to sign-in. */
+async function requireSession({ request }: LoaderFunctionArgs) {
+  if (!session.isSignedIn && session.refreshToken) await refreshSession();
+  if (!session.isSignedIn) {
+    const url = new URL(request.url);
+    const next = url.pathname + url.search;
+    throw redirect(next === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(next)}`);
+  }
+  return null;
+}
+
+function protectedLoader(queryClient: QueryClient) {
+  return async (args: LoaderFunctionArgs) => {
+    await requireSession(args);
+    const profile = await queryClient.query({
+      queryKey: qk.profile,
+      queryFn: () => profileApi.get(),
+      staleTime: 'static',
+    });
+    const path = new URL(args.request.url).pathname;
+    const onboarding = path.startsWith('/welcome');
+    const copilot = path.startsWith('/copilot');
+    // First run goes through the wizard; the copilot stays reachable for "build my CV in chat".
+    if (!profile.onboardedAt && !onboarding && !copilot) throw redirect('/welcome');
+    return null;
+  };
+}
+
+async function guestOnly() {
+  if (!session.isSignedIn && session.refreshToken) await refreshSession();
+  if (session.isSignedIn) throw redirect('/');
+  return null;
+}
+
+const page = <T extends Record<string, unknown>>(load: () => Promise<T>, name: keyof T) => ({
+  lazy: async () => ({ Component: (await load())[name] as ComponentType }),
+});
+
+export function routes(queryClient: QueryClient): RouteObject[] {
+  return [
+    {
+      errorElement: <RouteError />,
+      HydrateFallback: BootScreen,
+      children: [
+        {
+          path: '/sign-in',
+          loader: guestOnly,
+          ...page(() => import('@/features/auth/AuthPage'), 'SignInPage'),
+        },
+        {
+          path: '/join',
+          loader: guestOnly,
+          ...page(() => import('@/features/auth/AuthPage'), 'CreateAccountPage'),
+        },
+        {
+          path: '/',
+          loader: protectedLoader(queryClient),
+          // Re-run the onboarding check only on real navigations, not on every search-param change.
+          shouldRevalidate: ({ currentUrl, nextUrl }) => currentUrl.pathname !== nextUrl.pathname,
+          element: <AppShell />,
+          errorElement: <RouteError />,
+          children: [
+            { index: true, ...page(() => import('@/features/radar/RadarPage'), 'RadarPage') },
+            {
+              path: 'welcome',
+              ...page(() => import('@/features/onboarding/OnboardingPage'), 'OnboardingPage'),
+            },
+            { path: 'matches', ...page(() => import('@/features/matches/MatchesPage'), 'MatchesPage') },
+            {
+              path: 'postings/:postingId',
+              ...page(() => import('@/features/posting/PostingPage'), 'PostingPage'),
+            },
+            { path: 'cv', ...page(() => import('@/features/cv-studio/CvStudioPage'), 'CvStudioPage') },
+            {
+              path: 'applications',
+              ...page(() => import('@/features/applications/ApplicationsPage'), 'ApplicationsPage'),
+            },
+            // One route with an optional id, so starting a new chat does not remount (and abort) the stream.
+            {
+              path: 'copilot/:conversationId?',
+              ...page(() => import('@/features/copilot/CopilotPage'), 'CopilotPage'),
+            },
+            {
+              path: 'notifications',
+              ...page(() => import('@/features/notifications/NotificationsPage'), 'NotificationsPage'),
+            },
+            { path: 'settings', ...page(() => import('@/features/settings/SettingsPage'), 'SettingsPage') },
+            { path: '*', element: <NotFound /> },
+          ],
+        },
+      ],
+    },
+  ];
+}
+
+export function createAppRouter(queryClient: QueryClient) {
+  return createBrowserRouter(routes(queryClient));
+}
+
+export function createTestRouter(queryClient: QueryClient, initialEntries: string[]) {
+  return createMemoryRouter(routes(queryClient), { initialEntries });
+}
