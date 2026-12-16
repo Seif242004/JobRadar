@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +17,7 @@ import com.jobradar.ingestion.application.SourceView;
 import com.jobradar.ingestion.domain.RunStatus;
 import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
+import com.jobradar.ingestion.domain.SourceHealth;
 import com.jobradar.ingestion.domain.SourceRun;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
@@ -25,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -51,13 +54,15 @@ class SourceControllerTests {
     void listsSourcesWithoutTheirConfig() throws Exception {
         SourceDefinition gmail = new SourceDefinition("gmail:alerts", "gmail",
                 new SourceConfig(Map.of("label", "JobRadar")), true, "PT5M", 60, STARTED, null);
-        given(sources.list()).willReturn(List.of(new SourceView(gmail, false, run())));
+        given(sources.list()).willReturn(List.of(new SourceView(gmail, false, run(), false, SourceHealth.NEEDS_SETUP)));
 
         mvc.perform(get("/sources").with(user()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].key").value("gmail:alerts"))
                 .andExpect(jsonPath("$.items[0].configured").value(false))
                 .andExpect(jsonPath("$.items[0].lastRun.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.items[0].health").value("NEEDS_SETUP"))
+                .andExpect(jsonPath("$.items[0].paused").value(false))
                 .andExpect(jsonPath("$.items[0].config").doesNotExist());
     }
 
@@ -69,6 +74,19 @@ class SourceControllerTests {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.runId").value(RUN.toString()))
                 .andExpect(jsonPath("$.sourceKey").value("remotive:all"));
+    }
+
+    @Test
+    void anAdminCanPauseASourceAndAUserCannot() throws Exception {
+        mvc.perform(put("/sources/{key}/paused", "bayt:egypt-uae-tech").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"paused\":true}"))
+                .andExpect(status().isNoContent());
+        then(sources).should().setPaused("bayt:egypt-uae-tech", true);
+
+        mvc.perform(put("/sources/{key}/paused", "bayt:egypt-uae-tech").with(user())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"paused\":false}"))
+                .andExpect(status().isForbidden());
+        then(sources).should(never()).setPaused("bayt:egypt-uae-tech", false);
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Repository;
 class JdbcSourceStore implements SourceStore {
 
     private static final String COLUMNS =
-            "key, type, config, enabled, schedule, rate_limit_per_minute, last_run_at, blocked_until";
+            "key, type, config, (enabled and not paused) as enabled, schedule, rate_limit_per_minute, last_run_at, blocked_until";
 
     private final JdbcClient jdbc;
     private final JsonColumns json;
@@ -82,6 +83,19 @@ class JdbcSourceStore implements SourceStore {
                 .param("key", key)
                 .param("until", ts(until))
                 .update();
+    }
+
+    @Override
+    public void setPaused(String key, boolean paused) {
+        jdbc.sql("update source set paused = :paused where key = :key")
+                .param("key", key)
+                .param("paused", paused)
+                .update();
+    }
+
+    @Override
+    public Set<String> pausedKeys() {
+        return Set.copyOf(jdbc.sql("select key from source where paused").query(String.class).list());
     }
 
     private SourceDefinition map(ResultSet rs) throws SQLException {

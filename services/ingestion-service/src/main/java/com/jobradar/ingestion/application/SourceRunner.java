@@ -1,6 +1,7 @@
 package com.jobradar.ingestion.application;
 
 import com.jobradar.ingestion.application.port.SourceConnector;
+import com.jobradar.ingestion.application.port.SourceBlockedException;
 import com.jobradar.ingestion.application.port.SourceRateLimitedException;
 import com.jobradar.ingestion.application.port.SourceRunStore;
 import com.jobradar.ingestion.application.port.SourceStore;
@@ -94,6 +95,12 @@ public class SourceRunner {
                     truncate(error), clock.instant());
             log.info("Source {}: fetched={} created={} updated={} duplicates={} closed={} errors={}", source.key(),
                     result.fetched(), result.created(), result.updated(), result.duplicates(), closed, result.errors());
+        } catch (SourceBlockedException e) {
+            Instant until = clock.instant().plus(e.retryAfter());
+            sources.blockUntil(source.key(), until);
+            runs.finish(runId, RunStatus.BLOCKED, SourceRunStore.Counts.NONE,
+                    truncate(e.getMessage() + "; not called again before " + until), clock.instant());
+            log.warn("Source {} was refused by the site; leaving it alone for {}", source.key(), e.retryAfter());
         } catch (SourceRateLimitedException e) {
             Instant until = clock.instant().plus(e.retryAfter());
             sources.blockUntil(source.key(), until);

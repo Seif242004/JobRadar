@@ -4,6 +4,7 @@ import com.jobradar.ingestion.domain.SourceDefinition;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** The {@code source} table and the run lease that keeps one run at a time per source. */
 public interface SourceStore {
@@ -25,4 +26,13 @@ public interface SourceStore {
     void releaseLease(String key);
 
     void blockUntil(String key, Instant until);
+
+    /**
+     * Switches a source off (or back on) from the Sources page. A paused source is read back with
+     * {@code enabled = false}, so the scheduler skips it; configuration's own flag is untouched.
+     */
+    void setPaused(String key, boolean paused);
+
+    /** Keys of the sources an admin paused. */
+    Set<String> pausedKeys();
 }

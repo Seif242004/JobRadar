@@ -12,6 +12,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,6 +43,16 @@ class SourceController {
                 .location(URI.create("/sources/" + key + "/runs"))
                 .body(Map.of("runId", runId, "sourceKey", key));
     }
+
+    /** Switches a source off or back on from the Sources page; it survives restarts and deploys. */
+    @PutMapping("/{key}/paused")
+    @PreAuthorize("hasRole('ADMIN')")
+    ResponseEntity<Void> pause(@PathVariable String key, @RequestBody PauseBody body) {
+        sources.setPaused(key, body.paused());
+        return ResponseEntity.noContent().build();
+    }
+
+    record PauseBody(boolean paused) {}
 
     @GetMapping("/{key}/runs")
     CursorPage<SourceRunResponse> runs(@PathVariable String key, @RequestParam(required = false) String cursor,

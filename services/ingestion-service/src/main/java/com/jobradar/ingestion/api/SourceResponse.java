@@ -1,6 +1,7 @@
 package com.jobradar.ingestion.api;
 
 import com.jobradar.ingestion.application.SourceView;
+import com.jobradar.ingestion.domain.SourceHealth;
 import com.jobradar.ingestion.domain.SourceRun;
 import java.time.Instant;
 
@@ -17,12 +18,14 @@ public record SourceResponse(
         int rateLimitPerMinute,
         Instant lastRunAt,
         Instant blockedUntil,
-        SourceRunResponse lastRun) {
+        SourceRunResponse lastRun,
+        boolean paused,
+        SourceHealth health) {
 
     static SourceResponse of(SourceView view) {
         var s = view.source();
         SourceRun last = view.lastRun();
         return new SourceResponse(s.key(), s.type(), s.enabled(), view.configured(), s.schedule(), s.rateLimitPerMinute(),
-                s.lastRunAt(), s.blockedUntil(), last == null ? null : SourceRunResponse.of(last));
+                s.lastRunAt(), s.blockedUntil(), last == null ? null : SourceRunResponse.of(last), view.paused(), view.health());
     }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.ingestion.application.port.SourceFetchException;
+import com.jobradar.ingestion.application.port.SourceBlockedException;
 import com.jobradar.ingestion.application.port.SourceRateLimitedException;
 import com.jobradar.ingestion.domain.RunStatus;
 import com.jobradar.ingestion.domain.SourceDefinition;
@@ -73,6 +74,20 @@ class SourceRunnerTests {
         assertThat(sources.findByKey(board.key()).orElseThrow().blockedUntil())
                 .isEqualTo(p.clock.instant().plus(Duration.ofMinutes(30)));
         assertThat(sources.leases).isEmpty();
+    }
+
+    @Test
+    void aSiteThatRefusesUsIsLeftAloneForTwelveHours() {
+        lever.answer = s -> {
+            throw new SourceBlockedException("lever", "human check");
+        };
+
+        SourceRun run = runNow();
+
+        assertThat(run.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(run.error()).contains("human check").contains("not worked around");
+        assertThat(sources.findByKey(board.key()).orElseThrow().blockedUntil())
+                .isEqualTo(p.clock.instant().plus(Duration.ofHours(12)));
     }
 
     @Test

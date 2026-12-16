@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
+import com.jobradar.ingestion.domain.SourceHealth;
 import com.jobradar.ingestion.domain.SourceRun;
 import com.jobradar.ingestion.support.InMemorySourceRunStore;
 import com.jobradar.ingestion.support.InMemorySourceStore;
@@ -64,6 +65,19 @@ class SourceServiceTests {
 
         sources.blockUntil("remotive:all", p.clock.instant().plus(Duration.ofMinutes(10)));
         assertStatus(() -> service.trigger("remotive:all"), HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void aPausedSourceIsSkippedByTheSchedulerAndShownAsPaused() {
+        service.setPaused("gmail:alerts", true);
+
+        assertThat(sources.findByKey("gmail:alerts").orElseThrow().enabled()).isFalse();
+        assertThat(service.list().get(0).paused()).isTrue();
+        assertThat(service.list().get(0).health()).isEqualTo(SourceHealth.PAUSED);
+
+        service.setPaused("gmail:alerts", false);
+        assertThat(service.list().get(0).health()).isEqualTo(SourceHealth.WAITING);
+        assertStatus(() -> service.setPaused("nope", true), HttpStatus.NOT_FOUND);
     }
 
     @Test

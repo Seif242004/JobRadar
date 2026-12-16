@@ -161,6 +161,15 @@ class IngestionFlowIT {
         }
         assertThat(jdbc.sql("select count(*) from event_publication where completion_date is null")
                 .query(Long.class).single()).isZero();
+
+        // A pause from the Sources page survives the next start, when configuration is upserted again.
+        sources.upsert(new SourceDefinition(KEY, "greenhouse", SourceConfig.EMPTY, true, "PT1H", 0, null, null));
+        sources.setPaused(KEY, true);
+        sources.upsert(new SourceDefinition(KEY, "greenhouse", SourceConfig.EMPTY, true, "PT1H", 0, null, null));
+        assertThat(sources.findByKey(KEY).orElseThrow().enabled()).isFalse();
+        assertThat(sources.pausedKeys()).containsExactly(KEY);
+        sources.setPaused(KEY, false);
+        assertThat(sources.findByKey(KEY).orElseThrow().enabled()).isTrue();
     }
 
     private void runAndWait() {

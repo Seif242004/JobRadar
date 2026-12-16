@@ -4,6 +4,7 @@ import com.jobradar.ingestion.application.port.SourceConnector;
 import com.jobradar.ingestion.application.port.SourceRunStore;
 import com.jobradar.ingestion.application.port.SourceStore;
 import com.jobradar.ingestion.domain.SourceDefinition;
+import com.jobradar.ingestion.domain.SourceHealth;
 import com.jobradar.ingestion.domain.SourceRun;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
@@ -12,6 +13,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -35,10 +37,24 @@ public class SourceService {
     }
 
     public List<SourceView> list() {
+        Set<String> paused = sources.pausedKeys();
+        Instant now = clock.instant();
         return sources.findAll().stream()
                 .sorted(Comparator.comparing(SourceDefinition::key))
-                .map(s -> new SourceView(s, configured(s), runs.latest(s.key()).orElse(null)))
+                .map(s -> {
+                    boolean isPaused = paused.contains(s.key());
+                    boolean configured = configured(s);
+                    SourceRun last = runs.latest(s.key()).orElse(null);
+                    return new SourceView(s, configured, last, isPaused,
+                            SourceHealth.assess(s, isPaused, configured, last, now));
+                })
                 .toList();
+    }
+
+    /** Switches a source off or back on; it keeps its run history either way. */
+    public void setPaused(String key, boolean paused) {
+        require(key);
+        sources.setPaused(key, paused);
     }
 
     public CursorPage<SourceRun> runs(String key, String cursor, Integer requestedLimit) {
