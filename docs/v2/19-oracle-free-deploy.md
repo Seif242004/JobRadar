@@ -28,9 +28,11 @@ Facts checked against Oracle's documentation on 2026-12-16:
 
 1. Go to oracle.com/cloud/free and choose **Start for free**.
 2. Account type: **Individual**. Use your own name, email and phone; the card must be in your name.
-3. **Home region: Germany Central (Frankfurt).** It cannot be changed later. Frankfurt has three
-   availability domains, which makes free Arm capacity much easier to get than single-domain
-   regions such as Jeddah or Dubai.
+3. **Home region: Germany Central (Frankfurt) if the sign-up offers it.** It cannot be changed
+   later. Frankfurt has three availability domains, which makes free Arm capacity easier to get.
+   Oracle only offers some regions per country (from Egypt it may not offer Frankfurt); then pick
+   the nearest one it does offer, such as UAE East (Dubai) or Saudi Arabia West (Jeddah). Those
+   have one availability domain, so expect to retry "Out of capacity" (section 3) more often.
 4. Finish the email, phone and card checks. Wait for the "Your account is ready" email (it can take
    up to an hour) and sign in.
 
