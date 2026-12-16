@@ -89,4 +89,44 @@ class SourceSchedulerTests {
 
         assertThat(gmail.fetched).containsExactly("gmail:alerts");
     }
+
+    @Test
+    void sourcesInABudgetGroupShareTheirMonthlyRequests() {
+        Map<String, Object> budget = Map.of("budgetGroup", "jsearch", "budgetPerMonth", 3);
+        InMemorySourceStore sources = new InMemorySourceStore(
+                source("remotive:a", "remotive", true, "PT1H", budget),
+                source("remotive:b", "remotive", true, "PT1H", Map.of("budgetGroup", "jsearch", "budgetPerMonth", 3,
+                        "pages", 2)));
+        SourceScheduler scheduler = scheduler(sources);
+
+        scheduler.tick(); // a costs 1, b costs 2: the budget of 3 is used up
+        p.clock.advance(Duration.ofHours(2));
+        scheduler.tick();
+        assertThat(remotive.fetched).hasSize(2);
+
+        p.clock.advance(Duration.ofDays(30)); // the first runs age out of the rolling 30 days
+        scheduler.tick();
+        assertThat(remotive.fetched).hasSize(4);
+    }
+
+    @Test
+    void jitterDelaysEachIntervalSourceByAFixedShareOfItsInterval() {
+        InMemorySourceStore sources = new InMemorySourceStore(source("remotive:all", "remotive", true, "PT1H", Map.of()));
+        ConnectorRegistry registry = new ConnectorRegistry(List.of(remotive, gmail));
+        SourceRunner runner = new SourceRunner(sources, runs, registry, p.ingestion, p.closer, p.clock, p.rules, Runnable::run);
+        SourceScheduler scheduler = new SourceScheduler(sources, runs, registry, runner, p.closer, p.clock, 0.5);
+
+        Duration jitter = scheduler.jitter("remotive:all", SourceSchedule.parse("PT1H"));
+        assertThat(jitter).isBetween(Duration.ZERO, Duration.ofMinutes(30));
+        assertThat(scheduler.jitter("remotive:all", SourceSchedule.parse("PT1H"))).isEqualTo(jitter);
+        assertThat(scheduler.jitter("remotive:all", SourceSchedule.parse("0 0 6 * * *"))).isZero();
+
+        scheduler.tick();
+        p.clock.advance(Duration.ofHours(1).plus(jitter).minusSeconds(1));
+        scheduler.tick();
+        assertThat(remotive.fetched).hasSize(1);
+        p.clock.advance(Duration.ofSeconds(1));
+        scheduler.tick();
+        assertThat(remotive.fetched).hasSize(2);
+    }
 }

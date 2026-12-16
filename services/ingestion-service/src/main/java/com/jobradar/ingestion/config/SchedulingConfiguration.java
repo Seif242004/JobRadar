@@ -23,7 +23,8 @@ class SchedulingConfiguration {
 
     @Bean
     SourceScheduler sourceScheduler(SourceStore sources, SourceRunStore runs, ConnectorRegistry connectors,
-            SourceRunner runner, PostingCloser closer, Clock clock) {
-        return new SourceScheduler(sources, runs, connectors, runner, closer, clock);
+            SourceRunner runner, PostingCloser closer, Clock clock, IngestionProperties properties) {
+        return new SourceScheduler(sources, runs, connectors, runner, closer, clock,
+                properties.scheduling().jitter());
     }
 }

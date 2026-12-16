@@ -3,6 +3,7 @@ package com.jobradar.ingestion.application.port;
 import com.jobradar.ingestion.domain.RunStatus;
 import com.jobradar.ingestion.domain.SourceRun;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,11 @@ public interface SourceRunStore {
     void finish(UUID runId, RunStatus status, Counts counts, String error, Instant finishedAt);
 
     int countSince(String sourceKey, Instant since);
+
+    /** Runs of all the given sources started at or after {@code since}. */
+    default int countSince(Collection<String> sourceKeys, Instant since) {
+        return sourceKeys.stream().mapToInt(key -> countSince(key, since)).sum();
+    }
 
     Optional<SourceRun> findById(UUID runId);
 

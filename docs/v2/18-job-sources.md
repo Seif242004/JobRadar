@@ -99,7 +99,8 @@ by itself: the user writes and sends from their own mail app.
 
 ## Live check of every source
 
-The `Sources` workflow (`.github/workflows/sources.yml`) sends one polite request to each seeded
+The `Sources` workflow (`.github/workflows/sources.yml`) is a **health check only**, not how often
+JobRadar refreshes jobs (that is the next section). It sends one polite request to each seeded
 source every morning and on demand, and writes the result to the run summary. It fails only when an
 API changed shape, because that means a parser to fix; a site that is down or refuses is data. Run
 it with "Also try candidate company boards" ticked to test new company tokens.
@@ -131,8 +132,44 @@ in Add a job.
 
 **Student searches.** Two JSearch queries look only for internships and part-time roles
 (`employment_types=INTERN,PARTTIME`): software, data or AI internships in Egypt, and working-student
-software roles in Germany. With the three general queries that is five requests a day, about 150 a
-month, inside JSearch's free 200.
+software roles in Germany. They run most often of the five JSearch queries (see the budget below).
+
+## How often sources refresh
+
+Postings older than a day get few reads, so in production (the Oracle VM sets
+`INGESTION_SCHEDULING_ENABLED=true`) every source refreshes at least every two hours:
+
+| Sources | Every | Why |
+|---|---|---|
+| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt | 1 hour | public APIs with no stated limit; one request each |
+| Workable UAE, Wuzzuf, Bayt | 2 hours | busier search pages; Wuzzuf and Bayt at 4 pages a minute at most |
+| Gmail job alerts | 5 minutes | your own mailbox |
+| Remotive | 6 hours | its terms allow 4 requests a day |
+| JSearch (Google for Jobs) | 8 hours to 4 days | free plan: 200 requests a month, see below |
+
+Nothing gets throttled at these rates: each source makes one to three requests a run, a per-host
+rate limiter spaces requests, and a source that answers HTTP 429 or a human check is paused (12
+hours for the public boards) instead of retried. Each hourly source also waits a fixed extra share
+of its interval (up to 10%, from its key), so twenty hourly boards spread over the hour instead of
+calling out in the same 30-second tick.
+
+**JSearch budget.** The five JSearch queries share `budgetPerMonth: 190` (`JSEARCH_MONTHLY_BUDGET`)
+in any rolling 30 days; the scheduler skips a run that would go past it, so the free 200 can never
+be exceeded. Their schedules add up to six requests a day, about 180 a month, with student searches
+first:
+
+| Query | Every | Requests a day |
+|---|---|---|
+| Software, data or AI internships, Egypt | 8 hours | 3 |
+| Working student software, Germany | 12 hours | 2 |
+| Software engineer, Egypt | 2 days | 0.5 |
+| Data or ML engineer, Egypt | 4 days | 0.25 |
+| Remote backend, Middle East | 4 days | 0.25 |
+| **Total** | | **6 (about 180 a month)** |
+
+Hourly polling of all five would need 3,600 requests a month, which only a paid plan covers.
+JSearch searches look back a week (`datePosted: week`), so a query every 8 to 12 hours still catches
+each new posting within hours of Google indexing it.
 
 ## Risk note
 

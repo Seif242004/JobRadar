@@ -30,7 +30,8 @@ public record IngestionProperties(
     }
 
     /** @param enabled runs the dispatcher; off in tests and on a laptop unless asked for */
-    public record Scheduling(@DefaultValue("false") boolean enabled) {}
+    /** @param jitter largest extra wait as a share of an interval schedule, so sources do not start together */
+    public record Scheduling(@DefaultValue("false") boolean enabled, @DefaultValue("0.1") double jitter) {}
 
     /**
      * @param manualRatePerMinute request budget per host for pages users paste
