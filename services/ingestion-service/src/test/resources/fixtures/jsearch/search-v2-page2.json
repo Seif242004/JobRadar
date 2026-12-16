@@ -1,0 +1,36 @@
+{
+  "status": "OK",
+  "request_id": "synthetic-p2",
+  "data": {
+    "jobs": [
+      {
+        "job_id": "page-job-10",
+        "job_title": "Engineer 10",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/10",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-11",
+        "job_title": "Engineer 11",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/11",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-12",
+        "job_title": "Engineer 12",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/12",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      }
+    ],
+    "cursor": null
+  }
+}

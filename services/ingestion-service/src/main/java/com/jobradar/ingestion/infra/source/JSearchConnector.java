@@ -21,11 +21,13 @@ import tools.jackson.databind.JsonNode;
  * indexes the postings that LinkedIn, Indeed, Bayt, Wuzzuf and company sites publish, so this is
  * the licensed way to see LinkedIn jobs without touching LinkedIn.
  *
- * <p>{@code GET https://jsearch.p.rapidapi.com/search?query=...&country=eg&date_posted=week} with the
- * free key ({@code JSEARCH_API_KEY}; the free plan is 200 requests a month, no card). Each source is
- * one query (config {@code query}, {@code country}, {@code datePosted}, {@code pages}, optional
- * {@code employmentTypes}); a run costs one
- * request per page. Without a key the source reports itself as not configured and does not run.
+ * <p>{@code GET https://jsearch.p.rapidapi.com/search-v2?query=...&num_pages=1&country=eg&date_posted=week}
+ * with the free key ({@code JSEARCH_API_KEY}; the free plan is 200 requests a month, no card). JSearch
+ * retired {@code /search} in late 2026 (it now answers 404); {@code /search-v2} has no {@code page}
+ * parameter and pages with the {@code cursor} it returns. Each source is one query (config
+ * {@code query}, {@code country}, {@code datePosted}, {@code pages}, optional {@code employmentTypes});
+ * a run costs one request per page. Without a key the source reports itself as not configured and
+ * does not run.
  *
  * <p>The apply link is the employer's own when JSearch marks one as direct, so applying skips the
  * job board where it can.
@@ -68,20 +70,29 @@ public class JSearchConnector implements SourceConnector {
         int pages = Math.max(1, Math.min(3, source.config().integer("pages", 1)));
         // Optional: INTERN, PARTTIME, FULLTIME or CONTRACTOR, comma-separated (student searches use INTERN,PARTTIME).
         String types = source.config().string("employmentTypes", "").replace(" ", "");
+        String cursor = null;
         for (int page = 1; page <= pages; page++) {
-            URI uri = URI.create(baseUrl + "/search?query=" + encode(query) + "&page=" + page + "&num_pages=1&country="
+            URI uri = URI.create(baseUrl + "/search-v2?query=" + encode(query) + "&num_pages=1&country="
                     + encode(country) + "&date_posted=" + encode(datePosted)
-                    + (types.isEmpty() ? "" : "&employment_types=" + encode(types)));
+                    + (types.isEmpty() ? "" : "&employment_types=" + encode(types))
+                    + (cursor == null ? "" : "&cursor=" + encode(cursor)));
             JsonNode data = json.get(TYPE, uri, Map.of("X-RapidAPI-Key", apiKey, "X-RapidAPI-Host", host),
                     source.rateLimitPerMinute()).path("data");
-            for (JsonNode job : data) {
+            JsonNode jobs = jobs(data);
+            for (JsonNode job : jobs) {
                 toPosting(job).ifPresent(postings::add);
             }
-            if (data.size() < 10) {
+            cursor = JsonText.text(data, "cursor");
+            if (jobs.size() < 10 || cursor == null) {
                 break;
             }
         }
         return postings;
+    }
+
+    /** {@code data} is the job list itself in the old shape, and {@code {jobs, cursor}} in the v2 one. */
+    static JsonNode jobs(JsonNode data) {
+        return data.isArray() ? data : data.path("jobs");
     }
 
     static java.util.Optional<RawPosting> toPosting(JsonNode job) {

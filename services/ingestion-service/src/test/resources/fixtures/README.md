@@ -78,4 +78,5 @@ sitemap, a generic human-check page, and a JSearch `/search` answer. Employers a
 | `wuzzuf/job.html` | One job page with JSON-LD |
 | `wuzzuf/sitemap.xml` | A job sitemap with `lastmod` dates |
 | `wuzzuf/challenge.html` | A human-check page the connector must stop on |
-| `jsearch/search.json` | `GET https://jsearch.p.rapidapi.com/search?...` |
+| `jsearch/search.json` | old `GET /search` shape (data is the job list); still parsed |
+| `jsearch/search-v2.json`, `search-v2-page1.json`, `search-v2-page2.json` | `GET https://jsearch.p.rapidapi.com/search-v2?...` (data.jobs and data.cursor) |
