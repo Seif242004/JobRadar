@@ -13,6 +13,11 @@
     <name>JobRadar :: Application Service</name>
     <description>Application lifecycle state machine, approvals, daily cap, Gmail send, follow-ups</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8086</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -13,6 +13,11 @@
     <name>JobRadar :: Matching Service</name>
     <description>Eligibility filters, pgvector similarity, learned ranker, LLM rerank, bands</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8084</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

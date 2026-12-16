@@ -13,6 +13,11 @@
     <name>JobRadar :: Llm Gateway</name>
     <description>Provider-agnostic LLM gateway: native adapters, routing, fallback, budgets, usage ledger, cache</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8088</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

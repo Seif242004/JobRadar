@@ -13,6 +13,11 @@
     <name>JobRadar :: Gateway</name>
     <description>Public edge: routing, JWT verification, per-user rate limits, CORS, request IDs</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8080</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.cloud</groupId>

@@ -13,6 +13,11 @@
     <name>JobRadar :: Tailoring Service</name>
     <description>One-page CV per strong match from the user's own bullets; no-invention validator; ATS report</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8085</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

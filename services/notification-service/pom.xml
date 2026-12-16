@@ -13,6 +13,11 @@
     <name>JobRadar :: Notification Service</name>
     <description>Push, digests, follow-up reminders and a live SSE stream</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8087</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

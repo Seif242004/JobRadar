@@ -13,6 +13,11 @@
     <name>JobRadar :: Identity Service</name>
     <description>Invite-only accounts, JWT issuing (RS256, JWKS), refresh-token rotation, service tokens</description>
 
+    <properties>
+        <!-- The port the image exposes; matches server.port. -->
+        <jib.container.ports>8081</jib.container.ports>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
