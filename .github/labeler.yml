@@ -1,0 +1,51 @@
+# Path-based PR labels (actions/labeler v5 format), applied by workflows/labeler.yml.
+platform:
+  - changed-files:
+      - any-glob-to-any-file: [platform/**, pom.xml, .mvn/**]
+gateway:
+  - changed-files:
+      - any-glob-to-any-file: services/gateway/**
+identity:
+  - changed-files:
+      - any-glob-to-any-file: services/identity-service/**
+profile:
+  - changed-files:
+      - any-glob-to-any-file: services/profile-service/**
+ingestion:
+  - changed-files:
+      - any-glob-to-any-file: services/ingestion-service/**
+matching:
+  - changed-files:
+      - any-glob-to-any-file: services/matching-service/**
+tailoring:
+  - changed-files:
+      - any-glob-to-any-file: services/tailoring-service/**
+application:
+  - changed-files:
+      - any-glob-to-any-file: services/application-service/**
+notification:
+  - changed-files:
+      - any-glob-to-any-file: services/notification-service/**
+llm-gateway:
+  - changed-files:
+      - any-glob-to-any-file: services/llm-gateway/**
+agent:
+  - changed-files:
+      - any-glob-to-any-file: services/agent-service/**
+ranker:
+  - changed-files:
+      - any-glob-to-any-file: services/ranker-service/**
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: frontend/**
+deploy:
+  - changed-files:
+      - any-glob-to-any-file: [deploy/**, .env.example, Makefile]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: .github/**
+docs:
+  - changed-files:
+      - any-glob-to-any-file: [docs/**, "**/*.md"]
+dependencies:
+  - head-branch: ["^dependabot/"]

@@ -1,0 +1,71 @@
+# Release on a v* tag: notes from conventional commits since the previous tag, the Helm chart
+# packaged with the release version and pushed to GHCR as an OCI artifact, and the GitHub release.
+# The images for the same tag are built and scanned by images.yml.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # create the release
+      packages: write   # push the chart to GHCR
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Release notes from conventional commits
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          range="${previous:+$previous..}$TAG"
+          section() {  # $1 = title, $2 = commit type regex
+            local lines
+            lines=$(git log --no-merges --format='%s (%h)' "$range" | grep -E "^($2)(\([^)]*\))?!?: " || true)
+            [[ -n "$lines" ]] && { printf '### %s\n\n' "$1"; sed -E 's/^/- /' <<<"$lines"; printf '\n'; }
+            return 0
+          }
+          {
+            printf '## JobRadar %s\n\n' "$TAG"
+            breaking=$(git log --no-merges --format='%s%n%b' "$range" | grep -E '^[a-z]+(\([^)]*\))?!: |^BREAKING CHANGE' || true)
+            [[ -n "$breaking" ]] && { printf '### Breaking changes\n\n'; sed -E 's/^/- /' <<<"$breaking"; printf '\n'; }
+            section "Features" "feat"
+            section "Bug fixes" "fix"
+            section "Performance" "perf"
+            section "Refactoring" "refactor"
+            section "Documentation" "docs"
+            section "Build, CI and deployment" "build|ci"
+            section "Tests" "test"
+            printf 'Images: `ghcr.io/%s/jobradar/<service>:%s`\n' "${GITHUB_REPOSITORY_OWNER,,}" "${TAG#v}"
+            [[ -n "$previous" ]] && printf '\nFull diff: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$TAG"
+          } > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: azure/setup-helm@v4
+
+      - name: Package and push the Helm chart
+        env:
+          TAG: ${{ github.ref_name }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${TAG#v}"
+          helm lint deploy/helm/jobradar --strict
+          helm package deploy/helm/jobradar --version "$version" --app-version "$version" --destination dist
+          echo "$REGISTRY_PASSWORD" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push "dist/jobradar-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          files: dist/jobradar-*.tgz
+          prerelease: ${{ contains(github.ref_name, '-') }}

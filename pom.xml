@@ -123,9 +123,21 @@
                     <groupId>com.google.cloud.tools</groupId>
                     <artifactId>jib-maven-plugin</artifactId>
                     <version>${jib-maven-plugin.version}</version>
+                    <!--
+                      Every service image is built the same way, without a Dockerfile:
+                        ./mvnw -Pfast -pl services/<name> -am package jib:dockerBuild -Djib.to.tags=local   (local daemon)
+                        ./mvnw -Pfast package jib:build -Djib.from.platforms=linux/amd64,linux/arm64      (CI, to GHCR)
+                      Each service declares the port it listens on in its own pom
+                      (<jib.container.ports>8081</jib.container.ports>); Jib reads that project property,
+                      so the image's EXPOSE matches the service's server.port default.
+                      The base is the glibc (Ubuntu) JRE rather than Alpine: it is published for amd64 and
+                      arm64 (the free Oracle VM is Arm), and native libraries (Netty, Kafka compression
+                      codecs) load without musl surprises. Override with -Djib.from.image, for example
+                      mirror.gcr.io/library/eclipse-temurin:21-jre when Docker Hub rate-limits.
+                    -->
                     <configuration>
                         <from>
-                            <image>${image.base}</image>
+                            <image>eclipse-temurin:21-jre</image>
                         </from>
                         <to>
                             <image>${image.registry}/${project.artifactId}</image>
@@ -134,14 +146,31 @@
                             </tags>
                         </to>
                         <container>
+                            <format>OCI</format>
+                            <!-- Numeric non-root user, so Kubernetes runAsNonRoot can verify it. -->
                             <user>1000:1000</user>
                             <jvmFlags>
+                                <!-- Heap sized from the container memory limit; the rest is left for
+                                     metaspace, thread stacks and direct buffers. -->
+                                <jvmFlag>-XX:InitialRAMPercentage=50</jvmFlag>
                                 <jvmFlag>-XX:MaxRAMPercentage=75</jvmFlag>
+                                <!-- A JVM out of memory is broken: exit and let the orchestrator restart it. -->
                                 <jvmFlag>-XX:+ExitOnOutOfMemoryError</jvmFlag>
+                                <jvmFlag>-Duser.timezone=UTC</jvmFlag>
                             </jvmFlags>
+                            <environment>
+                                <!-- JSON (ECS) logs on stdout in containers (jobradar-defaults.properties). -->
+                                <JOBRADAR_LOG_FORMAT>ecs</JOBRADAR_LOG_FORMAT>
+                            </environment>
                             <labels>
+                                <org.opencontainers.image.title>${project.artifactId}</org.opencontainers.image.title>
+                                <org.opencontainers.image.description>${project.description}</org.opencontainers.image.description>
+                                <org.opencontainers.image.version>${project.version}</org.opencontainers.image.version>
+                                <org.opencontainers.image.vendor>JobRadar</org.opencontainers.image.vendor>
+                                <org.opencontainers.image.url>https://github.com/Seif242004/JobRadar</org.opencontainers.image.url>
                                 <org.opencontainers.image.source>https://github.com/Seif242004/JobRadar</org.opencontainers.image.source>
                                 <org.opencontainers.image.licenses>MIT</org.opencontainers.image.licenses>
+                                <org.opencontainers.image.base.name>docker.io/library/eclipse-temurin:21-jre</org.opencontainers.image.base.name>
                             </labels>
                         </container>
                     </configuration>
