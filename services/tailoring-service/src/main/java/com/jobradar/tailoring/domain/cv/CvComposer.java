@@ -155,7 +155,9 @@ public final class CvComposer {
                 .toList());
         List<String> languages = header.languages().stream().map(Texts::collapse).filter(l -> !l.isEmpty()).toList();
         if (!languages.isEmpty()) {
-            rows.add("Languages: " + String.join(", ", languages));
+            // Many skill rows already read "Languages: Java, SQL"; two rows with one label read as a mistake.
+            boolean labelTaken = rows.stream().anyMatch(row -> row.regionMatches(true, 0, "Languages:", 0, 10));
+            rows.add((labelTaken ? "Spoken languages: " : "Languages: ") + String.join(", ", languages));
         }
         return rows.isEmpty() ? Optional.empty() : Optional.of(new SkillsSection(SKILLS, rows));
     }

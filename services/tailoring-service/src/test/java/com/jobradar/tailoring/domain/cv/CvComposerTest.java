@@ -35,7 +35,7 @@ class CvComposerTest {
         List<String> allowed = new ArrayList<>(profile.bullets().stream().filter(ProfileBullet::selectable)
                 .map(ProfileBullet::text).toList());
         allowed.addAll(List.of("Jane Doe", "Computer engineering student", "German University in Cairo",
-                "B.Sc. Computer Engineering", "2021 – 2026", "GPA 3.5", "Languages: Arabic (native), English (fluent)",
+                "B.Sc. Computer Engineering", "2021 – 2026", "GPA 3.5", "Spoken languages: Arabic (native), English (fluent)",
                 Fixtures.ACME, "Jun 2025 – Sep 2025", "Software Engineering Intern", Fixtures.FITCREW,
                 "2024 – Present", Fixtures.RAYTRACER, "2022"));
         List<String> headings = List.of(CvComposer.EDUCATION, CvComposer.EXPERIENCE, CvComposer.PROJECTS,
@@ -77,7 +77,8 @@ class CvComposerTest {
         // Skill rows keep the user's order.
         SkillsSection skills = (SkillsSection) document.sections().get(3);
         assertThat(skills.rows().getFirst()).startsWith("Languages: Java");
-        assertThat(skills.rows().getLast()).isEqualTo("Languages: Arabic (native), English (fluent)");
+        // The skill row already uses "Languages:", so the spoken languages get their own label.
+        assertThat(skills.rows().getLast()).isEqualTo("Spoken languages: Arabic (native), English (fluent)");
         assertThat(document.bulletIds()).containsExactly(E2, E1, P3, P1, S2, S1, AW);
         assertThat(document.headline()).isNull();
     }
