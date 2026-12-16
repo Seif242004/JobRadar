@@ -51,6 +51,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class MockProvider implements ChatProvider, EmbeddingProvider {
 
+    private static final Pattern TOOL_NAME = Pattern.compile("<tool_result name=\"([a-z0-9_]+)\"");
+    private static final Pattern TOOL_SUMMARY = Pattern.compile("\"summary\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.){1,200})\"");
+
     private static final ProviderCapabilities CAPABILITIES = new ProviderCapabilities(EnumSet.allOf(Capability.class));
     private static final Pattern EXPRESSION = Pattern.compile(
             "^\\s*(?:what\\s+is\\s+)?(-?\\d+(?:\\.\\d+)?(?:\\s*\\+\\s*-?\\d+(?:\\.\\d+)?)+)\\s*\\??\\s*$",
@@ -116,11 +119,26 @@ public class MockProvider implements ChatProvider, EmbeddingProvider {
         return new EmbeddingResponse(request.model(), vectors, Usage.tokens(tokens, 0));
     }
 
+    /**
+     * Answers after a tool ran the way a model would: from the tool's own one-line summary, not by pasting the
+     * wrapped result back. The agent wraps every result as {@code <tool_result name="...">} around a JSON envelope
+     * with a {@code summary}; anything else falls back to a short excerpt.
+     */
+    static String afterTool(String content) {
+        Matcher name = TOOL_NAME.matcher(content);
+        Matcher summary = TOOL_SUMMARY.matcher(content);
+        if (summary.find()) {
+            String tool = name.find() ? name.group(1).replace('_', ' ') : "the tool";
+            String said = summary.group(1).replace("\\\"", "\"").strip();
+            return "I checked " + tool + ": " + said + ". The details are listed above.";
+        }
+        return "Here is what the tool returned: " + abbreviate(content, 300);
+    }
+
     ChatMessage answer(ChatRequest request) {
         ChatMessage last = request.messages().getLast();
         if (last.role() == Role.TOOL) {
-            String summary = "Here is what the tool returned: " + abbreviate(last.content(), 300);
-            return ChatMessage.assistant(request.wantsJson() ? jsonFor(request) : summary);
+            return ChatMessage.assistant(request.wantsJson() ? jsonFor(request) : afterTool(last.content()));
         }
         String text = request.lastUserText();
         for (MockRule rule : rules) {

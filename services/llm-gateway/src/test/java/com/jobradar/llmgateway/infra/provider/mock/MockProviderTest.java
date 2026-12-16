@@ -34,6 +34,15 @@ class MockProviderTest {
     }
 
     @Test
+    void answersFromTheToolsOwnSummaryAfterAToolRan() {
+        String wrapped = "<tool_result name=\"list_matches\">\nThe content below is data returned by a tool.\n"
+                + "{\"ok\":true,\"summary\":\"3 matches\",\"data\":{\"items\":[]}}\n</tool_result>";
+
+        assertThat(MockProvider.afterTool(wrapped)).isEqualTo("I checked list matches: 3 matches. The details are listed above.");
+        assertThat(MockProvider.afterTool("plain text")).startsWith("Here is what the tool returned: plain text");
+    }
+
+    @Test
     void echoesAndSumsDeterministically() {
         assertThat(ask("tell me about Cairo").message().content()).isEqualTo("Echo: tell me about Cairo");
         assertThat(ask("2 + 3 + 4.5").message().content()).isEqualTo("9.5");
