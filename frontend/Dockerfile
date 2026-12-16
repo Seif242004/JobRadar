@@ -8,7 +8,7 @@ RUN npm run build && rm -f dist/mockServiceWorker.js
 
 # ---- serve ----
 # Unprivileged nginx: runs as a non-root user and listens on 8080.
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 # Take Alpine's security fixes released since the base image was built (a fixed CRITICAL fails the
 # Trivy gate), then drop back to the image's unprivileged user.
 USER root
