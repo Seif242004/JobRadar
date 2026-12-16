@@ -67,6 +67,11 @@ jobradar:
       max-messages-per-run: 300
     himalayas:
       api-key: ${HIMALAYAS_API_KEY:}
+    jsearch:
+      # Free key from RapidAPI's JSearch page (200 requests a month, no card). Empty: the jsearch
+      # sources are skipped.
+      api-key: ${JSEARCH_API_KEY:}
+      base-url: ${JSEARCH_BASE_URL:https://jsearch.p.rapidapi.com}
     seed-sources: true
     # Default sources for Egypt/MENA and remote roles. Each environment can switch one off with
     # e.g. JOBRADAR_INGESTION_SOURCES_0_ENABLED=false. Board tokens were checked against the live
@@ -135,6 +140,58 @@ jobradar:
         config:
           boardToken: moneyfellows
           companyName: MoneyFellows
+      # Public job boards, read logged out like a search engine: listing pages and job pages that
+      # robots.txt allows, a few pages a minute, paused for 12 hours on any block or human check.
+      # JOBRADAR_PUBLIC_BOARDS=false turns both off. See docs/v2/18-job-sources.md for the risks.
+      - key: wuzzuf:egypt-tech
+        type: wuzzuf
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT3H
+        rate-limit-per-minute: 4
+        config:
+          listingUrls: https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt
+          sitemapUrl: https://wuzzuf.net/sitemap-job-1.xml
+          jobUrlPattern: ^https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-
+          idPattern: /jobs/p/([A-Za-z0-9]+)-
+          keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
+          maxJobsPerRun: 25
+      - key: bayt:egypt-uae-tech
+        type: bayt
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT3H
+        rate-limit-per-minute: 4
+        config:
+          listingUrls: https://www.bayt.com/en/egypt/jobs/, https://www.bayt.com/en/uae/jobs/
+          jobUrlPattern: ^https://www\.bayt\.com/en/[a-z-]+/jobs/[a-z0-9-]+-\d+/?$
+          idPattern: -(\d+)/?$
+          keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
+          maxJobsPerRun: 25
+      # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
+      # Three queries a day stay inside the free 200 requests a month.
+      - key: jsearch:egypt-software
+        type: jsearch
+        schedule: P1D
+        rate-limit-per-minute: 10
+        config:
+          query: software engineer in Egypt
+          country: eg
+          datePosted: week
+      - key: jsearch:egypt-data
+        type: jsearch
+        schedule: P1D
+        rate-limit-per-minute: 10
+        config:
+          query: data engineer OR machine learning engineer in Egypt
+          country: eg
+          datePosted: week
+      - key: jsearch:remote-mena
+        type: jsearch
+        schedule: P1D
+        rate-limit-per-minute: 10
+        config:
+          query: remote backend developer Middle East
+          country: ae
+          datePosted: week
       - key: gmail:alerts
         type: gmail
         schedule: PT5M

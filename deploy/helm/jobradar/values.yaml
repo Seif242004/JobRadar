@@ -190,7 +190,8 @@ services:
     env:
       INGESTION_SCHEDULING_ENABLED: "true"
       GMAIL_LABEL: JobRadar
-    # GMAIL_* and HIMALAYAS_API_KEY are optional keys of the same Secret.
+      JOBRADAR_PUBLIC_BOARDS: "true"
+    # GMAIL_*, HIMALAYAS_API_KEY and JSEARCH_API_KEY are optional keys of the same Secret.
     requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET]
     autoscaling:
       enabled: true

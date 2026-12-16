@@ -1,0 +1,36 @@
+{
+  "status": "OK",
+  "request_id": "synthetic-1",
+  "parameters": { "query": "software engineer in egypt", "page": 1, "num_pages": 1, "country": "eg", "date_posted": "week" },
+  "data": [
+    {
+      "job_id": "abcDEF123==",
+      "job_title": "Backend Engineer",
+      "employer_name": "Nile Payments",
+      "job_publisher": "LinkedIn",
+      "job_employment_type": "Full-time",
+      "job_apply_link": "https://www.linkedin.com/jobs/view/4000000001",
+      "job_apply_is_direct": false,
+      "apply_options": [
+        { "publisher": "LinkedIn", "apply_link": "https://www.linkedin.com/jobs/view/4000000001", "is_direct": false },
+        { "publisher": "Nile Payments Careers", "apply_link": "https://careers.nilepay.example/jobs/42", "is_direct": true }
+      ],
+      "job_description": "We build payments for Egypt. Java, Spring, Kafka.",
+      "job_is_remote": false,
+      "job_posted_at_datetime_utc": "2026-12-13T08:00:00.000Z",
+      "job_location": "Cairo, Cairo Governorate, Egypt",
+      "job_city": "Cairo",
+      "job_country": "EG"
+    },
+    {
+      "job_id": "xyz789==",
+      "job_title": "Remote React Developer",
+      "employer_name": "Delta Remote",
+      "job_publisher": "Bayt.com",
+      "job_apply_link": "https://www.bayt.com/en/egypt/jobs/remote-react-developer-5000001/",
+      "job_is_remote": true,
+      "job_city": "Alexandria",
+      "job_country": "EG"
+    }
+  ]
+}

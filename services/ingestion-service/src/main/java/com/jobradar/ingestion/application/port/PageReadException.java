@@ -5,7 +5,7 @@ public class PageReadException extends RuntimeException {
 
     /** Why, so the API can answer with the right problem type. */
     public enum Reason {
-        /** A job board that forbids automated access (LinkedIn, Wuzzuf…): paste the text instead. */
+        /** A job board that forbids automated access (LinkedIn, Indeed…): paste the text instead. */
         BLOCKED_HOST,
         /** robots.txt disallows the page for our user agent. */
         ROBOTS_DISALLOWED,

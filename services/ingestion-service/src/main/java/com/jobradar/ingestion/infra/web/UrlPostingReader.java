@@ -24,13 +24,16 @@ import java.util.stream.Collectors;
  * Turns a pasted job link into a posting. A known ATS job link is read through that ATS's public
  * API and stored under the ATS's own source and ID, so the board's next run recognises it. Any
  * other page is fetched once, if robots.txt allows it, and read with {@link HtmlPostingExtractor}.
- * Job boards that forbid automated access are never fetched: the user pastes the text instead.
+ * Job boards that shut crawlers out (LinkedIn) are never fetched: the user pastes the text instead.
  */
 public class UrlPostingReader implements PostingPageReader {
 
-    /** Job boards whose pages must not be fetched by a program. */
+    /**
+     * Job boards whose pages are never fetched by a program, because their robots.txt or terms shut
+     * crawlers out. Wuzzuf and Bayt are not listed: their job pages are read when robots.txt allows it.
+     */
     static final List<String> BLOCKED_HOSTS = List.of(
-            "linkedin.com", "wuzzuf.net", "bayt.com", "indeed.com", "glassdoor.com", "naukrigulf.com", "forasna.com");
+            "linkedin.com", "indeed.com", "glassdoor.com", "naukrigulf.com", "forasna.com");
 
     private final HttpFetcher http;
     private final HostRateLimiter limiter;

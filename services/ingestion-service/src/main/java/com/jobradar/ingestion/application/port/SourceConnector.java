@@ -10,8 +10,9 @@ import java.util.List;
  * each call.
  *
  * <p>Guardrails every implementation keeps: only public, documented endpoints or the user's own
- * mailbox; never a login to a third-party site; never LinkedIn or Wuzzuf pages; an HTTP 429 is
- * surfaced as {@link SourceRateLimitedException} and never retried early.
+ * mailbox; never a login to a third-party site; never LinkedIn pages; public pages only where robots.txt allows
+ * them; an HTTP 429, a block or a human check is surfaced as {@link SourceRateLimitedException} and
+ * never retried early or worked around.
  */
 public interface SourceConnector {
 

@@ -66,3 +66,16 @@ Replace them with recorded answers once a run against a real board has been made
 | `recruitee/offers.json` | `GET https://{company}.recruitee.com/api/offers/` |
 | `breezy/board.json` | `GET https://{company}.breezy.hr/json` |
 | `personio/feed.xml` | `GET https://{company}.jobs.personio.de/xml` |
+
+### Public board pages and JSearch (`wuzzuf/`, `jsearch/`) — synthetic
+
+Hand-written to the shape of Wuzzuf's public listing and job pages (JSON-LD `JobPosting`), its job
+sitemap, a generic human-check page, and a JSearch `/search` answer. Employers and IDs are made up.
+
+| File | Stands for |
+| --- | --- |
+| `wuzzuf/listing.html` | A public category listing page |
+| `wuzzuf/job.html` | One job page with JSON-LD |
+| `wuzzuf/sitemap.xml` | A job sitemap with `lastmod` dates |
+| `wuzzuf/challenge.html` | A human-check page the connector must stop on |
+| `jsearch/search.json` | `GET https://jsearch.p.rapidapi.com/search?...` |

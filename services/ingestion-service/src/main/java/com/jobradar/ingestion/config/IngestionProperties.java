@@ -21,6 +21,7 @@ public record IngestionProperties(
         @DefaultValue Trust trust,
         @DefaultValue Gmail gmail,
         @DefaultValue Himalayas himalayas,
+        @DefaultValue JSearch jsearch,
         @DefaultValue("true") boolean seedSources,
         List<Source> sources) {
 
@@ -94,6 +95,15 @@ public record IngestionProperties(
      * @param rateLimitPerMinute requests per minute to the source's host
      * @param config             connector settings ({@code boardToken}, {@code companyName}, {@code locations}...)
      */
+    /** JSearch (Google for Jobs) on RapidAPI; an empty key skips the jsearch sources. */
+    public record JSearch(String apiKey, @DefaultValue("https://jsearch.p.rapidapi.com") String baseUrl) {
+
+        @Override
+        public String toString() {
+            return "JSearch[apiKey=" + (apiKey == null || apiKey.isBlank() ? "unset" : "set") + ", baseUrl=" + baseUrl + "]";
+        }
+    }
+
     public record Source(
             String key,
             String type,

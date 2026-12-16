@@ -202,6 +202,8 @@ services:
       GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
       GMAIL_LABEL: ${GMAIL_LABEL:-JobRadar}
       HIMALAYAS_API_KEY: ${HIMALAYAS_API_KEY:-}
+      JOBRADAR_PUBLIC_BOARDS: ${JOBRADAR_PUBLIC_BOARDS:-true}
+      JSEARCH_API_KEY: ${JSEARCH_API_KEY:-}
     depends_on: *needs-identity
 
   matching-service:

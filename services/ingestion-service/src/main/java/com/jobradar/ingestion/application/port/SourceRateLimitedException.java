@@ -18,6 +18,12 @@ public class SourceRateLimitedException extends SourceFetchException {
         this.retryAfter = retryAfter == null ? DEFAULT_BACK_OFF : retryAfter;
     }
 
+    /** For a source that refused us another way (a block page or a human check), with its own message. */
+    protected SourceRateLimitedException(String message, Duration retryAfter, boolean customMessage) {
+        super(message);
+        this.retryAfter = retryAfter == null ? DEFAULT_BACK_OFF : retryAfter;
+    }
+
     public Duration retryAfter() {
         return retryAfter;
     }

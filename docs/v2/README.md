@@ -24,6 +24,7 @@ the options that lost.
 | 15 | [Engineering guide](15-engineering-guide.md) | How code is laid out, tested and committed |
 | 16 | [Internal APIs](16-internal-apis.md) | Exact request and response shapes between services |
 | 17 | [Raya benchmark](17-raya-benchmark.md) | The closest competitor, what was adopted and what JobRadar does differently |
+| 18 | [Job sources](18-job-sources.md) | Where jobs come from, the rules each connector follows, risks and the free JSearch key |
 | ADR | [Decision records](adr/README.md) | The 15 decisions behind the design, with the options that lost |
 
 ## Reading order for an interview

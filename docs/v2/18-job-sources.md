@@ -1,0 +1,75 @@
+# 18 · Where jobs come from
+
+JobRadar v2 finds jobs without reading anyone's mailbox. Every source below is a `SourceConnector`
+in `ingestion-service`; each run is rate-limited per host, checks `robots.txt` before every page,
+and records its outcome so the Sources page can show which ones are healthy.
+
+| Source | How it reads | On by default | Needs |
+| --- | --- | --- | --- |
+| Company career boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Breezy, Personio) | The board's own public JSON or XML feed | Yes, for tracked companies | Nothing |
+| Wuzzuf | Public listing page and the job sitemap, then each job's own page (JSON-LD `JobPosting`) | Yes | Nothing |
+| Bayt | Public listing pages, then each job's own page | Yes | Nothing |
+| Google for Jobs (covers LinkedIn, Indeed, Glassdoor and company sites) | JSearch API | Only once a key is set | Free `JSEARCH_API_KEY` |
+| Remote boards (Remotive, Himalayas, Arbeitnow, …) | Their public APIs | Yes | Nothing |
+| Share button and bookmarklet | You send JobRadar a link from any site, LinkedIn included | Always | Nothing |
+| Gmail job alerts | One read-only label | No | Optional Google OAuth client |
+
+## Rules every connector follows
+
+These are enforced in code, not just written here.
+
+- **Public pages only.** No sign-in to any job board, ever, with anyone's account.
+- **`robots.txt` decides.** `RobotsCache` checks every URL, redirects included, against the
+  `JobRadarBot` agent. An unreachable or 5xx `robots.txt` counts as "disallow" for 10 minutes.
+- **Slow.** Wuzzuf and Bayt are read at 4 pages a minute and at most 25 job pages a run, every
+  3 hours. A job page read in the last 24 hours is served from cache and not requested again.
+- **Honest identity.** Requests carry `JobRadarBot/2.0 (+https://github.com/Seif242004/JobRadar)`.
+  No browser impersonation, no fingerprint tricks.
+- **Stop on a block, never work around it.** A `429` pauses the source for the time the site asks
+  (`Retry-After`). A `403`, `503` or a human-check page (`SourceBlockedException`) pauses it for
+  12 hours and marks it *Paused by the site* on the Sources page. There is no proxy rotation, no
+  residential proxies and no CAPTCHA solving.
+- **No cross-site redirects.** A job page that redirects off the site it was listed on is skipped.
+
+## Risk note
+
+Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.
+
+- **Wuzzuf.** `robots.txt` allows job pages and blocks search (`?q=`) and filter URLs, which
+  JobRadar never requests. Its user agreement allows personal, non-commercial use. Keep the
+  instance personal, or ask Wuzzuf for a partnership before offering it to the public.
+- **Bayt.** Its `robots.txt` and terms could not be read from the build sandbox; the connector
+  checks `robots.txt` live before every page. JobRadar reads only listing and job pages, slowly,
+  and stops on the first block. Read Bayt's terms before offering the instance to other people;
+  the safest setting for a public instance is `JOBRADAR_PUBLIC_BOARDS=false` plus the Google for Jobs source, which already
+  surfaces many Bayt postings.
+- **LinkedIn.** Not read directly, at all. Its `robots.txt` disallows everything for unnamed bots,
+  and its terms forbid scraping (the *hiQ v. LinkedIn* case ended in hiQ's loss on the user
+  agreement). LinkedIn postings arrive through Google for Jobs, and any single posting through the
+  share button, which reads only what the page shows a logged-out visitor.
+- **Turning it off.** `JOBRADAR_PUBLIC_BOARDS=false` disables Wuzzuf and Bayt together. Each source
+  can also be switched off on the Sources page.
+
+Open-source projects such as JobSpy reach LinkedIn and Indeed through guest endpoints and rotating
+proxies. JobRadar takes their parsing and pagination ideas but not the proxy rotation, which exists
+to get around the sites' own limits.
+
+## Getting a free JSearch key (2 minutes, no card)
+
+JSearch returns Google for Jobs results, so one key adds LinkedIn, Indeed, Glassdoor, Bayt and
+company-site postings in Egypt and the Gulf. The free plan allows 200 requests a month; the three
+default searches use about 90.
+
+1. Sign in to RapidAPI with GitHub or Google.
+2. Open the **JSearch** API by OpenWeb Ninja and choose the **Basic (free)** plan. It asks for no card.
+3. Copy the `X-RapidAPI-Key` from the API's *Endpoints* tab.
+4. Put it in `JSEARCH_API_KEY` (`.env` locally, or the `JSEARCH_API_KEY` repository secret for the
+   hosted backend). Leave it empty and the source is skipped.
+
+## Adding a source
+
+Implement `SourceConnector`, register it in `ConnectorConfiguration`, and seed it in
+`application.yml`. For a site that only offers HTML, configure a `PublicBoardConnector` with
+`listingUrls` or `sitemapUrl`, a `jobUrlPattern` and an `idPattern`; it brings the robots check,
+the rate limit, the cache and the block handling with it. Tests use the synthetic fixtures under
+`src/test/resources/fixtures`, never live requests.

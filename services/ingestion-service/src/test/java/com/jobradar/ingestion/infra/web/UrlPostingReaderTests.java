@@ -84,7 +84,7 @@ class UrlPostingReaderTests {
     @Test
     void jobBoardsAreNeverFetched() {
         assertReason(() -> reader.read(URI.create("https://www.linkedin.com/jobs/view/1")), Reason.BLOCKED_HOST);
-        assertReason(() -> reader.read(URI.create("https://wuzzuf.net/jobs/p/abc")), Reason.BLOCKED_HOST);
+        assertReason(() -> reader.read(URI.create("https://eg.indeed.com/viewjob?jk=abc")), Reason.BLOCKED_HOST);
         assertThat(UrlPostingReader.blocked(URI.create("https://jobs.lever.co/acme/1"))).isFalse();
         assertThat(http.requested).isEmpty();
     }

@@ -15,7 +15,9 @@ import com.jobradar.ingestion.infra.source.SmartRecruitersConnector;
 import com.jobradar.ingestion.infra.source.AtsJobSource;
 import com.jobradar.ingestion.infra.source.GreenhouseConnector;
 import com.jobradar.ingestion.infra.source.HimalayasConnector;
+import com.jobradar.ingestion.infra.source.JSearchConnector;
 import com.jobradar.ingestion.infra.source.LeverConnector;
+import com.jobradar.ingestion.infra.source.PublicBoardConnector;
 import com.jobradar.ingestion.infra.source.RemotiveConnector;
 import com.jobradar.ingestion.infra.source.WorkableBoardConnector;
 import com.jobradar.ingestion.infra.source.WorkableSearchConnector;
@@ -119,6 +121,25 @@ class ConnectorConfiguration {
     @Bean
     HimalayasConnector himalayasConnector(JsonFetch json, IngestionProperties properties) {
         return new HimalayasConnector(json, properties.himalayas().apiKey());
+    }
+
+    @Bean
+    JSearchConnector jSearchConnector(JsonFetch json, IngestionProperties properties) {
+        return new JSearchConnector(json, properties.jsearch().apiKey(), properties.jsearch().baseUrl());
+    }
+
+    /** Wuzzuf's public listing and job pages, within its robots.txt. */
+    @Bean
+    PublicBoardConnector wuzzufConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("wuzzuf", http, limiter, robots, clock);
+    }
+
+    /** Bayt's public listing and job pages, within its robots.txt. */
+    @Bean
+    PublicBoardConnector baytConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("bayt", http, limiter, robots, clock);
     }
 
     @Bean
