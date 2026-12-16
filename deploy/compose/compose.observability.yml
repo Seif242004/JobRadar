@@ -18,7 +18,7 @@ name: jobradar
 services:
   otel-collector:
     restart: unless-stopped
-    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.137.0}
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.167.0}
     command: ["--config=/etc/otelcol/config.yaml"]
     user: "0:0"
     environment:
@@ -40,7 +40,7 @@ services:
 
   prometheus:
     restart: unless-stopped
-    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.7.2}
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0}
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -62,7 +62,7 @@ services:
 
   tempo:
     restart: unless-stopped
-    image: ${TEMPO_IMAGE:-grafana/tempo:2.9.0}
+    image: ${TEMPO_IMAGE:-grafana/tempo:3.1.2}
     command: ["-config.file=/etc/tempo.yaml"]
     user: "0:0"   # writes to the named volume, which Docker creates root-owned
     volumes:
@@ -72,7 +72,7 @@ services:
 
   loki:
     restart: unless-stopped
-    image: ${LOKI_IMAGE:-grafana/loki:3.5.7}
+    image: ${LOKI_IMAGE:-grafana/loki:3.7.11}
     command: ["-config.file=/etc/loki/config.yaml"]
     user: "0:0"
     volumes:
@@ -88,7 +88,7 @@ services:
 
   grafana:
     restart: unless-stopped
-    image: ${GRAFANA_IMAGE:-grafana/grafana:12.2.1}
+    image: ${GRAFANA_IMAGE:-grafana/grafana:13.4.0}
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run make env to generate it}
