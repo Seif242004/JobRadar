@@ -1,130 +1,204 @@
 # JobRadar
 
-[![CI](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml/badge.svg)](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml)
+[![CI](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml/badge.svg?branch=v2)](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Java 25](https://img.shields.io/badge/Java-25-orange)
-![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4-6DB33F)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
+![React 19](https://img.shields.io/badge/React-19-61DAFB)
 
-An Egypt-first job-search copilot. It collects postings from official and public sources, scores them
-against your own CVs, and tells you what to apply to and when. **It never submits an application without
-your explicit approval.**
+**An Egypt-first job-search copilot.** JobRadar watches public job sources around the clock, ranks
+every new posting against *your own* CV, tells you what to apply to **now**, prepares a one-page CV
+for it from what you already wrote, and answers questions through an AI agent: *"which of today's
+postings fit my backend skills?"*, *"why is this one a 62?"*. Nothing ever leaves in your name
+without your explicit approval.
 
-<p>
-  <img src="docs/screenshots/matches.png" alt="Matches list with fit scores" width="260">
-  <img src="docs/screenshots/posting.png" alt="Posting detail with CV and ATS scores" width="260">
-  <img src="docs/screenshots/add-posting.png" alt="Add a posting by link or pasted text" width="260">
-</p>
+This is **v2**: a rebuild of the v1 modular monolith (still on the
+[`main`](https://github.com/Seif242004/JobRadar/tree/main) branch) as ten Spring Boot microservices,
+a Python learning-to-rank service, a React app and a multi-provider LLM gateway, designed to run for
+free on one cloud VM. Every design decision is written down in [`docs/v2`](docs/v2/README.md), with an
+[ADR](docs/v2/adr/README.md) for each trade-off.
 
 ## What it does
 
-- **Collects postings** from public ATS feeds (Greenhouse, Lever, Workable, Ashby), Remotive and Himalayas,
-  and from job-alert emails in one Gmail label you choose (Wuzzuf, Bayt, LinkedIn, Indeed, Glassdoor, Forasna).
-- **Filters hard, then scores:** Egypt or remote-from-Egypt, level (student, non-graduate, fresh graduate,
-  junior), age (default one week), then embedding similarity and an LLM rerank against your CV bullets.
-- **Freshness first:** postings under two hours old go to a hot queue; a new high score triggers an instant
-  push, the rest arrives as a daily digest.
-- **Scores your own CVs** with an ATS keyword check and shows the best match per posting. An optional
-  tailoring step picks and orders existing bullets only; a validator rejects any skill, number or employer
-  that is not in your profile.
-- **Detects how to apply** (web link, Google Form, email). Email applications send from your Gmail only
-  after you tap Approve.
-- **Add by hand:** paste a link or the posting text, or paste the full text of an alert-only posting, and it
-  is scored the same way.
-
-## Guardrails
-
-1. **No scraping or automation of LinkedIn or Wuzzuf.** Their content only reaches JobRadar through emails
-   you receive yourself.
-2. Official or public feeds only; each source's terms, rate limits and `robots.txt` are respected.
-3. Nothing is submitted without an explicit approval event.
-4. No invented content in CVs.
-5. No CAPTCHA solving or bot-detection workarounds.
-6. Narrow Gmail scopes, one label, tokens in a secrets store.
-7. A daily cap on applications.
+- **Freshness first.** Sources are polled on a one-minute tick; a strong match posted in the last two
+  hours reaches you within five minutes, by Web Push, Telegram, ntfy, e-mail or the live radar.
+- **Legal sources only.** Official ATS boards (Greenhouse, Lever, Workable, Ashby), Remotive,
+  Himalayas, careers pages within `robots.txt`, and the job-alert e-mails you already receive in one
+  Gmail label. No scraping of LinkedIn, Wuzzuf or social media.
+- **Fake-job filtering you can read.** Every posting gets a trust score with named flags
+  (`PAY_TO_APPLY`, `MLM`, `CONTACT_ONLY_WHATSAPP_OR_TELEGRAM`, `UNREALISTIC_PAY`, ...); low-trust
+  postings are held back *and the reason is shown*.
+- **Explainable ranking that learns.** Hard eligibility filters (Egypt or remote-from-Egypt, level,
+  age), then a blend of pgvector similarity, an LLM rerank and a PyTorch pairwise ranker trained on
+  what *you* apply to and skip. Every score comes with a one-line reason.
+- **Several job tracks at once.** "Backend", "AI engineer" and "Full-stack" each keep their own roles,
+  keywords and base CV, and every match records the track it fits best.
+- **CVs that never invent.** Tailoring only selects and orders bullets you wrote; a deterministic
+  validator rejects any new skill, number or employer. Suggested rewrites arrive as diffs flagged
+  `NEW_SKILL` / `NEW_NUMBER` / `NEW_ENTITY`, accepted one by one.
+- **Three ways to build your profile:** upload a PDF (parsed into draft bullets; the file is never
+  stored), talk to the copilot's CV-builder mode for ten minutes, or type it in.
+- **Review-first applying, made fast.** A one-tap review queue with bulk approve, sending from your
+  own Gmail with duplicate-send protection and a daily cap. No auto-apply, ever.
+- **Outcomes, measured.** The share of sent applications that reach an interview within N days, by
+  source, track and CV version, computed from your own history and shown with its denominator.
+- **Any LLM, no lock-in.** An own LLM gateway with native adapters for 15+ providers (NVIDIA, Groq,
+  Gemini, OpenRouter, OpenAI, Anthropic, Mistral, Ollama, vLLM, ...), per-route fallback chains,
+  circuit breakers, per-user and global daily budgets, and a deterministic mock provider, so the
+  whole system runs offline with zero API keys.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Sources
-    ATS[ATS boards] --- FEEDS[Remotive / Himalayas]
-    MAIL[Gmail alert label]
-  end
-  Sources --> ING[ingestion-worker]
-  ING -->|hot / backlog| SQS[(SQS)]
-  SQS --> API[api: matching, notifier, apply, tracker]
-  API --> PG[(PostgreSQL + pgvector)]
-  API --> NTFY[Push via ntfy]
-  API --> WEB[React dashboard]
-  SQS --> TAIL[tailoring-worker]
-  TAIL --> S3[(S3: PDFs)]
+  user([Browser]) --> WEB[web<br/>React 19 SPA]
+  WEB -->|/api| GW[gateway<br/>Spring Cloud Gateway]
+  GW --> ID[identity] & PR[profile] & IN[ingestion] & MA[matching] & TA[tailoring] & AP[application] & NO[notification] & AG[agent]
+  AG --> LG[llm-gateway]
+  PR & MA & TA --> LG
+  MA --> RK[ranker<br/>Python, PyTorch]
+  LG --> LLM[(15+ LLM providers<br/>or MockProvider)]
+  IN -- posting.ingested --> K[(Kafka)]
+  PR -- profile.changed --> K
+  K --> MA -- match.scored --> K
+  K --> TA -- cv.tailored --> K
+  K --> AP -- application.* --> K
+  K --> NO & RK
+  ID & PR & IN & MA & TA & AP & NO & LG & AG --> PG[(PostgreSQL 17 + pgvector<br/>one database per service)]
+  GW & LG --> RD[(Redis)]
+  TA & RK --> S3[(S3)]
 ```
 
-A modular monolith built with **Spring Modulith**, split into three deployables. Module boundaries are
-verified in tests.
+**Queries are synchronous (HTTP), facts are asynchronous (Kafka).** Each service owns its database;
+events leave through a transactional outbox (Spring Modulith), so a state change and its event can
+never disagree; consumers are idempotent; one trace follows a posting from connector to push across
+HTTP and Kafka hops. Details: [architecture](docs/v2/02-architecture.md),
+[services](docs/v2/03-services.md), [events](docs/v2/05-events.md), [flows](docs/v2/07-flows.md).
 
-| Module | Responsibility |
+## Tech stack
+
+| Layer | Choice |
 | --- | --- |
-| `profile` | User preferences and the CV bullet store |
-| `ingestion` | Source connectors, Gmail alert parsers, dedupe, careers resolver, full-text enrichment |
-| `matching` | Hard filters, embeddings, LLM rerank, bands (hot, warm, backlog, deadline) |
-| `cvscore` | ATS keyword scoring of the user's own CVs |
-| `tailoring` | Bullet selection, no-invention validator, Typst PDF |
-| `apply` | Apply flow: approval, Gmail send |
-| `notifier` | Push alerts and daily digest |
-| `tracker` | Applications, follow-ups |
-| `llm` | Provider-neutral chat and embedding clients (OpenAI-compatible API) |
-| `api`, `ingestion-worker`, `tailoring-worker` | The three runnable Spring Boot apps |
-| `web` | Mobile-first React dashboard |
-| `infra` | Terraform (AWS, plan-only by default) |
+| Services | Java 21, Spring Boot 4.2, Spring Cloud Gateway (2026.0), Spring Modulith 2.2 outbox, Flyway |
+| Messaging | Apache Kafka 4 (KRaft), JSON events from a shared contracts module, dead-letter topics |
+| Data | PostgreSQL 17 + pgvector (database per service), Redis 7, S3 API |
+| Auth | Own identity service: RS256 JWTs, JWKS with key rotation, rotating refresh tokens, client-credentials service tokens |
+| AI | Own LLM gateway (native HTTP adapters, routing, budgets, cache), tool-using agent without a framework, PyTorch pairwise ranker on FastAPI |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, hand-written WebGL2 radar, MSW mock mode |
+| Observability | OpenTelemetry, Prometheus, Grafana, Tempo, Loki, structured ECS logs |
+| Delivery | Maven monorepo, Jib (multi-arch images), Docker Compose, Helm, Terraform (Oracle Always Free VM; AWS reference), GitHub Actions, GHCR, Trivy, CodeQL, Dependabot |
+| Testing | JUnit 5, Spring slice tests, ArchUnit, Testcontainers, WireMock, Vitest + Testing Library + MSW, pytest |
 
-**Stack:** Java 25, Spring Boot 4, Spring Modulith, PostgreSQL + pgvector, Flyway, SQS and S3 (LocalStack
-locally), React + Vite, Terraform, GitHub Actions. Tests use Testcontainers and recorded fixtures; no test
-makes a live network call.
+## Run it in 5 minutes
 
-## Design decisions
+You need Docker with Compose v2, JDK 21 (to build the images), `openssl`, `jq` and about 10 GB of
+free memory. **No API key is needed:** the LLM gateway answers from its mock provider until you add
+one to `.env`.
 
-- **Modular monolith, not microservices.** One codebase with Spring Modulith modules whose boundaries are
-  enforced by a test. Only the parts with a different runtime profile (ingestion polling, PDF rendering)
-  are separate deployables.
-- **Freshness over completeness.** A one-minute scheduler tick picks the sources that are due; new
-  postings go to a hot queue and are scored within minutes, older ones to a backlog queue.
-- **Cheap filters before expensive scoring.** Location, level and age rules run first, then vector
-  similarity in pgvector, and only the survivors reach the LLM rerank.
-- **The LLM never writes your CV.** Tailoring selects and orders bullet IDs that already exist in your
-  profile; a validator rejects anything that is not traceable to them.
-- **Compliance by construction.** Sites whose terms forbid automation are never fetched. Their alert
-  emails are read from your own mailbox through one narrow Gmail label.
-- **Provider-neutral AI.** Chat and embeddings go through one OpenAI-compatible interface, so the model
-  provider is a config change.
-- **Deterministic tests.** Connectors are tested against recorded fixtures and the database against
-  Testcontainers; no test touches the live network.
-
-## Quick start
-
-```sh
-cp .env.example .env                      # fill in the keys you need; .env is git-ignored
-docker compose up -d postgres localstack
-./mvnw -DskipTests install
-PORT=18080 ./mvnw -q -pl api spring-boot:run
-(cd web && npm install && npm run dev)
+```bash
+git clone -b v2 https://github.com/Seif242004/JobRadar.git && cd JobRadar
+make up          # creates .env with generated local secrets, builds the images, starts everything
+make demo-seed   # logs in as the admin, imports an example profile, ingests a public job board
 ```
 
-Full setup (all three services, Gmail alerts, notifications, configuration keys) is in
-[docs/RUNNING_LOCALLY.md](docs/RUNNING_LOCALLY.md). Run the tests with `./mvnw verify` (Docker required).
+Open **http://localhost:3000** and log in with `JOBRADAR_ADMIN_EMAIL` / `JOBRADAR_ADMIN_PASSWORD`
+from `.env`. Every e-mail the system sends lands in Mailpit at http://localhost:8025. `make up-obs`
+adds Grafana at http://localhost:3001 with three dashboards: service RED metrics, Kafka consumers and
+the outbox, and LLM tokens, cost and fallbacks.
+
+**Only the UI, no backend at all:**
+
+```bash
+cd frontend && npm ci && npm run dev:mock     # http://localhost:5173, any e-mail and a 10-character password
+```
+
+More: `make up-infra` (Postgres, Kafka, Redis, S3 and Mailpit only, to run a service from the IDE),
+`make test`, `make test-it`, `make lint`, `make logs s=matching-service`, `make down`, `make clean`;
+`make help` lists them all. Ports, Docker Hub rate limits and the free-VM edge are described in
+[deploy/compose](deploy/compose/README.md).
+
+## Demo walkthrough
+
+1. **Radar.** After `make demo-seed`, postings from the public board stream in; fresh, well-fitting
+   ones glow near the centre. Open one to see its score blend and one-line reason.
+2. **Ask why.** Ask the copilot *"why is this posting a 62?"* or *"which of today's postings fit my
+   backend track?"*. It answers from your own data through read-only and propose-only tools.
+3. **CV studio.** Generate a tailored one-page CV for a strong match and read its ATS report; accept a
+   suggested rewrite and see the validator flag anything it invented.
+4. **Review queue.** Approve a proposed application in one tap and find the e-mail in Mailpit.
+5. **Feedback loop.** Skip some postings and apply to others; the ranker retrains on that feedback.
+6. **Under the hood.** With `make up-obs`, follow one posting's trace across ingestion, Kafka,
+   matching and notification in Grafana, and watch the LLM dashboard as the mock provider answers.
+
+## Repository layout
+
+```
+JobRadar/
+├── pom.xml                  parent POM: versions, plugins (Jib), quality gates
+├── platform/
+│   ├── jobradar-contracts/  event records and topic names: the published language
+│   └── jobradar-starter/    security, errors, tracing, Kafka JSON, outbox defaults
+├── services/                gateway, identity, profile, ingestion, matching, tailoring, application,
+│                            notification, llm-gateway, agent (Java) and ranker-service (Python)
+├── frontend/                React app and its nginx image
+├── deploy/
+│   ├── compose/             infrastructure, full stack, observability; Caddy for the free VM
+│   ├── observability/       OTel Collector, Prometheus rules, Tempo, Loki, Grafana dashboards
+│   ├── helm/jobradar/       Kubernetes chart
+│   ├── terraform/           Oracle Always Free VM (the real target) and AWS (reference, costs money)
+│   └── scripts/             init-env.sh, demo-seed.sh
+├── docs/v2/                 the design: 17 documents and 15 ADRs
+├── legacy/v1/               the v1 monolith being ported
+└── .github/                 CI, images, CodeQL, releases, Dependabot, templates
+```
 
 ## Documentation
 
-- [Architecture and research notes](docs/RESEARCH.md): market research, flows, data model
-- [Specification](SPEC.md): decisions and per-milestone scope
-- [Job-source research](docs/JOB_SOURCES_RESEARCH.md): how job sites and feeds work
-- [Product research](docs/PRODUCT_RESEARCH.md): comparable tools
+Start at [docs/v2/README.md](docs/v2/README.md). The short tour:
+[vision](docs/v2/01-vision-and-scope.md) → [architecture](docs/v2/02-architecture.md) →
+[ADR 0001: why microservices](docs/v2/adr/0001-microservices-over-modular-monolith.md) →
+[flows](docs/v2/07-flows.md) → [AI agent and LLM gateway](docs/v2/08-ai-agent.md) →
+[benchmark against the closest product](docs/v2/17-raya-benchmark.md). Operations:
+[deployment](docs/v2/10-deployment.md), [CI/CD](docs/v2/11-ci-cd.md),
+[observability and security](docs/v2/12-observability-and-security.md),
+[testing strategy](docs/v2/13-testing-strategy.md), and the
+[engineering guide](docs/v2/15-engineering-guide.md) for how code is laid out.
 
-## Status
+## Testing
 
-A working personal project: ingestion, matching, the dashboard and notifications run end to end locally.
-Email apply, free hosting and a verified careers-page feed for most companies are not finished.
+| Level | What | Runs |
+| --- | --- | --- |
+| Unit (`*Test`) | business rules in each service's `domain` and `application` packages | `make test`, every PR |
+| Slice (`*Tests`) | a `@WebMvcTest` per controller with the real security chain; ArchUnit layering rules | `make test`, every PR |
+| Integration (`*IT`) | Testcontainers with PostgreSQL + pgvector and Kafka: migrations, outbox to Kafka, idempotent consumers | `make test-it`, every PR |
+| Frontend | Vitest + Testing Library + MSW page tests; ESLint with zero warnings; `tsc` | every PR |
+| Ranker | pytest (features, loss, a training smoke test that must beat random order), ruff, mypy `--strict` | every PR |
+| Deployment | `helm lint` + kubeconform, `terraform validate`, `docker compose config`, actionlint | PRs touching them |
 
-## License
+CI builds only what changed (a path filter per service), publishes JUnit and JaCoCo summaries, and
+reports one required check, `ci-ok`. Images are built with Jib for amd64 and arm64, pushed to GHCR
+and scanned by Trivy; CodeQL covers Java, TypeScript and Python. Strategy:
+[docs/v2/13](docs/v2/13-testing-strategy.md).
 
-[MIT](LICENSE)
+## Roadmap
+
+| Milestone | Scope |
+| --- | --- |
+| v2.0 Walking skeleton | build root, identity, gateway, profile, ingestion, matching, minimal llm-gateway, notification, radar UI, compose, CI |
+| v2.1 Tailor and apply | tailoring with the no-invention validator, review queue and Gmail sending, trust scoring |
+| v2.2 LLM gateway and copilot | native adapters, routing, fallback, budgets; LLM rerank; the tool-using agent |
+| v2.3 Onboarding and CV studio | onboarding wizard, PDF import, conversational CV builder, suggestion diffs, job tracks |
+| v2.4 Learned ranker | PyTorch pairwise ranker trained on feedback, promoted only when it improves |
+| v2.5 Production hardening | SLO burn-rate alerts, Helm on kind in CI, encrypted backups with tested restore |
+
+Definitions of done: [docs/v2/14-roadmap.md](docs/v2/14-roadmap.md).
+
+## Contributing and security
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, commit style and PR checklist;
+[SECURITY.md](SECURITY.md) explains how to report a vulnerability privately. Everyone taking part
+follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Licence
+
+[MIT](LICENSE).

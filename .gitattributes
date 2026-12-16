@@ -1,2 +1,23 @@
+# Normalise line endings; scripts and config read inside Linux containers must stay LF.
+* text=auto eol=lf
 *.sh text eol=lf
+*.tftpl text eol=lf
+Makefile text eol=lf
+Caddyfile text eol=lf
 *.bat text eol=crlf
+mvnw.cmd -text
+
+# Binary files
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
+*.jar binary
+*.woff2 binary
+*.pt binary
+
+# Generated files: collapse in diffs and keep out of language statistics
+package-lock.json linguist-generated=true -diff
+.terraform.lock.hcl linguist-generated=true
+deploy/observability/grafana/dashboards/*.json linguist-generated=true
+legacy/** linguist-vendored=true
