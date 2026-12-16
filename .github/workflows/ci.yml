@@ -17,7 +17,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  MAVEN_ARGS: -B -ntp -Dstyle.color=always
+  # The mirror settings avoid Maven Central's 429s on shared runner IPs (.github/maven/settings.xml).
+  MAVEN_ARGS: -B -ntp -Dstyle.color=always -s .github/maven/settings.xml
   JAVA_VERSION: "21"
 
 jobs:

@@ -19,6 +19,10 @@ concurrency:
   group: images-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # Google's mirror of Maven Central avoids its 429s on shared runner IPs.
+  MAVEN_ARGS: -s .github/maven/settings.xml
+
 jobs:
   meta:
     name: Image tags
