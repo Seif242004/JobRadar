@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""
+Live check of every seeded job source: one polite GET each, no retries past one, no evasion.
+
+For each source it reports whether the endpoint answered, whether the answer still has the shape
+the connector parses, and how many jobs it lists. Public boards (Wuzzuf, Bayt) are checked against
+their robots.txt first and are only fetched when robots.txt allows the listing page. Writes a
+Markdown table to $GITHUB_STEP_SUMMARY (when set) and the raw results to source-check.json.
+
+Run: python3 .github/scripts/check_sources.py
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+import urllib.robotparser
+
+UA = "JobRadar-source-check/1.0 (+https://github.com/Seif242004/JobRadar)"
+TIMEOUT = 30
+
+
+def get(url, headers=None):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+    except Exception as e:  # network error: report, never retry with tricks
+        return 0, str(e)
+
+
+def count_json(path):
+    """Builds a checker that parses JSON and counts the list at `path` (dot-separated; '' = root)."""
+
+    def check(body):
+        data = json.loads(body)
+        for part in [p for p in path.split(".") if p]:
+            data = data[part]
+        if not isinstance(data, list):
+            raise ValueError(f"expected a list at '{path}'")
+        return len(data)
+
+    return check
+
+
+def count_greenhouse(body):
+    return len(json.loads(body)["jobs"])
+
+
+def count_links(pattern):
+    rx = re.compile(pattern)
+
+    def check(body):
+        links = set(m.group(0) for m in rx.finditer(body))
+        return len(links)
+
+    return check
+
+
+def robots_allows(url):
+    base = re.match(r"^(https://[^/]+)", url).group(1)
+    status, body = get(base + "/robots.txt")
+    if status != 200:
+        return status == 404, f"robots.txt answered {status}"
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse(body.splitlines())
+    ok = rp.can_fetch(UA, url)
+    return ok, "allowed by robots.txt" if ok else "disallowed by robots.txt"
+
+
+CHALLENGE = ("cf-challenge", "captcha", "Just a moment...", "Access denied", "px-captcha")
+
+SOURCES = [
+    ("remotive:all", "https://remotive.com/api/remote-jobs?limit=20", count_json("jobs"), False),
+    ("himalayas:egypt", "https://himalayas.app/jobs/api/search?country=Egypt&page=1", count_json("jobs"), False),
+    ("workable:egypt", "https://jobs.workable.com/api/v1/jobs?location=Egypt", count_json("jobs"), False),
+    ("workable:uae", "https://jobs.workable.com/api/v1/jobs?location=United%20Arab%20Emirates", count_json("jobs"), False),
+    ("greenhouse:gitlab", "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs", count_greenhouse, False),
+    ("greenhouse:canonical", "https://boards-api.greenhouse.io/v1/boards/canonical/jobs", count_greenhouse, False),
+    ("lever:bosta", "https://api.lever.co/v0/postings/Bosta?mode=json", count_json(""), False),
+    ("ashby:thndr", "https://api.ashbyhq.com/posting-api/job-board/thndr", count_json("jobs"), False),
+    ("workable-board:foodics", "https://apply.workable.com/api/v1/widget/accounts/foodics?details=true", count_json("jobs"), False),
+    ("workable-board:moneyfellows", "https://apply.workable.com/api/v1/widget/accounts/moneyfellows?details=true", count_json("jobs"), False),
+    ("wuzzuf:egypt-tech", "https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt",
+     count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
+    ("bayt:egypt-uae-tech", "https://www.bayt.com/en/egypt/jobs/",
+     count_links(r"/en/[a-z-]+/jobs/[a-z0-9-]+-\d+/"), True),
+]
+
+
+def main():
+    results = []
+    for key, url, check, public_board in SOURCES:
+        row = {"source": key, "url": url}
+        if public_board:
+            ok, why = robots_allows(url)
+            row["robots"] = why
+            if not ok:
+                row.update(status="skipped", jobs=None, note=why)
+                results.append(row)
+                continue
+        status, body = get(url)
+        row["http"] = status
+        if status != 200:
+            row.update(status="down", jobs=None, note=f"HTTP {status}")
+        elif public_board and any(m.lower() in body.lower() for m in CHALLENGE):
+            row.update(status="blocked", jobs=None, note="human check or block page: the connector pauses")
+        else:
+            try:
+                n = check(body)
+                row.update(status="ok" if n > 0 else "empty", jobs=n, note="" if n else "no jobs listed right now")
+            except Exception as e:
+                row.update(status="changed", jobs=None, note=f"shape changed: {e}")
+        results.append(row)
+        time.sleep(2)  # be polite between hosts
+    jsearch = "configured" if os.environ.get("JSEARCH_API_KEY") else "not checked: no JSEARCH_API_KEY"
+    results.append({"source": "jsearch:* (Google for Jobs)", "status": "info", "jobs": None, "note": jsearch})
+
+    with open("source-check.json", "w") as f:
+        json.dump(results, f, indent=2)
+    lines = ["| Source | Result | Jobs | Note |", "|---|---|---|---|"]
+    for r in results:
+        lines.append(f"| {r['source']} | {r['status']} | {'' if r['jobs'] is None else r['jobs']} | {r.get('note', '')} |")
+    table = "\n".join(lines)
+    print(table)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as f:
+            f.write("## Live source check\n\n" + table + "\n")
+    # Fail only when an API source changed shape: that is a parser to fix. Down or blocked is data.
+    return 1 if any(r["status"] == "changed" and not r["source"].startswith(("wuzzuf", "bayt")) for r in results) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
