@@ -1,0 +1,290 @@
+# Curated technologies and skills for the no-invention validator and skill detection.
+# One skill per line; the first spelling is the canonical name, "|" separates aliases.
+# Matching is case- and accent-insensitive and respects word boundaries.
+
+# Languages
+Java
+Kotlin
+Scala
+Groovy
+Python
+JavaScript|js|ecmascript
+TypeScript|ts
+!C
+C++|cpp
+C#|csharp
+!Go|golang
+!Rust
+!Ruby
+PHP
+!Swift
+Objective-C
+!Dart
+!R
+MATLAB
+!Julia
+Perl
+Haskell
+Elixir
+Erlang
+Clojure
+F#
+Lua
+!Bash|shell scripting
+PowerShell
+SQL
+PL/SQL
+T-SQL
+GraphQL
+HTML|html5
+CSS|css3
+Sass|scss
+!Assembly|MIPS|x86 assembly|ARM assembly
+VHDL
+Verilog
+Solidity
+
+# Backend frameworks and runtimes
+!Spring|spring framework
+Spring Boot
+Spring Security
+Spring Cloud
+Spring Data
+Spring Batch
+!Hibernate
+JPA
+Quarkus
+Micronaut
+Jakarta EE|java ee|j2ee
+Node.js|nodejs|!Node
+!Express|express.js|expressjs
+NestJS|nest.js
+Deno
+!Bun
+Django
+!Flask
+FastAPI
+Ruby on Rails|!Rails
+Laravel
+Symfony
+ASP.NET|asp.net core
+.NET|dotnet|.net core
+Entity Framework
+gRPC
+!REST|restful|rest api|rest apis
+!SOAP
+WebSockets|websocket
+OpenAPI|swagger
+Microservices|microservice
+Kafka|apache kafka
+RabbitMQ
+ActiveMQ
+!NATS
+!Celery
+
+# Frontend and mobile
+!React|react.js|reactjs
+React Native
+Next.js|nextjs
+!Angular|angularjs
+Vue.js|!Vue|vuejs
+Nuxt|nuxt.js
+Svelte|sveltekit
+Redux
+Tailwind CSS|tailwind|tailwindcss
+!Bootstrap
+Material UI|mui
+jQuery
+Webpack
+Vite
+Flutter
+SwiftUI
+Jetpack Compose
+Android
+iOS
+Xamarin
+!Ionic
+!Electron
+
+# Data stores
+PostgreSQL|postgres|psql
+MySQL
+MariaDB
+SQLite
+!Oracle|oracle db
+SQL Server|mssql|microsoft sql server
+MongoDB|mongo
+Redis
+!Cassandra
+DynamoDB
+Elasticsearch|elastic search
+OpenSearch
+Neo4j
+Firebase|firestore
+Supabase
+!Snowflake
+BigQuery
+ClickHouse
+pgvector
+!Pinecone
+Milvus
+Weaviate
+FAISS
+
+# Cloud, DevOps and tooling
+AWS|amazon web services
+Amazon S3|!S3
+AWS Lambda|!Lambda
+EC2
+Azure|microsoft azure
+GCP|google cloud|google cloud platform
+Docker
+Kubernetes|k8s
+!Helm
+Terraform
+Ansible
+Pulumi
+!Jenkins
+GitHub Actions
+GitLab CI
+CircleCI
+Argo CD|argocd
+Git
+GitHub
+GitLab
+Bitbucket
+Linux
+Nginx
+!Apache
+!Prometheus
+Grafana
+OpenTelemetry
+Jaeger
+ELK|elk stack
+Kibana
+Datadog
+!Sentry
+!Maven
+Gradle
+npm
+!Yarn
+pnpm
+CI/CD|ci cd|continuous integration
+Serverless
+Vercel
+Netlify
+Heroku
+Cloudflare
+
+# Testing
+JUnit
+Mockito
+Testcontainers
+TestNG
+!Selenium
+!Cypress
+!Playwright
+!Jest
+Vitest
+!Mocha
+PyTest
+!Postman
+JMeter
+k6
+
+# AI, ML and data
+Machine Learning|!ML
+Deep Learning
+PyTorch
+TensorFlow
+Keras
+scikit-learn|sklearn
+XGBoost
+LightGBM
+!Pandas
+NumPy
+SciPy
+Matplotlib
+Seaborn
+Jupyter
+OpenCV
+Hugging Face|huggingface
+LangChain
+LlamaIndex
+LLM|llms|large language models
+!RAG|retrieval augmented generation
+NLP|natural language processing
+Computer Vision
+!CNN|cnns|convolutional neural networks
+RNN|rnns
+LSTM|lstms
+Transformer|transformers architecture
+!GAN|gans
+Reinforcement Learning
+Transfer Learning
+!Spark|apache spark|pyspark
+Hadoop
+!Airflow|apache airflow
+dbt
+Databricks
+Power BI
+Tableau
+!Excel
+MLflow
+ONNX
+CUDA
+OpenAI
+Embeddings|vector embeddings
+
+# Graphics, games and media
+OpenGL
+GLSL
+Vulkan
+DirectX
+WebGL
+Three.js|threejs
+!Unity
+Unreal Engine|!Unreal
+!Blender
+!Maya
+FFmpeg
+
+# Embedded and systems
+Arduino
+Raspberry Pi
+Embedded C
+RTOS|freertos
+STM32
+FPGA
+IoT
+MQTT
+
+# Security and identity
+OAuth|oauth2|oauth 2.0
+OpenID Connect|oidc
+JWT|json web tokens
+Keycloak
+SAML
+OWASP
+
+# Platforms and products
+Salesforce
+!SAP
+Sitecore|sitecoreai
+WordPress
+Shopify
+!Stripe
+Twilio
+Figma
+Jira
+!Confluence
+
+# Practices
+!Agile
+Scrum
+Kanban
+TDD|test driven development
+DDD|domain driven design
+Event Sourcing
+CQRS
+OOP|object oriented programming
