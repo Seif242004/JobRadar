@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Objects;
 
 /**
  * POST /channels. For Web Push, {@code target} is the subscription's endpoint and {@code keys} are the
@@ -17,10 +18,14 @@ record ChannelRequest(
         Boolean enabled,
         @Valid Keys keys) {
 
-    record Keys(@Size(max = 200) String p256dh, @Size(max = 100) String auth) {}
+    record Keys(@Size(max = 200) String p256dh, @Size(max = 100) String auth) {
+
+        static final Keys NONE = new Keys(null, null);
+    }
 
     NewChannel toNewChannel() {
-        return new NewChannel(kind, target, enabled == null || enabled,
-                keys == null ? null : keys.p256dh(), keys == null ? null : keys.auth());
+        // Channels other than Web Push send no keys; both values are then null.
+        Keys pushKeys = Objects.requireNonNullElse(keys, Keys.NONE);
+        return new NewChannel(kind, target, enabled == null || enabled, pushKeys.p256dh(), pushKeys.auth());
     }
 }

@@ -24,13 +24,15 @@ public class ClientCredentialsGrant {
     }
 
     public Outcome grant(String grantType, String clientId, String clientSecret, String requestedScope) {
+        // Authenticate before looking at anything else in the request, so the secret is always checked
+        // (and always costs one BCrypt round) whatever grant_type the caller sends.
+        var client = clients.authenticate(clientId, clientSecret).orElse(null);
         if (grantType == null || grantType.isBlank()) {
             return new Outcome.Rejected(Error.INVALID_REQUEST, "grant_type is required");
         }
         if (!GRANT_TYPE.equals(grantType)) {
             return new Outcome.Rejected(Error.UNSUPPORTED_GRANT_TYPE, "only client_credentials is supported");
         }
-        var client = clients.authenticate(clientId, clientSecret).orElse(null);
         if (client == null) {
             return new Outcome.Rejected(Error.INVALID_CLIENT, "client authentication failed");
         }
