@@ -20,7 +20,7 @@ public final class NumberTokens {
 
     private static final Pattern NUMBER = Pattern.compile(
             "(?<![\\p{L}\\p{N}.,])"
-                    + "(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)"
+                    + "(\\d{1,3}+(?:,\\d{3})++|\\d++(?:\\.\\d++)?)"
                     + "(?:\\s?(%|percent\\b)|([kKmM])(?![\\p{L}\\p{N}])|([xX×])(?![\\p{L}\\p{N}])|(\\+))?"
                     + "(?![\\p{L}\\p{N}])");
 

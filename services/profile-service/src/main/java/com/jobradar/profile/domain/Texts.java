@@ -54,6 +54,19 @@ public final class Texts {
     /** Lower-case ASCII slug: "Spring Boot" becomes "spring-boot". */
     public static String slug(String value) {
         String ascii = fold(value).replaceAll("[^\\p{ASCII}]", " ");
-        return ascii.replaceAll("[^a-z0-9+#]+", "-").replaceAll("(^-+|-+$)", "");
+        return trimDashes(ascii.replaceAll("[^a-z0-9+#]+", "-"));
+    }
+
+    /** Drops leading and trailing dashes with a scan, not a regex, so a long run of them stays linear. */
+    private static String trimDashes(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && value.charAt(start) == '-') {
+            start++;
+        }
+        while (end > start && value.charAt(end - 1) == '-') {
+            end--;
+        }
+        return value.substring(start, end);
     }
 }

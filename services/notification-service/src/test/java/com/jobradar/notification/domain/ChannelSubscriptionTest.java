@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class ChannelSubscriptionTest {
@@ -65,5 +67,17 @@ class ChannelSubscriptionTest {
         assertThat(s.disabledReason()).isNull();
         assertThat(ChannelSubscription.isTelegramChatId("-100123")).isTrue();
         assertThat(ChannelSubscription.isTelegramChatId("abc")).isFalse();
+    }
+
+    @Test
+    void emailCheckStaysQuickOnAddressesBuiltToSlowARegexDown() {
+        String hostile = "a@" + "a.".repeat(120) + "@";
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () ->
+                assertThatThrownBy(() -> ChannelSubscription.email(UUID.randomUUID(), USER, hostile, true, NOW))
+                        .isInstanceOf(IllegalArgumentException.class));
+        assertThat(ChannelSubscription.email(UUID.randomUUID(), USER, "Seif@Mail.Example.com", true, NOW).target())
+                .isEqualTo("seif@mail.example.com");
+        assertThatThrownBy(() -> ChannelSubscription.email(UUID.randomUUID(), USER, "seif@localhost", true, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

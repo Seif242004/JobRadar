@@ -2,6 +2,8 @@ package com.jobradar.profile.domain.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class NumberTokensTest {
@@ -37,5 +39,13 @@ class NumberTokensTest {
     void metricsKeepTheUsersSpelling() {
         assertThat(NumberTokens.metrics("Improved throughput 40% across 15+ services (40% again)"))
                 .containsExactly("40%", "15+");
+    }
+
+    @Test
+    void aLongRunOfDigitsGluedToALetterIsReadQuickly() {
+        String hostile = "0".repeat(50_000) + "a";
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> assertThat(NumberTokens.find(hostile)).isEmpty());
+        assertThat(NumberTokens.identities("Cut costs by 1,000 and 40% for 10k users"))
+                .containsExactlyInAnyOrder("1000", "40%", "10000");
     }
 }

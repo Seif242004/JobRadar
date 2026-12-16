@@ -25,7 +25,7 @@ public class ChannelSubscription {
 
     /** ntfy topic names: letters, digits, '-' and '_'; a long random one is the only secret. */
     private static final Pattern NTFY_TOPIC = Pattern.compile("[A-Za-z0-9_-]{1,64}");
-    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(?:\\.[^@\\s.]+)+");
     private static final Pattern TELEGRAM_CHAT = Pattern.compile("-?\\d{1,20}");
 
     @Id
