@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Icon, type IconName } from './Icon';
@@ -99,5 +99,29 @@ export function ButtonLink({
       {icon && <Icon name={icon} size={16} />}
       {children}
     </Link>
+  );
+}
+
+interface ExternalButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  href: string;
+  variant?: Variant;
+  size?: Size;
+  icon?: IconName;
+}
+
+/** A link to another site that looks like a button. It always opens in a new tab, without an opener. */
+export function ExternalButtonLink({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  className,
+  children,
+  ...rest
+}: ExternalButtonLinkProps) {
+  return (
+    <a target="_blank" rel="noopener noreferrer" className={buttonClass(variant, size, className)} {...rest}>
+      {icon && <Icon name={icon} size={16} />}
+      {children}
+    </a>
   );
 }

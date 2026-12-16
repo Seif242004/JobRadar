@@ -282,6 +282,47 @@ describe('posting detail', () => {
     });
   });
 
+  it('opens the company site and tracks the application in one tap when the user comes back', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const posting = db.postings.find(
+      (x) =>
+        x.applyChannel !== 'EMAIL' &&
+        x.applyUrl?.startsWith('https://') &&
+        !db.applications.some((a) => a.postingId === x.id),
+    )!;
+    renderRoute(`/postings/${posting.id}`);
+    const apply = await screen.findByRole('link', { name: /^Apply on / });
+    expect(apply.getAttribute('href')).toBe(posting.applyUrl);
+    expect(apply.getAttribute('target')).toBe('_blank');
+
+    apply.addEventListener('click', (e) => {
+      e.preventDefault(); // jsdom cannot open the other tab
+    });
+    await user.click(apply);
+    expect(await screen.findByText(/^Did you send your application/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes, track it' }));
+
+    expect(await screen.findByText(/^Applied /)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in Applications' })).toBeInTheDocument();
+    expect(db.applications.filter((a) => a.postingId === posting.id)).toEqual([
+      expect.objectContaining({ status: 'APPLIED_MANUALLY' }),
+    ]);
+  });
+
+  it('drafts the email for the review queue when a posting takes applications by email', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const posting = db.postings.find(
+      (x) => x.applyChannel === 'EMAIL' && !db.applications.some((a) => a.postingId === x.id),
+    )!;
+    renderRoute(`/postings/${posting.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Draft the email' }));
+
+    expect(await screen.findByRole('link', { name: 'Review the email' })).toBeInTheDocument();
+    expect(db.applications.find((a) => a.postingId === posting.id)?.status).toBe('PROPOSED');
+  });
+
   it('lists the addresses a posting gives for applying by email', async () => {
     signInDemo();
     const posting = db.postings.find((x) => x.title === 'Software Engineering Intern, Summer 2027')!;

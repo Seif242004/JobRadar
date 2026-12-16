@@ -178,6 +178,20 @@ export const applicationsApi = {
       `/applications${qs({ status: params.status, limit: params.limit ?? 100, cursor: params.cursor })}`,
       { schema: applicationsPage, signal },
     ),
+  /** The caller's application for one posting, or null when it is not tracked yet. */
+  forPosting: async (postingId: string, signal?: AbortSignal) =>
+    (await request(`/applications${qs({ postingId })}`, { schema: applicationsPage, signal })).items[0] ??
+    null,
+  /**
+   * "I applied on the site": creates the application, or moves a waiting one, to APPLIED_MANUALLY and
+   * schedules the follow-up. Repeating it changes nothing.
+   */
+  markApplied: (postingId: string, note?: string) =>
+    request('/applications/applied', {
+      method: 'POST',
+      body: note ? { postingId, note } : { postingId },
+      schema: applicationSchema,
+    }),
   get: (id: string, signal?: AbortSignal) =>
     request(`/applications/${enc(id)}`, { schema: applicationDetailSchema, signal }),
   propose: (input: {

@@ -1120,7 +1120,10 @@ const applications: HttpHandler[] = [
     authed(({ request }) => {
       const url = new URL(request.url);
       const status = url.searchParams.get('status');
-      const items = db.applications.filter((a) => !status || a.status === status);
+      const postingId = url.searchParams.get('postingId');
+      const items = db.applications.filter(
+        (a) => (!status || a.status === status) && (!postingId || a.postingId === postingId),
+      );
       return HttpResponse.json(page(items, url, 100));
     }),
   ),
@@ -1148,6 +1151,48 @@ const applications: HttpHandler[] = [
         updatedAt: null,
         approvedAt: null,
         sentAt: null,
+        postingTitle: p.title,
+        companyName: p.companyName,
+        source: p.source,
+        fitScore: null,
+        proposedBy: 'USER',
+        sendState: null,
+        lastSendError: null,
+      };
+      db.applications.unshift(app);
+      return HttpResponse.json(app, { status: 201 });
+    }),
+  ),
+  http.post(
+    api('/applications/applied'),
+    authed(async ({ request }) => {
+      // Same rules as the server: create it as applied, move a waiting one, leave a later one alone.
+      const body = await readJson(request);
+      const p = db.postings.find((x) => x.id === body.postingId);
+      const existing = db.applications.find((a) => a.postingId === body.postingId);
+      if (existing) {
+        if (existing.status === 'PROPOSED' || existing.status === 'APPROVED') {
+          existing.status = 'APPLIED_MANUALLY';
+          existing.sentAt = now();
+          existing.updatedAt = now();
+        }
+        return HttpResponse.json(existing);
+      }
+      if (!p) return problem(404, 'not-found', 'Posting not found.');
+      const channel = p.applyChannel ?? 'UNKNOWN';
+      const app: Application = {
+        id: nextId('app'),
+        postingId: p.id,
+        cvVersionId: db.cvVersions.find((v) => v.postingId === p.id && v.status === 'READY')?.id ?? null,
+        channel,
+        target: channel === 'EMAIL' ? (p.applyEmail ?? null) : (p.applyUrl ?? null),
+        applyUrl: channel === 'EMAIL' ? null : (p.applyUrl ?? null),
+        status: 'APPLIED_MANUALLY',
+        coverNote: null,
+        createdAt: now(),
+        updatedAt: now(),
+        approvedAt: null,
+        sentAt: now(),
         postingTitle: p.title,
         companyName: p.companyName,
         source: p.source,

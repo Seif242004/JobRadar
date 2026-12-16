@@ -29,6 +29,7 @@ export const qk = {
   applications: {
     all: ['applications'] as const,
     list: (status?: ApplicationStatus) => ['applications', 'list', status ?? 'all'] as const,
+    forPosting: (postingId: string) => ['applications', 'posting', postingId] as const,
     stats: ['applications', 'stats'] as const,
     followUps: ['applications', 'follow-ups'] as const,
   },

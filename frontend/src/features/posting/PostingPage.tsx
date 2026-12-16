@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { applicationsApi } from '@/api/applications';
 import { labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
 import { matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
@@ -23,6 +22,8 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { formatAgeSince, formatDate } from '@/lib/time';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { ApplyPanel } from './ApplyPanel';
 import { ScoreBreakdown } from './ScoreBreakdown';
 
 const t = en.posting;
@@ -33,6 +34,8 @@ export function PostingPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [hideOpen, setHideOpen] = useState(false);
+  // Two columns from 64rem: the actions sit in the side column; below it they follow the title.
+  const wide = useMediaQuery('(min-width: 64rem)');
 
   const posting = useQuery({
     queryKey: qk.posting(postingId),
@@ -87,20 +90,6 @@ export function PostingPage() {
     onError: (error) => toast.show(messageOf(error), 'error'),
   });
 
-  const propose = useMutation({
-    mutationFn: () =>
-      applicationsApi.propose({
-        postingId,
-        cvVersionId: latestCv?.id ?? null,
-        channel: posting.data?.applyChannel ?? null,
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.applications.all });
-      toast.show(t.proposed, 'success');
-    },
-    onError: (error) => toast.show(messageOf(error), 'error'),
-  });
-
   if (posting.isError) {
     const gone = posting.error instanceof ApiError && posting.error.status === 404;
     return (
@@ -119,6 +108,55 @@ export function PostingPage() {
   const channelLabel = labelOf(t.channels, p?.applyChannel);
   const saved = m?.feedback === 'SAVED';
   const flagged = p ? p.trust.flags.length > 0 || p.trust.lowTrust : false;
+
+  const actions = (
+    <Panel className="flex flex-col gap-4 p-5">
+      <div className="flex items-center gap-4">
+        <FitScore fit={m?.fitScore} size="lg" />
+        {channelLabel && <p className="text-sm text-ink-2">{fmt(t.applyVia, { channel: channelLabel })}</p>}
+      </div>
+      <h2 className="sr-only">{t.actions}</h2>
+      <ApplyPanel postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />
+      <div className="flex flex-col gap-2 border-t border-line pt-4">
+        <Button icon="file" loading={tailor.isPending} onClick={() => tailor.mutate()}>
+          {tailor.isPending ? t.tailoring : t.tailor}
+        </Button>
+        <ButtonLink to={`/copilot?postingId=${encodeURIComponent(postingId)}`} icon="chat">
+          {t.askCopilot}
+        </ButtonLink>
+        <div className="grid grid-cols-3 gap-2">
+          <Button
+            size="sm"
+            icon="bookmark"
+            aria-pressed={saved}
+            onClick={() => {
+              feedback.mutate({ kind: saved ? null : 'SAVED' });
+            }}
+          >
+            {saved ? t.savedDone : t.save}
+          </Button>
+          <Button
+            size="sm"
+            icon="skip"
+            onClick={() => {
+              feedback.mutate({ kind: 'SKIPPED' });
+            }}
+          >
+            {t.skip}
+          </Button>
+          <Button
+            size="sm"
+            icon="eyeOff"
+            onClick={() => {
+              setHideOpen(true);
+            }}
+          >
+            {t.hide}
+          </Button>
+        </div>
+      </div>
+    </Panel>
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
@@ -159,6 +197,8 @@ export function PostingPage() {
             )}
           </header>
 
+          {!wide && actions}
+
           {m && !m.eligible && m.ineligibleReason && (
             <p className="rounded-md border border-line-strong bg-raised p-3 text-sm text-ink-2">
               {fmt(t.ineligible, { reason: m.ineligibleReason })}
@@ -191,72 +231,7 @@ export function PostingPage() {
         </article>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
-          <Panel className="flex flex-col gap-4 p-5">
-            <div className="flex items-center gap-4">
-              <FitScore fit={m?.fitScore} size="lg" />
-              {channelLabel && (
-                <p className="text-sm text-ink-2">{fmt(t.applyVia, { channel: channelLabel })}</p>
-              )}
-            </div>
-            <h2 className="sr-only">{t.actions}</h2>
-            <div className="flex flex-col gap-2">
-              <Button
-                variant="primary"
-                icon="file"
-                loading={tailor.isPending}
-                onClick={() => tailor.mutate()}
-              >
-                {tailor.isPending ? t.tailoring : t.tailor}
-              </Button>
-              <Button icon="briefcase" loading={propose.isPending} onClick={() => propose.mutate()}>
-                {t.propose}
-              </Button>
-              <ButtonLink to={`/copilot?postingId=${encodeURIComponent(postingId)}`} icon="chat">
-                {t.askCopilot}
-              </ButtonLink>
-              <div className="grid grid-cols-3 gap-2">
-                <Button
-                  size="sm"
-                  icon="bookmark"
-                  aria-pressed={saved}
-                  onClick={() => {
-                    feedback.mutate({ kind: saved ? null : 'SAVED' });
-                  }}
-                >
-                  {saved ? t.savedDone : t.save}
-                </Button>
-                <Button
-                  size="sm"
-                  icon="skip"
-                  onClick={() => {
-                    feedback.mutate({ kind: 'SKIPPED' });
-                  }}
-                >
-                  {t.skip}
-                </Button>
-                <Button
-                  size="sm"
-                  icon="eyeOff"
-                  onClick={() => {
-                    setHideOpen(true);
-                  }}
-                >
-                  {t.hide}
-                </Button>
-              </div>
-            </div>
-            {p?.applyUrl && (
-              <a
-                href={p.applyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-strong hover:underline"
-              >
-                {t.openPosting}
-                <Icon name="external" size={14} />
-              </a>
-            )}
-          </Panel>
+          {wide && actions}
 
           {p && p.contactEmails.length > 0 && (
             <Panel className="flex flex-col gap-2 p-5">
