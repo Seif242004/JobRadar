@@ -167,6 +167,14 @@ class JdbcMatchStore implements MatchStore {
     }
 
     @Override
+    public void clearFeedback(UUID userId, UUID postingId) {
+        jdbc.sql("update match set last_feedback = null where user_id = :user and posting_id = :posting")
+                .param("user", userId)
+                .param("posting", postingId)
+                .update();
+    }
+
+    @Override
     public void deleteUser(UUID userId) {
         jdbc.sql("delete from match where user_id = :user").param("user", userId).update();
     }

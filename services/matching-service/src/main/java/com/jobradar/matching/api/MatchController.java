@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -128,6 +129,13 @@ class MatchController {
     FeedbackResponse feedback(CurrentUser user, @PathVariable UUID postingId, @Valid @RequestBody FeedbackRequest request) {
         var receipt = feedback.record(user.id(), postingId, request.kind());
         return new FeedbackResponse(receipt.id(), receipt.postingId(), receipt.kind(), receipt.createdAt());
+    }
+
+    /** Takes back the last action on a match, for example to unsave it. */
+    @DeleteMapping("/{postingId}/feedback")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void clearFeedback(CurrentUser user, @PathVariable UUID postingId) {
+        feedback.clear(user.id(), postingId);
     }
 
     record FeedbackRequest(@NotNull(message = "must be APPLIED, SKIPPED, SAVED or HIDDEN") FeedbackKind kind) {}

@@ -45,5 +45,15 @@ public class FeedbackService {
         return new Receipt(id, postingId, kind, now);
     }
 
+    /**
+     * Takes back the last action, so a saved match can be unsaved. Nothing is published: the ranker
+     * learns from what the user did, and taking a save back is not a "skip".
+     */
+    @Transactional
+    public void clear(UUID userId, UUID postingId) {
+        matches.find(userId, postingId).orElseThrow(() -> ApiException.notFound("Match", postingId));
+        matches.clearFeedback(userId, postingId);
+    }
+
     public record Receipt(UUID id, UUID postingId, FeedbackKind kind, Instant createdAt) {}
 }

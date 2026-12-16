@@ -187,6 +187,9 @@ export const matchingApi = {
   stats: (signal?: AbortSignal) => request('/matches/stats', { schema: matchStatsSchema, signal }),
   feedback: (postingId: string, kind: FeedbackKind) =>
     request(`/matches/${encodeURIComponent(postingId)}/feedback`, { method: 'POST', body: { kind } }),
+  /** Takes back the last action, for example to unsave a match. */
+  clearFeedback: (postingId: string) =>
+    request(`/matches/${encodeURIComponent(postingId)}/feedback`, { method: 'DELETE' }),
   search: (q: string, limit = 10, signal?: AbortSignal) =>
     request(`/search/semantic${qs({ q, limit })}`, { schema: semanticSearchSchema, signal }),
 };

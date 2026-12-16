@@ -101,15 +101,32 @@ const CHANNEL_BY_SOURCE: Record<string, string> = {
   'gmail-alert': 'EMAIL',
 };
 
-const REASONS = [
-  'Spring Boot and PostgreSQL match your train-booking API bullets; junior level and hybrid in Cairo fit your preferences.',
-  'Strong overlap with your PyTorch and transfer-learning projects; the internship timing fits your graduation date.',
-  'React and TypeScript match your web projects, but the posting asks for two years of experience.',
-  'Kafka and microservices appear in your JobRadar project bullets; posted minutes ago.',
-  'Computer vision role close to your CNN coursework; on-site in Alexandria is outside your main city.',
-  'Arabic NLP is a new area for your CV, but your LSTM project is a reasonable bridge.',
-  'REST API design and testing match your internship bullets; remote from Egypt is allowed.',
-];
+/** Why a posting fits, by track, so the reason always talks about the right kind of job. */
+const REASONS: Record<number, readonly string[]> = {
+  0: [
+    'Spring Boot and PostgreSQL match your train-booking API bullets.',
+    'Kafka and microservices appear in your JobRadar project bullets.',
+    'REST API design and testing match your internship bullets.',
+  ],
+  1: [
+    'Strong overlap with your PyTorch and transfer-learning projects.',
+    'Close to your CNN coursework and the image classifier you built.',
+    'Your LSTM and retrieval projects cover most of what the team asks for.',
+  ],
+  2: [
+    'React and TypeScript match your web projects.',
+    'Your full-stack booking app covers the React and Node.js side of this role.',
+    'The stack matches your Spring Boot and React projects.',
+  ],
+};
+
+/** The second half of a reason: what the place and fit mean for this student. */
+function placeNote(location: string, remote: string, fit: number): string {
+  if (remote === 'REMOTE') return 'Remote from Egypt is allowed.';
+  if (location.startsWith('Alexandria')) return 'It is on-site in Alexandria, outside your main city.';
+  if (fit < 60) return 'It asks for more experience than your CV shows.';
+  return remote === 'HYBRID' ? 'Hybrid in greater Cairo fits your preferences.' : 'On-site in greater Cairo.';
+}
 
 function description(title: string, company: string, track: number): string {
   const stack = [
@@ -201,7 +218,7 @@ export function seedPostings(): MockPosting[] {
       track,
       fit,
       ageMinutes,
-      reason: pick(r, REASONS),
+      reason: `${pick(r, REASONS[track] ?? REASONS[0] ?? [])} ${placeNote(loc.location, loc.remote, fit)}`,
     });
   }
   out.push(...studentPostings(out.length));

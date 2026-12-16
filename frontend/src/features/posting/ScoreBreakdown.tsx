@@ -5,9 +5,9 @@ import { fmt } from '@/i18n/fmt';
 const t = en.posting;
 
 /**
- * The blend behind a fit score. Each signal (0-100) is a row: the grey track is the signal's value,
- * the filled part its weighted contribution, so the filled parts add up to the score. Weights are
- * the ones the scorer actually used (renormalised when a signal did not run).
+ * The blend behind a fit score. Each signal (0-100) is a row whose bar is the signal's value, with
+ * its weight beside it. Showing the weighted part as the bar made a 100 look short, so the weight is
+ * text only. Weights are the ones the scorer used (renormalised when a signal did not run).
  */
 export function ScoreBreakdown({
   match,
@@ -62,15 +62,9 @@ export function ScoreBreakdown({
                     aria-valuemax={100}
                     aria-valuenow={pct}
                   >
-                    {/* value of the signal */}
-                    <span
-                      className="absolute inset-y-0 left-0 rounded-full bg-line-strong"
-                      style={{ width: `${Math.min(100, s.value)}%` }}
-                    />
-                    {/* its weighted contribution */}
                     <span
                       className="absolute inset-y-0 left-0 rounded-full bg-accent"
-                      style={{ width: `${Math.min(100, s.value * share)}%` }}
+                      style={{ width: `${Math.min(100, s.value)}%` }}
                     />
                   </span>
                   <span className="text-ink-3 tabular">

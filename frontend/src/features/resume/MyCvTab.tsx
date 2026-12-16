@@ -196,25 +196,28 @@ function Segmented<V extends string>({
   onChange: (v: V) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="sticky top-[calc(var(--chrome-h,3.5rem)+0.5rem)] z-20 grid grid-cols-2 rounded-sm border border-line-strong bg-surface p-0.5"
-    >
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={cn(
-            'h-9 rounded-xs text-sm font-medium transition-colors duration-[var(--duration-fast)]',
-            value === v ? 'bg-raised text-ink' : 'text-ink-2 hover:text-ink',
-          )}
-        >
-          {text}
-        </button>
-      ))}
+    // The outer strip is the page colour, so nothing scrolls into view between the header and the switch.
+    <div className="sticky top-[var(--chrome-h,3.5rem)] z-20 -my-2 bg-canvas py-2">
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-2 rounded-sm border border-line-strong bg-surface p-0.5"
+      >
+        {options.map(([v, text]) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={value === v}
+            onClick={() => onChange(v)}
+            className={cn(
+              'h-9 rounded-xs text-sm font-medium transition-colors duration-[var(--duration-fast)]',
+              value === v ? 'bg-raised text-ink' : 'text-ink-2 hover:text-ink',
+            )}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -172,6 +173,16 @@ class MatchControllerTests {
         given(queries.detail(USER, postingId)).willThrow(ApiException.notFound("Match", postingId));
 
         mvc.perform(get("/matches/{postingId}", postingId).with(user())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void clearsFeedback() throws Exception {
+        UUID postingId = UUID.randomUUID();
+
+        mvc.perform(delete("/matches/{postingId}/feedback", postingId).with(user()))
+                .andExpect(status().isNoContent());
+
+        then(feedback).should().clear(USER, postingId);
     }
 
     @Test

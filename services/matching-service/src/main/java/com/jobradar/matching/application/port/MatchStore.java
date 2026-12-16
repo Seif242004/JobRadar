@@ -35,6 +35,9 @@ public interface MatchStore {
 
     void setFeedback(UUID userId, UUID postingId, FeedbackKind kind);
 
+    /** Takes back the user's last action on a match (an unsave). The feedback log keeps it. */
+    void clearFeedback(UUID userId, UUID postingId);
+
     void deleteUser(UUID userId);
 
     /** A match with the posting it is about. */

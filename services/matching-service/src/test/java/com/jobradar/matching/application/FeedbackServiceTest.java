@@ -60,4 +60,23 @@ class FeedbackServiceTest {
         assertThatThrownBy(() -> service.record(userId, UUID.randomUUID(), FeedbackKind.SAVED))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND));
     }
+
+    @Test
+    void clearingTakesBackTheLastActionWithoutPublishing() {
+        var posting = Fixtures.internship(Duration.ofHours(1));
+        var record = new MatchRecord(userId, posting.id(), true, null, 82.0, null, null, null, 82.0, Map.of(),
+                null, null, List.of(), 1.0, "HOT", NOW, null, null);
+        when(matches.find(userId, posting.id())).thenReturn(Optional.of(new StoredMatch(record, posting)));
+
+        service.clear(userId, posting.id());
+
+        verify(matches).clearFeedback(userId, posting.id());
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void clearingAnUnknownMatchIsNotFound() {
+        assertThatThrownBy(() -> service.clear(userId, UUID.randomUUID()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
 }

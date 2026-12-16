@@ -50,16 +50,18 @@ export function PostingPage() {
   const latestCv = versions.data?.items.find((v) => v.status === 'READY');
 
   const feedback = useMutation({
-    mutationFn: ({ kind }: { kind: FeedbackKind }) => matchingApi.feedback(postingId, kind),
-    // Saving flips the flag immediately; the server call confirms it.
+    // kind null takes the last action back (an unsave).
+    mutationFn: ({ kind }: { kind: FeedbackKind | null }) =>
+      kind ? matchingApi.feedback(postingId, kind) : matchingApi.clearFeedback(postingId),
+    // Saving and unsaving flip the flag immediately; the server call confirms it.
     onMutate: async ({ kind }) => {
-      if (kind !== 'SAVED') return undefined;
+      if (kind !== 'SAVED' && kind !== null) return undefined;
       await queryClient.cancelQueries({ queryKey: qk.matches.detail(postingId) });
       const previous = queryClient.getQueryData<MatchDetail>(qk.matches.detail(postingId));
       if (previous)
         queryClient.setQueryData<MatchDetail>(qk.matches.detail(postingId), {
           ...previous,
-          feedback: 'SAVED',
+          feedback: kind,
         });
       return { previous };
     },
@@ -216,9 +218,9 @@ export function PostingPage() {
                 <Button
                   size="sm"
                   icon="bookmark"
-                  disabled={saved}
+                  aria-pressed={saved}
                   onClick={() => {
-                    feedback.mutate({ kind: 'SAVED' });
+                    feedback.mutate({ kind: saved ? null : 'SAVED' });
                   }}
                 >
                   {saved ? t.savedDone : t.save}

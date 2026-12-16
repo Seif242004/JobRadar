@@ -532,7 +532,7 @@ export const en = {
     startTitle: 'Add your CV',
     startLede: 'Start from your PDF, from a clean one-page template, or from what your profile already has.',
     uploadTitle: 'Upload your CV',
-    uploadBody: 'A PDF is read on this device and filled into the editor for you to check.',
+    uploadBody: 'Your PDF is kept exactly as it is. JobRadar reads it on this device for matching.',
     uploadAction: 'Choose PDF',
     reading: 'Reading your PDF…',
     readFailed: 'That PDF could not be read. Try exporting it again, or start from the template.',

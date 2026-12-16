@@ -659,6 +659,15 @@ const matching: HttpHandler[] = [
       );
     }),
   ),
+  http.delete(
+    api('/matches/:id/feedback'),
+    authed<{ id: string }>(({ params }) => {
+      if (!db.postings.some((x) => x.id === params.id))
+        return problem(404, 'not-found', 'This posting is no longer in your matches.');
+      db.feedback.delete(params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
   http.get(
     api('/search/semantic'),
     authed(({ request }) => {
@@ -1206,19 +1215,28 @@ const LIVE_TITLES = [
   'Corniche Commerce replied to your application',
 ];
 
+/**
+ * The demo sends a few live notifications so the bell can be seen working, then stops. Without a cap
+ * the count climbed past 9 within minutes and every page load started its own feed.
+ */
+const LIVE_LIMIT = 3;
+let liveSent = 0;
+
 const notifications: HttpHandler[] = [
   http.get(
     api('/notifications/stream'),
     authed(({ request }) => {
       const enc = new TextEncoder();
       const signal = request.signal;
-      let n = 0;
       const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
           controller.enqueue(enc.encode(': connected\n\n'));
           try {
-            while (mockConfig.liveNotifications) {
-              await sleep(45_000, signal);
+            while (mockConfig.liveNotifications && liveSent < LIVE_LIMIT) {
+              await sleep(90_000, signal);
+              if (liveSent >= LIVE_LIMIT) break;
+              const n = liveSent;
+              liveSent += 1;
               const kind = n % 3 === 1 ? 'APPLY_NOW' : n % 3 === 2 ? 'REPLY' : 'MATCH';
               const item: Notification = {
                 id: nextId('ntf'),
@@ -1232,7 +1250,6 @@ const notifications: HttpHandler[] = [
               };
               db.notifications.unshift(item);
               controller.enqueue(enc.encode(sseFrame('notification', item)));
-              n += 1;
             }
             await sleep(24 * 60 * 60_000, signal);
           } catch {
