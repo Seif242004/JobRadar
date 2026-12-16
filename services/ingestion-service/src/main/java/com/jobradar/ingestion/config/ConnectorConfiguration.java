@@ -8,6 +8,10 @@ import com.jobradar.ingestion.infra.http.JdkHttpFetcher;
 import com.jobradar.ingestion.infra.http.JsonFetch;
 import com.jobradar.ingestion.infra.http.RobotsCache;
 import com.jobradar.ingestion.infra.source.AshbyConnector;
+import com.jobradar.ingestion.infra.source.BreezyConnector;
+import com.jobradar.ingestion.infra.source.PersonioConnector;
+import com.jobradar.ingestion.infra.source.RecruiteeConnector;
+import com.jobradar.ingestion.infra.source.SmartRecruitersConnector;
 import com.jobradar.ingestion.infra.source.AtsJobSource;
 import com.jobradar.ingestion.infra.source.GreenhouseConnector;
 import com.jobradar.ingestion.infra.source.HimalayasConnector;
@@ -75,6 +79,26 @@ class ConnectorConfiguration {
     @Bean
     AshbyConnector ashbyConnector(JsonFetch json) {
         return new AshbyConnector(json);
+    }
+
+    @Bean
+    SmartRecruitersConnector smartRecruitersConnector(JsonFetch json) {
+        return new SmartRecruitersConnector(json);
+    }
+
+    @Bean
+    RecruiteeConnector recruiteeConnector(JsonFetch json) {
+        return new RecruiteeConnector(json);
+    }
+
+    @Bean
+    BreezyConnector breezyConnector(JsonFetch json) {
+        return new BreezyConnector(json);
+    }
+
+    @Bean
+    PersonioConnector personioConnector(JsonFetch json) {
+        return new PersonioConnector(json);
     }
 
     @Bean

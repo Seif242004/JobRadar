@@ -176,7 +176,7 @@ public class IngestionService {
             return null;
         }
         return switch (source.type()) {
-            case "greenhouse", "lever", "ashby" -> new AtsBoard(source.type(), token);
+            case "greenhouse", "lever", "ashby", "smartrecruiters", "recruitee", "breezy", "personio" -> new AtsBoard(source.type(), token);
             case "workable-board" -> new AtsBoard("workable", token);
             default -> null;
         };

@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 public final class AtsDetector {
 
     /** First path segments of ATS hosts that are not board tokens. */
-    private static final Set<String> NOT_A_TOKEN = Set.of("api", "embed", "j", "js", "v1", "www", "apply", "jobs", "help");
+    private static final Set<String> NOT_A_TOKEN = Set.of("api", "embed", "j", "js", "v1", "www", "apply", "jobs", "help", "app", "careers");
 
     private record Rule(String atsType, Pattern pattern, Function<MatchResult, String> token) {}
 
@@ -32,6 +32,10 @@ public final class AtsDetector {
             new Rule("workable", Pattern.compile("apply\\.workable\\.com/([A-Za-z0-9_-]+)"), m -> m.group(1)),
             new Rule("workable", Pattern.compile("(?<![A-Za-z0-9.-])([a-z0-9-]+)\\.workable\\.com"), m -> m.group(1)),
             new Rule("smartrecruiters", Pattern.compile("(?:jobs|careers)\\.smartrecruiters\\.com/([A-Za-z0-9_-]+)"), m -> m.group(1)),
+            new Rule("smartrecruiters", Pattern.compile("api\\.smartrecruiters\\.com/v1/companies/([A-Za-z0-9_-]+)"), m -> m.group(1)),
+            new Rule("recruitee", Pattern.compile("(?<![A-Za-z0-9.-])([a-z0-9-]+)\\.recruitee\\.com"), m -> m.group(1)),
+            new Rule("breezy", Pattern.compile("(?<![A-Za-z0-9.-])([a-z0-9-]+)\\.breezy\\.hr"), m -> m.group(1)),
+            new Rule("personio", Pattern.compile("(?<![A-Za-z0-9.-])([a-z0-9-]+)\\.jobs\\.personio\\.(?:de|com)"), m -> m.group(1)),
             // Workday needs host and site, so both are kept.
             new Rule("workday",
                     Pattern.compile("([a-z0-9-]+\\.wd\\d+\\.myworkdayjobs\\.com)/(?:[a-z]{2}-[A-Z]{2}/)?([A-Za-z0-9_-]+)"),

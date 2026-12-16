@@ -52,3 +52,17 @@ No Bayt alert email was found in the mailbox, so `bayt-alert.eml` above is still
 `gmail/linkedin-html-real.eml`: the HTML part of a real LinkedIn alert (same mailbox and sanitising as the
 other `*-real.eml` files), cut to the first four jobs. Each card is a title link followed by
 "Company &middot; Location" and a badge such as "Easy Apply" or "Actively recruiting".
+
+### Board feeds written from the public API docs (`smartrecruiters/`, `recruitee/`, `breezy/`, `personio/`) — synthetic
+
+The test sandbox cannot reach these hosts, so these files are **hand-written** to the field names
+each vendor documents for its public, unauthenticated feed. Company names and IDs are made up.
+Replace them with recorded answers once a run against a real board has been made.
+
+| File | Request it stands for |
+| --- | --- |
+| `smartrecruiters/postings-page.json` | `GET https://api.smartrecruiters.com/v1/companies/{company}/postings?limit=100&offset=0` |
+| `smartrecruiters/posting-detail.json` | `GET https://api.smartrecruiters.com/v1/companies/{company}/postings/{id}` |
+| `recruitee/offers.json` | `GET https://{company}.recruitee.com/api/offers/` |
+| `breezy/board.json` | `GET https://{company}.breezy.hr/json` |
+| `personio/feed.xml` | `GET https://{company}.jobs.personio.de/xml` |

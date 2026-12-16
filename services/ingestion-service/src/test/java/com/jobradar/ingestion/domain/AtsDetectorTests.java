@@ -23,6 +23,11 @@ class AtsDetectorTests {
             <a href="https://acme.workable.com/jobs/1">                                | workable        | acme
             https://jobs.smartrecruiters.com/Acme/743999                              | smartrecruiters | Acme
             https://careers.smartrecruiters.com/Acme                                  | smartrecruiters | Acme
+            https://api.smartrecruiters.com/v1/companies/Acme/postings               | smartrecruiters | Acme
+            <a href="https://samplelabs.recruitee.com/o/frontend">                     | recruitee       | samplelabs
+            https://samplehr.breezy.hr/p/a1b2-devops                                  | breezy          | samplehr
+            <iframe src="https://samplegmbh.jobs.personio.de/?language=en">            | personio        | samplegmbh
+            https://acme.jobs.personio.com/job/1                                      | personio        | acme
             https://acme.wd1.myworkdayjobs.com/en-US/External/job/Cairo/1             | workday         | acme.wd1.myworkdayjobs.com/External
             https://acme.wd5.myworkdayjobs.com/Careers                                | workday         | acme.wd5.myworkdayjobs.com/Careers
             """)
@@ -37,6 +42,8 @@ class AtsDetectorTests {
         "<a href=\"https://www.workable.com\">Powered by Workable</a>",
         "<a href=\"https://jobs.workable.com/search\">More jobs</a>",
         "https://www.greenhouse.io/",
+        "<a href=\"https://www.recruitee.com\">Recruitee</a>",
+        "<a href=\"https://app.recruitee.com/\">Log in</a>",
         ""
     })
     void aPageWithNoBoardLinkHasNoAts(String text) {

@@ -42,6 +42,15 @@ public class JsonFetch {
         return parse(label, uri, response);
     }
 
+    /** GET for the boards that answer XML or HTML: the body as text, with the same rate limit and errors. */
+    public String text(String label, URI uri, int perMinute) {
+        FetchResponse response = send(label, uri, Map.of(), perMinute);
+        if (!response.isSuccess()) {
+            throw new SourceFetchException(label + " answered HTTP " + response.status() + " for " + uri.getPath());
+        }
+        return response.body();
+    }
+
     /** Like {@link #get}, but a 404 is "no such thing" (an unknown job ID) rather than an error. */
     public java.util.Optional<JsonNode> find(String label, URI uri, int perMinute) {
         FetchResponse response = send(label, uri, Map.of(), perMinute);
