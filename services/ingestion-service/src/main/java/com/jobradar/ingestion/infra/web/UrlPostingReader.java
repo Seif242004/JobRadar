@@ -1,9 +1,12 @@
 package com.jobradar.ingestion.infra.web;
 
+import com.jobradar.ingestion.application.port.CareersBoard;
 import com.jobradar.ingestion.application.port.PageReadException;
 import com.jobradar.ingestion.application.port.PageReadException.Reason;
 import com.jobradar.ingestion.application.port.PostingPageReader;
+import com.jobradar.ingestion.application.port.SourceConnector;
 import com.jobradar.ingestion.application.port.SourceFetchException;
+import com.jobradar.ingestion.domain.AtsBoard;
 import com.jobradar.ingestion.domain.AtsDetector;
 import com.jobradar.ingestion.domain.AtsJobRef;
 import com.jobradar.ingestion.domain.ManualSource;
@@ -17,6 +20,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -70,6 +74,34 @@ public class UrlPostingReader implements PostingPageReader {
             return fromAts(ref.get());
         }
         return fromPage(url);
+    }
+
+    @Override
+    public Optional<CareersBoard> findBoard(URI careersPage) {
+        if (blocked(careersPage)) {
+            throw new PageReadException(Reason.BLOCKED_HOST,
+                    careersPage.getHost() + " does not allow automated reading; paste the posting text instead");
+        }
+        // A board link needs no fetch: the connector reads the ATS's job API, not this page.
+        Optional<CareersBoard> direct = AtsDetector.detect(careersPage.toString()).flatMap(this::trackable);
+        if (direct.isPresent()) {
+            return direct;
+        }
+        FetchResponse page = fetchFollowingRedirects(careersPage);
+        if (!page.isSuccess()) {
+            throw new PageReadException(Reason.UNREACHABLE, careersPage.getHost() + " answered HTTP " + page.status());
+        }
+        return AtsDetector.detect(page.body()).flatMap(this::trackable);
+    }
+
+    /** Only boards a connector can read; a Workday site, for one, has no connector yet. */
+    private Optional<CareersBoard> trackable(AtsBoard board) {
+        AtsJobSource source = atsByType.get(board.atsType());
+        if (source == null) {
+            return Optional.empty();
+        }
+        String type = source instanceof SourceConnector connector ? connector.type() : source.atsType();
+        return Optional.of(new CareersBoard(type, board.boardToken()));
     }
 
     private RawPosting fromAts(AtsJobRef ref) {

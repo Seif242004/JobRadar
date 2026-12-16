@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jobradar.ingestion.application.CompanyTrackingService;
 import com.jobradar.ingestion.application.SourceService;
 import com.jobradar.ingestion.application.SourceView;
 import com.jobradar.ingestion.domain.RunStatus;
@@ -45,6 +46,27 @@ class SourceControllerTests {
 
     @MockitoBean
     SourceService sources;
+
+    @MockitoBean
+    CompanyTrackingService tracking;
+
+    @Test
+    void anyoneSignedInCanTrackACompanyAndSeesItsCompanyName() throws Exception {
+        SourceDefinition careem = new SourceDefinition("greenhouse:careem", "greenhouse",
+                new SourceConfig(Map.of("boardToken", "careem", "companyName", "Careem", "trackedBy", "u")), true,
+                "PT6H", 4, null, null);
+        given(tracking.track(any(), any(), any())).willReturn(new CompanyTrackingService.Tracked(
+                new SourceView(careem, true, null, false, SourceHealth.WAITING), true));
+
+        mvc.perform(post("/sources/track").with(user())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://careem.com/careers\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.key").value("greenhouse:careem"))
+                .andExpect(jsonPath("$.companyName").value("Careem"))
+                .andExpect(jsonPath("$.tracked").value(true))
+                .andExpect(jsonPath("$.config").doesNotExist());
+    }
 
     private static SourceRun run() {
         return new SourceRun(RUN, "gmail:alerts", STARTED, STARTED.plusSeconds(5), RunStatus.SUCCEEDED, 3, 2, 1, 0, null);

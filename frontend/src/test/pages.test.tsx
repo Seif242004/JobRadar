@@ -264,3 +264,31 @@ describe('add a job', () => {
     expect(await screen.findByText(/should start with https:\/\//)).toBeInTheDocument();
   });
 });
+
+describe('track a company', () => {
+  it('adds a careers page as a source and lists it', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'Job sources' });
+    await user.type(within(section).getByLabelText('Careers page link'), 'https://jobs.lever.co/swvl');
+    await user.type(within(section).getByLabelText('Company name (optional)'), 'Swvl');
+    await user.click(within(section).getByRole('button', { name: 'Track company' }));
+    expect(
+      await screen.findByText('Now tracking Swvl · Lever. Its jobs arrive within a few minutes.'),
+    ).toBeInTheDocument();
+    expect(await within(section).findByText('Swvl · Lever')).toBeInTheDocument();
+  });
+
+  it('explains a page with no job board it can read', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'Job sources' });
+    await user.type(within(section).getByLabelText('Careers page link'), 'https://acme.example/careers');
+    await user.click(within(section).getByRole('button', { name: 'Track company' }));
+    expect(
+      await within(section).findByText(/does not use a job board JobRadar can read yet/),
+    ).toBeInTheDocument();
+  });
+});

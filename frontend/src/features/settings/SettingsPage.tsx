@@ -154,7 +154,11 @@ function SourcesSection() {
       return { before };
     },
     onSuccess: (_, { key, paused }) => {
-      toast.show(fmt(paused ? t.sourcePaused : t.sourceResumed, { name: sourceName(key) }), 'success');
+      const s = queryClient.getQueryData<Source[]>(qk.sources)?.find((x) => x.key === key);
+      toast.show(
+        fmt(paused ? t.sourcePaused : t.sourceResumed, { name: sourceName(key, s?.companyName) }),
+        'success',
+      );
     },
     onError: (e, _, ctx) => {
       if (ctx?.before) queryClient.setQueryData(qk.sources, ctx.before);
@@ -173,6 +177,7 @@ function SourcesSection() {
   );
   return (
     <Section id="sources" title={t.sections.sources} lede={t.sourcesLede}>
+      <TrackCompanyForm />
       {sources.isPending ? (
         <div className="flex flex-col gap-2">
           <Skeleton className="h-14" />
@@ -204,6 +209,72 @@ function SourcesSection() {
   );
 }
 
+function TrackCompanyForm() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [url, setUrl] = useState('');
+  const [company, setCompany] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const track = useMutation({
+    mutationFn: () => ingestionApi.track(url.trim(), company.trim() || undefined),
+    onSuccess: (source) => {
+      const name = sourceName(source.key, source.companyName);
+      const isNew = !(queryClient.getQueryData<Source[]>(qk.sources) ?? []).some((s) => s.key === source.key);
+      toast.show(fmt(isNew ? t.tracked : t.alreadyTracked, { name }), 'success');
+      setUrl('');
+      setCompany('');
+      void queryClient.invalidateQueries({ queryKey: qk.sources });
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === 'no-careers-board') setError(t.noBoard);
+      else setError(messageOf(e));
+    },
+  });
+  return (
+    <form
+      className="mb-6 flex flex-col gap-3 rounded-md border border-line p-4"
+      aria-labelledby="track-title"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError(null);
+        if (!/^https?:\/\/\S+\.\S+/i.test(url.trim())) {
+          setError(en.share.badLink);
+          return;
+        }
+        track.mutate();
+      }}
+    >
+      <h3 id="track-title" className="font-sans text-base font-semibold tracking-normal">
+        {t.trackTitle}
+      </h3>
+      <p className="max-w-prose text-sm text-ink-2">{t.trackLede}</p>
+      <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+        <Field label={t.trackUrl} error={error ?? undefined}>
+          <Input
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setError(null);
+            }}
+          />
+        </Field>
+        <Field label={t.trackCompany}>
+          <Input value={company} autoComplete="organization" onChange={(e) => setCompany(e.target.value)} />
+        </Field>
+      </div>
+      <div>
+        <Button type="submit" icon="plus" loading={track.isPending}>
+          {track.isPending ? t.tracking : t.track}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function SourceRow({
   source,
   isAdmin,
@@ -213,7 +284,7 @@ function SourceRow({
   isAdmin: boolean;
   onPause: (paused: boolean) => void;
 }) {
-  const name = sourceName(source.key);
+  const name = sourceName(source.key, source.companyName);
   const health = source.health;
   const label = (t.sourceHealth as Record<string, string>)[health] ?? health;
   const hint = (t.sourceHealthHint as Record<string, string>)[health];

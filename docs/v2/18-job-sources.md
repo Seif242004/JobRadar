@@ -31,6 +31,16 @@ These are enforced in code, not just written here.
   residential proxies and no CAPTCHA solving.
 - **No cross-site redirects.** A job page that redirects off the site it was listed on is skipped.
 
+## Tracking a company
+
+Settings → Job sources → *Track a company* takes a careers page link. ingestion-service looks for the
+ATS behind it, first in the link itself and then in the page's embeds and links (robots rules and the
+blocked-sites list still apply). When it finds a Greenhouse, Lever, Ashby, Workable, SmartRecruiters,
+Recruitee, Breezy or Personio board, it adds that board as a source that is read every 6 hours through
+the ATS's public job API, and starts the first read at once. A board the server already reads is not
+added twice. Pages with no known board get a clear answer, and single jobs from them can still be added
+with *Add a job*. The server keeps at most 200 tracked companies (`POST /api/sources/track`).
+
 ## Adding a job yourself: share button, bookmarklet, paste
 
 Every source misses some jobs, and LinkedIn can't be read at all. Three ways to add one in a few seconds:

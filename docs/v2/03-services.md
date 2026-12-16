@@ -84,7 +84,7 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   treats it as ineligible with the flags as the reason.
 - **Data:** `company`, `source`, `source_run`, `posting` (with `trust_score`, `trust_flags`).
 - **API:** `GET /postings` (search, filters, cursor pagination), `GET /postings/{id}`,
-  `POST /postings/manual`, `GET /sources` (with a `health` per source), `POST /sources/{key}/run` and
+  `POST /postings/manual`, `GET /sources` (with a `health` per source), `POST /sources/track` (any user: track a careers page), `POST /sources/{key}/run` and
   `PUT /sources/{key}/paused` (admin).
 - **Events out:** `posting.ingested` (key = posting id; header `freshness=hot|backlog`),
   `posting.updated`, `posting.closed`.

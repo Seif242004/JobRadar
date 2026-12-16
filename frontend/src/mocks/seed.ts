@@ -913,6 +913,8 @@ export function seedSources(): Source[] {
     lastRun,
     paused: false,
     health,
+    companyName: null,
+    tracked: false,
     ...extra,
   });
   return [
@@ -940,8 +942,9 @@ export function seedSources(): Source[] {
       'PT6H',
       'PARTIAL',
       run('greenhouse:careem', 130, 'PARTIAL', 31, 2, '2 job pages did not load'),
+      { companyName: 'Careem' },
     ),
-    source('lever:instabug', 'lever', 'PT6H', 'WAITING', null),
+    source('lever:instabug', 'lever', 'PT6H', 'WAITING', null, { companyName: 'Instabug' }),
     source('jsearch:egypt-software', 'jsearch', 'P1D', 'NEEDS_SETUP', null, { configured: false }),
   ];
 }

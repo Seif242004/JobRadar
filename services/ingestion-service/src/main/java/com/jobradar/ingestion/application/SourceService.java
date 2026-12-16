@@ -51,6 +51,15 @@ public class SourceService {
                 .toList();
     }
 
+    /** One source as GET /sources shows it. */
+    public SourceView view(String key) {
+        SourceDefinition s = require(key);
+        boolean isPaused = sources.pausedKeys().contains(key);
+        boolean configured = configured(s);
+        SourceRun last = runs.latest(key).orElse(null);
+        return new SourceView(s, configured, last, isPaused, SourceHealth.assess(s, isPaused, configured, last, clock.instant()));
+    }
+
     /** Switches a source off or back on; it keeps its run history either way. */
     public void setPaused(String key, boolean paused) {
         require(key);

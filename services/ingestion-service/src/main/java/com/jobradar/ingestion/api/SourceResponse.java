@@ -20,12 +20,15 @@ public record SourceResponse(
         Instant blockedUntil,
         SourceRunResponse lastRun,
         boolean paused,
-        SourceHealth health) {
+        SourceHealth health,
+        String companyName,
+        boolean tracked) {
 
     static SourceResponse of(SourceView view) {
         var s = view.source();
         SourceRun last = view.lastRun();
         return new SourceResponse(s.key(), s.type(), s.enabled(), view.configured(), s.schedule(), s.rateLimitPerMinute(),
-                s.lastRunAt(), s.blockedUntil(), last == null ? null : SourceRunResponse.of(last), view.paused(), view.health());
+                s.lastRunAt(), s.blockedUntil(), last == null ? null : SourceRunResponse.of(last), view.paused(), view.health(),
+                s.config().string("companyName"), s.config().string("trackedBy") != null);
     }
 }

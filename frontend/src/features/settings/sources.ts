@@ -1,9 +1,16 @@
 /** "wuzzuf:egypt-tech" reads as "Wuzzuf · egypt-tech"; the key stays the source of truth. */
-export function sourceName(key: string): string {
+export function sourceName(key: string, companyName?: string | null): string {
   const [type = key, rest] = key.split(':', 2);
-  const brand = type.charAt(0).toUpperCase() + type.slice(1);
+  const brand = BRANDS[type] ?? type.charAt(0).toUpperCase() + type.slice(1);
+  if (companyName) return `${companyName} · ${brand}`;
   return rest ? `${brand} · ${rest}` : brand;
 }
+
+const BRANDS: Record<string, string> = {
+  'workable-board': 'Workable',
+  smartrecruiters: 'SmartRecruiters',
+  jsearch: 'Google for Jobs',
+};
 
 /** ISO-8601 schedules (PT3H, P1D, PT30M) as "3 hours", "1 day". Anything else is shown as is. */
 export function formatSchedule(iso: string): string {

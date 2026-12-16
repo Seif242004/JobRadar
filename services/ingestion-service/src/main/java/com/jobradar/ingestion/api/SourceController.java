@@ -1,12 +1,17 @@
 package com.jobradar.ingestion.api;
 
+import com.jobradar.ingestion.application.CompanyTrackingService;
 import com.jobradar.ingestion.application.SourceService;
 import com.jobradar.ingestion.domain.SourceRun;
+import com.jobradar.starter.security.CurrentUser;
 import com.jobradar.starter.web.CursorPage;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,10 +29,27 @@ import org.springframework.web.bind.annotation.RestController;
 class SourceController {
 
     private final SourceService sources;
+    private final CompanyTrackingService tracking;
 
-    SourceController(SourceService sources) {
+    SourceController(SourceService sources, CompanyTrackingService tracking) {
         this.sources = sources;
+        this.tracking = tracking;
     }
+
+    /**
+     * Track a company: finds the ATS board behind a careers page and adds it as a source. 201 when
+     * it is new, 200 when the server already reads that board.
+     */
+    @PostMapping("/track")
+    ResponseEntity<SourceResponse> track(CurrentUser user, @Valid @RequestBody TrackBody body) {
+        CompanyTrackingService.Tracked tracked = tracking.track(user.id(), body.url(), body.companyName());
+        SourceResponse response = SourceResponse.of(tracked.source());
+        return ResponseEntity.status(tracked.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .location(URI.create("/sources/" + response.key() + "/runs"))
+                .body(response);
+    }
+
+    record TrackBody(@Size(max = 2048) String url, @Size(max = 200) String companyName) {}
 
     @GetMapping
     Map<String, List<SourceResponse>> list() {

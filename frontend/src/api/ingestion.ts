@@ -72,6 +72,9 @@ export const sourceSchema = z.object({
   lastRun: sourceRunSchema.nullish(),
   paused: z.boolean().default(false),
   health: z.string().default('WAITING'),
+  companyName: z.string().nullish(),
+  /** Added by a user with Track a company, not seeded by the server's settings. */
+  tracked: z.boolean().default(false),
 });
 export type Source = z.infer<typeof sourceSchema>;
 
@@ -104,6 +107,9 @@ export const ingestionApi = {
     request(`/postings/${encodeURIComponent(id)}`, { schema: postingSchema, signal }),
   sources: (signal?: AbortSignal) =>
     request('/sources', { schema: z.object({ items: z.array(sourceSchema) }), signal }).then((r) => r.items),
+  /** 201 when the board is new, 200 when the server already reads it. */
+  track: (url: string, companyName?: string) =>
+    request('/sources/track', { method: 'POST', body: { url, companyName }, schema: sourceSchema }),
   /** Admin only: the gateway and ingestion-service both answer 403 to anyone else. */
   setPaused: (key: string, paused: boolean) =>
     request(`/sources/${encodeURIComponent(key)}/paused`, { method: 'PUT', body: { paused } }),

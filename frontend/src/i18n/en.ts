@@ -590,6 +590,17 @@ export const en = {
     sourcesLede:
       "Where JobRadar finds jobs. Each source is read politely: it follows the site's robots rules, waits between pages and stops when a site says no.",
     sourcesEmpty: 'No job sources are set up on this server.',
+    trackTitle: 'Track a company',
+    trackLede:
+      "Paste a company's careers page. If it uses Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Breezy or Personio, every job it posts there comes to your radar.",
+    trackUrl: 'Careers page link',
+    trackCompany: 'Company name (optional)',
+    track: 'Track company',
+    tracking: 'Looking for its job board…',
+    tracked: 'Now tracking {name}. Its jobs arrive within a few minutes.',
+    alreadyTracked: '{name} is already tracked.',
+    noBoard:
+      'That page does not use a job board JobRadar can read yet. You can still add its jobs one at a time with Add a job.',
     sourcesAdminOnly: 'Only an admin of this JobRadar server can pause a source.',
     sourcePause: 'Read {name}',
     sourcePaused: '{name} is paused.',

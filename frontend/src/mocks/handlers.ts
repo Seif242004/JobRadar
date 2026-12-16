@@ -1421,7 +1421,59 @@ const llm: HttpHandler[] = [
   ),
 ];
 
+/** The ATS boards the mock recognises, by the same link shapes as ingestion-service's AtsDetector. */
+const MOCK_BOARDS: [RegExp, string][] = [
+  [/(?:job-)?boards\.greenhouse\.io\/([A-Za-z0-9_-]+)/, 'greenhouse'],
+  [/jobs\.lever\.co\/([A-Za-z0-9_-]+)/, 'lever'],
+  [/jobs\.ashbyhq\.com\/([A-Za-z0-9_.-]+)/, 'ashby'],
+  [/apply\.workable\.com\/([A-Za-z0-9_-]+)/, 'workable-board'],
+  [/(?:jobs|careers)\.smartrecruiters\.com\/([A-Za-z0-9_-]+)/, 'smartrecruiters'],
+  [/([a-z0-9-]+)\.recruitee\.com/, 'recruitee'],
+];
+
 const ingestionSources: HttpHandler[] = [
+  http.post(
+    api('/sources/track'),
+    authed(async ({ request }) => {
+      const body = await readJson(request);
+      const url = str(body.url).trim();
+      if (!/^https?:\/\//i.test(url)) return problem(400, 'invalid-request', 'url must be an http(s) link');
+      // The demo cannot fetch pages, so a company site is read as if it embedded a Greenhouse board.
+      const hit = MOCK_BOARDS.map(([re, type]) => [re.exec(url)?.[1], type] as const).find(
+        ([token]) => token,
+      );
+      const host = new URL(url).hostname.replace(/^www\./, '');
+      if (!hit && /example|test|localhost/.test(host)) {
+        return problem(
+          422,
+          'no-careers-board',
+          'No job board found',
+          'this page does not link to a known job board',
+        );
+      }
+      const [token, type] = hit ?? [host.split('.')[0] ?? host, 'greenhouse'];
+      const key = `${type}:${(token ?? '').toLowerCase()}`;
+      const existing = db.sources.find((s) => s.key === key);
+      if (existing) return HttpResponse.json(existing, { status: 200 });
+      const created = {
+        key,
+        type,
+        enabled: true,
+        configured: true,
+        schedule: 'PT6H',
+        rateLimitPerMinute: 4,
+        lastRunAt: null,
+        blockedUntil: null,
+        lastRun: null,
+        paused: false,
+        health: 'WAITING',
+        companyName: str(body.companyName).trim() || (token ?? null),
+        tracked: true,
+      };
+      db.sources.push(created);
+      return HttpResponse.json(created, { status: 201 });
+    }),
+  ),
   http.get(
     api('/sources'),
     authed(() => HttpResponse.json({ items: db.sources })),

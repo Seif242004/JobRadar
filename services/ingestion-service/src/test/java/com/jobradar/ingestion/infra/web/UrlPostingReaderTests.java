@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jobradar.contracts.events.ApplyChannel;
+import com.jobradar.ingestion.application.port.CareersBoard;
 import com.jobradar.ingestion.application.port.PageReadException;
 import com.jobradar.ingestion.application.port.PageReadException.Reason;
 import com.jobradar.ingestion.domain.AtsJobRef;
@@ -51,6 +52,33 @@ class UrlPostingReaderTests {
     }
 
     private final UrlPostingReader reader = reader(UrlGuard.ALLOW_ALL);
+
+    @Test
+    void aCareersPageLeadsToTheAtsBoardItEmbeds() {
+        http.on("https://careem.com/robots.txt", FetchResponse.status(404));
+        http.on("https://careem.com/careers", FetchResponse.ok(
+                "<html><body><div id=\"grnhse_app\"></div>"
+                        + "<script src=\"https://boards.greenhouse.io/embed/job_board/js?for=careem\"></script></body></html>"));
+
+        assertThat(reader.findBoard(URI.create("https://careem.com/careers")))
+                .contains(new CareersBoard("greenhouse", "careem"));
+    }
+
+    @Test
+    void aBoardLinkIsRecognisedWithoutFetchingAndUnknownAtsAreNotTracked() {
+        assertThat(reader.findBoard(URI.create("https://job-boards.greenhouse.io/gitlab")))
+                .contains(new CareersBoard("greenhouse", "gitlab"));
+        // Lever has no reader in this test, so its board cannot be tracked.
+        http.on("https://acme.com/robots.txt", FetchResponse.status(404));
+        http.on("https://acme.com/jobs", FetchResponse.ok("<a href=\"https://jobs.lever.co/acme\">Jobs</a>"));
+        assertThat(reader.findBoard(URI.create("https://acme.com/jobs"))).isEmpty();
+    }
+
+    @Test
+    void trackingStillHonoursTheBlockedHostsAndRobots() {
+        assertThatThrownBy(() -> reader.findBoard(URI.create("https://www.linkedin.com/company/acme/jobs")))
+                .isInstanceOfSatisfying(PageReadException.class, e -> assertThat(e.reason()).isEqualTo(Reason.BLOCKED_HOST));
+    }
 
     @Test
     void aCompanyPageIsReadAndKeyedByItsCanonicalUrl() {
