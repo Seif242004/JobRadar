@@ -28,10 +28,17 @@ Every message is JSON with this envelope (record `EventEnvelope<T>`):
   "version": 1,
   "occurredAt": "2026-12-16T00:01:12Z",
   "source": "ingestion-service",
-  "subject": "posting:5f6c...",
+  "subject": "5f6c...",
   "data": { "...": "type-specific payload" }
 }
 ```
+
+`subject` is the event's partition key: the posting ID for posting events, the user ID otherwise.
+`data` is the event record itself; `version` and `type` come from it. Producers render the envelope
+through the outbox (Spring Modulith externalization, `EventEnvelope.of`); Java consumers read it with
+the starter's `EventEnvelopeReader`, the ranker with Pydantic. `feedback.recorded` is pinned by a
+contract fixture (`matching-service/src/test/resources/contracts/feedback-recorded.json`) that
+matching's tests render and the ranker's tests parse.
 
 Kafka headers carry `traceparent` (W3C trace context) so a trace spans HTTP and Kafka hops.
 
@@ -42,14 +49,16 @@ Kafka headers carry `traceparent` (W3C trace context) so a trace spans HTTP and 
 | `jobradar.user.v1` | userId | 3 | compacted + 30 d | identity | profile, matching, tailoring, application, notification, agent, llm-gateway |
 | `jobradar.profile.v1` | userId | 3 | 7 d | profile | matching |
 | `jobradar.posting.v1` | postingId | 6 | 14 d | ingestion | matching |
-| `jobradar.match.v1` | userId | 6 | 7 d | matching | tailoring, notification, agent |
+| `jobradar.match.v1` | userId | 6 | 7 d | matching | tailoring, notification |
 | `jobradar.feedback.v1` | userId | 3 | 90 d | matching | ranker |
 | `jobradar.cv.v1` | userId | 3 | 7 d | tailoring | application, notification |
-| `jobradar.application.v1` | userId | 3 | 30 d | application | notification, matching |
+| `jobradar.application.v1` | userId | 3 | 30 d | application | notification |
 | `*.dlt` | same | same | 14 d | Spring Kafka error handler | ops |
 
 One topic per aggregate (not per event type) keeps per-aggregate ordering; consumers filter on
-`type`. Failed records go to `<topic>.dlt` after three retries with exponential backoff.
+`type`. The consumers column lists who subscribes today; the agent reads matches over HTTP when the
+user asks, and matching does not subscribe to `jobradar.application.v1` (an application reaches it
+only as the user's own feedback, `POST /matches/{postingId}/feedback` with kind `APPLIED`). Failed records go to `<topic>.dlt` after three retries with exponential backoff.
 
 ## Catalog (version 1)
 
