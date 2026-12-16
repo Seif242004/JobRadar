@@ -8,18 +8,20 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
+import { AtsTab } from '@/features/resume/AtsTab';
+import { MyCvTab } from '@/features/resume/MyCvTab';
 import { BaseCvsTab } from './BaseCvsTab';
 import { BulletsTab } from './BulletsTab';
 import { SuggestionsTab } from './SuggestionsTab';
 import { VersionsTab } from './VersionsTab';
 
-const TABS = ['bullets', 'suggestions', 'baseCvs', 'versions'] as const;
+const TABS = ['resume', 'ats', 'bullets', 'suggestions', 'baseCvs', 'versions'] as const;
 type Tab = (typeof TABS)[number];
 
 export function CvStudioPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
-  const tab: Tab = (TABS as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'bullets';
+  const tab: Tab = (TABS as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'resume';
   const profile = useProfile();
   const suggestions = useQuery({
     queryKey: qk.suggestions,
@@ -27,15 +29,17 @@ export function CvStudioPage() {
   });
   const drafts = useQuery({ queryKey: qk.drafts, queryFn: ({ signal }) => profileApi.drafts(signal) });
 
+  const go = (next: Tab) => {
+    setParams({ tab: next }, { replace: true });
+  };
+
   return (
-    <Page title={en.cv.title}>
+    <Page title={en.cv.title} wide={tab === 'resume' || tab === 'ats'}>
       <Tabs
         idPrefix="cv"
         label={en.cv.title}
         value={tab}
-        onChange={(next) => {
-          setParams({ tab: next }, { replace: true });
-        }}
+        onChange={go}
         tabs={TABS.map((id) => ({
           id,
           label: en.cv.tabs[id],
@@ -48,7 +52,11 @@ export function CvStudioPage() {
         }))}
       />
       <div id="cv-panel" role="tabpanel" aria-labelledby={`cv-tab-${tab}`}>
-        {tab === 'suggestions' ? (
+        {tab === 'resume' ? (
+          <MyCvTab profile={profile.data} onCheck={() => go('ats')} />
+        ) : tab === 'ats' ? (
+          <AtsTab postingId={params.get('posting')} onOpenEditor={() => go('resume')} />
+        ) : tab === 'suggestions' ? (
           <SuggestionsTab />
         ) : tab === 'versions' ? (
           <VersionsTab />

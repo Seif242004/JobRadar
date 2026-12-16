@@ -338,3 +338,118 @@
     transform: translateY(-4px);
   }
 }
+
+/*
+ * The CV page in CV studio. It is a sheet of paper in both themes, laid out like Jake's one-page
+ * resume (MIT licensed). Sizes are in em off one base size that follows the sheet's width, so the
+ * page scales down on a phone and prints at 10.5pt on Letter or A4.
+ */
+.resume-sheet {
+  container-type: inline-size;
+}
+.resume-paper {
+  --rp-ink: #111;
+  --rp-muted: #333;
+  background: #fff;
+  color: var(--rp-ink);
+  font-family: 'CMU Serif', 'Latin Modern Roman', Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  font-size: 1.72cqw; /* 14px on an 816px (8.5in) sheet */
+  line-height: 1.2;
+  padding: 6.2% 6.2% 7%;
+  aspect-ratio: 8.5 / 11;
+  text-rendering: optimizeLegibility;
+}
+.resume-paper a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+.resume-paper .rp-name {
+  font-size: 2.45em;
+  font-weight: 700;
+  font-variant: small-caps;
+  text-align: center;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+}
+.resume-paper .rp-contact {
+  text-align: center;
+  font-size: 0.88em;
+  margin-top: 0.35em;
+}
+.resume-paper .rp-contact span + span::before {
+  content: '|';
+  margin: 0 0.45em;
+}
+.resume-paper .rp-heading {
+  font-size: 1.2em;
+  font-variant: small-caps;
+  border-bottom: 0.06em solid var(--rp-ink);
+  margin: 0.75em 0 0.35em;
+  padding-bottom: 0.05em;
+  letter-spacing: 0.02em;
+}
+.resume-paper .rp-entry {
+  margin: 0 0 0.35em 0.5em;
+}
+.resume-paper .rp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+}
+.resume-paper .rp-row > :last-child {
+  white-space: nowrap;
+  text-align: right;
+}
+.resume-paper .rp-sub {
+  font-size: 0.88em;
+  font-style: italic;
+}
+.resume-paper ul {
+  list-style: disc;
+  margin: 0.15em 0 0.1em 1.6em;
+  font-size: 0.88em;
+}
+.resume-paper li {
+  margin-bottom: 0.12em;
+}
+.resume-paper .rp-skills {
+  font-size: 0.88em;
+  margin-left: 0.5em;
+}
+.resume-paper .rp-placeholder {
+  color: #9a9a9a;
+}
+
+/* Printing CV studio prints only the CV: a copy of the page that lives straight under <body>. */
+.resume-print-root {
+  display: none;
+}
+@media print {
+  @page {
+    size: auto;
+    margin: 0.45in 0.5in;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body:has(.resume-print-root) > :not(.resume-print-root) {
+    display: none !important;
+  }
+  .resume-print-root {
+    display: block;
+  }
+  .resume-print-root .resume-paper {
+    aspect-ratio: auto;
+    padding: 0;
+    font-size: 10.5pt;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .resume-paper .rp-placeholder {
+    display: none;
+  }
+}

@@ -1,0 +1,11 @@
+import { en } from '@/i18n/en';
+import type { Resume } from './model';
+import { parseResumeText } from './parse';
+
+/** Reads a PDF on this device and turns it into a CV, or explains why it could not. */
+export async function resumeFromPdf(file: File): Promise<Resume> {
+  const { pdfLines } = await import('./pdfText');
+  const lines = await pdfLines(file);
+  if (lines.join('').trim().length < 40) throw new Error(en.resume.readEmpty);
+  return parseResumeText(lines);
+}

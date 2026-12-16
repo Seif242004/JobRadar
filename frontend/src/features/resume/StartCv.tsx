@@ -1,0 +1,136 @@
+import { useRef, useState, type ReactNode } from 'react';
+import type { Profile } from '@/api/profile';
+import { Button } from '@/components/ui/Button';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { Panel } from '@/components/ui/Page';
+import { useToast } from '@/components/ui/toastContext';
+import { en } from '@/i18n/en';
+import { resumeFromProfile } from './fromProfile';
+import { emptyResume, isBlank, sampleResume, type Resume } from './model';
+import { resumeFromPdf } from './readPdf';
+
+const t = en.resume;
+
+/** The ways to start a CV: your PDF, the template, your profile, or a blank page. */
+export function StartCv({
+  profile,
+  onStart,
+  onPdf,
+  compact = false,
+}: {
+  profile?: Profile | undefined;
+  onStart: (resume: Resume, how: 'pdf' | 'sample' | 'profile' | 'blank') => void;
+  /** Also gets the file once it was read here, for example to have the server read it too. */
+  onPdf?: (file: File) => void;
+  compact?: boolean;
+}) {
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const fromProfile = profile ? resumeFromProfile(profile) : null;
+  const profileUsable =
+    fromProfile !== null &&
+    !isBlank(fromProfile) &&
+    fromProfile.experience.length + fromProfile.projects.length > 0;
+
+  const read = async (file: File) => {
+    setReading(true);
+    try {
+      onStart(await resumeFromPdf(file), 'pdf');
+      toast.show(t.readDone, 'success');
+      onPdf?.(file);
+    } catch (e) {
+      toast.show(e instanceof Error && e.message === t.readEmpty ? t.readEmpty : t.readFailed, 'error');
+    } finally {
+      setReading(false);
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="start-cv">
+      {!compact && (
+        <div>
+          <h2 id="start-cv" className="text-xl font-semibold">
+            {t.startTitle}
+          </h2>
+          <p className="text-ink-2">{t.startLede}</p>
+        </div>
+      )}
+      <Panel className="grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
+        <Choice
+          icon="upload"
+          title={t.uploadTitle}
+          body={t.uploadBody}
+          action={
+            <>
+              <input
+                ref={input}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="sr-only"
+                tabIndex={-1}
+                aria-label={t.uploadAction}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void read(file);
+                  e.target.value = '';
+                }}
+              />
+              <Button variant="primary" loading={reading} onClick={() => input.current?.click()}>
+                {reading ? t.reading : t.uploadAction}
+              </Button>
+            </>
+          }
+        />
+        <Choice
+          icon="file"
+          title={t.sampleTitle}
+          body={t.sampleBody}
+          action={<Button onClick={() => onStart(sampleResume(), 'sample')}>{t.sampleAction}</Button>}
+        />
+        <Choice
+          icon="list"
+          title={t.profileTitle}
+          body={profileUsable ? t.profileBody : t.profileEmpty}
+          action={
+            <div className="flex flex-wrap gap-2">
+              {profileUsable && (
+                <Button onClick={() => onStart(fromProfile, 'profile')}>{t.profileAction}</Button>
+              )}
+              <Button variant="ghost" onClick={() => onStart(emptyResume(), 'blank')}>
+                {t.blankAction}
+              </Button>
+            </div>
+          }
+        />
+      </Panel>
+      <p className="flex items-center gap-2 text-sm text-ink-3">
+        <Icon name="info" size={16} />
+        {t.savedLocallyHint}
+      </p>
+    </section>
+  );
+}
+
+function Choice({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  body: string;
+  action: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 p-5">
+      <Icon name={icon} size={22} className="text-accent" />
+      <div>
+        <h3 className="font-semibold">{title}</h3>
+        <p className="text-sm text-ink-2">{body}</p>
+      </div>
+      <div className="mt-auto pt-1">{action}</div>
+    </div>
+  );
+}

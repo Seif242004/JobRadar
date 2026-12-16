@@ -76,8 +76,15 @@ describe('radar', () => {
     await user.type(screen.getByLabelText('Email'), 'new@example.com');
     await user.type(screen.getByLabelText('Password'), 'a-long-password');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByRole('heading', { name: 'Start from your CV' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Add your CV' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/welcome');
+    // The first step offers the template, and starting from it keeps the CV in this browser.
+    await user.click(screen.getByRole('button', { name: 'Start from the template' }));
+    expect(await screen.findByRole('heading', { name: 'Your CV is in' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Use .* for matching|Matching uses every line/ }),
+    ).toBeDisabled();
+    expect(localStorage.getItem('jobradar.resume.v1')).toContain('Nour Hassan');
   });
 });
 

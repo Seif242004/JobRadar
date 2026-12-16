@@ -10,6 +10,11 @@ import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { DraftList } from '@/features/cv-studio/DraftList';
+import type { Resume } from '@/features/resume/model';
+import { StartCv } from '@/features/resume/StartCv';
+import { useResume } from '@/features/resume/storage';
+import { headerFromResume } from '@/features/resume/toProfile';
+import { useSaveToBank } from '@/features/resume/useSaveToBank';
 import { PreferencesForm } from './PreferencesForm';
 import { formToPrefs, prefsToForm } from './prefsForm';
 import { useProfile } from '@/features/matches/useProfile';
@@ -73,7 +78,7 @@ export function OnboardingPage() {
       {profile.isPending || !profile.data ? (
         <Skeleton className="h-80" />
       ) : step === 'cv' ? (
-        <CvStep onNext={() => go('header')} />
+        <CvStep profile={profile.data} onNext={() => go('header')} />
       ) : step === 'header' ? (
         <HeaderStep profile={profile.data} onBack={() => go('cv')} onNext={() => go('preferences')} />
       ) : step === 'preferences' ? (
@@ -137,14 +142,17 @@ function Option({
   );
 }
 
-function CvStep({ onNext }: { onNext: () => void }) {
+function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  const pdfInput = useRef<HTMLInputElement>(null);
   const jsonInput = useRef<HTMLInputElement>(null);
   const [, setHeaderDraft] = useDraft<Partial<CvHeader> | null>('onboarding.header', () => null);
+  const [resume, setResume] = useResume();
+  const [replacing, setReplacing] = useState(false);
+  const bank = useSaveToBank(resume, profile);
 
+  // The server reads the PDF too, so its bullets arrive as drafts to confirm below.
   const upload = useMutation({
     mutationFn: (file: File) => profileApi.importCvPdf(file),
     onSuccess: (result) => {
@@ -155,7 +163,8 @@ function CvStep({ onNext }: { onNext: () => void }) {
         toast.show(fmt(t.duplicatesSkipped, { n: result.duplicatesSkipped }), 'info');
       if (result.truncated) toast.show(t.truncated, 'info');
     },
-    onError: (e) => toast.show(messageOf(e), 'error'),
+    // The CV is already in the editor from the local read, so a server error is only a note.
+    onError: () => toast.show(t.serverReadFailed, 'info'),
   });
   const importV1 = useMutation({
     mutationFn: async (file: File) => {
@@ -175,6 +184,12 @@ function CvStep({ onNext }: { onNext: () => void }) {
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
 
+  const start = (next: Resume) => {
+    setResume(next);
+    setHeaderDraft(headerFromResume(next));
+    setReplacing(false);
+  };
+
   return (
     <section className="flex flex-col gap-6" aria-labelledby="cv-step">
       <div>
@@ -183,66 +198,97 @@ function CvStep({ onNext }: { onNext: () => void }) {
         </h2>
         <p className="text-ink-2">{t.cvLede}</p>
       </div>
-      <Panel className="grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-        <Option
-          icon="upload"
-          title={t.uploadTitle}
-          body={t.uploadBody}
-          action={
-            <>
-              <input
-                ref={pdfInput}
-                type="file"
-                accept="application/pdf"
-                className="sr-only"
-                tabIndex={-1}
-                aria-label={t.uploadAction}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) upload.mutate(file);
-                  e.target.value = '';
-                }}
-              />
-              <Button variant="primary" loading={upload.isPending} onClick={() => pdfInput.current?.click()}>
-                {upload.isPending ? t.uploading : t.uploadAction}
+
+      {!resume || replacing ? (
+        <StartCv compact profile={profile} onStart={start} onPdf={(file) => upload.mutate(file)} />
+      ) : (
+        <Panel className="flex flex-col gap-4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-semibold">{t.cvReady}</h3>
+              <p className="text-sm text-ink-2">
+                {fmt(t.cvSummary, {
+                  name: resume.name.trim() || t.cvUnnamed,
+                  jobs: resume.experience.length,
+                  projects: resume.projects.length,
+                })}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>
+                {en.resume.replace}
               </Button>
-            </>
-          }
-        />
-        <Option
-          icon="chat"
-          title={t.copilotTitle}
-          body={t.copilotBody}
-          action={
-            <Button onClick={() => void navigate('/copilot?mode=cv-builder')}>{t.copilotAction}</Button>
-          }
-        />
-        <Option
-          icon="file"
-          title={t.v1Title}
-          body={t.v1Body}
-          action={
-            <>
-              <input
-                ref={jsonInput}
-                type="file"
-                accept="application/json,.json"
-                className="sr-only"
-                tabIndex={-1}
-                aria-label={t.v1Action}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) importV1.mutate(file);
-                  e.target.value = '';
-                }}
-              />
-              <Button loading={importV1.isPending} onClick={() => jsonInput.current?.click()}>
-                {t.v1Action}
+              <ButtonLink size="sm" icon="pen" to="/cv?tab=resume">
+                {t.cvEdit}
+              </ButtonLink>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 border-t border-line pt-4">
+            <p className="text-sm text-ink-2">
+              {bank.blocked ? en.resume.bank.template : en.resume.bank.hint}
+            </p>
+            <div>
+              <Button
+                variant="primary"
+                icon="radar"
+                loading={bank.save.isPending}
+                disabled={bank.blocked || bank.pending === 0}
+                onClick={() => bank.save.mutate()}
+              >
+                {bank.pending === 0
+                  ? en.resume.bank.upToDate
+                  : fmt(en.resume.bank.actionCount, { n: bank.pending })}
               </Button>
-            </>
-          }
-        />
-      </Panel>
+            </div>
+          </div>
+        </Panel>
+      )}
+
+      <details className="group rounded-lg border border-line bg-surface">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 font-medium">
+          <Icon
+            name="chevronRight"
+            size={16}
+            className="text-ink-3 transition-transform group-open:rotate-90"
+          />
+          {t.otherWays}
+        </summary>
+        <div className="grid divide-y divide-line border-t border-line md:grid-cols-2 md:divide-x md:divide-y-0">
+          <Option
+            icon="chat"
+            title={t.copilotTitle}
+            body={t.copilotBody}
+            action={
+              <Button onClick={() => void navigate('/copilot?mode=cv-builder')}>{t.copilotAction}</Button>
+            }
+          />
+          <Option
+            icon="file"
+            title={t.v1Title}
+            body={t.v1Body}
+            action={
+              <>
+                <input
+                  ref={jsonInput}
+                  type="file"
+                  accept="application/json,.json"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label={t.v1Action}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) importV1.mutate(file);
+                    e.target.value = '';
+                  }}
+                />
+                <Button loading={importV1.isPending} onClick={() => jsonInput.current?.click()}>
+                  {t.v1Action}
+                </Button>
+              </>
+            }
+          />
+        </div>
+      </details>
       <DraftList emptyText={t.noDrafts} />
       <StepNav onNext={onNext} />
     </section>
