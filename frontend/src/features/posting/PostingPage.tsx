@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { applicationsApi } from '@/api/applications';
+import { labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
 import { matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
@@ -32,7 +33,6 @@ export function PostingPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [hideOpen, setHideOpen] = useState(false);
-  const [hideReason, setHideReason] = useState('WRONG_ROLE');
 
   const posting = useQuery({
     queryKey: qk.posting(postingId),
@@ -44,20 +44,23 @@ export function PostingPage() {
   });
   const versions = useQuery({
     queryKey: qk.cv.list(postingId),
-    queryFn: ({ signal }) => tailoringApi.list(postingId, signal),
+    queryFn: ({ signal }) => tailoringApi.list({ postingId }, signal),
+    refetchInterval: (q) => (q.state.data?.items.some((v) => v.status === 'PENDING') ? 3000 : false),
   });
-  const latestCv = versions.data?.items[0];
+  const latestCv = versions.data?.items.find((v) => v.status === 'READY');
 
   const feedback = useMutation({
-    mutationFn: ({ kind, reason }: { kind: FeedbackKind; reason?: string }) =>
-      matchingApi.feedback(postingId, kind, reason),
+    mutationFn: ({ kind }: { kind: FeedbackKind }) => matchingApi.feedback(postingId, kind),
     // Saving flips the flag immediately; the server call confirms it.
     onMutate: async ({ kind }) => {
       if (kind !== 'SAVED') return undefined;
       await queryClient.cancelQueries({ queryKey: qk.matches.detail(postingId) });
       const previous = queryClient.getQueryData<MatchDetail>(qk.matches.detail(postingId));
       if (previous)
-        queryClient.setQueryData<MatchDetail>(qk.matches.detail(postingId), { ...previous, saved: true });
+        queryClient.setQueryData<MatchDetail>(qk.matches.detail(postingId), {
+          ...previous,
+          feedback: 'SAVED',
+        });
       return { previous };
     },
     onError: (error, _vars, context) => {
@@ -71,10 +74,13 @@ export function PostingPage() {
   });
 
   const tailor = useMutation({
-    mutationFn: () => tailoringApi.tailor(postingId),
+    // 202 PENDING is polled until the version is READY or FAILED.
+    mutationFn: () => tailoringApi.tailorAndWait(postingId),
     onSuccess: (cv) => {
       void queryClient.invalidateQueries({ queryKey: qk.cv.all });
-      toast.show(fmt(t.tailored, { n: Math.round(cv.atsScore ?? 0) }), 'success');
+      if (cv.status === 'READY') toast.show(fmt(t.tailored, { n: Math.round(cv.atsScore ?? 0) }), 'success');
+      else if (cv.status === 'FAILED') toast.show(cv.error ?? en.cv.failed, 'error');
+      else toast.show(t.tailorStillRunning, 'info');
     },
     onError: (error) => toast.show(messageOf(error), 'error'),
   });
@@ -108,9 +114,9 @@ export function PostingPage() {
 
   const p = posting.data;
   const m = match.data;
-  const channelLabel = p?.applyChannel
-    ? ((t.channels as Record<string, string>)[p.applyChannel] ?? p.applyChannel)
-    : null;
+  const channelLabel = labelOf(t.channels, p?.applyChannel);
+  const saved = m?.feedback === 'SAVED';
+  const flagged = p ? p.trust.flags.length > 0 || p.trust.lowTrust : false;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
@@ -128,12 +134,14 @@ export function PostingPage() {
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-ink-2">
                   <span className="font-medium text-ink">{p.companyName}</span>
                   {p.location && <span>{p.location}</span>}
-                  {p.remotePolicy && <span>{en.remote[p.remotePolicy]}</span>}
-                  {p.level && <span>{en.levels[p.level]}</span>}
-                  {p.jobType && <span>{en.jobTypes[p.jobType]}</span>}
+                  {p.remotePolicy && p.remotePolicy !== 'UNKNOWN' && (
+                    <span>{labelOf(en.remote, p.remotePolicy)}</span>
+                  )}
+                  {p.level && p.level !== 'UNKNOWN' && <span>{labelOf(en.levels, p.level)}</span>}
+                  {p.jobType && p.jobType !== 'UNKNOWN' && <span>{labelOf(en.jobTypes, p.jobType)}</span>}
                 </p>
                 <p className="flex flex-wrap gap-x-4 text-sm text-ink-3">
-                  <span>{fmt(t.firstSeen, { age: formatAgeSince(p.firstSeenAt) })}</span>
+                  {p.firstSeenAt && <span>{fmt(t.firstSeen, { age: formatAgeSince(p.firstSeenAt) })}</span>}
                   {p.postedAt && <span>{fmt(t.postedAt, { age: formatAgeSince(p.postedAt) })}</span>}
                   {p.deadline && (
                     <span className="text-deadline">{fmt(t.deadline, { date: formatDate(p.deadline) })}</span>
@@ -155,7 +163,18 @@ export function PostingPage() {
             </p>
           )}
 
-          {match.isPending ? <Skeleton className="h-48" /> : m ? <ScoreBreakdown match={m} /> : null}
+          {match.isPending ? (
+            <Skeleton className="h-48" />
+          ) : m ? (
+            <ScoreBreakdown
+              match={m}
+              keywords={
+                latestCv
+                  ? { matched: latestCv.matchedKeywords, missing: latestCv.missingKeywords }
+                  : undefined
+              }
+            />
+          ) : null}
 
           <section aria-labelledby="desc" className="flex flex-col gap-2">
             <h2 id="desc" className="text-xl font-semibold">
@@ -197,12 +216,12 @@ export function PostingPage() {
                 <Button
                   size="sm"
                   icon="bookmark"
-                  disabled={m?.saved}
+                  disabled={saved}
                   onClick={() => {
                     feedback.mutate({ kind: 'SAVED' });
                   }}
                 >
-                  {m?.saved ? t.savedDone : t.save}
+                  {saved ? t.savedDone : t.save}
                 </Button>
                 <Button
                   size="sm"
@@ -237,7 +256,7 @@ export function PostingPage() {
             )}
           </Panel>
 
-          {p && p.trust.flags.length > 0 && (
+          {p && flagged && (
             <Panel className="flex flex-col gap-2 border-warm/50 p-5">
               <h2 className="flex items-center gap-2 font-sans text-base font-semibold tracking-normal text-warm">
                 <Icon name="flag" size={16} />
@@ -248,7 +267,10 @@ export function PostingPage() {
               </p>
               <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink-2">
                 {p.trust.flags.map((f) => (
-                  <li key={f}>{t.trustFlags[f] ?? fmt(t.trustUnknownFlag, { flag: f })}</li>
+                  <li key={f}>
+                    {(t.trustFlags as Record<string, string | undefined>)[f] ??
+                      fmt(t.trustUnknownFlag, { flag: f })}
+                  </li>
                 ))}
               </ul>
             </Panel>
@@ -266,7 +288,11 @@ export function PostingPage() {
                 {versions.data.items.map((v) => (
                   <li key={v.id} className="flex items-center justify-between gap-2">
                     <span className="text-ink-2">
-                      {fmt(en.cv.ats, { n: Math.round(v.atsScore ?? 0) })}
+                      {v.status === 'PENDING'
+                        ? t.tailoring
+                        : v.status === 'FAILED'
+                          ? en.cv.failed
+                          : fmt(en.cv.ats, { n: Math.round(v.atsScore ?? 0) })}
                       {v.createdAt && <span className="ml-2 text-ink-3">{formatAgeSince(v.createdAt)}</span>}
                     </span>
                     {v.status === 'READY' && <PdfLink cv={v} label={t.downloadPdf} />}
@@ -297,7 +323,7 @@ export function PostingPage() {
               variant="primary"
               loading={feedback.isPending}
               onClick={() => {
-                feedback.mutate({ kind: 'HIDDEN', reason: hideReason });
+                feedback.mutate({ kind: 'HIDDEN' });
                 setHideOpen(false);
               }}
             >
@@ -306,25 +332,7 @@ export function PostingPage() {
           </>
         }
       >
-        <p className="mb-3">{t.hideBody}</p>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="sr-only">{t.hideTitle}</legend>
-          {Object.entries(t.hideReasons).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2.5 text-ink">
-              <input
-                type="radio"
-                name="hide-reason"
-                value={key}
-                checked={hideReason === key}
-                onChange={() => {
-                  setHideReason(key);
-                }}
-                className="size-4 accent-[var(--accent)]"
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <p>{t.hideBody}</p>
       </Dialog>
     </div>
   );

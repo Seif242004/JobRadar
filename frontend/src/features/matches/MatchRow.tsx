@@ -1,14 +1,26 @@
 import { Link } from 'react-router';
+import { labelOf } from '@/api/common';
 import type { MatchSummary } from '@/api/matching';
 import { BandMark } from '@/components/domain/BandMark';
 import { FitScore } from '@/components/domain/FitScore';
-import { TrustBadge } from '@/components/domain/TrustBadge';
 import { Icon } from '@/components/ui/Icon';
 import { en } from '@/i18n/en';
-import { formatAge } from '@/lib/time';
+import { fmt } from '@/i18n/fmt';
+import { formatAge, formatDate } from '@/lib/time';
 
 /** One match in a list: fit, title, where, how fresh, and the one-line reason from the ranker. */
-export function MatchRow({ match, showBand = false }: { match: MatchSummary; showBand?: boolean }) {
+export function MatchRow({
+  match,
+  showBand = false,
+  cvReady = false,
+}: {
+  match: MatchSummary;
+  showBand?: boolean;
+  /** A READY tailored CV exists for this posting (from the CV versions list). */
+  cvReady?: boolean;
+}) {
+  const saved = match.feedback === 'SAVED';
+  const remote = labelOf(en.remote, match.remotePolicy);
   return (
     <Link
       to={`/postings/${match.postingId}`}
@@ -20,7 +32,7 @@ export function MatchRow({ match, showBand = false }: { match: MatchSummary; sho
         <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
           <span>{match.companyName}</span>
           {match.location && <span>{match.location}</span>}
-          {match.remotePolicy && <span>{en.remote[match.remotePolicy]}</span>}
+          {remote && <span>{remote}</span>}
         </p>
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-start-3 sm:row-start-1 sm:justify-end">
@@ -32,16 +44,20 @@ export function MatchRow({ match, showBand = false }: { match: MatchSummary; sho
       {match.reason && (
         <p className="col-start-2 line-clamp-2 text-sm text-ink-2 sm:col-span-2">{match.reason}</p>
       )}
-      {(match.trust.flags.length > 0 || match.saved || match.cvReady) && (
+      {(saved || cvReady || match.deadline) && (
         <div className="col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-sm sm:col-span-2">
-          <TrustBadge trust={match.trust} />
-          {match.saved && (
+          {match.deadline && (
+            <span className="inline-flex items-center gap-1 text-deadline">
+              {fmt(en.posting.deadline, { date: formatDate(match.deadline) })}
+            </span>
+          )}
+          {saved && (
             <span className="inline-flex items-center gap-1 text-ink-2">
               <Icon name="bookmark" size={14} />
               {en.matches.saved}
             </span>
           )}
-          {match.cvReady && (
+          {cvReady && (
             <span className="inline-flex items-center gap-1 text-ink-2">
               <Icon name="file" size={14} />
               {en.matches.cvReady}

@@ -41,9 +41,9 @@ export function CvStudioPage() {
           label: en.cv.tabs[id],
           count:
             id === 'suggestions'
-              ? suggestions.data?.items.length
-              : id === 'bullets' && drafts.data?.items.length
-                ? drafts.data.items.length
+              ? suggestions.data?.length
+              : id === 'bullets' && drafts.data?.length
+                ? drafts.data.length
                 : undefined,
         }))}
       />

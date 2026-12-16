@@ -1,6 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { SECTIONS, profileApi, type Bullet, type Profile, type Section } from '@/api/profile';
+import {
+  SECTIONS,
+  isActive,
+  isArchived,
+  isDraft,
+  profileApi,
+  type Bullet,
+  type Profile,
+  type Section,
+} from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -41,16 +50,20 @@ export function BulletsTab({ profile }: { profile: Profile }) {
   const bySection = useMemo(() => {
     const map = new Map<Section, Bullet[]>();
     for (const s of SECTIONS) map.set(s, []);
-    for (const b of profile.bullets) if (showArchived || !b.archived) map.get(b.section)?.push(b);
+    for (const b of profile.bullets)
+      if (isActive(b) || (showArchived && isArchived(b))) map.get(b.section)?.push(b);
     return map;
   }, [profile.bullets, showArchived]);
 
   const archive = useMutation({
-    mutationFn: (b: Bullet) => profileApi.updateBullet(b.id, { archived: !b.archived }),
+    mutationFn: (b: Bullet) =>
+      isArchived(b) ? profileApi.restoreBullet(b.id) : profileApi.archiveBullet(b.id),
     onMutate: (b) =>
       optimism.apply((p) => ({
         ...p,
-        bullets: p.bullets.map((x) => (x.id === b.id ? { ...x, archived: !x.archived } : x)),
+        bullets: p.bullets.map((x) =>
+          x.id === b.id ? { ...x, status: isArchived(x) ? ('ACTIVE' as const) : ('ARCHIVED' as const) } : x,
+        ),
       })),
     onError: (e, _b, previous) => {
       optimism.rollback(previous);
@@ -60,8 +73,7 @@ export function BulletsTab({ profile }: { profile: Profile }) {
   });
 
   const reorder = useMutation({
-    mutationFn: ({ section, ids }: { section: Section; ids: string[] }) =>
-      profileApi.reorderBullets(section, ids),
+    mutationFn: ({ ids }: { section: Section; ids: string[] }) => profileApi.reorderBullets(ids),
     onMutate: ({ section, ids }) =>
       optimism.apply((p) => {
         const others = p.bullets.filter((b) => b.section !== section);
@@ -79,7 +91,7 @@ export function BulletsTab({ profile }: { profile: Profile }) {
   });
 
   const move = (section: Section, index: number, delta: -1 | 1) => {
-    const ids = profile.bullets.filter((b) => b.section === section).map((b) => b.id);
+    const ids = profile.bullets.filter((b) => b.section === section && !isDraft(b)).map((b) => b.id);
     const visible = bySection.get(section) ?? [];
     const from = ids.indexOf(visible[index]?.id ?? '');
     const to = ids.indexOf(visible[index + delta]?.id ?? '');
@@ -92,7 +104,7 @@ export function BulletsTab({ profile }: { profile: Profile }) {
     reorder.mutate({ section, ids });
   };
 
-  const total = profile.bullets.filter((b) => !b.archived).length;
+  const total = profile.bullets.filter(isActive).length;
 
   return (
     <div className="flex flex-col gap-8">
@@ -183,7 +195,14 @@ function BulletRow({
   const [text, setText] = useState(bullet.text);
 
   const save = useMutation({
-    mutationFn: () => profileApi.updateBullet(bullet.id, { text: text.trim() }),
+    // A full replace without tags/skills/metrics: the server derives them again from the new text.
+    mutationFn: () =>
+      profileApi.updateBullet(bullet.id, {
+        section: bullet.section,
+        group: bullet.group ?? null,
+        text: text.trim(),
+        priority: bullet.priority,
+      }),
     onMutate: () =>
       optimism.apply((p) => ({
         ...p,
@@ -200,7 +219,7 @@ function BulletRow({
   });
 
   return (
-    <li className={cn('flex items-start gap-3 px-4 py-3', bullet.archived && 'opacity-60')}>
+    <li className={cn('flex items-start gap-3 px-4 py-3', isArchived(bullet) && 'opacity-60')}>
       <div className="min-w-0 flex-1">
         {bullet.group && <p className="text-sm text-ink-3">{bullet.group}</p>}
         {editing ? (
@@ -251,7 +270,7 @@ function BulletRow({
         ) : (
           <p className="text-ink">
             {bullet.text}
-            {bullet.archived && <span className="ml-2 text-sm text-ink-3">{t.archived}</span>}
+            {isArchived(bullet) && <span className="ml-2 text-sm text-ink-3">{t.archived}</span>}
           </p>
         )}
         {!editing && bullet.skills.length > 0 && (
@@ -268,18 +287,20 @@ function BulletRow({
             disabled={last}
             onClick={() => onMove(1)}
           />
-          <IconButton
-            icon="pen"
-            size="sm"
-            label={en.app.edit}
-            onClick={() => {
-              setEditing(true);
-            }}
-          />
+          {!isArchived(bullet) && (
+            <IconButton
+              icon="pen"
+              size="sm"
+              label={en.app.edit}
+              onClick={() => {
+                setEditing(true);
+              }}
+            />
+          )}
           <IconButton
             icon="archive"
             size="sm"
-            label={bullet.archived ? t.unarchive : t.archive}
+            label={isArchived(bullet) ? t.unarchive : t.archive}
             onClick={onArchive}
           />
         </div>

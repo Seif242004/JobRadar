@@ -1,4 +1,4 @@
-import type { Preferences } from '@/api/profile';
+import type { Preferences, PreferencesInput } from '@/api/profile';
 import { splitList } from '@/lib/useDraft';
 
 /** Preferences as edited in a form: list fields are free text until saved. */
@@ -9,7 +9,12 @@ export const prefsToForm = (p: Preferences): PreferencesFormValue => ({
   rolesText: p.roles.join(', '),
   citiesText: p.cities.join(', '),
 });
-export const formToPrefs = ({ rolesText, citiesText, ...rest }: PreferencesFormValue): Preferences => ({
+export const formToPrefs = ({
+  rolesText,
+  citiesText,
+  onboardingCompletedAt: _done,
+  ...rest
+}: PreferencesFormValue): PreferencesInput => ({
   ...rest,
   roles: splitList(rolesText),
   cities: splitList(citiesText),

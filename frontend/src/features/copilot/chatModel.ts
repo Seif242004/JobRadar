@@ -9,6 +9,8 @@ export interface ChatTurn {
   parts: Part[];
   status: 'streaming' | 'done' | 'stopped' | 'error';
   error?: string;
+  /** Why a finished run stopped short (step or budget limit). */
+  note?: string;
 }
 
 /** Folds one streamed event into the assistant turn being built. Pure, so it is unit-testable. */
@@ -39,7 +41,7 @@ export function turnsFromMessages(messages: AgentMessage[]): ChatTurn[] {
   for (const m of messages) {
     if (m.role === 'user') {
       turns.push({ id: m.id, role: 'user', parts: [{ type: 'text', text: m.content }], status: 'done' });
-    } else if (m.role === 'assistant') {
+    } else {
       const parts: Part[] = m.toolCalls.map((call) => {
         const result = m.toolResults.find((r) => r.id === call.id);
         return result ? { type: 'tool', call, result } : { type: 'tool', call };

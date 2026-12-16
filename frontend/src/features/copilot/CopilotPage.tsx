@@ -29,7 +29,7 @@ export function CopilotPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const postingId = params.get('postingId') ?? undefined;
-  const requestedMode: AgentMode = params.get('mode') === 'cv-builder' ? 'CV_BUILDER' : 'DEFAULT';
+  const requestedMode: AgentMode = params.get('mode') === 'cv-builder' ? 'CV_BUILDER' : 'GENERAL';
 
   const list = useQuery({ queryKey: qk.agent.list, queryFn: ({ signal }) => agentApi.list(signal) });
   const conversation = useQuery({
@@ -285,6 +285,7 @@ function AssistantTurn({ turn }: { turn: ChatTurn }) {
         ),
       )}
       {turn.status === 'stopped' && <p className="text-sm text-ink-3">{t.stopped}</p>}
+      {turn.note && <p className="text-sm text-ink-3">{turn.note}</p>}
       {turn.status === 'error' && (
         <p role="alert" className="text-sm text-danger">
           {turn.error ?? fmt(t.error, { detail: '' })}

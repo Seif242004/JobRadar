@@ -25,9 +25,6 @@ const match = (over: Partial<MatchSummary>): MatchSummary => ({
   fitScore: 80,
   priority: 1,
   ageMinutes: 30,
-  trust: { score: 1, flags: [] },
-  saved: false,
-  cvReady: false,
   ...over,
 });
 
@@ -129,6 +126,11 @@ describe('toBlips', () => {
     const [dim, bright] = blips;
     expect(bright?.radius).toBeLessThan(dim?.radius ?? 0);
     expect(bright?.intensity).toBeGreaterThan(dim?.intensity ?? 1);
+  });
+
+  it('leaves ineligible matches off the scope', () => {
+    const blips = toBlips([match({ postingId: 'ok' }), match({ postingId: 'filtered', band: 'INELIGIBLE' })]);
+    expect(blips.map((b) => b.id)).toEqual(['ok']);
   });
 
   it('labels rings in hours, days and weeks', () => {

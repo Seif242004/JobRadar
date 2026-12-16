@@ -45,7 +45,7 @@ describe('SuggestionCard', () => {
     expect(accept).toBeEnabled();
     await user.click(accept);
     await waitFor(() => {
-      expect(db.suggestions.find((s) => s.id === flagged.id)).toBeUndefined();
+      expect(db.suggestions.find((s) => s.id === flagged.id)?.status).toBe('ACCEPTED');
     });
   });
 

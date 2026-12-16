@@ -96,7 +96,7 @@ export function Radar({
               type="button"
               aria-label={fmt(en.radar.blipLabel, {
                 title: b.match.title,
-                company: b.match.companyName,
+                company: b.match.companyName ?? '',
                 fit:
                   b.match.fitScore === null || b.match.fitScore === undefined
                     ? '–'

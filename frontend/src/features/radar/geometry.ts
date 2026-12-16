@@ -1,4 +1,4 @@
-import type { Band } from '@/api/common';
+import { isShownBand, type Band } from '@/api/common';
 import type { MatchSummary } from '@/api/matching';
 
 /**
@@ -108,8 +108,9 @@ export function toBlips(matches: MatchSummary[], options: BlipOptions = {}): Bli
   const tracks = options.trackIds ?? [];
   return (
     matches
-      .filter((m) => m.ageMinutes <= maxAge)
-      .map((m) => {
+      // INELIGIBLE matches failed a hard filter; they have no place on the scope.
+      .flatMap((m) => (isShownBand(m.band) && m.ageMinutes <= maxAge ? [{ m, band: m.band }] : []))
+      .map(({ m, band }) => {
         const index = m.trackId ? tracks.indexOf(m.trackId) : -1;
         const bearing = bearingFor(m.postingId, index >= 0 ? { index, count: tracks.length } : undefined);
         const radius = ageToRadius(m.ageMinutes, maxAge);
@@ -122,7 +123,7 @@ export function toBlips(matches: MatchSummary[], options: BlipOptions = {}): Bli
           bearing,
           intensity: fitToIntensity(m.fitScore),
           size: fitToSize(m.fitScore),
-          band: m.band,
+          band,
           match: m,
         };
       })

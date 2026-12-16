@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { profileApi, type CvHeader, type Preferences, type Profile } from '@/api/profile';
+import { isActive, profileApi, type CvHeader, type PreferencesInput, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
@@ -16,7 +16,7 @@ import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
-import { messageOf } from '@/lib/http/errors';
+import { ApiError, messageOf } from '@/lib/http/errors';
 import { splitList, useDraft } from '@/lib/useDraft';
 
 const t = en.onboarding;
@@ -148,8 +148,12 @@ function CvStep({ onNext }: { onNext: () => void }) {
   const upload = useMutation({
     mutationFn: (file: File) => profileApi.importCvPdf(file),
     onSuccess: (result) => {
-      queryClient.setQueryData(qk.drafts, { items: result.drafts });
-      if (result.header) setHeaderDraft(result.header);
+      void queryClient.invalidateQueries({ queryKey: qk.drafts });
+      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
+      if (result.detectedHeader) setHeaderDraft(result.detectedHeader);
+      if (result.duplicatesSkipped > 0)
+        toast.show(fmt(t.duplicatesSkipped, { n: result.duplicatesSkipped }), 'info');
+      if (result.truncated) toast.show(t.truncated, 'info');
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
@@ -163,10 +167,10 @@ function CvStep({ onNext }: { onNext: () => void }) {
       }
       return profileApi.importV1Json(json);
     },
-    onSuccess: (profile) => {
-      queryClient.setQueryData(qk.profile, profile);
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
       void queryClient.invalidateQueries({ queryKey: qk.drafts });
-      toast.show(fmt(t.v1Imported, { n: profile.bullets.length }), 'success');
+      toast.show(fmt(t.v1Imported, { n: result.bulletsCreated + result.draftsCreated }), 'success');
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
@@ -273,9 +277,11 @@ function HeaderStep({
     headerToForm({ ...imported, ...profile.header }),
   );
   const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: () =>
       profileApi.saveHeader({
+        ...profile.header,
         fullName: form.fullName.trim(),
         headline: form.headline.trim() || null,
         email: form.email.trim() || null,
@@ -289,7 +295,6 @@ function HeaderStep({
               parts.length === 2 && Boolean(parts[0]) && Boolean(parts[1]),
           )
           .map(([label, url]) => ({ label, url })),
-        education: profile.header?.education ?? [],
         languages: splitList(form.languages),
       }),
     onSuccess: () => {
@@ -303,6 +308,7 @@ function HeaderStep({
     onChange: (e: { target: { value: string } }) => {
       setForm((f) => ({ ...f, [key]: e.target.value }));
       if (key === 'fullName') setError(null);
+      if (key === 'email') setEmailError(null);
     },
   });
 
@@ -322,8 +328,13 @@ function HeaderStep({
             onBlur={() => setError(form.fullName.trim() ? null : en.auth.required)}
           />
         </Field>
-        <Field label={en.auth.email}>
-          <Input type="email" autoComplete="email" {...bind('email')} />
+        <Field label={en.auth.email} error={emailError}>
+          <Input
+            type="email"
+            autoComplete="email"
+            {...bind('email')}
+            onBlur={() => setEmailError(emailProblem(form.email))}
+          />
         </Field>
         <Field label={t.headline} hint={t.headlineHint} className="sm:col-span-2">
           <Input {...bind('headline')} />
@@ -345,10 +356,11 @@ function HeaderStep({
         onBack={onBack}
         busy={save.isPending}
         onNext={() => {
-          if (!form.fullName.trim()) {
-            setError(en.auth.required);
-            return;
-          }
+          const nameError = form.fullName.trim() ? null : en.auth.required;
+          const mailError = emailProblem(form.email);
+          setError(nameError);
+          setEmailError(mailError);
+          if (nameError || mailError) return;
           save.mutate();
         }}
       />
@@ -356,7 +368,14 @@ function HeaderStep({
   );
 }
 
-const DEFAULT_PREFS: Preferences = {
+/** The CV header needs an email: it is on every CV and onboarding cannot finish without it. */
+function emailProblem(email: string): string | null {
+  const v = email.trim();
+  if (!v) return en.auth.required;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : en.auth.invalidEmail;
+}
+
+const DEFAULT_PREFS: PreferencesInput = {
   roles: ['Backend Engineer', 'Software Engineer'],
   levels: ['INTERN', 'JUNIOR'],
   cities: ['Cairo', 'Alexandria'],
@@ -380,7 +399,7 @@ function PreferencesStep({
   const queryClient = useQueryClient();
   const toast = useToast();
   const [form, setForm] = useDraft('onboarding.prefs', () =>
-    prefsToForm(profile.preferences?.roles.length ? profile.preferences : DEFAULT_PREFS),
+    prefsToForm(profile.preferences.roles.length ? profile.preferences : DEFAULT_PREFS),
   );
   const save = useMutation({
     mutationFn: () => profileApi.savePreferences(formToPrefs(form)),
@@ -439,26 +458,26 @@ function TracksStep({
           keywords: tr.keywords.join(', '),
           baseCvId: tr.baseCvId ?? '',
         }))
-      : (profile.preferences?.roles ?? ['Backend Engineer']).slice(0, 2).map((role, i) => ({
-          key: `new-${i}`,
-          name: role.replace(/ (Engineer|Developer)$/i, ''),
-          roles: role,
-          keywords: '',
-          baseCvId: profile.baseCvs[0]?.id ?? '',
-        }));
+      : (profile.preferences.roles.length ? profile.preferences.roles : ['Backend Engineer'])
+          .slice(0, 2)
+          .map((role, i) => ({
+            key: `new-${i}`,
+            name: role.replace(/ (Engineer|Developer)$/i, ''),
+            roles: role,
+            keywords: '',
+            baseCvId: profile.baseCvs[0]?.id ?? '',
+          }));
   const [tracks, setTracks] = useDraft<TrackForm[]>('onboarding.tracks', initial);
+  const [missing, setMissing] = useState<string[]>([]);
 
   const save = useMutation({
     mutationFn: async () => {
-      const activeBulletIds = profile.bullets.filter((b) => !b.archived).map((b) => b.id);
+      setMissing([]);
+      const activeBulletIds = profile.bullets.filter(isActive).map((b) => b.id);
       for (const tr of tracks) {
         let baseCvId = tr.baseCvId || null;
         if (!baseCvId) {
-          const cv = await profileApi.createBaseCv({
-            name: tr.name,
-            bulletIds: activeBulletIds,
-            trackId: null,
-          });
+          const cv = await profileApi.createBaseCv({ name: tr.name.trim(), bulletIds: activeBulletIds });
           baseCvId = cv.id;
         }
         const body = {
@@ -466,15 +485,39 @@ function TracksStep({
           roles: splitList(tr.roles),
           keywords: splitList(tr.keywords),
           baseCvId,
+          active: true,
         };
-        if (tr.id) await profileApi.updateTrack({ id: tr.id, ...body });
-        else await profileApi.createTrack(body);
+        const saved = tr.id
+          ? await profileApi.updateTrack({ id: tr.id, ...body })
+          : await profileApi.createTrack(body);
+        // Remember what was created, so a retry after a refusal does not create it twice.
+        setTracks((list) =>
+          list.map((x) => (x.key === tr.key ? { ...x, id: saved.id, baseCvId: saved.baseCvId ?? '' } : x)),
+        );
       }
       const kept = new Set(tracks.map((tr) => tr.id).filter(Boolean));
       for (const old of profile.tracks) if (!kept.has(old.id)) await profileApi.deleteTrack(old.id);
-      await profileApi.completeOnboarding();
+      try {
+        await profileApi.completeOnboarding();
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'onboarding-incomplete') {
+          const status = await profileApi.onboarding();
+          setMissing(
+            status.missing.map((step) =>
+              step === 'bullets'
+                ? fmt(t.missingBullets, { have: status.activeBullets, need: status.requiredBullets })
+                : ((t.missingSteps as Record<string, string>)[step] ?? step),
+            ),
+          );
+          await queryClient.invalidateQueries({ queryKey: qk.profile });
+          return false;
+        }
+        throw error;
+      }
+      return true;
     },
-    onSuccess: async () => {
+    onSuccess: async (completed) => {
+      if (!completed) return;
       await queryClient.invalidateQueries({ queryKey: qk.profile });
       ['onboarding.header', 'onboarding.headerForm', 'onboarding.prefs', 'onboarding.tracks'].forEach((k) => {
         sessionStorage.removeItem(`jobradar.draft.${k}`);
@@ -556,6 +599,16 @@ function TracksStep({
         </Button>
       </div>
       {!valid && <p className="text-sm text-ink-3">{t.trackNeeded}</p>}
+      {missing.length > 0 && (
+        <div role="alert" className="rounded-md border border-warm bg-raised p-4 text-sm">
+          <p className="font-medium text-ink">{t.incompleteTitle}</p>
+          <ul className="mt-2 list-disc pl-5 text-ink-2">
+            {missing.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <StepNav
         onBack={onBack}
         onNext={() => save.mutate()}

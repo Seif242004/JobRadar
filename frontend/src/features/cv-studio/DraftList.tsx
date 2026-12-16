@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { SECTIONS, profileApi, type DraftBullet } from '@/api/profile';
+import { SECTIONS, profileApi, type Bullet, type Section } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
 import { Select, Textarea } from '@/components/ui/Field';
@@ -11,40 +11,57 @@ import { messageOf } from '@/lib/http/errors';
 
 const t = en.onboarding;
 
-/** Draft bullets (from a PDF, the copilot or a v1 import) waiting for the user to confirm or edit. */
+/**
+ * Draft bullets (status DRAFT, from a PDF, the copilot or a v1 import) waiting for the user to confirm
+ * or edit. An edited draft is saved first (PUT), then confirmed; nothing is used until it is ACTIVE.
+ */
 export function DraftList({ emptyText }: { emptyText?: string }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const drafts = useQuery({ queryKey: qk.drafts, queryFn: ({ signal }) => profileApi.drafts(signal) });
-  const [edits, setEdits] = useState<Record<string, { text: string; section: DraftBullet['section'] }>>({});
+  const [edits, setEdits] = useState<Record<string, { text: string; section: Section }>>({});
   const [confirmed, setConfirmed] = useState(0);
 
-  const valueOf = (d: DraftBullet) => edits[d.id] ?? { text: d.text, section: d.section };
-  const removeFromCache = (id: string) => {
-    queryClient.setQueryData<{ items: DraftBullet[] }>(qk.drafts, (old) =>
-      old ? { items: old.items.filter((d) => d.id !== id) } : old,
-    );
+  const valueOf = (d: Bullet) => edits[d.id] ?? { text: d.text, section: d.section };
+  const removeFromCache = (ids: string[]) => {
+    queryClient.setQueryData<Bullet[]>(qk.drafts, (old) => old?.filter((d) => !ids.includes(d.id)));
   };
 
   const confirm = useMutation({
-    mutationFn: (d: DraftBullet) => profileApi.confirmDraft(d.id, { ...valueOf(d), group: d.group ?? null }),
-    onSuccess: (_bullet, d) => {
-      removeFromCache(d.id);
-      setConfirmed((n) => n + 1);
+    mutationFn: async (list: Bullet[]) => {
+      for (const d of list) {
+        const v = valueOf(d);
+        if (v.text !== d.text || v.section !== d.section) {
+          await profileApi.updateBullet(d.id, {
+            section: v.section,
+            group: d.group ?? null,
+            text: v.text.trim(),
+            priority: d.priority,
+          });
+        }
+      }
+      return profileApi.confirmDrafts(list.map((d) => d.id));
+    },
+    onSuccess: (bullets, list) => {
+      removeFromCache(list.map((d) => d.id));
+      setConfirmed((n) => n + bullets.length);
       void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
     },
-    onError: (e) => toast.show(messageOf(e), 'error'),
+    onError: (e) => {
+      toast.show(messageOf(e), 'error');
+      void queryClient.invalidateQueries({ queryKey: qk.drafts });
+    },
   });
   const discard = useMutation({
-    mutationFn: (id: string) => profileApi.discardDraft(id),
-    onMutate: removeFromCache,
+    mutationFn: (id: string) => profileApi.discardDrafts([id]),
+    onMutate: (id) => removeFromCache([id]),
     onError: (e) => {
       toast.show(messageOf(e), 'error');
       void queryClient.invalidateQueries({ queryKey: qk.drafts });
     },
   });
 
-  const items = drafts.data?.items ?? [];
+  const items = drafts.data ?? [];
   if (drafts.isPending) return null;
   if (items.length === 0) {
     return (
@@ -68,11 +85,9 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
           size="sm"
           variant="primary"
           icon="check"
-          onClick={() => {
-            items.forEach((d) => {
-              confirm.mutate(d);
-            });
-          }}
+          loading={confirm.isPending}
+          disabled={items.some((d) => !valueOf(d).text.trim())}
+          onClick={() => confirm.mutate(items)}
         >
           {fmt(t.confirmAll, { n: items.length })}
         </Button>
@@ -90,7 +105,7 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
                   onChange={(e) => {
                     setEdits((x) => ({
                       ...x,
-                      [d.id]: { ...v, section: e.target.value as DraftBullet['section'] },
+                      [d.id]: { ...v, section: e.target.value as Section },
                     }));
                   }}
                 >
@@ -115,8 +130,8 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
                   size="sm"
                   variant="primary"
                   icon="check"
-                  onClick={() => confirm.mutate(d)}
-                  disabled={!v.text.trim()}
+                  onClick={() => confirm.mutate([d])}
+                  disabled={!v.text.trim() || confirm.isPending}
                 >
                   {t.confirm}
                 </Button>

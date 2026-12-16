@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { SECTIONS, profileApi, type BaseCv, type Profile } from '@/api/profile';
+import { SECTIONS, isActive, profileApi, type BaseCv, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -24,8 +24,7 @@ export function BaseCvsTab({ profile }: { profile: Profile }) {
     mutationFn: () =>
       profileApi.createBaseCv({
         name: `${t.newBaseCv} ${profile.baseCvs.length + 1}`,
-        trackId: null,
-        bulletIds: profile.bullets.filter((b) => !b.archived).map((b) => b.id),
+        bulletIds: profile.bullets.filter(isActive).map((b) => b.id),
       }),
     onSuccess: (cv) => {
       queryClient.setQueryData<Profile>(qk.profile, (p) => (p ? { ...p, baseCvs: [...p.baseCvs, cv] } : p));
@@ -146,13 +145,14 @@ function BaseCvEditor({ cv, profile, onSaved }: { cv: BaseCv; profile: Profile; 
   const [name, setName] = useState(cv.name);
   const [selected, setSelected] = useState(() => new Set(cv.bulletIds));
   const save = useMutation({
-    mutationFn: () =>
-      profileApi.updateBaseCv({
-        ...cv,
-        name: name.trim(),
-        // Keep the profile's order for the selected bullets.
-        bulletIds: profile.bullets.filter((b) => selected.has(b.id)).map((b) => b.id),
-      }),
+    mutationFn: async () => {
+      if (name.trim() !== cv.name) await profileApi.renameBaseCv(cv.id, name.trim());
+      // Keep the profile's order for the selected bullets.
+      await profileApi.setBaseCvBullets(
+        cv.id,
+        profile.bullets.filter((b) => selected.has(b.id) && isActive(b)).map((b) => b.id),
+      );
+    },
     onSuccess: onSaved,
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
@@ -173,7 +173,7 @@ function BaseCvEditor({ cv, profile, onSaved }: { cv: BaseCv; profile: Profile; 
         />
       </Field>
       {SECTIONS.map((section) => {
-        const bullets = profile.bullets.filter((b) => b.section === section && !b.archived);
+        const bullets = profile.bullets.filter((b) => b.section === section && isActive(b));
         if (bullets.length === 0) return null;
         return (
           <fieldset key={section} className="flex flex-col gap-2">

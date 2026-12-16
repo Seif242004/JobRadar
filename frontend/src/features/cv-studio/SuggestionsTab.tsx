@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { profileApi, type Profile, type Suggestion } from '@/api/profile';
+import { FLAG_KINDS, flagValues, profileApi, type Profile, type Suggestion } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -11,7 +11,7 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
-import { messageOf } from '@/lib/http/errors';
+import { ApiError, messageOf } from '@/lib/http/errors';
 import { SuggestionDiff } from './SuggestionDiff';
 
 const t = en.cv;
@@ -24,7 +24,7 @@ export function SuggestionsTab() {
   if (suggestions.isPending) return <SkeletonList rows={3} />;
   if (suggestions.isError)
     return <ErrorState error={suggestions.error} onRetry={() => void suggestions.refetch()} />;
-  const items = suggestions.data.items;
+  const items = suggestions.data;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-ink-2">{t.suggestionsLede}</p>
@@ -50,20 +50,30 @@ export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
   const flagged = suggestion.flags.length > 0;
 
   const drop = () => {
-    queryClient.setQueryData<{ items: Suggestion[] }>(qk.suggestions, (old) =>
-      old ? { items: old.items.filter((x) => x.id !== suggestion.id) } : old,
+    queryClient.setQueryData<Suggestion[]>(qk.suggestions, (old) =>
+      old?.filter((x) => x.id !== suggestion.id),
     );
   };
   const accept = useMutation({
     mutationFn: () => profileApi.acceptSuggestion(suggestion.id, acknowledged),
-    onSuccess: (bullet) => {
+    onSuccess: ({ bullet }) => {
       drop();
-      queryClient.setQueryData<Profile>(qk.profile, (p) =>
-        p ? { ...p, bullets: p.bullets.map((b) => (b.id === bullet.id ? bullet : b)) } : p,
-      );
-      toast.show(t.accepted, 'success');
+      queryClient.setQueryData<Profile>(qk.profile, (p) => {
+        if (!p) return p;
+        const known = p.bullets.some((b) => b.id === bullet.id);
+        return {
+          ...p,
+          bullets: known ? p.bullets.map((b) => (b.id === bullet.id ? bullet : b)) : [...p.bullets, bullet],
+        };
+      });
+      toast.show(suggestion.bulletId ? t.accepted : t.acceptedNew, 'success');
     },
-    onError: (e) => toast.show(messageOf(e), 'error'),
+    onError: (e) => {
+      toast.show(messageOf(e), 'error');
+      // Stale or already decided: the list on the server is the truth.
+      if (e instanceof ApiError && e.status === 409 && e.code !== 'flags-not-acknowledged')
+        void queryClient.invalidateQueries({ queryKey: qk.suggestions });
+    },
   });
   const reject = useMutation({
     mutationFn: () => profileApi.rejectSuggestion(suggestion.id),
@@ -77,7 +87,7 @@ export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
   return (
     <article
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5"
-      aria-label={suggestion.before}
+      aria-label={suggestion.originalText ?? suggestion.proposedText}
     >
       <SuggestionDiff suggestion={suggestion} />
       {suggestion.rationale && <p className="text-sm text-ink-3">{suggestion.rationale}</p>}
@@ -88,9 +98,9 @@ export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
             {t.flagWarning}
           </p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 pl-6 text-sm text-warm">
-            {suggestion.flags.map((f) => (
-              <li key={`${f.kind}-${f.value}`}>
-                {fmt(f.kind === 'NEW_SKILL' ? t.flagNewSkill : t.flagNewNumber, { value: f.value })}
+            {FLAG_KINDS.filter((k) => suggestion.flags.includes(k)).map((kind) => (
+              <li key={kind}>
+                {fmt(t.flagLabels[kind], { value: flagValues(suggestion, kind).join(', ') || '…' })}
               </li>
             ))}
           </ul>

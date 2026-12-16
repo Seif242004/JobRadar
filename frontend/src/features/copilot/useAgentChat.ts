@@ -67,11 +67,26 @@ export function useAgentChat(initial: ChatTurn[]) {
               if (p.data.name === 'propose_application')
                 void queryClient.invalidateQueries({ queryKey: qk.applications.all });
               if (p.data.name === 'tailor_cv') void queryClient.invalidateQueries({ queryKey: qk.cv.all });
-              if (p.data.name === 'draft_bullets')
+              if (p.data.name === 'draft_bullets') {
                 void queryClient.invalidateQueries({ queryKey: qk.drafts });
+                void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
+              }
+              if (p.data.name === 'suggest_bullet_improvements')
+                void queryClient.invalidateQueries({ queryKey: qk.suggestions });
+              if (p.data.name === 'record_feedback')
+                void queryClient.invalidateQueries({ queryKey: qk.matches.all });
             }
           } else if (event.event === 'done') {
-            updateLast((t) => ({ ...t, status: 'done' }));
+            const p = streamEventSchemas.done.safeParse(data);
+            const status = p.success ? p.data.status : null;
+            // The run ended early: say why, so a half answer is not mistaken for a full one.
+            const note =
+              status === 'MAX_STEPS'
+                ? en.copilot.maxSteps
+                : status === 'BUDGET_EXCEEDED'
+                  ? en.copilot.budgetExceeded
+                  : undefined;
+            updateLast((t) => ({ ...t, status: 'done', ...(note ? { note } : {}) }));
           } else if (event.event === 'error') {
             const p = streamEventSchemas.error.safeParse(data);
             const detail = p.success ? (p.data.detail ?? p.data.title ?? '') : '';

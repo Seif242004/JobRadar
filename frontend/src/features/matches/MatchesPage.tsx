@@ -1,9 +1,10 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
-import { BANDS, REMOTE_POLICIES, bandSchema, remotePolicySchema, type Band } from '@/api/common';
+import { BANDS, bandSchema, type Band } from '@/api/common';
 import { matchingApi, type MatchFilters } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
+import { tailoringApi } from '@/api/tailoring';
 import { bandColor } from '@/components/domain/bands';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -18,7 +19,6 @@ import { MatchRow } from './MatchRow';
 import { useProfile } from './useProfile';
 
 const t = en.matches;
-const MIN_FIT_OPTIONS = [0, 50, 60, 70, 80, 90];
 
 /** Filters live in the URL so a filtered list can be bookmarked and the back button works. */
 function useFilters() {
@@ -27,8 +27,6 @@ function useFilters() {
   const filters: MatchFilters = {
     band,
     trackId: params.get('track') ?? undefined,
-    remote: remotePolicySchema.safeParse(params.get('remote')).data,
-    minFit: Number(params.get('minFit')) || undefined,
   };
   const set = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params);
@@ -51,8 +49,17 @@ export function MatchesPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  // "CV ready" comes from the tailored CVs, since a match row does not carry it.
+  const versions = useQuery({
+    queryKey: qk.cv.list(),
+    queryFn: ({ signal }) => tailoringApi.list({ limit: 100 }, signal),
+  });
+  const ready = useMemo(
+    () => new Set(versions.data?.items.filter((v) => v.status === 'READY').map((v) => v.postingId)),
+    [versions.data],
+  );
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
-  const filtered = Boolean(filters.trackId ?? filters.remote ?? filters.minFit);
+  const filtered = Boolean(filters.trackId);
 
   // Infinite scroll: fetch the next page when the sentinel scrolls into view.
   const sentinel = useRef<HTMLDivElement>(null);
@@ -84,7 +91,7 @@ export function MatchesPage() {
         tabs={BANDS.map((b) => ({
           id: b,
           label: en.bands[b],
-          count: stats.data?.total[b],
+          count: stats.data?.perBand[b],
           mark: bandColor[b],
         }))}
       />
@@ -106,41 +113,12 @@ export function MatchesPage() {
               ))}
             </Select>
           </Field>
-          <Field label={t.remote}>
-            <Select
-              value={filters.remote ?? ''}
-              onChange={(e) => {
-                set({ remote: e.target.value || undefined });
-              }}
-            >
-              <option value="">{t.anyRemote}</option>
-              {REMOTE_POLICIES.map((r) => (
-                <option key={r} value={r}>
-                  {en.remote[r]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t.minFit}>
-            <Select
-              value={String(filters.minFit ?? 0)}
-              onChange={(e) => {
-                set({ minFit: e.target.value === '0' ? undefined : e.target.value });
-              }}
-            >
-              {MIN_FIT_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  {n === 0 ? t.anyRemote : `${n}+`}
-                </option>
-              ))}
-            </Select>
-          </Field>
           {filtered && (
             <Button
               size="sm"
               variant="ghost"
               onClick={() => {
-                set({ track: undefined, remote: undefined, minFit: undefined });
+                set({ track: undefined });
               }}
             >
               {t.clearFilters}
@@ -172,7 +150,7 @@ export function MatchesPage() {
                   <Button
                     size="sm"
                     onClick={() => {
-                      set({ track: undefined, remote: undefined, minFit: undefined });
+                      set({ track: undefined });
                     }}
                   >
                     {t.clearFilters}
@@ -185,7 +163,7 @@ export function MatchesPage() {
               <ul className="divide-y divide-line">
                 {items.map((m) => (
                   <li key={m.postingId}>
-                    <MatchRow match={m} />
+                    <MatchRow match={m} cvReady={ready.has(m.postingId)} />
                   </li>
                 ))}
               </ul>

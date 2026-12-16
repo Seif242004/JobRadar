@@ -1,4 +1,4 @@
-import type { Suggestion } from '@/api/profile';
+import { flagValues, type Suggestion } from '@/api/profile';
 import { diffWords, markTerms } from '@/lib/diff';
 import { cn } from '@/lib/cn';
 
@@ -8,8 +8,9 @@ import { cn } from '@/lib/cn';
  * the user sees exactly what would be claimed that the original did not say.
  */
 export function SuggestionDiff({ suggestion }: { suggestion: Suggestion }) {
-  const flagged = suggestion.flags.map((f) => f.value);
-  const segments = diffWords(suggestion.before, suggestion.after);
+  const flagged = [...flagValues(suggestion, 'NEW_SKILL'), ...flagValues(suggestion, 'NEW_NUMBER')];
+  // A suggestion with no original adds a new bullet: everything shows as added.
+  const segments = diffWords(suggestion.originalText ?? '', suggestion.proposedText);
   return (
     <p className="leading-7 text-ink" data-testid="suggestion-diff">
       {segments.map((seg, i) => {

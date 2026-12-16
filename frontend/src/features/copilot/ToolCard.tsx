@@ -15,7 +15,7 @@ const postingItems = z.object({
     z.object({
       postingId: z.string(),
       title: z.string(),
-      companyName: z.string(),
+      companyName: z.string().nullish(),
       fitScore: z.number().nullish(),
       ageMinutes: z.number().nullish(),
       similarity: z.number().nullish(),
@@ -138,6 +138,21 @@ function renderResult(name: string, raw: unknown) {
         <span className="text-ink">{fmt(t.draftsCard, { n: r.data.count })}</span>
         <Link to="/cv?tab=bullets" className="font-medium text-accent-strong underline underline-offset-2">
           {t.confirmDrafts}
+        </Link>
+      </p>
+    );
+  }
+  if (name === 'suggest_bullet_improvements') {
+    const r = drafts.safeParse(raw);
+    if (!r.success) return null;
+    return (
+      <p className="flex flex-wrap items-center gap-x-3">
+        <span className="text-ink">{fmt(t.suggestionsCard, { n: r.data.count })}</span>
+        <Link
+          to="/cv?tab=suggestions"
+          className="font-medium text-accent-strong underline underline-offset-2"
+        >
+          {t.reviewSuggestions}
         </Link>
       </p>
     );

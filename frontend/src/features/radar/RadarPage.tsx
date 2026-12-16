@@ -16,7 +16,7 @@ import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
-import { formatAge, formatAgeSince } from '@/lib/time';
+import { formatAge } from '@/lib/time';
 import { DEFAULT_MAX_AGE_MINUTES } from './geometry';
 import { Radar } from './Radar';
 
@@ -29,7 +29,7 @@ export function RadarPage() {
   const profile = useProfile();
   const tracks = useMemo(() => profile.data?.tracks ?? [], [profile.data]);
   const trackIds = useMemo(() => tracks.map((tr) => tr.id), [tracks]);
-  const maxAge = (profile.data?.preferences?.maxPostingAgeDays ?? 21) * 1440 || DEFAULT_MAX_AGE_MINUTES;
+  const maxAge = (profile.data?.preferences.maxPostingAgeDays ?? 21) * 1440 || DEFAULT_MAX_AGE_MINUTES;
 
   const radar = useQuery({
     queryKey: qk.matches.radar(trackId),
@@ -51,7 +51,7 @@ export function RadarPage() {
         .slice(0, 6),
     [items],
   );
-  const maxToday = Math.max(1, ...BANDS.map((b) => stats.data?.today[b] ?? 0));
+  const maxBand = Math.max(1, ...BANDS.map((b) => stats.data?.perBand[b] ?? 0));
 
   return (
     <Page title={t.title} lede={t.lede} wide>
@@ -126,10 +126,10 @@ export function RadarPage() {
         <aside className="flex flex-col gap-6">
           <Panel className="p-5">
             <div className="mb-4 flex items-baseline justify-between">
-              <h2 className="text-lg font-semibold">{t.today}</h2>
-              {stats.data?.lastScoredAt && (
+              <h2 className="text-lg font-semibold">{t.byBand}</h2>
+              {stats.data && (
                 <span className="text-sm text-ink-3">
-                  {fmt(t.lastScored, { age: formatAgeSince(stats.data.lastScoredAt) })}
+                  {fmt(t.newHotToday, { n: stats.data.newHotToday })}
                 </span>
               )}
             </div>
@@ -142,7 +142,7 @@ export function RadarPage() {
             ) : (
               <dl className="flex flex-col gap-3">
                 {BANDS.map((b) => {
-                  const n = stats.data?.today[b] ?? 0;
+                  const n = stats.data?.perBand[b] ?? 0;
                   return (
                     <div
                       key={b}
@@ -157,7 +157,7 @@ export function RadarPage() {
                       <div aria-hidden className="h-1.5 rounded-full bg-raised">
                         <div
                           className="h-full rounded-full"
-                          style={{ width: `${(n / maxToday) * 100}%`, background: bandColor[b] }}
+                          style={{ width: `${(n / maxBand) * 100}%`, background: bandColor[b] }}
                         />
                       </div>
                       <dd className="text-right font-display text-lg font-semibold tabular">{n}</dd>
