@@ -152,20 +152,6 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const [replacing, setReplacing] = useState(false);
   const bank = useSaveToBank(resume, profile);
 
-  // The server reads the PDF too, so its bullets arrive as drafts to confirm below.
-  const upload = useMutation({
-    mutationFn: (file: File) => profileApi.importCvPdf(file),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: qk.drafts });
-      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
-      if (result.detectedHeader) setHeaderDraft(result.detectedHeader);
-      if (result.duplicatesSkipped > 0)
-        toast.show(fmt(t.duplicatesSkipped, { n: result.duplicatesSkipped }), 'info');
-      if (result.truncated) toast.show(t.truncated, 'info');
-    },
-    // The CV is already in the editor from the local read, so a server error is only a note.
-    onError: () => toast.show(t.serverReadFailed, 'info'),
-  });
   const importV1 = useMutation({
     mutationFn: async (file: File) => {
       let json: unknown;
@@ -200,7 +186,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
       </div>
 
       {!resume || replacing ? (
-        <StartCv compact profile={profile} onStart={start} onPdf={(file) => upload.mutate(file)} />
+        <StartCv compact profile={profile} onStart={start} />
       ) : (
         <Panel className="flex flex-col gap-4 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">

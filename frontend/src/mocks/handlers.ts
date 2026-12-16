@@ -404,9 +404,14 @@ const profile: HttpHandler[] = [
   ),
   http.get(
     api(`${P}/suggestions`),
-    authed(({ request }) => {
+    authed(({ request, userId }) => {
       const status = new URL(request.url).searchParams.get('status');
-      return HttpResponse.json(db.suggestions.filter((x) => !status || x.status === status));
+      // A suggestion rewrites a bullet the user has. Once that bullet is gone or
+      // edited (an uploaded CV replaces the demo bullets), it no longer applies.
+      const texts = new Map(profileFor(userId).bullets.map((b) => [b.id, b.text]));
+      const grounded = (x: (typeof db.suggestions)[number]) =>
+        !x.bulletId || texts.get(x.bulletId) === x.originalText;
+      return HttpResponse.json(db.suggestions.filter((x) => (!status || x.status === status) && grounded(x)));
     }),
   ),
   http.post(

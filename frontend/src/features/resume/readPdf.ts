@@ -6,6 +6,12 @@ import { parseResumeText } from './parse';
 export async function resumeFromPdf(file: File): Promise<Resume> {
   const { pdfLines } = await import('./pdfText');
   const lines = await pdfLines(file);
-  if (lines.join('').trim().length < 40) throw new Error(en.resume.readEmpty);
+  if (
+    lines
+      .map((l) => l.text)
+      .join('')
+      .trim().length < 40
+  )
+    throw new Error(en.resume.readEmpty);
   return parseResumeText(lines);
 }
