@@ -50,6 +50,8 @@ jobs:
             notification-service: services/notification-service/**
             llm-gateway: services/llm-gateway/**
             agent-service: services/agent-service/**
+            # The one-process build copies every service's resources, so a change to any of them tests it.
+            lite: [services/lite/**, services/*/src/main/resources/**]
             frontend: [frontend/**, .github/workflows/ci.yml]
             ranker: [services/ranker-service/**, .github/workflows/ci.yml]
             helm: [deploy/helm/**, .github/workflows/ci.yml]
@@ -62,7 +64,7 @@ jobs:
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["platform/jobradar-contracts","platform/jobradar-starter","services/gateway","services/identity-service","services/profile-service","services/ingestion-service","services/matching-service","services/tailoring-service","services/application-service","services/notification-service","services/llm-gateway","services/agent-service"]'
+          all='["platform/jobradar-contracts","platform/jobradar-starter","services/gateway","services/identity-service","services/profile-service","services/ingestion-service","services/matching-service","services/tailoring-service","services/application-service","services/notification-service","services/llm-gateway","services/agent-service","services/lite"]'
           if [[ "${{ github.event_name }}" != "pull_request" ]] || jq -e 'index("shared")' <<<"$CHANGES" >/dev/null; then
             modules="$all"
           else

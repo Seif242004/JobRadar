@@ -1,0 +1,316 @@
+package com.jobradar.lite;
+
+import com.jobradar.agent.AgentApplication;
+import com.jobradar.application.ApplicationApplication;
+import com.jobradar.gateway.GatewayApplication;
+import com.jobradar.identity.IdentityApplication;
+import com.jobradar.ingestion.IngestionApplication;
+import com.jobradar.llmgateway.LlmGatewayApplication;
+import com.jobradar.matching.MatchingApplication;
+import com.jobradar.notification.NotificationApplication;
+import com.jobradar.profile.ProfileApplication;
+import com.jobradar.starter.events.LocalEventBus;
+import com.jobradar.tailoring.TailoringApplication;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.SmartLifecycle;
+
+/**
+ * Runs every JobRadar Java service in one JVM, for hosts with about 512 MB of memory (Render's free web
+ * service) and for the scheduled refresh job. See docs/v2/21-free-split-deploy.md.
+ *
+ * <p>Each service still starts as its own Spring application with its own configuration, database schema,
+ * migrations and HTTP port on localhost, so its code runs unchanged. What differs from the microservice
+ * deploy:
+ * <ul>
+ *   <li>one database with a schema per service instead of a database per service;</li>
+ *   <li>events go through {@link LocalEventBus} instead of Kafka (same outbox, same idempotent consumers);</li>
+ *   <li>only the gateway listens on the public port; the services listen on 127.0.0.1;</li>
+ *   <li>internal secrets are derived from one root secret instead of being configured one by one.</li>
+ * </ul>
+ */
+public final class LiteLauncher {
+
+    private static final Logger log = LoggerFactory.getLogger(LiteLauncher.class);
+
+    /** A service: its Spring application, name (its resources live under lite/name), port and schema. */
+    record Service(String name, Class<?> application, int port, String schema, String clientId, boolean jpa) {
+    }
+
+    /** Start order: identity first (it signs every token), the gateway last (it opens the public port). */
+    static final List<Service> SERVICES = List.of(
+            new Service("identity", IdentityApplication.class, 8081, "identity", null, true),
+            new Service("llm-gateway", LlmGatewayApplication.class, 8088, "llm_gateway", "llm-gateway", false),
+            new Service("profile", ProfileApplication.class, 8082, "profile", "profile-service", true),
+            new Service("ingestion", IngestionApplication.class, 8083, "ingestion", "ingestion-service", false),
+            new Service("matching", MatchingApplication.class, 8084, "matching", "matching-service", false),
+            new Service("tailoring", TailoringApplication.class, 8085, "tailoring", "tailoring-service", false),
+            new Service("application", ApplicationApplication.class, 8086, "application", "application-service", true),
+            new Service("notification", NotificationApplication.class, 8087, "notification", "notification-service",
+                    true),
+            new Service("agent", AgentApplication.class, 8089, "agent", "agent-service", true));
+
+    static final List<String> CLIENT_IDS = List.of("profile-service", "ingestion-service", "matching-service",
+            "tailoring-service", "application-service", "notification-service", "llm-gateway", "agent-service",
+            "ranker-service");
+
+    private static final String JPA_AUTOCONFIG = String.join(",",
+            "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration",
+            "org.springframework.boot.hibernate.autoconfigure.metrics.HibernateMetricsAutoConfiguration",
+            "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration");
+
+    /** The gateway's jar is on every service's classpath here; only the gateway itself wants it. */
+    private static final String GATEWAY_AUTOCONFIG = String.join(",",
+            "org.springframework.cloud.gateway.config.GatewayClassPathWarningAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayResilience4JCircuitBreakerAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayNoLoadBalancerClientAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayFunctionAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayMetricsAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayRedisAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayStreamAutoConfiguration",
+            "org.springframework.cloud.gateway.discovery.GatewayDiscoveryClientAutoConfiguration",
+            "org.springframework.cloud.gateway.config.SimpleUrlHandlerMappingGlobalCorsAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayReactiveLoadBalancerClientAutoConfiguration",
+            "org.springframework.cloud.gateway.config.LocalResponseCacheAutoConfiguration",
+            "org.springframework.cloud.gateway.config.GatewayTracingAutoConfiguration");
+
+    /** Redis is used by llm-gateway (cache) and the gateway (rate limits) only. */
+    private static final String REDIS_AUTOCONFIG = String.join(",",
+            "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.health.DataRedisHealthContributorAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.health.DataRedisReactiveHealthContributorAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.observation.LettuceObservationAutoConfiguration");
+
+    private static final String DATABASE_AUTOCONFIG = String.join(",",
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.health.DataSourceHealthContributorAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.metrics.DataSourcePoolMetricsAutoConfiguration",
+            "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration",
+            "org.springframework.boot.flyway.autoconfigure.FlywayEndpointAutoConfiguration",
+            "org.springframework.modulith.events.jdbc.JdbcEventPublicationAutoConfiguration",
+            "org.springframework.modulith.events.config.EventPublicationAutoConfiguration",
+            "org.springframework.modulith.events.config.EventExternalizationAutoConfiguration",
+            JPA_AUTOCONFIG);
+
+    /** Observability extras each service carries, which a 512 MB host can't afford ten times over. */
+    static final List<String> LEAN = List.of(
+            "--management.endpoints.web.exposure.include=health",
+            "--management.tracing.enabled=false",
+            "--management.tracing.sampling.probability=0",
+            "--management.defaults.metrics.export.enabled=false",
+            "--management.prometheus.metrics.export.enabled=false",
+            "--springdoc.api-docs.enabled=false",
+            "--springdoc.swagger-ui.enabled=false",
+            "--server.tomcat.threads.min-spare=1",
+            "--server.tomcat.accept-count=50");
+
+    private LiteLauncher() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        LiteSettings settings = LiteSettings.from(System.getenv());
+        log.info("Starting JobRadar lite: {}", settings);
+        long started = System.nanoTime();
+
+        StartingPage starting = settings.mode() == LiteSettings.Mode.SERVE ? StartingPage.open(settings.port()) : null;
+        Database.prepare(settings);
+
+        List<ConfigurableApplicationContext> contexts = new ArrayList<>();
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> closeAll(contexts), "lite-shutdown"));
+        for (Service service : SERVICES) {
+            contexts.add(start(service, settings));
+        }
+        // Everything is subscribed: deliver the events held during startup, then keep delivering.
+        LocalEventBus.get().open();
+
+        if (settings.mode() == LiteSettings.Mode.REFRESH) {
+            int exit = new RefreshPass(settings).awaitQuiet();
+            closeAll(contexts);
+            System.exit(exit);
+            return;
+        }
+        contexts.add(startGateway(settings, starting));
+        log.info("JobRadar lite is up in {} s, {}", (System.nanoTime() - started) / 1_000_000_000, Memory.report());
+        if (Boolean.getBoolean("jobradar.lite.exit-when-up")) {
+            // Training run for the class-data archive baked into the image: start everything once, then exit.
+            closeAll(contexts);
+            System.exit(0);
+        }
+    }
+
+    static ConfigurableApplicationContext start(Service service, LiteSettings settings) {
+        long t0 = System.nanoTime();
+        SpringApplication app = new SpringApplication(service.application());
+        app.setWebApplicationType(WebApplicationType.SERVLET);
+        app.setRegisterShutdownHook(false);
+        ConfigurableApplicationContext context = app.run(arguments(service, settings, System.getenv()));
+        log.info("{} started in {} ms, {}", service.name(), (System.nanoTime() - t0) / 1_000_000, Memory.report());
+        return context;
+    }
+
+    /** Command-line arguments outrank the environment and the service's application.yml. */
+    static String[] arguments(Service service, LiteSettings settings, Map<String, String> env) {
+        List<String> a = new ArrayList<>();
+        a.add("--spring.config.location=classpath:/lite/" + service.name() + "/");
+        a.add("--spring.main.banner-mode=off");
+        a.add("--spring.jmx.enabled=false");
+        a.add("--server.address=127.0.0.1");
+        a.add("--server.port=" + service.port());
+        // Database: this service's schema in the shared database, a tiny pool that lets go when idle.
+        a.add("--spring.datasource.url=" + settings.jdbcUrlFor(service.schema()));
+        a.add("--spring.datasource.username=" + settings.dbUser());
+        a.add("--spring.datasource.password=" + settings.dbPassword());
+        a.add("--spring.datasource.hikari.pool-name=" + service.name());
+        a.add("--spring.datasource.hikari.maximum-pool-size=" + settings.poolSize());
+        a.add("--spring.datasource.hikari.minimum-idle=0");
+        a.add("--spring.datasource.hikari.idle-timeout=20000");
+        a.add("--spring.datasource.hikari.connection-timeout=30000");
+        a.add("--spring.flyway.locations=classpath:lite/" + service.name() + "/db/migration");
+        a.add("--spring.flyway.schemas=" + service.schema());
+        a.add("--spring.flyway.default-schema=" + service.schema());
+        a.add("--spring.flyway.create-schemas=true");
+        List<String> excluded = new ArrayList<>(List.of(GATEWAY_AUTOCONFIG));
+        if (!service.jpa()) {
+            excluded.add(JPA_AUTOCONFIG);
+        }
+        if (!service.name().equals("llm-gateway")) {
+            excluded.add(REDIS_AUTOCONFIG);
+        }
+        a.add("--spring.autoconfigure.exclude=" + String.join(",", excluded));
+        // Events: in-process, opened by this launcher once every service listens.
+        a.add("--jobradar.events.transport=local");
+        a.add("--jobradar.events.local.auto-open=false");
+        a.add("--spring.cloud.gateway.server.webflux.enabled=false");
+        a.addAll(LEAN);
+        // Internal credentials, derived rather than configured.
+        if (service.clientId() != null) {
+            a.add("--jobradar.internal.client-secret=" + settings.derive("client:" + service.clientId()));
+        }
+        switch (service.name()) {
+            case "identity" -> {
+                for (String clientId : CLIENT_IDS) {
+                    // identity's application.yml reads PROFILE_SERVICE_CLIENT_SECRET, LLM_GATEWAY_CLIENT_SECRET, ...
+                    a.add("--" + clientId.toUpperCase().replace('-', '_') + "_CLIENT_SECRET="
+                            + settings.derive("client:" + clientId));
+                }
+                if (blank(env.get("JOBRADAR_KEY_ENCRYPTION_SECRET"))) {
+                    a.add("--JOBRADAR_KEY_ENCRYPTION_SECRET=" + settings.derive("signing-key-encryption"));
+                }
+                if (blank(env.get("JOBRADAR_OPEN_REGISTRATION"))) {
+                    // A public demo: anyone can create an account unless the host says otherwise.
+                    a.add("--JOBRADAR_OPEN_REGISTRATION=true");
+                }
+            }
+            case "application" -> {
+                if (blank(env.get("JOBRADAR_TOKEN_ENCRYPTION_SECRET"))) {
+                    a.add("--JOBRADAR_TOKEN_ENCRYPTION_SECRET=" + settings.derive("token-encryption"));
+                }
+            }
+            case "ingestion" -> {
+                boolean refresh = settings.mode() == LiteSettings.Mode.REFRESH;
+                a.add("--jobradar.ingestion.scheduling.enabled=" + refresh);
+                if (refresh) {
+                    a.add("--jobradar.ingestion.scheduling.initial-delay=PT2S");
+                    a.add("--jobradar.ingestion.scheduling.tick=PT10S");
+                    a.add("--jobradar.ingestion.scheduling.jitter=0");
+                    a.add("--jobradar.ingestion.scheduling.early-start=PT20M");
+                }
+            }
+            default -> {
+            }
+        }
+        return a.toArray(String[]::new);
+    }
+
+    static ConfigurableApplicationContext startGateway(LiteSettings settings, StartingPage starting) {
+        long t0 = System.nanoTime();
+        SpringApplication app = new SpringApplication(GatewayApplication.class);
+        app.setWebApplicationType(WebApplicationType.REACTIVE);
+        app.setRegisterShutdownHook(false);
+        if (starting != null) {
+            // Hand the public port over as late as possible: the placeholder keeps answering "starting"
+            // while the gateway context builds (about 40 s on a tenth of a CPU) and closes in the lifecycle
+            // phase just before the gateway's web server binds, so visitors never see a closed port.
+            app.addInitializers(context -> context.getBeanFactory()
+                    .registerSingleton("liteStartingPageHandOver", new StartingPageHandOver(starting)));
+        }
+        List<String> a = new ArrayList<>(List.of(
+                "--spring.config.location=classpath:/lite/gateway/",
+                "--spring.main.banner-mode=off",
+                "--spring.jmx.enabled=false",
+                "--server.address=0.0.0.0",
+                "--server.port=" + settings.port(),
+                "--spring.autoconfigure.exclude=" + DATABASE_AUTOCONFIG,
+                "--jobradar.events.transport=local",
+                "--jobradar.events.local.auto-open=false",
+                "--management.tracing.enabled=false"));
+        a.addAll(LEAN);
+        ConfigurableApplicationContext context = app.run(a.toArray(String[]::new));
+        log.info("gateway started in {} ms on port {}, {}", (System.nanoTime() - t0) / 1_000_000, settings.port(),
+                Memory.report());
+        return context;
+    }
+
+    private static void closeAll(List<ConfigurableApplicationContext> contexts) {
+        for (int i = contexts.size() - 1; i >= 0; i--) {
+            ConfigurableApplicationContext context = contexts.get(i);
+            if (context.isActive()) {
+                try {
+                    context.close();
+                } catch (RuntimeException e) {
+                    log.warn("Closing a service failed: {}", e.getMessage());
+                }
+            }
+        }
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    /** Closes the "starting" placeholder in the lifecycle phase just before the web server starts. */
+    static final class StartingPageHandOver implements SmartLifecycle {
+
+        private final StartingPage starting;
+        private volatile boolean running;
+
+        StartingPageHandOver(StartingPage starting) {
+            this.starting = starting;
+        }
+
+        @Override
+        public void start() {
+            starting.close();
+            running = true;
+        }
+
+        @Override
+        public void stop() {
+            running = false;
+        }
+
+        @Override
+        public boolean isRunning() {
+            return running;
+        }
+
+        @Override
+        public int getPhase() {
+            return WebServerApplicationContext.START_STOP_LIFECYCLE_PHASE - 1;
+        }
+    }
+}

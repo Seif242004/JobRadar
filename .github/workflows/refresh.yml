@@ -1,0 +1,135 @@
+# The free split deploy's source refresh (docs/v2/21-free-split-deploy.md): every 2 hours, one run of the
+# whole backend in refresh mode against the Supabase database. It fetches every source that is due (or
+# due within 20 minutes), lets matching and alerts catch up, and exits. The website's API on Render
+# serves what this run stores.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL  required: the Supabase session pooler URI (port 5432), with the password
+#   JSEARCH_API_KEY  optional: LinkedIn, Indeed and Glassdoor through JSearch
+#   *_API_KEY        optional: any LLM provider key; without one, embeddings use the built-in fallback
+#
+# GitHub may start a scheduled run some minutes late, and stops the schedule after 60 days with no
+# activity in the repository; a push or a manual run starts it again.
+name: Refresh sources
+
+on:
+  schedule:
+    # Minute 17, not 0: on-the-hour schedules are the ones GitHub delays most.
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "refresh: fetch due sources; check: only test the database connection"
+        type: choice
+        options: [refresh, check]
+        default: refresh
+  # On pull requests that touch the one-process build: test the database connection and start the
+  # API from this branch against it, without fetching anything.
+  pull_request:
+    paths:
+      - "services/lite/**"
+      - "platform/jobradar-starter/**"
+      - ".github/workflows/refresh.yml"
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  # Never two passes at once; a late scheduled run waits for the one before it.
+  group: refresh-sources
+  cancel-in-progress: false
+
+env:
+  MAVEN_ARGS: -s .github/maven/settings.xml
+
+jobs:
+  refresh:
+    name: ${{ github.event_name == 'pull_request' && 'Database check and start-up' || 'Refresh pass' }}
+    # Forks get no secrets, so their pull requests skip this job.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Check the database connection
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The SUPABASE_DB_URL secret is missing. See docs/v2/21-free-split-deploy.md."
+            exit 1
+          fi
+          case "$DATABASE_URL" in
+            *:6543/*) echo "::error::SUPABASE_DB_URL uses the transaction pooler (port 6543). Use the session pooler URI (port 5432)."; exit 1 ;;
+          esac
+          # Prints the server version and limits only: the URI, user and host stay out of the public log.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -c "
+            select 'server', current_setting('server_version')
+            union all select 'max_connections', current_setting('max_connections')
+            union all select 'connections_in_use', count(*)::text from pg_stat_activity
+            union all select 'database_size', pg_size_pretty(pg_database_size(current_database()))
+            union all select 'pgvector_available', count(*)::text from pg_available_extensions where name = 'vector'"
+
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+      - uses: actions/setup-java@v5
+        if: github.event_name == 'pull_request'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build this branch's image
+        if: github.event_name == 'pull_request'
+        run: |
+          find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
+          ./mvnw -B -ntp -q -Pfast -DskipTests -pl services/lite -am package
+          docker build -t jobradar-lite:pr services/lite
+
+      - name: Start the API against the database
+        if: github.event_name == 'pull_request'
+        # Runs the database migrations exactly as the Render service will, then checks health through
+        # the gateway, all within the 512 MB that Render's free plan gives.
+        run: |
+          docker run -d --name lite --network host --memory=512m --memory-swap=512m \
+            -e DATABASE_URL -e PORT=8080 jobradar-lite:pr
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health || true)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          docker logs lite 2>&1 | grep -E "started in|lite is up|ERROR|WARN" | cut -c1-300 | tail -n 40 || true
+          docker inspect -f 'oom={{.State.OOMKilled}} running={{.State.Running}}' lite
+          [ "$code" = "200" ] || { echo "::error::The API did not become healthy against Supabase"; exit 1; }
+          docker stats --no-stream --format 'memory {{.MemUsage}}' lite
+          docker stop -t 30 lite
+
+      - name: Run one refresh pass
+        if: github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/jobradar/jobradar-lite:latest
+          JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+        # One connection per service here, so this run and the website's API together stay inside the
+        # Supabase pool. The runner has memory to spare, so the heap is larger than on Render.
+        run: |
+          docker pull -q "${IMAGE,,}"
+          set +e
+          docker run --rm --network host \
+            -e DATABASE_URL -e JOBRADAR_MODE=refresh -e LITE_DB_POOL_SIZE=1 -e LITE_HEAP=1g \
+            -e JSEARCH_API_KEY -e ANTHROPIC_API_KEY -e CEREBRAS_API_KEY -e COHERE_API_KEY \
+            -e DEEPSEEK_API_KEY -e GEMINI_API_KEY -e GROQ_API_KEY -e MISTRAL_API_KEY -e NVIDIA_API_KEY \
+            -e OPENAI_API_KEY -e OPENROUTER_API_KEY -e TOGETHER_API_KEY \
+            "${IMAGE,,}" > refresh.log 2>&1
+          status=$?
+          grep -E "started in|lite is up|Refresh|ERROR" refresh.log | cut -c1-300 | tail -n 200
+          exit "$status"
