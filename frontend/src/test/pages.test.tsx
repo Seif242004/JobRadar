@@ -111,11 +111,12 @@ describe('matches', () => {
       ),
     );
     const { router } = renderRoute('/matches');
+    // The band lands in the URL first and the tabs render again from it, so both are checked together.
     await waitFor(() => {
       expect(router.state.location.search).toContain('band=DEADLINE');
+      const tabs = screen.getByRole('tablist');
+      expect(within(tabs).getByRole('tab', { name: /Deadline/ })).toHaveAttribute('aria-selected', 'true');
     });
-    const tabs = await screen.findByRole('tablist');
-    expect(within(tabs).getByRole('tab', { name: /Deadline/ })).toHaveAttribute('aria-selected', 'true');
   });
 });
 
