@@ -140,6 +140,51 @@ jobradar:
         config:
           boardToken: moneyfellows
           companyName: MoneyFellows
+      # Added after the live check of 2026-12-16 (each answered with jobs): Gulf employers that hire
+      # in Egypt, and German employers with many working-student (Werkstudent) and intern roles.
+      - key: greenhouse:careem
+        type: greenhouse
+        schedule: PT2H
+        config:
+          boardToken: careem
+          companyName: Careem
+      - key: greenhouse:tamara
+        type: greenhouse
+        schedule: PT2H
+        config:
+          boardToken: tamara
+          companyName: Tamara
+      - key: workable-board:robusta
+        type: workable-board
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: robusta
+          companyName: Robusta
+      - key: greenhouse:n26
+        type: greenhouse
+        schedule: PT3H
+        config:
+          boardToken: n26
+          companyName: N26
+      - key: greenhouse:celonis
+        type: greenhouse
+        schedule: PT3H
+        config:
+          boardToken: celonis
+          companyName: Celonis
+      - key: greenhouse:hellofresh
+        type: greenhouse
+        schedule: PT3H
+        config:
+          boardToken: hellofresh
+          companyName: HelloFresh
+      - key: ashby:getyourguide
+        type: ashby
+        schedule: PT3H
+        config:
+          boardToken: getyourguide
+          companyName: GetYourGuide
       # Public job boards, read logged out like a search engine: listing pages and job pages that
       # robots.txt allows, a few pages a minute, paused for 12 hours on any block or human check.
       # JOBRADAR_PUBLIC_BOARDS=false turns both off. See docs/v2/18-job-sources.md for the risks.

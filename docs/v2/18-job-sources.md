@@ -97,6 +97,43 @@ careers page has no job board JobRadar can read, Track a company still shows the
 lists, and a tracked company's row in Settings shows its careers e-mail. JobRadar never sends mail
 by itself: the user writes and sends from their own mail app.
 
+## Live check of every source
+
+The `Sources` workflow (`.github/workflows/sources.yml`) sends one polite request to each seeded
+source every morning and on demand, and writes the result to the run summary. It fails only when an
+API changed shape, because that means a parser to fix; a site that is down or refuses is data. Run
+it with "Also try candidate company boards" ticked to test new company tokens.
+
+Result on 2026-12-16, from a GitHub Actions runner:
+
+| Source | Result |
+|---|---|
+| Remotive, Himalayas (Egypt) | answering, 12 and 20 jobs on the first page |
+| Workable search, Egypt and UAE | answering, 20 jobs each on the first page |
+| Greenhouse: GitLab, Canonical | answering, 236 and 320 jobs |
+| Lever: Bosta | answering, 65 jobs |
+| Ashby: Thndr | answering, 17 jobs |
+| Workable boards: Foodics, MoneyFellows | answering; Foodics 32 jobs, MoneyFellows none open that day |
+| Wuzzuf, Bayt | refused with HTTP 403 (Bayt refuses even robots.txt) |
+| JSearch (Google for Jobs) | not run: no key set on the repository |
+
+Seven company boards were added from the candidate run, each of which answered with jobs: Careem,
+Tamara and Robusta for Egypt and the Gulf, and N26, Celonis, HelloFresh and GetYourGuide, which post
+many working-student and intern roles in Germany.
+
+**Wuzzuf and Bayt from a cloud server.** Both sites turn away requests from data-centre addresses
+such as GitHub's runners. JobRadar does not try to get round that: no proxies, no browser
+disguises. When the connector meets a refusal it pauses that source for 12 hours and the Sources
+panel in Settings says so. From a home connection or some cloud hosts they may answer, so they stay
+on. Either way, jobs from these two sites still reach JobRadar in two ways that always work:
+Google for Jobs (JSearch lists Wuzzuf, Bayt and LinkedIn postings) and the share button or paste
+in Add a job.
+
+**Student searches.** Two JSearch queries look only for internships and part-time roles
+(`employment_types=INTERN,PARTTIME`): software, data or AI internships in Egypt, and working-student
+software roles in Germany. With the three general queries that is five requests a day, about 150 a
+month, inside JSearch's free 200.
+
 ## Risk note
 
 Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.

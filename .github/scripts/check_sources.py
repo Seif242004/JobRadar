@@ -85,6 +85,13 @@ SOURCES = [
     ("ashby:thndr", "https://api.ashbyhq.com/posting-api/job-board/thndr", count_json("jobs"), False),
     ("workable-board:foodics", "https://apply.workable.com/api/v1/widget/accounts/foodics?details=true", count_json("jobs"), False),
     ("workable-board:moneyfellows", "https://apply.workable.com/api/v1/widget/accounts/moneyfellows?details=true", count_json("jobs"), False),
+    ("greenhouse:careem", "https://boards-api.greenhouse.io/v1/boards/careem/jobs", count_greenhouse, False),
+    ("greenhouse:tamara", "https://boards-api.greenhouse.io/v1/boards/tamara/jobs", count_greenhouse, False),
+    ("workable-board:robusta", "https://apply.workable.com/api/v1/widget/accounts/robusta?details=true", count_json("jobs"), False),
+    ("greenhouse:n26", "https://boards-api.greenhouse.io/v1/boards/n26/jobs", count_greenhouse, False),
+    ("greenhouse:celonis", "https://boards-api.greenhouse.io/v1/boards/celonis/jobs", count_greenhouse, False),
+    ("greenhouse:hellofresh", "https://boards-api.greenhouse.io/v1/boards/hellofresh/jobs", count_greenhouse, False),
+    ("ashby:getyourguide", "https://api.ashbyhq.com/posting-api/job-board/getyourguide", count_json("jobs"), False),
     ("wuzzuf:egypt-tech", "https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt",
      count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
     ("bayt:egypt-uae-tech", "https://www.bayt.com/en/egypt/jobs/",
@@ -107,7 +114,7 @@ ATS = {
     "ashby": ("https://api.ashbyhq.com/posting-api/job-board/{t}", count_json("jobs")),
     "workable-board": ("https://apply.workable.com/api/v1/widget/accounts/{t}", count_json("jobs")),
 }
-STUDENT = re.compile(r"intern|werkstudent|working student|graduate|trainee|student", re.I)
+STUDENT = re.compile(r"\b(?:intern|internship|werkstudent|working student|graduate|trainee)\b", re.I)
 
 
 def candidates():
