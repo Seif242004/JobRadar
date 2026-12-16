@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
+import { Button } from '@/components/ui/Button';
 import { Page, Panel } from '@/components/ui/Page';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { startTour } from '@/features/tour/tourStore';
 import { GO_TO, SINGLE } from './shortcuts';
 
 const t = en.help;
@@ -9,7 +11,15 @@ const t = en.help;
 /** Help and documentation (Nielsen #10): the loop, where things are, the score in plain words. */
 export function HelpPage() {
   return (
-    <Page title={t.title} lede={t.lede}>
+    <Page
+      title={t.title}
+      lede={t.lede}
+      actions={
+        <Button variant="primary" icon="radar" onClick={startTour}>
+          {en.tour.restart}
+        </Button>
+      }
+    >
       <Panel className="p-5">
         <h2 className="mb-4 text-lg font-semibold">{t.flowTitle}</h2>
         <ol className="grid gap-4 sm:grid-cols-2">

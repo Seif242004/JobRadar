@@ -9,6 +9,7 @@ production and a future `SameSite=Strict` refresh cookie will just work.
 
 | Area | Route | Main data (query key) |
 | --- | --- | --- |
+| Landing (public) | `/start`: hero, how it works, one entry card per part. Signed-out visits to `/` land here | — |
 | Auth | `/sign-in`, `/join?invite=` (invite code prefilled) | — |
 | Onboarding wizard | `/welcome` (steps: tracks, CV, review drafts, channels, Gmail) | `profile`, `drafts` |
 | Radar (home) | `/` | `matches({band:'HOT'})`, `matches/stats` |
@@ -186,3 +187,13 @@ NOTIFICATIONS                            SETTINGS
 - Streaming chat output is in an `aria-live="polite"` region updated per sentence, not per token.
 - Posting text uses `dir="auto"` so Arabic snippets render right-to-left inside English cards.
 - Animations honour `prefers-reduced-motion`; nothing essential is shown only by motion or colour.
+
+## First impression
+
+- **Splash:** `index.html` paints the radar mark and "Sweeping for fresh jobs…" before any script
+  runs (inline CSS only, so the `script-src 'self'` CSP still holds). `main.tsx` fades it out after
+  the first render; the React `BootScreen` looks the same.
+- **Landing:** `features/landing/LandingPage.tsx` at `/start`.
+- **Guided tour:** `features/tour/`. Controls carry `data-tour="..."`; the tour rings the first
+  visible one, so the same steps work on the desktop rail and the phone bottom bar. Done is kept in
+  `localStorage` (`jobradar.tour.v1`); Help restarts it.

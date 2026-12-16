@@ -12,6 +12,8 @@ import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { setThemeChoice } from '@/lib/theme';
 import { useOnline } from '@/lib/useOnline';
+import { GuidedTour } from '@/features/tour/GuidedTour';
+import { useFirstRunTour } from '@/features/tour/tourStore';
 import { ErrorBoundary } from './ErrorBoundary';
 
 interface NavItem {
@@ -19,14 +21,16 @@ interface NavItem {
   label: string;
   icon: IconName;
   mobile: boolean;
+  /** Anchor for the guided tour. */
+  tour?: string;
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: en.nav.radar, icon: 'radar', mobile: true },
-  { to: '/matches', label: en.nav.matches, icon: 'list', mobile: true },
-  { to: '/applications', label: en.nav.applications, icon: 'briefcase', mobile: true },
-  { to: '/cv', label: en.nav.cv, icon: 'file', mobile: true },
-  { to: '/copilot', label: en.nav.copilot, icon: 'chat', mobile: true },
+  { to: '/', tour: 'radar', label: en.nav.radar, icon: 'radar', mobile: true },
+  { to: '/matches', tour: 'matches', label: en.nav.matches, icon: 'list', mobile: true },
+  { to: '/applications', tour: 'applications', label: en.nav.applications, icon: 'briefcase', mobile: true },
+  { to: '/cv', tour: 'cv', label: en.nav.cv, icon: 'file', mobile: true },
+  { to: '/copilot', tour: 'copilot', label: en.nav.copilot, icon: 'chat', mobile: true },
   { to: '/settings', label: en.nav.settings, icon: 'gear', mobile: false },
 ];
 
@@ -41,10 +45,11 @@ export function AppShell() {
   const onboarding = location.pathname.startsWith('/welcome');
   const online = useOnline();
   useShortcuts(!onboarding);
+  useFirstRunTour(!onboarding);
 
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
-    void navigate('/sign-in');
+    void navigate('/start');
   };
   const toggleTheme = () => {
     setThemeChoice(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
@@ -76,6 +81,7 @@ export function AppShell() {
                   to={item.to}
                   end={item.to === '/'}
                   title={item.label}
+                  data-tour={item.tour}
                   className={({ isActive }) =>
                     cn(
                       'flex h-10 items-center gap-3 rounded-sm px-3 text-sm font-medium transition-colors duration-[var(--duration-fast)]',
@@ -119,6 +125,7 @@ export function AppShell() {
               <NavLink
                 to="/share"
                 title={en.nav.addJob}
+                data-tour="add-job"
                 className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
               >
                 <Icon name="plus" />
@@ -129,6 +136,7 @@ export function AppShell() {
             {!onboarding && (
               <NavLink
                 to="/help"
+                data-tour="help"
                 aria-label={en.nav.help}
                 title={en.nav.help}
                 className="inline-flex size-10 items-center justify-center rounded-sm text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
@@ -193,6 +201,7 @@ export function AppShell() {
                 <NavLink
                   to={item.to}
                   end={item.to === '/'}
+                  data-tour={item.tour}
                   className={({ isActive }) =>
                     cn(
                       'flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium',
@@ -208,6 +217,7 @@ export function AppShell() {
           </ul>
         </nav>
       )}
+      {!onboarding && <GuidedTour />}
     </div>
   );
 }

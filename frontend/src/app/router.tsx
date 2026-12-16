@@ -15,13 +15,13 @@ import { AppShell } from './AppShell';
 import { BootScreen } from './BootScreen';
 import { NotFound, RouteError } from './RouteError';
 
-/** Restores the session from the refresh token after a reload; otherwise sends to sign-in. */
+/** Restores the session from the refresh token after a reload; otherwise sends to the landing page or sign-in. */
 async function requireSession({ request }: LoaderFunctionArgs) {
   if (!session.isSignedIn && session.refreshToken) await refreshSession();
   if (!session.isSignedIn) {
     const url = new URL(request.url);
     const next = url.pathname + url.search;
-    throw redirect(next === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(next)}`);
+    throw redirect(next === '/' ? '/start' : `/sign-in?next=${encodeURIComponent(next)}`);
   }
   return null;
 }
@@ -43,6 +43,12 @@ function protectedLoader(queryClient: QueryClient) {
   };
 }
 
+/** The landing page is public, but knows whether the visitor is already signed in. */
+async function restoreSession() {
+  if (!session.isSignedIn && session.refreshToken) await refreshSession().catch(() => undefined);
+  return null;
+}
+
 async function guestOnly() {
   if (!session.isSignedIn && session.refreshToken) await refreshSession();
   if (session.isSignedIn) throw redirect('/');
@@ -59,6 +65,11 @@ export function routes(queryClient: QueryClient): RouteObject[] {
       errorElement: <RouteError />,
       HydrateFallback: BootScreen,
       children: [
+        {
+          path: '/start',
+          loader: restoreSession,
+          ...page(() => import('@/features/landing/LandingPage'), 'LandingPage'),
+        },
         {
           path: '/sign-in',
           loader: guestOnly,

@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input, PasswordInput } from '@/components/ui/Field';
 import { en } from '@/i18n/en';
 import { ApiError, messageOf } from '@/lib/http/errors';
+import { DEMO_ACCOUNT } from './demo';
 
 const t = en.auth;
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
-const DEMO = { email: 'demo@example.com', password: 'radar-demo-2027' };
+const DEMO = DEMO_ACCOUNT;
 
 type Errors = Partial<Record<'email' | 'password' | 'displayName' | 'inviteCode', string>>;
 

@@ -36,9 +36,9 @@ appearance, delete account), the app shell (rail, bottom bar, header) and error 
 | 11 | 4 Consistency and standards | Copilot list on phones | The delete button only appeared on hover, which phones do not have | 2 | Fixed |
 | 12 | 4 Consistency | Header | "Add a job" used `text-accent` for its active state while the rest of the app uses `text-accent-strong` | 1 | Fixed |
 | 13 | 6 Recognition over recall | Matches | The only filter is the track; place, remote, job type, level, date and salary must be remembered and scanned for | 4 | Fixed (M5) |
-| 14 | 8 Aesthetic and minimalist design | First visit | A signed-out visitor lands on a bare sign-in form with no picture of what the app does | 3 | M6 |
-| 15 | 10 Help / 6 Recognition | First run after onboarding | No guided tour: new users have to discover Radar, Matches and Add a job alone | 3 | M6 |
-| 16 | 1 Visibility of system status | App start | The boot screen is a spinner with no brand or message | 1 | M6 |
+| 14 | 8 Aesthetic and minimalist design | First visit | A signed-out visitor lands on a bare sign-in form with no picture of what the app does | 3 | Fixed (M6) |
+| 15 | 10 Help / 6 Recognition | First run after onboarding | No guided tour: new users have to discover Radar, Matches and Add a job alone | 3 | Fixed (M6) |
+| 16 | 1 Visibility of system status | App start | The boot screen is a spinner with no brand or message | 1 | Fixed (M6) |
 
 Things that already held up and were left alone:
 
@@ -105,6 +105,34 @@ or focus from tablet width up.
   "Search every band" and "Clear filters". Facets are worked out by matching-service
   (`PostingFacets`) and tested on 37 sample postings.
 
+### 14. A front door for first-time visitors (M6)
+
+- **Before:** opening the link from a CV showed a sign-in form and nothing about what JobRadar is.
+- **After:** signed-out visitors land on `/start`. The hero says what the app does in one line, a
+  live radar shows three sample matches, a strip names the sources and the student filters, "How it
+  works" gives three steps, and "What you can do inside" has one card per part (Radar, Matches, Add
+  a job, CV studio, Applications, Copilot). In the demo every card signs into the demo account and
+  opens that part; with a real backend it goes through sign-in and comes back. Signed-in visitors
+  get "Open my radar" instead of sign-up, and signing out returns here.
+
+### 15. Guided tour (M6)
+
+- **Before:** after onboarding, people had to find Radar, Matches and Add a job on their own.
+- **After:** the first time the app opens in a browser, an eight-step tour dims the page and rings
+  one control at a time (the rail on desktop, the bottom bar on phones) with a card that says what
+  it is and what to do there. It shows "Step n of 8", has Back, Next and Skip, works with the arrow
+  keys and Escape, keeps focus in the card and is remembered once finished. Help has "Take the tour
+  again".
+
+### 16. Loading screen (M6)
+
+- **Before:** a small spinner on an empty page.
+- **After:** a branded splash is painted by `index.html` before any script loads (the radar mark
+  sweeping, "Sweeping for fresh jobs…"), and the React boot screen looks the same, so the hand-over
+  does not jump. On the first visit in a session it stays up for under a second so the brand
+  registers; after that it goes as soon as the app is ready. Every animation here, on the landing
+  page and in the tour stops when the device asks for reduced motion.
+
 ## Regression checks for what broke overnight
 
 Each problem that came up while the app was built now has a test or a CI guard, so it cannot come
@@ -122,5 +150,5 @@ back unnoticed:
 
 ## Still to do
 
-Finding 13 landed in M5. Findings 14 to 16 are built in milestone M6 (landing page, hero, guided tour
-and boot screen), and this table is updated when they land.
+All sixteen findings are fixed. Finding 13 landed in M5 and findings 14 to 16 in M6, each with page
+tests (`src/test/pages.test.tsx`, `src/test/landing.test.tsx`).

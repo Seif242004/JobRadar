@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { setRefreshFn, setSessionExpiredHandler } from '@/lib/http/client';
 import { session } from '@/lib/http/session';
 import { mockConfig } from '@/mocks/config';
 import { resetDb } from '@/mocks/db';
 import { server } from '@/mocks/server';
+import { TOUR_KEY } from '@/features/tour/tourStore';
 
 mockConfig.latencyMs = 0;
 mockConfig.tokenDelayMs = 0;
@@ -58,6 +59,11 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
+});
+
+// Page tests run as a returning visitor; the tour's own tests clear this.
+beforeEach(() => {
+  localStorage.setItem(TOUR_KEY, 'done');
 });
 
 afterEach(() => {
