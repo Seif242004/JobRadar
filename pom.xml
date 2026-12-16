@@ -48,6 +48,16 @@
     <modules>
         <module>platform/jobradar-contracts</module>
         <module>platform/jobradar-starter</module>
+        <module>services/gateway</module>
+        <module>services/identity-service</module>
+        <module>services/profile-service</module>
+        <module>services/ingestion-service</module>
+        <module>services/matching-service</module>
+        <module>services/tailoring-service</module>
+        <module>services/application-service</module>
+        <module>services/notification-service</module>
+        <module>services/llm-gateway</module>
+        <module>services/agent-service</module>
     </modules>
 
     <dependencyManagement>

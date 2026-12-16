@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: ingestion-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_ingestion}
+    username: ${DB_USER:jobradar_ingestion}
+    password: ${DB_PASSWORD:jobradar_ingestion}
+  kafka:
+    consumer:
+      group-id: ingestion-service
+
+server:
+  port: ${PORT:8083}
+
+jobradar:
+  service: ingestion-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:ingestion-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}

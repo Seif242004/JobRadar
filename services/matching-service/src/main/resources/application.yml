@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: matching-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_matching}
+    username: ${DB_USER:jobradar_matching}
+    password: ${DB_PASSWORD:jobradar_matching}
+  kafka:
+    consumer:
+      group-id: matching-service
+
+server:
+  port: ${PORT:8084}
+
+jobradar:
+  service: matching-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:matching-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
