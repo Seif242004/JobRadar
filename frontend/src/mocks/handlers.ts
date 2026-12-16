@@ -16,7 +16,8 @@ import {
   profileFor,
   userIdForRefresh,
 } from './db';
-import { PDF_DRAFTS, SEED_BULLETS, TRACKS, seedProfile, seedUsage, toMatch } from './seed';
+import { UNREADABLE_HOSTS } from '@/api/ingestion';
+import { PDF_DRAFTS, SEED_BULLETS, TRACKS, seedProfile, seedUsage, toMatch, type MockPosting } from './seed';
 import { SSE_HEADERS, api, currentUser, latency, page, problem, sleep, sseFrame, unauthorized } from './util';
 
 /**
@@ -604,6 +605,72 @@ const matching: HttpHandler[] = [
           similarity: Number(similarity.toFixed(3)),
         }));
       return HttpResponse.json({ items });
+    }),
+  ),
+  // Registered before /postings/:id so "manual" is never read as an id.
+  http.post(
+    api('/postings/manual'),
+    authed(async ({ request }) => {
+      const body = await readJson(request);
+      const url = str(body.url).trim();
+      const text = str(body.text).trim();
+      if (!url && !text) return problem(400, 'invalid-request', 'Send either a link or the job text.');
+      const host = url ? new URL(url).hostname : '';
+      if (url && UNREADABLE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
+        return problem(
+          422,
+          'host-not-fetched',
+          'Link not readable',
+          `${host} forbids automated reading; paste the text instead.`,
+        );
+      }
+      const known = url ? db.postings.find((p) => p.sourceUrl === url || p.applyUrl === url) : undefined;
+      if (known) {
+        const { track: _t, fit: _f, ageMinutes: _a, reason: _r, ...posting } = known;
+        return HttpResponse.json(posting, { status: 200 });
+      }
+      const firstLine =
+        text
+          .split('\n')
+          .find((l) => l.trim())
+          ?.trim() ?? '';
+      const title =
+        str(body.title).trim() ||
+        firstLine.slice(0, 120) ||
+        decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() ?? 'Job').replace(
+          /[-_]+/g,
+          ' ',
+        );
+      const at = now();
+      const created: MockPosting = {
+        id: nextId('post'),
+        source: 'manual',
+        externalId: null,
+        companyName: str(body.companyName).trim() || (url ? host.replace(/^www\./, '') : null),
+        title,
+        location: null,
+        remotePolicy: null,
+        level: null,
+        jobType: null,
+        description: text || null,
+        applyUrl: str(body.applyUrl).trim() || url || null,
+        applyChannel: 'WEB',
+        applyEmail: null,
+        sourceUrl: url || null,
+        postedAt: null,
+        firstSeenAt: at,
+        lastSeenAt: at,
+        closedAt: null,
+        deadline: null,
+        trust: { score: 1, flags: [], lowTrust: false },
+        track: 0,
+        fit: 70,
+        ageMinutes: 0,
+        reason: 'You added this one yourself.',
+      };
+      db.postings.unshift(created);
+      const { track: _t, fit: _f, ageMinutes: _a, reason: _r, ...posting } = created;
+      return HttpResponse.json(posting, { status: 201 });
     }),
   ),
   http.get(

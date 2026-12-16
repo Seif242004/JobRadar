@@ -31,6 +31,22 @@ These are enforced in code, not just written here.
   residential proxies and no CAPTCHA solving.
 - **No cross-site redirects.** A job page that redirects off the site it was listed on is skipped.
 
+## Adding a job yourself: share button, bookmarklet, paste
+
+Every source misses some jobs, and LinkedIn can't be read at all. Three ways to add one in a few seconds:
+
+- **Phone:** install JobRadar (Chrome on Android: menu → *Install app*; Safari on iPhone: Share →
+  *Add to Home Screen*). On Android it then shows up in the share sheet of the LinkedIn, Wuzzuf and Bayt
+  apps and of the browser. Sharing opens *Add a job* with the link filled in. iPhone does not let web
+  apps join the share sheet, so there you copy the link and use the **+ Add a job** button.
+- **Computer:** *Add a job* has a **Save to JobRadar** button to drag to the bookmarks bar. On a job page,
+  click it. It reads only the page's address and title.
+- **Paste:** for sites that forbid reading (LinkedIn, Indeed, Glassdoor), *Add a job* asks for the
+  description text and keeps the link as the apply link. Nothing is fetched from those sites.
+
+Under the hood all three call `POST /api/postings/manual`. A link JobRadar already holds is answered from
+the catalog without a fetch.
+
 ## Seeing how each source is doing
 
 Settings → Job sources lists every source with its health, worst first:

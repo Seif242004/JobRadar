@@ -218,3 +218,49 @@ describe('job sources', () => {
     expect(within(section).getByRole('switch', { name: 'Read Wuzzuf · egypt-tech' })).toBeDisabled();
   });
 });
+
+describe('add a job', () => {
+  it('adds a shared link and opens the new posting', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute(
+      '/share?text=' + encodeURIComponent('Backend role https://careers.acme.example/jobs/42'),
+    );
+    expect(await screen.findByLabelText('Link to the job')).toHaveValue(
+      'https://careers.acme.example/jobs/42',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add to my radar' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/postings\//);
+    });
+    expect(db.postings[0]?.sourceUrl).toBe('https://careers.acme.example/jobs/42');
+  });
+
+  it('asks for the pasted text when the link is from LinkedIn and keeps the link', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute(
+      '/share?url=' + encodeURIComponent('https://www.linkedin.com/jobs/view/123') + '&title=Java%20Engineer',
+    );
+    expect(await screen.findByText(/LinkedIn does not let apps read its pages/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Job title (optional)')).toHaveValue('Java Engineer');
+    await user.type(
+      screen.getByLabelText('Job description'),
+      'Java Engineer\nAcme, Cairo\nSpring Boot and Kafka.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add to my radar' }));
+    await waitFor(() => {
+      expect(db.postings[0]?.applyUrl).toBe('https://www.linkedin.com/jobs/view/123');
+    });
+    expect(db.postings[0]?.title).toBe('Java Engineer');
+  });
+
+  it('explains a link that is not a web address', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/share');
+    await user.type(await screen.findByLabelText('Link to the job'), 'wuzzuf jobs');
+    await user.click(screen.getByRole('button', { name: 'Add to my radar' }));
+    expect(await screen.findByText(/should start with https:\/\//)).toBeInTheDocument();
+  });
+});

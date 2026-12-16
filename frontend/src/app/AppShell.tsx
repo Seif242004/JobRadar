@@ -111,6 +111,16 @@ export function AppShell() {
           )}
           {MOCK && <p className="hidden truncate text-sm text-ink-3 sm:block">{en.app.mockBanner}</p>}
           <div className="ml-auto flex items-center gap-1">
+            {!onboarding && (
+              <NavLink
+                to="/share"
+                title={en.nav.addJob}
+                className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent"
+              >
+                <Icon name="plus" />
+                <span className="sr-only sm:not-sr-only">{en.nav.addJob}</span>
+              </NavLink>
+            )}
             {!onboarding && <NotificationBell />}
             <IconButton
               icon="sun"

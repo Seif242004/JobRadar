@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { request } from '@/lib/http/client';
+import { newIdempotencyKey, request } from '@/lib/http/client';
 import { trustSchema } from './common';
 
 /** ingestion-service via /api/postings/**. */
@@ -75,7 +75,31 @@ export const sourceSchema = z.object({
 });
 export type Source = z.infer<typeof sourceSchema>;
 
+/** POST /postings/manual: a link, or pasted text with optional hints. */
+export interface ManualPostingInput {
+  url?: string;
+  text?: string;
+  companyName?: string;
+  title?: string;
+  applyUrl?: string;
+}
+
+/**
+ * Sites that forbid automated reading (ingestion-service UrlPostingReader.BLOCKED_HOSTS): for these
+ * the client asks for the pasted text up front and keeps the link as the apply link.
+ */
+export const UNREADABLE_HOSTS = [
+  'linkedin.com',
+  'indeed.com',
+  'glassdoor.com',
+  'naukrigulf.com',
+  'forasna.com',
+];
+
 export const ingestionApi = {
+  /** 201 new, 200 already in the catalog; the same key replays the first answer for 24 hours. */
+  addManual: (input: ManualPostingInput, idempotencyKey = newIdempotencyKey()) =>
+    request('/postings/manual', { method: 'POST', body: input, schema: postingSchema, idempotencyKey }),
   posting: (id: string, signal?: AbortSignal) =>
     request(`/postings/${encodeURIComponent(id)}`, { schema: postingSchema, signal }),
   sources: (signal?: AbortSignal) =>
