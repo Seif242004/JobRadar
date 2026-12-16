@@ -98,6 +98,21 @@ describe('matches', () => {
     const panel = screen.getByRole('tabpanel');
     expect(await within(panel).findAllByRole('link')).not.toHaveLength(0);
   });
+
+  it('opens on the first band with matches when nothing is hot', async () => {
+    signInDemo();
+    server.use(
+      http.get('/api/matches/stats', () =>
+        HttpResponse.json({ perBand: { HOT: 0, WARM: 0, BACKLOG: 0, DEADLINE: 1 }, newHotToday: 0, total: 1 }),
+      ),
+    );
+    const { router } = renderRoute('/matches');
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('band=DEADLINE');
+    });
+    const tabs = await screen.findByRole('tablist');
+    expect(within(tabs).getByRole('tab', { name: /Deadline/ })).toHaveAttribute('aria-selected', 'true');
+  });
 });
 
 describe('copilot', () => {

@@ -23,7 +23,8 @@ const t = en.matches;
 /** Filters live in the URL so a filtered list can be bookmarked and the back button works. */
 function useFilters() {
   const [params, setParams] = useSearchParams();
-  const band: Band = bandSchema.safeParse(params.get('band')).data ?? 'HOT';
+  const chosen = bandSchema.safeParse(params.get('band')).data;
+  const band: Band = chosen ?? 'HOT';
   const filters: MatchFilters = {
     band,
     trackId: params.get('track') ?? undefined,
@@ -36,13 +37,23 @@ function useFilters() {
     }
     setParams(next, { replace: true });
   };
-  return { filters, set };
+  return { filters, set, bandChosen: chosen !== undefined };
 }
 
 export function MatchesPage() {
-  const { filters, set } = useFilters();
+  const { filters, set, bandChosen } = useFilters();
   const profile = useProfile();
   const stats = useQuery({ queryKey: qk.matches.stats, queryFn: ({ signal }) => matchingApi.stats(signal) });
+
+  // Opening the page with no band picked: start on the first band that has matches, not on an empty Hot.
+  const perBand = stats.data?.perBand;
+  useEffect(() => {
+    if (bandChosen || !perBand || (perBand.HOT ?? 0) > 0) return;
+    const first = BANDS.find((b) => (perBand[b] ?? 0) > 0);
+    if (first) set({ band: first });
+    // `set` changes with every render; the band only needs choosing once the counts arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bandChosen, perBand]);
   const list = useInfiniteQuery({
     queryKey: qk.matches.list(filters),
     queryFn: ({ pageParam, signal }) => matchingApi.list(filters, pageParam, signal),
