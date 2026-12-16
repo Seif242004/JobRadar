@@ -1,0 +1,18 @@
+# Scripted answers for the offline mock provider (local demos and CI). Rules are tried in order against the
+# last user message; "when" is a Java regex searched anywhere in it. A tool-call rule only fires when the
+# request offers that tool; otherwise the next rule (or the default echo) answers.
+rules:
+  - when: "(?i)^\\s*(hi|hello|hey)\\b"
+    reply: "Hello! I am JobRadar's offline mock model. Add a provider key to talk to a real one."
+  - when: "(?i)\\b(find|search|look for)\\b.*\\b(jobs?|postings?|roles?)\\b"
+    tool-call:
+      name: search_postings
+      arguments: {query: "java backend", remote: true, limit: 5}
+  - when: "(?i)\\bexplain\\b.*\\bmatch\\b"
+    tool-call:
+      name: explain_match
+      arguments: {}
+  - when: "(?i)\\bcover (email|letter)\\b"
+    tool-call:
+      name: draft_cover_email
+      arguments: {}
