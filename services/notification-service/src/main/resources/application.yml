@@ -5,9 +5,35 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_notification}
     username: ${DB_USER:jobradar_notification}
     password: ${DB_PASSWORD:jobradar_notification}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
   kafka:
     consumer:
       group-id: notification-service
+  # The starter's ProblemDetailsAdvice renders all errors.
+  mvc:
+    problemdetails:
+      enabled: false
+    async:
+      # SSE streams are long-lived; the emitter's own timeout (jobradar.notification.sse.timeout) governs.
+      request-timeout: -1
+  # Spring Mail: Mailpit locally (compose sets SMTP_HOST=mailpit). Email is opt-in per user; a failed SMTP
+  # send is retried like any other channel and never blocks the others.
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 server:
   port: ${PORT:8087}
@@ -17,7 +43,43 @@ jobradar:
   security:
     jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
     issuer: ${JWT_ISSUER:https://jobradar.dev}
+    # Telegram calls the webhook without a JWT; the shared secret header protects it.
+    public-paths:
+      - /channels/telegram/webhook
   internal:
     token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
     client-id: ${SERVICE_CLIENT_ID:notification-service}
     client-secret: ${SERVICE_CLIENT_SECRET:}
+  notification:
+    frontend-url: ${FRONTEND_URL:http://localhost:5173}
+    ingestion-url: ${INGESTION_URL:http://localhost:8083}
+    apply-now-max-age: 60m
+    cv-wait-window: 15m
+    delivery:
+      max-attempts: 5
+      first-retry: 30s
+      retry-factor: 4
+      max-retry: 1h
+      lease: 2m
+    sse:
+      heartbeat: 25s
+      timeout: 30m
+      max-streams-per-user: 5
+    ntfy:
+      url: ${NTFY_URL:https://ntfy.sh}
+      token: ${NTFY_TOKEN:}
+    telegram:
+      bot-token: ${TELEGRAM_BOT_TOKEN:}
+      bot-username: ${TELEGRAM_BOT_USERNAME:}
+      webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+      polling-enabled: ${TELEGRAM_POLLING:false}
+      binding-ttl: 15m
+    email:
+      from: ${SMTP_FROM:JobRadar <noreply@jobradar.local>}
+    web-push:
+      public-key: ${VAPID_PUBLIC_KEY:}
+      private-key: ${VAPID_PRIVATE_KEY:}
+      subject: ${VAPID_SUBJECT:mailto:noreply@jobradar.local}
+      ttl: 24h
+    jobs:
+      enabled: true
