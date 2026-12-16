@@ -260,9 +260,15 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/api/applications/gmail/callback}
       JOBRADAR_TOKEN_ENCRYPTION_SECRET: ${JOBRADAR_TOKEN_ENCRYPTION_SECRET:?missing in .env}
-      # Without a Gmail link, approved e-mail applications are delivered to Mailpit locally.
+      # gmail sends from the user's own linked Gmail; smtp delivers to Mailpit locally (open
+      # http://localhost:8025 to read them); log only writes .eml files.
+      APPLICATION_SENDER: ${APPLICATION_SENDER:-smtp}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${APPLICATION_SMTP_FROM:-applications@jobradar.local}
+      WEB_APP_URL: ${FRONTEND_URL:-http://localhost:3000}
       INGESTION_URL: http://ingestion-service:8083
       TAILORING_URL: http://tailoring-service:8085
       PROFILE_URL: http://profile-service:8082
@@ -275,7 +281,8 @@ services:
     <<: *java-service
     image: ghcr.io/seif242004/jobradar/notification-service:${TAG:-local}
     environment:
-      <<: *java-env
+      # service-urls: posting titles in alerts come from ingestion-service.
+      <<: [*java-env, *service-urls]
       PORT: 8087
       DB_URL: jdbc:postgresql://postgres:5432/jobradar_notification
       DB_USER: jobradar_notification
@@ -283,11 +290,19 @@ services:
       SERVICE_CLIENT_SECRET: ${NOTIFICATION_SERVICE_CLIENT_SECRET}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-JobRadar <noreply@jobradar.local>}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      # No public webhook on a laptop: set true to poll Telegram instead (one instance only).
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-false}
       NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:noreply@jobradar.local}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
     depends_on:
       <<: *needs-identity
