@@ -32,7 +32,7 @@ torch = ["torch>=2.5,<3"]
 dev = [
     "pytest>=8.3,<9",
     "ruff>=0.8,<1.0",
-    "mypy>=1.13,<2",
+    "mypy>=1.13,<3",
     "cryptography>=43",
     "boto3-stubs[s3]>=1.35,<2",
 ]
