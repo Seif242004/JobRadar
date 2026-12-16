@@ -1,0 +1,2 @@
+import{j as e}from"./query-CVeF1g_I.js";import{I as m,c as n}from"./index-9-1HpkZQ.js";function i({icon:s,title:r,body:t,action:a,className:o}){return e.jsxs("div",{className:n("flex flex-col items-start gap-3 rounded-md border border-dashed border-line-strong p-6",o),children:[s&&e.jsx(m,{name:s,size:22,className:"text-ink-3"}),r&&e.jsx("h3",{className:"text-lg font-semibold",children:r}),e.jsx("p",{className:"max-w-prose text-ink-2",children:t}),a]})}export{i as E};
+//# sourceMappingURL=EmptyState-DJPZyPFW.js.map
