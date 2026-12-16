@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The LLM rerank of v1, over llm-gateway: the posting and the user's nearest bullets go in, a fit and a
  * one-line reason come out, constrained by a JSON schema. An invalid reply is retried once with a nudge;
- * after that, or when the gateway refuses (budget spent, no provider), the caller keeps the other signals.
+ * after that, or when the gateway refuses (budget spent, no provider) or only the offline mock answered, the
+ * caller keeps the other signals.
  */
 @Service
 public class LlmReranker {
@@ -74,6 +75,10 @@ public class LlmReranker {
             for (int attempt = 1; attempt <= 2; attempt++) {
                 Reply reply = chat.complete(prompt(userId, messages));
                 model = reply.model();
+                if (reply.fromMock()) {
+                    // Leave the blend to the embedding and the ranker instead of scoring every match 0.
+                    return new Outcome(Optional.empty(), model, "llm:mock");
+                }
                 Optional<RerankVerdict> verdict = parse(reply.content());
                 if (verdict.isPresent()) {
                     return new Outcome(verdict, model, null);

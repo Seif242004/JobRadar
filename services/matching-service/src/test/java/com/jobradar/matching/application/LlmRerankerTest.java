@@ -41,6 +41,19 @@ class LlmRerankerTest {
     }
 
     @Test
+    void theOfflineMockIsNotTakenAsAVerdict() {
+        // The mock fills a schema with placeholders: fit 0, reason "example".
+        when(chat.complete(any())).thenReturn(new Reply("{\"fit\": 0, \"reason\": \"example\"}", "echo", "mock"));
+
+        var outcome = reranker.rerank(userId, Fixtures.internship(Duration.ZERO), nearest);
+
+        assertThat(outcome.verdict()).isEmpty();
+        assertThat(outcome.degraded()).isEqualTo("llm:mock");
+        assertThat(outcome.model()).isEqualTo("echo");
+        verify(chat, times(1)).complete(any());
+    }
+
+    @Test
     void thePromptCarriesThePostingTheBulletsAndTheSchema() {
         when(chat.complete(any())).thenReturn(new Reply("{\"fit\": 77, \"reason\": \"ok\"}", "m"));
         var captor = ArgumentCaptor.forClass(Prompt.class);

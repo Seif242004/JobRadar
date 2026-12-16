@@ -21,5 +21,18 @@ public interface ChatGateway {
     record Prompt(UUID userId, String purpose, List<Message> messages, String schemaName, Map<String, Object> schema,
             int maxTokens) {}
 
-    record Reply(String content, String model) {}
+    /**
+     * @param provider the provider that answered, such as {@code groq} or {@code mock}; null when unknown
+     */
+    record Reply(String content, String model, String provider) {
+
+        public Reply(String content, String model) {
+            this(content, model, null);
+        }
+
+        /** The offline mock answers a schema with placeholder values, which say nothing about fit. */
+        public boolean fromMock() {
+            return "mock".equalsIgnoreCase(provider);
+        }
+    }
 }
