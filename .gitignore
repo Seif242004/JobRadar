@@ -49,4 +49,4 @@ seed/*
 logs/
 
 # Downloaded helper binaries (cloudflared)
-tools/
+/tools/
