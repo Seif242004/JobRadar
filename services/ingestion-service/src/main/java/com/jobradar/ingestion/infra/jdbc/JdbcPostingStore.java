@@ -1,0 +1,283 @@
+package com.jobradar.ingestion.infra.jdbc;
+
+import static com.jobradar.ingestion.infra.jdbc.Sql.enumOr;
+import static com.jobradar.ingestion.infra.jdbc.Sql.instant;
+import static com.jobradar.ingestion.infra.jdbc.Sql.ts;
+
+import com.jobradar.contracts.events.ApplyChannel;
+import com.jobradar.contracts.events.RemotePolicy;
+import com.jobradar.ingestion.application.port.PostingSearch;
+import com.jobradar.ingestion.application.port.PostingStore;
+import com.jobradar.ingestion.domain.JobType;
+import com.jobradar.ingestion.domain.Level;
+import com.jobradar.ingestion.domain.Posting;
+import com.jobradar.ingestion.domain.TrustAssessment;
+import com.jobradar.ingestion.domain.TrustFlag;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class JdbcPostingStore implements PostingStore {
+
+    private static final String COLUMNS = """
+            id, source, source_key, external_id, company_id, company_name, title, location, remote_policy, level,
+            job_type, description, apply_url, apply_channel, apply_email, source_url, content_hash, posted_at,
+            first_seen_at, last_seen_at, closed_at, close_reason, missed_runs, deadline, trust_score, trust_flags,
+            submitted_by""";
+
+    /** Dedupe looks at a handful of rows; a cap keeps a pathological URL from loading thousands. */
+    private static final int MAX_CANDIDATES = 50;
+
+    private final JdbcClient jdbc;
+
+    JdbcPostingStore(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Optional<Posting> findById(UUID id) {
+        return jdbc.sql("select " + COLUMNS + " from posting where id = :id")
+                .param("id", id)
+                .query((rs, n) -> map(rs))
+                .optional();
+    }
+
+    @Override
+    public List<Posting> findByIds(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select " + COLUMNS + " from posting where id = any(cast(:ids as uuid[]))")
+                .param("ids", Sql.uuidArray(ids))
+                .query((rs, n) -> map(rs))
+                .list();
+    }
+
+    @Override
+    public Optional<Posting> findBySourceAndExternalId(String source, String externalId) {
+        return jdbc.sql("select " + COLUMNS + " from posting where source = :source and external_id = :externalId")
+                .param("source", source)
+                .param("externalId", externalId)
+                .query((rs, n) -> map(rs))
+                .optional();
+    }
+
+    @Override
+    public List<Posting> findDuplicateCandidates(String url, String sourceUrl, String contentHash, Instant hashSince) {
+        List<String> urls = new ArrayList<>();
+        if (url != null) {
+            urls.add(url);
+        }
+        if (sourceUrl != null && !sourceUrl.equals(url)) {
+            urls.add(sourceUrl);
+        }
+        List<String> conditions = new ArrayList<>();
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (!urls.isEmpty()) {
+            conditions.add("apply_url = any(cast(:urls as text[])) or source_url = any(cast(:urls as text[]))");
+            params.put("urls", Sql.textArray(urls));
+        }
+        if (contentHash != null) {
+            conditions.add("(content_hash = :hash and first_seen_at >= :since)");
+            params.put("hash", contentHash);
+            params.put("since", ts(hashSince));
+        }
+        if (conditions.isEmpty()) {
+            return List.of();
+        }
+        // A closed posting is not a duplicate target: a re-listed job after closure is a new posting.
+        String sql = "select " + COLUMNS + " from posting where closed_at is null and (" + String.join(" or ", conditions)
+                + ") order by first_seen_at, id limit " + MAX_CANDIDATES;
+        return jdbc.sql(sql).params(params).query((rs, n) -> map(rs)).list();
+    }
+
+    @Override
+    public void insert(Posting p) {
+        jdbc.sql("""
+                insert into posting (id, source, source_key, external_id, company_id, company_name, title, location,
+                    remote_policy, level, job_type, description, apply_url, apply_channel, apply_email, source_url,
+                    content_hash, posted_at, first_seen_at, last_seen_at, closed_at, close_reason, missed_runs, deadline,
+                    trust_score, trust_flags, submitted_by)
+                values (:id, :source, :sourceKey, :externalId, :companyId, :companyName, :title, :location,
+                    :remotePolicy, :level, :jobType, :description, :applyUrl, :applyChannel, :applyEmail, :sourceUrl,
+                    :contentHash, :postedAt, :firstSeenAt, :lastSeenAt, :closedAt, :closeReason, :missedRuns, :deadline,
+                    :trustScore, cast(:trustFlags as text[]), :submittedBy)
+                """)
+                .params(params(p))
+                .update();
+    }
+
+    @Override
+    public void update(Posting p) {
+        jdbc.sql("""
+                update posting set source_key = :sourceKey, company_id = :companyId, company_name = :companyName,
+                    title = :title, location = :location, remote_policy = :remotePolicy, level = :level,
+                    job_type = :jobType, description = :description, apply_url = :applyUrl,
+                    apply_channel = :applyChannel, apply_email = :applyEmail, source_url = :sourceUrl,
+                    content_hash = :contentHash, posted_at = :postedAt, last_seen_at = :lastSeenAt,
+                    closed_at = :closedAt, close_reason = :closeReason, missed_runs = :missedRuns, deadline = :deadline,
+                    trust_score = :trustScore, trust_flags = cast(:trustFlags as text[])
+                where id = :id
+                """)
+                .params(params(p))
+                .update();
+    }
+
+    @Override
+    public List<UUID> recordMissedRun(String sourceKey, Instant runStartedAt, int threshold) {
+        return jdbc.sql("""
+                update posting set missed_runs = missed_runs + 1
+                where source_key = :key and closed_at is null and last_seen_at < :startedAt
+                returning id, missed_runs
+                """)
+                .param("key", sourceKey)
+                .param("startedAt", ts(runStartedAt))
+                .query((rs, n) -> rs.getInt("missed_runs") >= threshold ? rs.getObject("id", UUID.class) : null)
+                .list()
+                .stream()
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
+    @Override
+    public boolean close(UUID id, Instant closedAt, String reason) {
+        return jdbc.sql("update posting set closed_at = :at, close_reason = :reason where id = :id and closed_at is null")
+                .param("id", id)
+                .param("at", ts(closedAt))
+                .param("reason", reason)
+                .update() > 0;
+    }
+
+    @Override
+    public List<UUID> findOpenPastDeadline(Instant now, int limit) {
+        return jdbc.sql("""
+                select id from posting where closed_at is null and deadline is not null and deadline <= :now
+                order by deadline limit :limit
+                """)
+                .param("now", ts(now))
+                .param("limit", limit)
+                .query((rs, n) -> rs.getObject("id", UUID.class))
+                .list();
+    }
+
+    @Override
+    public List<Posting> search(PostingSearch s) {
+        StringBuilder sql = new StringBuilder("select " + COLUMNS + " from posting where true");
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (!s.includeClosed()) {
+            sql.append(" and closed_at is null");
+        }
+        if (s.q() != null) {
+            sql.append(" and search @@ websearch_to_tsquery('simple', :q)");
+            params.put("q", s.q());
+        }
+        if (s.source() != null) {
+            sql.append(" and source = :source");
+            params.put("source", s.source());
+        }
+        if (s.remotePolicy() != null) {
+            sql.append(" and remote_policy = :remotePolicy");
+            params.put("remotePolicy", s.remotePolicy().name());
+        }
+        if (s.level() != null) {
+            sql.append(" and level = :level");
+            params.put("level", s.level().name());
+        }
+        if (s.postedAfter() != null) {
+            // A posting with no stated date counts by when we first saw it.
+            sql.append(" and coalesce(posted_at, first_seen_at) >= :postedAfter");
+            params.put("postedAfter", ts(s.postedAfter()));
+        }
+        if (s.minTrust() != null) {
+            sql.append(" and trust_score >= :minTrust");
+            params.put("minTrust", s.minTrust());
+        }
+        if (s.afterSeenAt() != null && s.afterId() != null) {
+            sql.append(" and (first_seen_at, id) < (:afterSeenAt, :afterId)");
+            params.put("afterSeenAt", ts(s.afterSeenAt()));
+            params.put("afterId", s.afterId());
+        }
+        sql.append(" order by first_seen_at desc, id desc limit :limit");
+        params.put("limit", s.limit() + 1);
+        return jdbc.sql(sql.toString()).params(params).query((rs, n) -> map(rs)).list();
+    }
+
+    private static Map<String, Object> params(Posting p) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("id", p.id());
+        params.put("source", p.source());
+        params.put("sourceKey", p.sourceKey());
+        params.put("externalId", p.externalId());
+        params.put("companyId", p.companyId());
+        params.put("companyName", p.companyName());
+        params.put("title", p.title());
+        params.put("location", p.location());
+        params.put("remotePolicy", p.remotePolicy().name());
+        params.put("level", p.level().name());
+        params.put("jobType", p.jobType().name());
+        params.put("description", p.description());
+        params.put("applyUrl", p.applyUrl());
+        params.put("applyChannel", p.applyChannel().name());
+        params.put("applyEmail", p.applyEmail());
+        params.put("sourceUrl", p.sourceUrl());
+        params.put("contentHash", p.contentHash());
+        params.put("postedAt", ts(p.postedAt()));
+        params.put("firstSeenAt", ts(p.firstSeenAt()));
+        params.put("lastSeenAt", ts(p.lastSeenAt()));
+        params.put("closedAt", ts(p.closedAt()));
+        params.put("closeReason", p.closeReason());
+        params.put("missedRuns", p.missedRuns());
+        params.put("deadline", ts(p.deadline()));
+        params.put("trustScore", p.trust().score());
+        params.put("trustFlags", Sql.textArray(p.trust().flags().stream().map(Enum::name).toList()));
+        params.put("submittedBy", p.submittedBy());
+        return params;
+    }
+
+    private static Posting map(ResultSet rs) throws SQLException {
+        List<TrustFlag> flags = new ArrayList<>();
+        for (String flag : Sql.strings(rs, "trust_flags")) {
+            TrustFlag parsed = enumOr(TrustFlag.class, flag, null);
+            if (parsed != null) {
+                flags.add(parsed);
+            }
+        }
+        return new Posting(
+                rs.getObject("id", UUID.class),
+                rs.getString("source"),
+                rs.getString("source_key"),
+                rs.getString("external_id"),
+                rs.getObject("company_id", UUID.class),
+                rs.getString("company_name"),
+                rs.getString("title"),
+                rs.getString("location"),
+                enumOr(RemotePolicy.class, rs.getString("remote_policy"), RemotePolicy.UNKNOWN),
+                enumOr(Level.class, rs.getString("level"), Level.UNKNOWN),
+                enumOr(JobType.class, rs.getString("job_type"), JobType.UNKNOWN),
+                rs.getString("description"),
+                rs.getString("apply_url"),
+                enumOr(ApplyChannel.class, rs.getString("apply_channel"), ApplyChannel.UNKNOWN),
+                rs.getString("apply_email"),
+                rs.getString("source_url"),
+                rs.getString("content_hash"),
+                instant(rs, "posted_at"),
+                instant(rs, "first_seen_at"),
+                instant(rs, "last_seen_at"),
+                instant(rs, "closed_at"),
+                rs.getString("close_reason"),
+                rs.getInt("missed_runs"),
+                instant(rs, "deadline"),
+                new TrustAssessment(rs.getDouble("trust_score"), flags),
+                rs.getObject("submitted_by", UUID.class));
+    }
+}
