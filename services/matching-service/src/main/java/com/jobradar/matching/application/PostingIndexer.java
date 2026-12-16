@@ -104,7 +104,8 @@ public class PostingIndexer {
         int length = p.description() == null ? 0 : p.description().length();
         return new PostingSnapshot(p.id(), p.title(), p.companyName(), p.location(), p.remotePolicy(), p.level(),
                 p.jobType(), PostingSnapshot.truncate(p.description()), Math.max(length, p.descriptionLength()),
-                p.source(), p.trustScore(), p.deadline(), p.postedAt(), p.firstSeenAt(), p.closedAt());
+                p.source(), p.trustScore(), p.lowTrust(), p.trustFlags(), p.deadline(), p.postedAt(), p.firstSeenAt(),
+                p.closedAt());
     }
 
     private static PostingSnapshot fromEvent(PostingIngested e) {

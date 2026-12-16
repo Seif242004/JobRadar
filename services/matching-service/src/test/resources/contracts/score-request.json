@@ -1,0 +1,20 @@
+{
+  "userId": "0193e0a0-0000-7000-8000-000000000001",
+  "items": [
+    {
+      "postingId": "0190a5b2-0000-7000-8000-0000000000aa",
+      "features": {
+        "embeddingFit": 0.9,
+        "bestBulletSimilarity": 0.66,
+        "titleRoleMatch": 1.0,
+        "levelMatch": 1.0,
+        "locationMatch": 1.0,
+        "watchlisted": 0.0,
+        "sourcePrior": 0.8,
+        "ageHours": 1.5,
+        "descriptionLength": 3200.0,
+        "llmFit": null
+      }
+    }
+  ]
+}

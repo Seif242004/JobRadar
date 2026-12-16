@@ -2,6 +2,8 @@ package com.jobradar.matching.infra.jdbc;
 
 import static com.jobradar.matching.infra.jdbc.Sql.instant;
 import static com.jobradar.matching.infra.jdbc.Sql.nullableDouble;
+import static com.jobradar.matching.infra.jdbc.Sql.textArray;
+import static com.jobradar.matching.infra.jdbc.Sql.textList;
 import static com.jobradar.matching.infra.jdbc.Sql.ts;
 
 import com.jobradar.matching.application.port.PostingStore;
@@ -20,7 +22,7 @@ class JdbcPostingStore implements PostingStore {
 
     static final String COLUMNS = """
             p.posting_id, p.title, p.company_name, p.location, p.remote_policy, p.level, p.job_type, p.description,
-            p.description_length, p.source, p.trust_score, p.deadline, p.posted_at, p.first_seen_at, p.closed_at""";
+            p.description_length, p.source, p.trust_score, p.low_trust, p.trust_flags, p.deadline, p.posted_at, p.first_seen_at, p.closed_at""";
 
     private final JdbcClient jdbc;
 
@@ -49,10 +51,10 @@ class JdbcPostingStore implements PostingStore {
         // A changed text invalidates the vector (and its model and time) in the same statement.
         jdbc.sql("""
                 insert into posting_embedding (posting_id, content_hash, title, company_name, location, remote_policy,
-                    level, job_type, description, description_length, source, trust_score, deadline, posted_at,
-                    first_seen_at, closed_at, updated_at)
+                    level, job_type, description, description_length, source, trust_score, low_trust, trust_flags,
+                    deadline, posted_at, first_seen_at, closed_at, updated_at)
                 values (:id, :hash, :title, :company, :location, :remote, :level, :jobType, :description, :length,
-                    :source, :trust, :deadline, :postedAt, :firstSeenAt, :closedAt, :now)
+                    :source, :trust, :lowTrust, cast(:trustFlags as text[]), :deadline, :postedAt, :firstSeenAt, :closedAt, :now)
                 on conflict (posting_id) do update set
                     embedding = case when posting_embedding.content_hash = excluded.content_hash
                                      then posting_embedding.embedding end,
@@ -64,7 +66,8 @@ class JdbcPostingStore implements PostingStore {
                     company_name = excluded.company_name, location = excluded.location,
                     remote_policy = excluded.remote_policy, level = excluded.level, job_type = excluded.job_type,
                     description = excluded.description, description_length = excluded.description_length,
-                    source = excluded.source, trust_score = excluded.trust_score, deadline = excluded.deadline,
+                    source = excluded.source, trust_score = excluded.trust_score, low_trust = excluded.low_trust,
+                    trust_flags = excluded.trust_flags, deadline = excluded.deadline,
                     posted_at = excluded.posted_at, first_seen_at = excluded.first_seen_at,
                     closed_at = excluded.closed_at, updated_at = excluded.updated_at
                 """)
@@ -80,6 +83,8 @@ class JdbcPostingStore implements PostingStore {
                 .param("length", p.descriptionLength())
                 .param("source", p.source())
                 .param("trust", p.trustScore())
+                .param("lowTrust", p.lowTrust())
+                .param("trustFlags", textArray(p.trustFlags()))
                 .param("deadline", ts(p.deadline()))
                 .param("postedAt", ts(p.postedAt()))
                 .param("firstSeenAt", ts(p.firstSeenAt() == null ? now : p.firstSeenAt()))
@@ -163,6 +168,8 @@ class JdbcPostingStore implements PostingStore {
                 rs.getInt("description_length"),
                 rs.getString("source"),
                 nullableDouble(rs, "trust_score"),
+                rs.getBoolean("low_trust"),
+                textList(rs, "trust_flags"),
                 instant(rs, "deadline"),
                 instant(rs, "posted_at"),
                 instant(rs, "first_seen_at"),

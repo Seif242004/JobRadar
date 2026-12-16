@@ -94,9 +94,11 @@ public final class EligibilityFilter {
     private EligibilityFilter() {}
 
     public static Eligibility check(PostingSnapshot posting, MatchingPreferences user, Instant now) {
-        // 0. Trust: likely scams never reach a user, whatever else they match.
-        if (posting.trustScore() != null && posting.trustScore() < MIN_TRUST) {
-            return Eligibility.rejected(String.format(Locale.ROOT, "Low trust score (%.2f)", posting.trustScore()));
+        // 0. Trust: likely scams never reach a user, whatever else they match. Ingestion's verdict decides
+        //    (it marks pay-to-apply low trust whatever the score); the score threshold is only the fallback
+        //    for a posting stored before the verdict was kept.
+        if (posting.lowTrust() || (posting.trustScore() != null && posting.trustScore() < MIN_TRUST)) {
+            return Eligibility.rejected(lowTrustReason(posting));
         }
 
         // 1. Deadline not passed.
@@ -266,5 +268,12 @@ public final class EligibilityFilter {
 
     private static String capitalize(String text) {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    /** "Low trust (0.40): PAY_TO_APPLY": the flags are the reason, as ingestion found them. */
+    static String lowTrustReason(PostingSnapshot posting) {
+        String score = posting.trustScore() == null ? "" : String.format(Locale.ROOT, " (%.2f)", posting.trustScore());
+        return posting.trustFlags().isEmpty() ? "Low trust score" + score
+                : "Low trust" + score + ": " + String.join(", ", posting.trustFlags());
     }
 }

@@ -146,6 +146,10 @@ class MatchingFlowIT {
                     .andExpect(jsonPath("$.explanation.weights.ranker").value(0.0))
                     .andExpect(jsonPath("$.explanation.signals.llm").value(90.0))
                     .andExpect(jsonPath("$.explanation.bestBullets[0].text").value("Built a Spring Boot REST API"));
+            // Ingestion's trust verdict is kept with the posting, flags included.
+            assertThat(jdbc.sql("select array_to_string(trust_flags, ',') || ':' || low_trust from posting_embedding"
+                    + " where posting_id = :p").param("p", POSTING).query(String.class).single())
+                    .isEqualTo("VAGUE_DESCRIPTION:false");
             mvc.perform(get("/search/semantic").param("q", "spring internship").with(user()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].postingId").value(POSTING.toString()));
@@ -213,7 +217,7 @@ class MatchingFlowIT {
             respond(exchange, 200, """
                     {"id":"%s","source":"greenhouse","companyName":"Acme","title":"Backend Engineering Intern",
                      "location":"Cairo, Egypt","remotePolicy":"HYBRID","description":"Open to fresh graduates. Java and Spring Boot.",
-                     "firstSeenAt":"%s","trust":{"score":0.9}}
+                     "firstSeenAt":"%s","trust":{"score":0.9,"flags":["VAGUE_DESCRIPTION"],"lowTrust":false}}
                     """.formatted(POSTING, FIRST_SEEN));
         } else if (path.equals("/v1/embeddings")) {
             // Every text gets the same unit vector: cosine 1, so the embedding fit is 100.

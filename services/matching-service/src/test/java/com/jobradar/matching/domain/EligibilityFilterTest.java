@@ -253,6 +253,18 @@ class EligibilityFilterTest {
         }
 
         @Test
+        void ingestionsLowTrustVerdictWinsEvenOnTheThresholdAndItsFlagsAreTheReason() {
+            var payToApply = new PostingSnapshot(UUID.randomUUID(), "Software Engineer", "Acme", "Cairo, Egypt",
+                    "HYBRID", null, null, "Fresh graduates.", 16, "lever", 0.40, true, List.of("PAY_TO_APPLY"), null,
+                    null, NOW, null);
+
+            Eligibility result = EligibilityFilter.check(payToApply, STUDENT, NOW);
+
+            assertThat(result.eligible()).isFalse();
+            assertThat(result.reason()).isEqualTo("Low trust (0.40): PAY_TO_APPLY");
+        }
+
+        @Test
         void aLocalPostingWithAWorkArrangementTheUserExcludesIsRejected() {
             var remoteOnly = prefs(List.of(), List.of("REMOTE"), List.of(), List.of(), List.of(), 2);
 

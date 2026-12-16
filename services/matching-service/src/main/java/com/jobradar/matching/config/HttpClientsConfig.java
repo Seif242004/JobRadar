@@ -4,8 +4,13 @@ import com.jobradar.matching.infra.http.IngestionServiceClient;
 import com.jobradar.matching.infra.http.LlmGatewayClient;
 import com.jobradar.matching.infra.http.ProfileServiceClient;
 import com.jobradar.matching.infra.http.RankerServiceClient;
+import com.jobradar.matching.infra.http.ServiceTokenInterceptor;
+import com.jobradar.starter.JobRadarProperties;
+import com.jobradar.starter.client.ServiceTokenProvider;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.context.annotation.Bean;
@@ -14,39 +19,55 @@ import org.springframework.web.client.RestClient;
 
 /**
  * One {@link RestClient} per downstream, each from Spring's auto-configured builder (a fresh prototype
- * per injection), so the starter's interceptor adds the user's token or a service token to every call.
+ * per injection). Every downstream needs scope {@code internal}, so every call carries the service token,
+ * never a forwarded user token: see {@link ServiceTokenInterceptor}.
  */
 @Configuration(proxyBeanMethods = false)
 public class HttpClientsConfig {
 
     @Bean
-    ProfileServiceClient profileServiceClient(RestClient.Builder builder, MatchingProperties properties) {
-        var c = properties.clients();
-        return new ProfileServiceClient(client(builder, c.profileService(), c.connectTimeout(), c.readTimeout()));
+    ServiceTokenInterceptor serviceTokenInterceptor(JobRadarProperties jobradar,
+            ObjectProvider<ServiceTokenProvider> provider) {
+        return new ServiceTokenInterceptor(jobradar.internal().configured()
+                ? Optional.ofNullable(provider.getIfAvailable()) : Optional.empty());
     }
 
     @Bean
-    IngestionServiceClient ingestionServiceClient(RestClient.Builder builder, MatchingProperties properties) {
+    ProfileServiceClient profileServiceClient(RestClient.Builder builder, MatchingProperties properties,
+            ServiceTokenInterceptor tokens) {
         var c = properties.clients();
-        return new IngestionServiceClient(client(builder, c.ingestionService(), c.connectTimeout(), c.readTimeout()));
+        return new ProfileServiceClient(client(builder, tokens, c.profileService(), c.connectTimeout(), c.readTimeout()));
     }
 
     @Bean
-    LlmGatewayClient llmGatewayClient(RestClient.Builder builder, MatchingProperties properties) {
+    IngestionServiceClient ingestionServiceClient(RestClient.Builder builder, MatchingProperties properties,
+            ServiceTokenInterceptor tokens) {
         var c = properties.clients();
-        return new LlmGatewayClient(client(builder, c.llmGateway(), c.connectTimeout(), c.llmReadTimeout()),
+        return new IngestionServiceClient(
+                client(builder, tokens, c.ingestionService(), c.connectTimeout(), c.readTimeout()));
+    }
+
+    @Bean
+    LlmGatewayClient llmGatewayClient(RestClient.Builder builder, MatchingProperties properties,
+            ServiceTokenInterceptor tokens) {
+        var c = properties.clients();
+        return new LlmGatewayClient(client(builder, tokens, c.llmGateway(), c.connectTimeout(), c.llmReadTimeout()),
                 properties.rerank().profile());
     }
 
     @Bean
-    RankerServiceClient rankerServiceClient(RestClient.Builder builder, MatchingProperties properties) {
+    RankerServiceClient rankerServiceClient(RestClient.Builder builder, MatchingProperties properties,
+            ServiceTokenInterceptor tokens) {
         var c = properties.clients();
-        return new RankerServiceClient(client(builder, c.rankerService(), c.connectTimeout(), c.readTimeout()));
+        return new RankerServiceClient(client(builder, tokens, c.rankerService(), c.connectTimeout(), c.readTimeout()));
     }
 
-    private static RestClient client(RestClient.Builder builder, URI baseUrl, Duration connect, Duration read) {
+    static RestClient client(RestClient.Builder builder, ServiceTokenInterceptor tokens, URI baseUrl, Duration connect,
+            Duration read) {
         return builder
                 .baseUrl(baseUrl.toString())
+                // First, so the starter's interceptor finds the header set and does not forward a user token.
+                .requestInterceptors(list -> list.addFirst(tokens))
                 .requestFactory(ClientHttpRequestFactoryBuilder.jdk()
                         .build(HttpClientSettings.defaults().withTimeouts(connect, read)))
                 .build();

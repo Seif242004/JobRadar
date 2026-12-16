@@ -1,0 +1,14 @@
+{
+  "eventId": "0193e0a0-0000-7000-8000-0000000000f1",
+  "type": "feedback.recorded",
+  "version": 1,
+  "occurredAt": "2026-12-16T10:00:00Z",
+  "source": "matching-service",
+  "subject": "0193e0a0-0000-7000-8000-000000000001",
+  "data": {
+    "userId": "0193e0a0-0000-7000-8000-000000000001",
+    "postingId": "0190a5b2-0000-7000-8000-0000000000aa",
+    "kind": "APPLIED",
+    "fitScore": 83.33
+  }
+}

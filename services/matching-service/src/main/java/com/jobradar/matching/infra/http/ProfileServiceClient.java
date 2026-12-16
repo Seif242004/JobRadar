@@ -48,7 +48,8 @@ public class ProfileServiceClient implements ProfileDirectory {
             return new Profile(userId,
                     preferences == null ? MatchingPreferences.any() : preferences.toDomain(),
                     orEmpty(bullets).stream().map(b -> new Bullet(b.id(), b.text(), b.tags())).toList(),
-                    orEmpty(tracks).stream().map(t -> new Track(t.id(), t.name(), t.roles(), t.keywords())).toList(),
+                    orEmpty(tracks).stream().filter(TrackDto::isActive)
+                            .map(t -> new Track(t.id(), t.name(), t.roles(), t.keywords())).toList(),
                     orEmpty(watchlist).stream().map(WatchDto::companyName).filter(n -> n != null && !n.isBlank()).toList());
         }
     }
@@ -85,8 +86,14 @@ public class ProfileServiceClient implements ProfileDirectory {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record BulletDto(UUID id, String text, List<String> tags) {}
 
+    /** A paused track ({@code active: false}) is still listed by profile-service but must not be matched. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record TrackDto(UUID id, String name, List<String> roles, List<String> keywords) {}
+    record TrackDto(UUID id, String name, List<String> roles, List<String> keywords, Boolean active) {
+
+        boolean isActive() {
+            return active == null || active;
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record WatchDto(String companyName) {}
