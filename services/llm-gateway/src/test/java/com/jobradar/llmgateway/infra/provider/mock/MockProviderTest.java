@@ -13,6 +13,7 @@ import com.jobradar.llmgateway.domain.EmbeddingRequest;
 import com.jobradar.llmgateway.domain.FinishReason;
 import com.jobradar.llmgateway.domain.ResponseFormat;
 import com.jobradar.llmgateway.domain.ToolChoice;
+import com.jobradar.llmgateway.domain.ToolDefinition;
 import com.jobradar.llmgateway.infra.provider.ProviderSettings;
 import java.time.Duration;
 import java.util.List;
@@ -51,11 +52,31 @@ class MockProviderTest {
         assertThat(withTool.finishReason()).isEqualTo(FinishReason.TOOL_CALLS);
         assertThat(withTool.message().toolCalls()).singleElement().satisfies(call -> {
             assertThat(call.name()).isEqualTo("search_postings");
-            assertThat(call.arguments().path("query").asString()).isEqualTo("java backend");
+            assertThat(call.arguments().path("query").asString()).isEqualTo("junior java backend");
+            // agent-service rejects properties the tool's schema does not declare.
+            assertThat(call.arguments().propertyNames()).containsOnly("query", "limit");
         });
 
         // Without the tool on offer the rule does not fire.
         assertThat(ask("please find remote java jobs").message().hasToolCalls()).isFalse();
+    }
+
+    @Test
+    void theShippedScriptListsMatchesAndStatsWhenAsked() {
+        ToolDefinition listMatches = new ToolDefinition("list_matches", "List matches", json("{\"type\":\"object\"}"));
+        ToolDefinition stats = new ToolDefinition("application_stats", "Stats", json("{\"type\":\"object\"}"));
+
+        ChatResponse matches = mock.chat(new ChatRequest("echo",
+                List.of(ChatMessage.user("What are my top matches today?")), List.of(listMatches, stats), null, null,
+                null, null));
+        ChatResponse howAmIDoing = mock.chat(new ChatRequest("echo",
+                List.of(ChatMessage.user("How am I doing this week?")), List.of(listMatches, stats), null, null, null,
+                null));
+
+        assertThat(matches.message().toolCalls()).singleElement()
+                .satisfies(call -> assertThat(call.name()).isEqualTo("list_matches"));
+        assertThat(howAmIDoing.message().toolCalls()).singleElement()
+                .satisfies(call -> assertThat(call.name()).isEqualTo("application_stats"));
     }
 
     @Test
