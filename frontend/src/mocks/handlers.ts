@@ -70,7 +70,7 @@ const identity: HttpHandler[] = [
         id: nextId('usr'),
         email,
         displayName: email.split('@')[0] ?? null,
-        roles: ['USER'],
+        roles: ['USER', 'ADMIN'],
         createdAt: now(),
         lastLoginAt: now(),
       };
@@ -97,7 +97,7 @@ const identity: HttpHandler[] = [
       id: nextId('usr'),
       email,
       displayName: str(body.displayName) || null,
-      roles: ['USER'],
+      roles: ['USER', 'ADMIN'],
       createdAt: now(),
       lastLoginAt: now(),
     };
@@ -1354,6 +1354,28 @@ const llm: HttpHandler[] = [
   ),
 ];
 
+const ingestionSources: HttpHandler[] = [
+  http.get(
+    api('/sources'),
+    authed(() => HttpResponse.json({ items: db.sources })),
+  ),
+  http.put(
+    api('/sources/:key/paused'),
+    authed<{ key: string }>(async ({ request, params, userId }) => {
+      const user = [...db.users.values()].find((u) => u.id === userId);
+      if (!user?.roles.includes('ADMIN'))
+        return problem(403, 'forbidden', 'Only an admin can pause a source.');
+      const source = db.sources.find((s) => s.key === params.key);
+      if (!source) return problem(404, 'not-found', 'No such source.');
+      const paused = (await readJson(request)).paused === true;
+      source.paused = paused;
+      source.enabled = !paused;
+      source.health = paused ? 'PAUSED' : source.lastRun ? 'OK' : 'WAITING';
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
 export const handlers: HttpHandler[] = [
   ...identity,
   ...profile,
@@ -1363,6 +1385,7 @@ export const handlers: HttpHandler[] = [
   ...notifications,
   ...agent,
   ...llm,
+  ...ingestionSources,
 ];
 
 export { DEMO_USER_ID };

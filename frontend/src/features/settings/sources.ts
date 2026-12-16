@@ -1,0 +1,16 @@
+/** "wuzzuf:egypt-tech" reads as "Wuzzuf · egypt-tech"; the key stays the source of truth. */
+export function sourceName(key: string): string {
+  const [type = key, rest] = key.split(':', 2);
+  const brand = type.charAt(0).toUpperCase() + type.slice(1);
+  return rest ? `${brand} · ${rest}` : brand;
+}
+
+/** ISO-8601 schedules (PT3H, P1D, PT30M) as "3 hours", "1 day". Anything else is shown as is. */
+export function formatSchedule(iso: string): string {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(iso);
+  if (!m) return iso;
+  const [, d, h, min] = m;
+  const part = (n: string | undefined, one: string) =>
+    n && Number(n) > 0 ? `${n} ${one}${Number(n) === 1 ? '' : 's'}` : null;
+  return [part(d, 'day'), part(h, 'hour'), part(min, 'minute')].filter(Boolean).join(' ') || iso;
+}

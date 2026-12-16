@@ -31,6 +31,24 @@ These are enforced in code, not just written here.
   residential proxies and no CAPTCHA solving.
 - **No cross-site redirects.** A job page that redirects off the site it was listed on is skipped.
 
+## Seeing how each source is doing
+
+Settings → Job sources lists every source with its health, worst first:
+
+| Health | Meaning |
+| --- | --- |
+| Working | The last read finished without errors. |
+| Partly working | The last read finished, but some pages failed. |
+| Waiting for its first read | It runs on its next schedule. |
+| Needs a free API key | Add the key (for example `JSEARCH_API_KEY`) to the server's `.env`. |
+| Slowing down | The site answered 429, so JobRadar backs off before it tries again. |
+| Site said no | The site answered 403, 503 or a challenge page. JobRadar leaves it alone for 12 hours and does not try to get around it. |
+| Failing | The last read failed for another reason. It retries on its schedule. |
+| Paused / Off | An admin paused it, or the server settings turned it off. |
+
+An admin can pause and resume a source from the same list (`PUT /api/sources/{key}/paused`). A pause
+survives restarts; the `enabled` flag in `application.yml` still wins over it.
+
 ## Risk note
 
 Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.

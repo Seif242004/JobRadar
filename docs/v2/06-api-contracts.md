@@ -9,7 +9,7 @@ The web app only talks to the gateway. The gateway strips the `/api/<service>` p
 | `/api/auth/**` | identity-service `/auth/**` | public (rate limited by IP) |
 | `/api/users/**`, `/api/invites/**` | identity-service | JWT |
 | `/api/profile/**` | profile-service `/profiles/**` | JWT |
-| `/api/postings/**`, `/api/sources/**` | ingestion-service | JWT (`/sources/*/run` needs ADMIN) |
+| `/api/postings/**`, `/api/sources/**` | ingestion-service | JWT (`POST /sources/*/run` and `PUT /sources/*/paused` need ADMIN) |
 | `/api/matches/**`, `/api/search/**` | matching-service | JWT |
 | `/api/cv/**`, `/api/ats/**` | tailoring-service `/cv-versions/**`, `/ats/**` | JWT |
 | `/api/applications/**` | application-service | JWT |

@@ -4,6 +4,7 @@ import type { Channel, Notification, NotificationPrefs } from '@/api/notificatio
 import type { Profile, Suggestion } from '@/api/profile';
 import type { CvVersion } from '@/api/tailoring';
 import type { User } from '@/api/identity';
+import type { Source } from '@/api/ingestion';
 import { mockId } from './random';
 import {
   SEED_CHANNELS,
@@ -16,6 +17,7 @@ import {
   seedNotifications,
   seedPostings,
   seedProfile,
+  seedSources,
   type MockPosting,
 } from './seed';
 
@@ -45,6 +47,8 @@ interface Db {
   telegramBinds: Map<string, { polls: number; createdAt: number }>;
   notifications: Notification[];
   channels: Channel[];
+  /** GET /sources: one of each state the Settings page shows. */
+  sources: Source[];
   notificationPrefs: NotificationPrefs;
   conversations: Map<string, { summary: ConversationSummary; messages: AgentMessage[] }>;
   seq: number;
@@ -57,7 +61,8 @@ function build(): Db {
     id: DEMO_USER_ID,
     email: 'demo@example.com',
     displayName: 'Demo Student',
-    roles: ['USER'],
+    // Each demo browser is its own JobRadar install, so its visitor is also its operator.
+    roles: ['USER', 'ADMIN'],
     createdAt: new Date().toISOString(),
     lastLoginAt: new Date().toISOString(),
   };
@@ -82,6 +87,7 @@ function build(): Db {
     telegramBinds: new Map(),
     notifications: seedNotifications(postings),
     channels: SEED_CHANNELS.map((c) => ({ ...c })),
+    sources: seedSources(),
     notificationPrefs: { ...SEED_NOTIFICATION_PREFS },
     conversations: new Map(seedConversations(postings).map((c) => [c.summary.id, c])),
     seq: 1000,

@@ -1,3 +1,4 @@
+import type { Source } from '@/api/ingestion';
 import type { Application, DueFollowUp } from '@/api/applications';
 import type { MatchBand } from '@/api/common';
 import type { Posting } from '@/api/ingestion';
@@ -868,4 +869,79 @@ export function seedUsage() {
     },
     limits: { globalDailyUsd: 2, userDailyUsd: 0.5, userDailyCalls: 400 },
   };
+}
+
+/** The server's seed sources (ingestion-service application.yml), each in a believable state. */
+export function seedSources(): Source[] {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const ahead = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const run = (
+    key: string,
+    minutes: number,
+    status: string,
+    fetched: number,
+    created: number,
+    error?: string,
+  ) => ({
+    id: `run-${key}`,
+    sourceKey: key,
+    startedAt: ago(minutes + 1),
+    finishedAt: ago(minutes),
+    status,
+    fetched,
+    created,
+    updated: Math.max(0, fetched - created),
+    closed: 0,
+    error: error ?? null,
+  });
+  const source = (
+    key: string,
+    type: string,
+    schedule: string,
+    health: string,
+    lastRun: ReturnType<typeof run> | null,
+    extra: Partial<Source> = {},
+  ): Source => ({
+    key,
+    type,
+    enabled: true,
+    configured: true,
+    schedule,
+    rateLimitPerMinute: 4,
+    lastRunAt: lastRun?.finishedAt ?? null,
+    blockedUntil: null,
+    lastRun,
+    paused: false,
+    health,
+    ...extra,
+  });
+  return [
+    source(
+      'wuzzuf:egypt-tech',
+      'public-board',
+      'PT3H',
+      'OK',
+      run('wuzzuf:egypt-tech', 42, 'SUCCEEDED', 64, 9),
+    ),
+    source(
+      'bayt:egypt-uae-tech',
+      'public-board',
+      'PT3H',
+      'BLOCKED_BY_SITE',
+      run('bayt:egypt-uae-tech', 95, 'BLOCKED', 0, 0, 'The site answered 403'),
+      {
+        blockedUntil: ahead(10 * 60),
+      },
+    ),
+    source('remotive', 'remotive', 'PT1H', 'OK', run('remotive', 18, 'SUCCEEDED', 120, 4)),
+    source(
+      'greenhouse:careem',
+      'greenhouse',
+      'PT6H',
+      'PARTIAL',
+      run('greenhouse:careem', 130, 'PARTIAL', 31, 2, '2 job pages did not load'),
+    ),
+    source('lever:instabug', 'lever', 'PT6H', 'WAITING', null),
+    source('jsearch:egypt-software', 'jsearch', 'P1D', 'NEEDS_SETUP', null, { configured: false }),
+  ];
 }

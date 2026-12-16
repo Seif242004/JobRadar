@@ -45,6 +45,9 @@ public class GatewaySecurityConfig {
     /** Running an ingestion source on demand is an operator action (docs/v2/06-api-contracts.md). */
     static final String ADMIN_ONLY_SOURCE_RUN = "/api/sources/*/run";
 
+    /** Pausing a source is an operator action too; ingestion-service checks the role again. */
+    static final String ADMIN_ONLY_SOURCE_PAUSE = "/api/sources/*/paused";
+
     @Bean
     SecurityWebFilterChain gatewaySecurityFilterChain(ServerHttpSecurity http) {
         List<String> publicPaths = new ArrayList<>(List.of(ALWAYS_PUBLIC));
@@ -62,6 +65,7 @@ public class GatewaySecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(publicPaths.toArray(String[]::new)).permitAll()
                         .pathMatchers(HttpMethod.POST, ADMIN_ONLY_SOURCE_RUN).hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PUT, ADMIN_ONLY_SOURCE_PAUSE).hasRole("ADMIN")
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer

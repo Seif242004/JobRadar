@@ -31,7 +31,56 @@ export const postingSchema = z.object({
 });
 export type Posting = z.infer<typeof postingSchema>;
 
+/** SourceHealth, worst first. Kept as strings so a newer value still renders. */
+export const SOURCE_HEALTH = [
+  'FAILING',
+  'BLOCKED_BY_SITE',
+  'BACKING_OFF',
+  'PARTIAL',
+  'NEEDS_SETUP',
+  'WAITING',
+  'OK',
+  'PAUSED',
+  'OFF',
+] as const;
+export type SourceHealth = (typeof SOURCE_HEALTH)[number];
+
+export const sourceRunSchema = z.object({
+  id: z.string(),
+  sourceKey: z.string(),
+  startedAt: z.string(),
+  finishedAt: z.string().nullish(),
+  status: z.string(),
+  fetched: z.number().int().default(0),
+  created: z.number().int().default(0),
+  updated: z.number().int().default(0),
+  closed: z.number().int().default(0),
+  error: z.string().nullish(),
+});
+export type SourceRun = z.infer<typeof sourceRunSchema>;
+
+/** SourceResponse from GET /sources. */
+export const sourceSchema = z.object({
+  key: z.string(),
+  type: z.string(),
+  enabled: z.boolean(),
+  configured: z.boolean().default(true),
+  schedule: z.string().nullish(),
+  rateLimitPerMinute: z.number().int().nullish(),
+  lastRunAt: z.string().nullish(),
+  blockedUntil: z.string().nullish(),
+  lastRun: sourceRunSchema.nullish(),
+  paused: z.boolean().default(false),
+  health: z.string().default('WAITING'),
+});
+export type Source = z.infer<typeof sourceSchema>;
+
 export const ingestionApi = {
   posting: (id: string, signal?: AbortSignal) =>
     request(`/postings/${encodeURIComponent(id)}`, { schema: postingSchema, signal }),
+  sources: (signal?: AbortSignal) =>
+    request('/sources', { schema: z.object({ items: z.array(sourceSchema) }), signal }).then((r) => r.items),
+  /** Admin only: the gateway and ingestion-service both answer 403 to anyone else. */
+  setPaused: (key: string, paused: boolean) =>
+    request(`/sources/${encodeURIComponent(key)}/paused`, { method: 'PUT', body: { paused } }),
 };

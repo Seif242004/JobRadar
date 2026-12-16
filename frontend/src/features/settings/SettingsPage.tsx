@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { applicationsApi } from '@/api/applications';
 import { labelOf } from '@/api/common';
 import { identityApi } from '@/api/identity';
+import { ingestionApi, type Source } from '@/api/ingestion';
 import { llmApi } from '@/api/llm';
 import {
   CHANNEL_KINDS,
@@ -24,13 +25,14 @@ import { Page, Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
+import { formatSchedule, sourceName } from '@/features/settings/sources';
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
-import { formatDate } from '@/lib/time';
+import { formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
 import { subscribeToPush, webPushSupported } from '@/lib/webPush';
 
 const t = en.settings;
@@ -64,6 +66,7 @@ const SECTION_IDS = [
   'channels',
   'alerts',
   'usage',
+  'sources',
   'appearance',
   'danger',
 ] as const;
@@ -93,11 +96,176 @@ export function SettingsPage() {
           <ChannelsSection />
           <AlertsSection />
           <UsageSection />
+          <SourcesSection />
           <AppearanceSection />
           <DeleteSection />
         </div>
       </div>
     </Page>
+  );
+}
+
+type HealthTone = 'good' | 'warn' | 'bad' | 'quiet';
+const HEALTH_TONE: Record<string, HealthTone> = {
+  OK: 'good',
+  PARTIAL: 'warn',
+  BACKING_OFF: 'warn',
+  BLOCKED_BY_SITE: 'warn',
+  NEEDS_SETUP: 'quiet',
+  WAITING: 'quiet',
+  PAUSED: 'quiet',
+  OFF: 'quiet',
+  FAILING: 'bad',
+};
+const TONE_CLASS: Record<HealthTone, string> = {
+  good: 'border-success text-success',
+  warn: 'border-warm text-warm',
+  bad: 'border-danger text-danger',
+  quiet: 'border-line-strong text-ink-2',
+};
+/** Worst first, so a source that needs attention sits at the top of the list. */
+const HEALTH_ORDER = [
+  'FAILING',
+  'BLOCKED_BY_SITE',
+  'BACKING_OFF',
+  'PARTIAL',
+  'NEEDS_SETUP',
+  'WAITING',
+  'OK',
+  'PAUSED',
+  'OFF',
+];
+
+function SourcesSection() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  const sources = useQuery({ queryKey: qk.sources, queryFn: ({ signal }) => ingestionApi.sources(signal) });
+  const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
+  const pause = useMutation({
+    mutationFn: ({ key, paused }: { key: string; paused: boolean }) => ingestionApi.setPaused(key, paused),
+    onMutate: async ({ key, paused }) => {
+      // Flip the switch at once; the next GET brings the real health back.
+      await queryClient.cancelQueries({ queryKey: qk.sources });
+      const before = queryClient.getQueryData<Source[]>(qk.sources);
+      queryClient.setQueryData<Source[]>(qk.sources, (list) =>
+        list?.map((s) => (s.key === key ? { ...s, paused, health: paused ? 'PAUSED' : s.health } : s)),
+      );
+      return { before };
+    },
+    onSuccess: (_, { key, paused }) => {
+      toast.show(fmt(paused ? t.sourcePaused : t.sourceResumed, { name: sourceName(key) }), 'success');
+    },
+    onError: (e, _, ctx) => {
+      if (ctx?.before) queryClient.setQueryData(qk.sources, ctx.before);
+      toast.show(messageOf(e), 'error');
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.sources }),
+  });
+  const sorted = useMemo(
+    () =>
+      [...(sources.data ?? [])].sort(
+        (a, b) =>
+          (HEALTH_ORDER.indexOf(a.health) + 1 || 99) - (HEALTH_ORDER.indexOf(b.health) + 1 || 99) ||
+          a.key.localeCompare(b.key),
+      ),
+    [sources.data],
+  );
+  return (
+    <Section id="sources" title={t.sections.sources} lede={t.sourcesLede}>
+      {sources.isPending ? (
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
+        </div>
+      ) : sources.isError ? (
+        <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
+      ) : sorted.length === 0 ? (
+        <EmptyState body={t.sourcesEmpty} />
+      ) : (
+        <>
+          {!isAdmin && <p className="mb-3 text-sm text-ink-3">{t.sourcesAdminOnly}</p>}
+          <ul className="flex flex-col divide-y divide-line">
+            {sorted.map((source) => (
+              <SourceRow
+                key={source.key}
+                source={source}
+                isAdmin={isAdmin}
+                onPause={(paused) => {
+                  pause.mutate({ key: source.key, paused });
+                }}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function SourceRow({
+  source,
+  isAdmin,
+  onPause,
+}: {
+  source: Source;
+  isAdmin: boolean;
+  onPause: (paused: boolean) => void;
+}) {
+  const name = sourceName(source.key);
+  const health = source.health;
+  const label = (t.sourceHealth as Record<string, string>)[health] ?? health;
+  const hint = (t.sourceHealthHint as Record<string, string>)[health];
+  const tone = HEALTH_TONE[health] ?? 'quiet';
+  const run = source.lastRun;
+  const showRetry =
+    source.blockedUntil && new Date(source.blockedUntil).getTime() > Date.now() && !source.paused;
+  return (
+    <li className="flex items-start gap-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-medium">{name}</span>
+          <span
+            className={`rounded-full border px-2 py-0.5 text-xs font-medium ${TONE_CLASS[tone]}`}
+            title={hint}
+          >
+            {label}
+          </span>
+        </div>
+        <p className="mt-1 text-sm text-ink-2">
+          {run
+            ? fmt(t.sourceLastRun, {
+                age: formatAgeSince(run.finishedAt ?? run.startedAt),
+                fetched: run.fetched,
+                created: run.created,
+              })
+            : t.sourceNeverRun}
+          {source.schedule && source.enabled && (
+            <span className="text-ink-3">
+              {' '}
+              · {fmt(t.sourceEvery, { every: formatSchedule(source.schedule) })}
+            </span>
+          )}
+        </p>
+        {hint && tone !== 'good' && <p className="mt-0.5 text-sm text-ink-3">{hint}</p>}
+        {showRetry && source.blockedUntil && (
+          <p className="mt-0.5 text-sm text-ink-3">
+            {fmt(t.sourceNextTry, { time: formatDateTime(source.blockedUntil) })}
+          </p>
+        )}
+      </div>
+      {source.health !== 'OFF' && (
+        <Switch
+          checked={!source.paused}
+          onChange={(on) => {
+            onPause(!on);
+          }}
+          label={fmt(t.sourcePause, { name })}
+          disabled={!isAdmin}
+        />
+      )}
+    </li>
   );
 }
 

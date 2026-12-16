@@ -186,3 +186,35 @@ describe('notifications', () => {
     expect(db.notifications.every((n) => n.readAt)).toBe(true);
   });
 });
+
+describe('job sources', () => {
+  it('lists sources worst first and lets an admin pause one', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'Job sources' });
+    const bayt = await within(section).findByText('Bayt · egypt-uae-tech');
+    expect(within(section).getByText('Site said no')).toBeInTheDocument();
+    expect(within(section).getByText('Needs a free API key')).toBeInTheDocument();
+    // The blocked source sits above the healthy ones.
+    const names = within(section)
+      .getAllByText(/ · /)
+      .map((el) => el.textContent);
+    expect(names.indexOf(bayt.textContent)).toBeLessThan(names.indexOf('Wuzzuf · egypt-tech'));
+
+    await user.click(within(section).getByRole('switch', { name: 'Read Wuzzuf · egypt-tech' }));
+    await waitFor(() => {
+      expect(db.sources.find((s) => s.key === 'wuzzuf:egypt-tech')?.paused).toBe(true);
+    });
+    expect(await screen.findByText('Wuzzuf · egypt-tech is paused.')).toBeInTheDocument();
+  });
+
+  it('shows the switches disabled to someone who is not an admin', async () => {
+    signInDemo();
+    for (const u of db.users.values()) u.roles = ['USER'];
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'Job sources' });
+    expect(await within(section).findByText(/Only an admin/)).toBeInTheDocument();
+    expect(within(section).getByRole('switch', { name: 'Read Wuzzuf · egypt-tech' })).toBeDisabled();
+  });
+});

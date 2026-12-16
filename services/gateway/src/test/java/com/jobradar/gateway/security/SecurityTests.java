@@ -74,6 +74,22 @@ class SecurityTests extends GatewayTestSupport {
     }
 
     @Test
+    void onlyAdminsMayPauseASource() {
+        client.put().uri("/api/sources/remotive/paused")
+                .header(HttpHeaders.AUTHORIZATION, bearer(TestTokens.user("user-1")))
+                .bodyValue("{\"paused\":true}")
+                .exchange()
+                .expectStatus().isForbidden();
+
+        Echo echo = echoOf(client.put().uri("/api/sources/remotive/paused")
+                .header(HttpHeaders.AUTHORIZATION, bearer(TestTokens.admin("admin-1")))
+                .header(HttpHeaders.CONTENT_TYPE, "application/json")
+                .bodyValue("{\"paused\":true}")
+                .exchange());
+        assertThat(echo.path()).isEqualTo("/sources/remotive/paused");
+    }
+
+    @Test
     void trustsOnlyPrivateNetworksAsProxiesByDefault() {
         TrustedProxies trusted = TrustedProxies.from(defaultTrustedProxies);
 

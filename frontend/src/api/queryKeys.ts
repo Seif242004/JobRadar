@@ -44,4 +44,5 @@ export const qk = {
     detail: (id: string) => ['agent', 'detail', id] as const,
   },
   llmUsage: (days: number) => ['llm', 'usage', days] as const,
+  sources: ['sources'] as const,
 };
