@@ -103,7 +103,11 @@ describe('matches', () => {
     signInDemo();
     server.use(
       http.get('/api/matches/stats', () =>
-        HttpResponse.json({ perBand: { HOT: 0, WARM: 0, BACKLOG: 0, DEADLINE: 1 }, newHotToday: 0, total: 1 }),
+        HttpResponse.json({
+          perBand: { HOT: 0, WARM: 0, BACKLOG: 0, DEADLINE: 1 },
+          newHotToday: 0,
+          total: 1,
+        }),
       ),
     );
     const { router } = renderRoute('/matches');
