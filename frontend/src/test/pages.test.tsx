@@ -128,12 +128,14 @@ describe('copilot', () => {
     await user.type(input, 'Which hot postings fit me?');
     await user.click(screen.getByRole('button', { name: 'Send' }));
 
-    expect(await screen.findByText('Searched postings')).toBeInTheDocument();
-    expect(await screen.findByText(/Here are the three I would look at today/)).toBeInTheDocument();
+    // As the stream ends the page moves to the conversation's URL and renders the saved thread, which
+    // swaps each node for an identical one; retrying checks look at whatever is on screen at the end.
     await waitFor(() => {
       expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
+      expect(screen.getByText('Searched postings')).toBeInTheDocument();
+      expect(screen.getByText(/Here are the three I would look at today/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
     const convo = [...db.conversations.values()].find((c) =>
       c.messages.some((m) => m.content === 'Which hot postings fit me?'),
     );
