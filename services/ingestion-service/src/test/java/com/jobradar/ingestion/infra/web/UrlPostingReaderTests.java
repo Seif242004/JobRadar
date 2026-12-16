@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jobradar.contracts.events.ApplyChannel;
 import com.jobradar.ingestion.application.port.CareersBoard;
+import com.jobradar.ingestion.application.port.CareersPage;
 import com.jobradar.ingestion.application.port.PageReadException;
 import com.jobradar.ingestion.application.port.PageReadException.Reason;
 import com.jobradar.ingestion.domain.AtsJobRef;
@@ -72,6 +73,28 @@ class UrlPostingReaderTests {
         http.on("https://acme.com/robots.txt", FetchResponse.status(404));
         http.on("https://acme.com/jobs", FetchResponse.ok("<a href=\"https://jobs.lever.co/acme\">Jobs</a>"));
         assertThat(reader.findBoard(URI.create("https://acme.com/jobs"))).isEmpty();
+    }
+
+    @Test
+    void aCareersPageWithNoBoardStillGivesItsContactAddresses() {
+        http.on("https://acme.com/robots.txt", FetchResponse.status(404));
+        http.on("https://acme.com/join", FetchResponse.ok(
+                "<h1>Join us</h1><p>We hire interns every summer.</p>"
+                        + "<a href=\"mailto:careers@acme.com?subject=Internship\">Send us your CV</a>"));
+
+        CareersPage page = reader.inspectCareersPage(URI.create("https://acme.com/join"));
+
+        assertThat(page.board()).isEmpty();
+        assertThat(page.contactEmails()).containsExactly("careers@acme.com");
+    }
+
+    @Test
+    void aMailtoLinkTheTextDropsIsKeptOnThePosting() {
+        assertThat(UrlPostingReader.withContacts("Build APIs.", "<a href=\"mailto:jobs@acme.com\">Apply</a>"))
+                .isEqualTo("Build APIs.\n\nContact: jobs@acme.com");
+        assertThat(UrlPostingReader.withContacts("Mail jobs@acme.com", "<a href=\"mailto:jobs@acme.com\">x</a>"))
+                .isEqualTo("Mail jobs@acme.com");
+        assertThat(UrlPostingReader.withContacts("Build APIs.", "<p>no address</p>")).isEqualTo("Build APIs.");
     }
 
     @Test

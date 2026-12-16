@@ -18,5 +18,6 @@
   "lastSeenAt": "2026-12-16T09:30:00Z",
   "closedAt": null,
   "deadline": "2026-12-31T21:59:59Z",
-  "trust": {"score": 0.4, "flags": ["PAY_TO_APPLY"], "lowTrust": true}
+  "trust": {"score": 0.4, "flags": ["PAY_TO_APPLY"], "lowTrust": true},
+  "contactEmails": ["careers@instabug.com"]
 }

@@ -21,3 +21,10 @@ export function formatSchedule(iso: string): string {
     n && Number(n) > 0 ? `${n} ${one}${Number(n) === 1 ? '' : 's'}` : null;
   return [part(d, 'day'), part(h, 'hour'), part(min, 'minute')].filter(Boolean).join(' ') || iso;
 }
+
+/** The addresses a "no job board" answer names after its colon, for applying by e-mail instead. */
+export function emailsIn(detail: string | null | undefined): string[] {
+  const tail = detail?.split('addresses for applicants:')[1];
+  if (!tail) return [];
+  return [...new Set(tail.match(/[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [])].map((a) => a.toLowerCase());
+}

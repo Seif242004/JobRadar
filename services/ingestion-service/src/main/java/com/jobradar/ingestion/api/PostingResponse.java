@@ -2,6 +2,7 @@ package com.jobradar.ingestion.api;
 
 import com.jobradar.contracts.events.ApplyChannel;
 import com.jobradar.contracts.events.RemotePolicy;
+import com.jobradar.ingestion.domain.ContactEmails;
 import com.jobradar.ingestion.domain.JobType;
 import com.jobradar.ingestion.domain.Level;
 import com.jobradar.ingestion.domain.Posting;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 /**
  * A posting as {@code GET /postings/{id}} and the internal API return it (docs/v2/16-internal-apis.md),
- * plus {@code sourceUrl} and {@code lastSeenAt}, which callers may ignore.
+ * plus {@code sourceUrl}, {@code lastSeenAt} and {@code contactEmails}, which callers may ignore.
  */
 public record PostingResponse(
         UUID id,
@@ -34,7 +35,8 @@ public record PostingResponse(
         Instant lastSeenAt,
         Instant closedAt,
         Instant deadline,
-        Trust trust) {
+        Trust trust,
+        List<String> contactEmails) {
 
     /**
      * @param flags    the signals found; {@code LOW_TRUST} itself is left out, {@code lowTrust} carries it
@@ -47,7 +49,18 @@ public record PostingResponse(
     static PostingResponse of(Posting p) {
         return new PostingResponse(p.id(), p.source(), p.externalId(), p.companyName(), p.title(), p.location(),
                 p.remotePolicy(), p.level(), p.jobType(), p.description(), p.applyUrl(), p.applyChannel(), p.applyEmail(),
-                p.sourceUrl(), p.postedAt(), p.firstSeenAt(), p.lastSeenAt(), p.closedAt(), p.deadline(), trust(p));
+                p.sourceUrl(), p.postedAt(), p.firstSeenAt(), p.lastSeenAt(), p.closedAt(), p.deadline(), trust(p),
+                contactEmails(p));
+    }
+
+    /** The apply address first, then any other address the posting publishes for applicants. */
+    static List<String> contactEmails(Posting p) {
+        var all = new java.util.LinkedHashSet<String>();
+        if (p.applyEmail() != null) {
+            all.add(p.applyEmail());
+        }
+        all.addAll(ContactEmails.inText(p.description()));
+        return all.stream().limit(ContactEmails.MAX).toList();
     }
 
     static Trust trust(Posting p) {

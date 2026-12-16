@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jobradar.ingestion.application.port.CareersBoard;
+import com.jobradar.ingestion.application.port.CareersPage;
 import com.jobradar.ingestion.application.port.PostingPageReader;
 import com.jobradar.ingestion.domain.RawPosting;
 import com.jobradar.ingestion.domain.SourceConfig;
@@ -50,6 +51,14 @@ class CompanyTrackingServiceTests {
                 default -> Optional.empty();
             };
         }
+
+        @Override
+        public CareersPage inspectCareersPage(URI careersPage) {
+            List<String> emails = careersPage.getHost().equals("careem.com") || careersPage.getHost().equals("acme.com")
+                    ? List.of("careers@" + careersPage.getHost())
+                    : List.of();
+            return new CareersPage(findBoard(careersPage), emails);
+        }
     };
     private final CompanyTrackingService tracking = new CompanyTrackingService(pages, sources, sourceService);
 
@@ -64,6 +73,7 @@ class CompanyTrackingServiceTests {
         assertThat(source.config().string("boardToken")).isEqualTo("Careem");
         assertThat(source.config().string("companyName")).isEqualTo("Careem");
         assertThat(source.config().string("trackedBy")).isEqualTo(USER.toString());
+        assertThat(source.config().strings("contactEmails")).containsExactly("careers@careem.com");
         assertThat(queued).hasSize(1);
         queued.removeFirst().run();
         assertThat(greenhouse.fetched).containsExactly("greenhouse:careem");
@@ -82,8 +92,11 @@ class CompanyTrackingServiceTests {
     @Test
     void aPageWithNoKnownBoardOrNoLinkIsRefusedWithAReason() {
         assertThatThrownBy(() -> tracking.track(USER, "https://acme.com/careers", null))
-                .isInstanceOfSatisfying(ApiException.class,
-                        e -> assertThat(e.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT));
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+                    // With no board, the addresses the page lists are still worth showing.
+                    assertThat(e.getMessage()).endsWith("addresses for applicants: careers@acme.com");
+                });
         assertThatThrownBy(() -> tracking.track(USER, "ftp://acme.com", null))
                 .isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST));

@@ -85,6 +85,18 @@ own structured fields, then the text, so "Werkstudent", "Summer training" and "G
 are read correctly even when a board labels them full-time. The Matches page filters on all of them;
 see [20-heuristic-evaluation.md](20-heuristic-evaluation.md#13-matches-filters-m5).
 
+## Contact emails
+
+Many Egyptian and Gulf postings, and many small companies' careers pages, ask for a CV by e-mail
+instead of a form. Ingestion keeps every address a posting publishes for applicants
+(`ContactEmails`): addresses in the text and in `mailto:` links that turning a page into text would
+drop, with recruiting addresses (jobs@, careers@, hr@, talent@…) first and no-reply, support,
+privacy, press and placeholder addresses left out, five at most. The posting page lists them under
+"Contact by email", each opening the user's own mail app with the job title as the subject. When a
+careers page has no job board JobRadar can read, Track a company still shows the addresses the page
+lists, and a tracked company's row in Settings shows its careers e-mail. JobRadar never sends mail
+by itself: the user writes and sends from their own mail app.
+
 ## Risk note
 
 Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.

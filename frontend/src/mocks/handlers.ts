@@ -733,6 +733,7 @@ const matching: HttpHandler[] = [
         closedAt: null,
         deadline: null,
         trust: { score: 1, flags: [], lowTrust: false },
+        contactEmails: [],
         track: 0,
         fit: 70,
         ageMinutes: 0,
@@ -749,7 +750,9 @@ const matching: HttpHandler[] = [
       const p = db.postings.find((x) => x.id === params.id);
       if (!p) return problem(404, 'not-found', 'Posting not found.');
       const { track: _t, fit: _f, ageMinutes: _a, reason: _r, ...posting } = p;
-      return HttpResponse.json(posting);
+      const inText = (p.description ?? '').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [];
+      const contactEmails = [...new Set([p.applyEmail, ...inText].filter((e): e is string => Boolean(e)))];
+      return HttpResponse.json({ ...posting, contactEmails });
     }),
   ),
 ];
@@ -1518,7 +1521,7 @@ const ingestionSources: HttpHandler[] = [
           422,
           'no-careers-board',
           'No job board found',
-          'this page does not link to a known job board',
+          `this page does not link to a known job board. The page lists these addresses for applicants: careers@${host}`,
         );
       }
       const [token, type] = hit ?? [host.split('.')[0] ?? host, 'greenhouse'];
@@ -1539,6 +1542,8 @@ const ingestionSources: HttpHandler[] = [
         health: 'WAITING',
         companyName: str(body.companyName).trim() || (token ?? null),
         tracked: true,
+        careersPage: url,
+        contactEmails: [] as string[],
       };
       db.sources.push(created);
       return HttpResponse.json(created, { status: 201 });

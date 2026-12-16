@@ -256,6 +256,26 @@ export function PostingPage() {
             )}
           </Panel>
 
+          {p && p.contactEmails.length > 0 && (
+            <Panel className="flex flex-col gap-2 p-5">
+              <h2 className="font-sans text-base font-semibold tracking-normal">{t.emailTitle}</h2>
+              <p className="text-sm text-ink-3">{t.emailLede}</p>
+              <ul className="flex flex-col gap-1.5 text-sm">
+                {p.contactEmails.map((address) => (
+                  <li key={address}>
+                    <a
+                      href={`mailto:${address}?subject=${encodeURIComponent(fmt(t.emailSubject, { title: p.title }))}`}
+                      className="inline-flex items-center gap-1.5 font-medium break-all text-accent-strong hover:underline"
+                    >
+                      <Icon name="mail" size={14} />
+                      {address}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+
           {p && flagged && (
             <Panel className="flex flex-col gap-2 border-warm/50 p-5">
               <h2 className="flex items-center gap-2 font-sans text-base font-semibold tracking-normal text-warm">

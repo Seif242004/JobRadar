@@ -2,6 +2,7 @@ package com.jobradar.ingestion.application.port;
 
 import com.jobradar.ingestion.domain.RawPosting;
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 
 /** Turns a job URL the user pasted into a posting: through the ATS's API when it is a known ATS, else from the page. */
@@ -20,5 +21,15 @@ public interface PostingPageReader {
      */
     default Optional<CareersBoard> findBoard(URI careersPage) {
         return Optional.empty();
+    }
+
+    /**
+     * The board behind a careers page together with the contact addresses the page lists. A reader
+     * that does not look at the page itself returns the board alone.
+     *
+     * @throws PageReadException when the page may not or cannot be read
+     */
+    default CareersPage inspectCareersPage(URI careersPage) {
+        return new CareersPage(findBoard(careersPage), List.of());
     }
 }

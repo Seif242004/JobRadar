@@ -1,6 +1,7 @@
 package com.jobradar.ingestion.infra.web;
 
 import com.jobradar.ingestion.application.port.CareersBoard;
+import com.jobradar.ingestion.application.port.CareersPage;
 import com.jobradar.ingestion.application.port.PageReadException;
 import com.jobradar.ingestion.application.port.PageReadException.Reason;
 import com.jobradar.ingestion.application.port.PostingPageReader;
@@ -9,6 +10,7 @@ import com.jobradar.ingestion.application.port.SourceFetchException;
 import com.jobradar.ingestion.domain.AtsBoard;
 import com.jobradar.ingestion.domain.AtsDetector;
 import com.jobradar.ingestion.domain.AtsJobRef;
+import com.jobradar.ingestion.domain.ContactEmails;
 import com.jobradar.ingestion.domain.ManualSource;
 import com.jobradar.ingestion.domain.RawPosting;
 import com.jobradar.ingestion.infra.http.FetchResponse;
@@ -78,6 +80,11 @@ public class UrlPostingReader implements PostingPageReader {
 
     @Override
     public Optional<CareersBoard> findBoard(URI careersPage) {
+        return inspectCareersPage(careersPage).board();
+    }
+
+    @Override
+    public CareersPage inspectCareersPage(URI careersPage) {
         if (blocked(careersPage)) {
             throw new PageReadException(Reason.BLOCKED_HOST,
                     careersPage.getHost() + " does not allow automated reading; paste the posting text instead");
@@ -85,13 +92,14 @@ public class UrlPostingReader implements PostingPageReader {
         // A board link needs no fetch: the connector reads the ATS's job API, not this page.
         Optional<CareersBoard> direct = AtsDetector.detect(careersPage.toString()).flatMap(this::trackable);
         if (direct.isPresent()) {
-            return direct;
+            return new CareersPage(direct, List.of());
         }
         FetchResponse page = fetchFollowingRedirects(careersPage);
         if (!page.isSuccess()) {
             throw new PageReadException(Reason.UNREACHABLE, careersPage.getHost() + " answered HTTP " + page.status());
         }
-        return AtsDetector.detect(page.body()).flatMap(this::trackable);
+        return new CareersPage(AtsDetector.detect(page.body()).flatMap(this::trackable),
+                ContactEmails.inHtml(page.body()));
     }
 
     /** Only boards a connector can read; a Workday site, for one, has no connector yet. */
@@ -122,8 +130,24 @@ public class UrlPostingReader implements PostingPageReader {
         HtmlPostingExtractor.Extracted job = HtmlPostingExtractor.extract(page.body())
                 .orElseThrow(() -> new PageReadException(Reason.UNREADABLE, "the page holds no job posting we can read"));
         return new RawPosting(ManualSource.SOURCE, ManualSource.urlId(url.toString()), job.companyName(), job.title(),
-                job.location(), job.remotePolicy(), job.description(), null, url.toString(), job.deadline(),
+                job.location(), job.remotePolicy(), withContacts(job.description(), page.body()), null, url.toString(),
+                job.deadline(),
                 job.postedAt(), job.employmentType());
+    }
+
+    /**
+     * Keeps the addresses of {@code mailto:} links ("Send us your CV") that turning the page into
+     * text would drop, so the posting still shows how to apply by e-mail.
+     */
+    static String withContacts(String description, String html) {
+        String text = description == null ? "" : description;
+        List<String> missing = ContactEmails.inHtml(html).stream()
+                .filter(a -> !text.toLowerCase(Locale.ROOT).contains(a))
+                .toList();
+        if (missing.isEmpty()) {
+            return description;
+        }
+        return (text.isBlank() ? "" : text.strip() + "\n\n") + "Contact: " + String.join(", ", missing);
     }
 
     private FetchResponse fetchFollowingRedirects(URI start) {

@@ -66,9 +66,13 @@ listed with `"active": false`; matching and tailoring skip them.
   "location": "Cairo, Egypt", "remotePolicy": "HYBRID", "level": "JUNIOR", "jobType": "FULL_TIME",
   "description": "plain text", "applyUrl": "…", "sourceUrl": "…", "applyChannel": "ATS", "applyEmail": null,
   "postedAt": "…", "firstSeenAt": "…", "lastSeenAt": "…", "closedAt": null, "deadline": null,
-  "trust": {"score": 0.92, "flags": [], "lowTrust": false}
+  "trust": {"score": 0.92, "flags": [], "lowTrust": false},
+  "contactEmails": ["careers@acme.com"]
 }
 ```
+
+`contactEmails` lists the addresses the posting publishes for applicants, the apply address first,
+without no-reply, support or placeholder addresses, at most five.
 
 `trust.lowTrust` is ingestion's verdict: true below the threshold (0.4) **and always for
 `PAY_TO_APPLY`**, whatever the score. Consumers use it as given and do not recompute it from `score`;

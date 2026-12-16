@@ -387,6 +387,9 @@ export const en = {
       UNKNOWN: 'the posting page',
     } as Record<string, string>,
     openPosting: 'Open original posting',
+    emailTitle: 'Contact by email',
+    emailLede: 'The posting lists these addresses for applicants. Each opens your own mail app.',
+    emailSubject: 'Application: {title}',
     postedAt: 'Posted {age}',
     firstSeen: 'Seen {age}',
     deadline: 'Closes {date}',
@@ -756,6 +759,8 @@ export const en = {
     alreadyTracked: '{name} is already tracked.',
     noBoard:
       'That page does not use a job board JobRadar can read yet. You can still add its jobs one at a time with Add a job.',
+    noBoardEmails: 'The page lists these addresses for applicants:',
+    sourceContact: 'Careers email:',
     sourcesAdminOnly: 'Only an admin of this JobRadar server can pause a source.',
     sourcePause: 'Read {name}',
     sourcePaused: '{name} is paused.',

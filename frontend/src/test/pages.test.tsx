@@ -251,6 +251,17 @@ describe('posting detail', () => {
       expect(db.cvVersions).toHaveLength(versionsBefore + 1);
     });
   });
+
+  it('lists the addresses a posting gives for applying by email', async () => {
+    signInDemo();
+    const posting = db.postings.find((x) => x.title === 'Software Engineering Intern, Summer 2027')!;
+    renderRoute(`/postings/${posting.id}`);
+    expect(await screen.findByRole('heading', { name: 'Contact by email' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'internships@nilewave-payments.example.com' });
+    expect(link.getAttribute('href')).toMatch(
+      /^mailto:internships@nilewave-payments\.example\.com\?subject=Application%3A%20Software%20Engineering%20Intern/,
+    );
+  });
 });
 
 describe('notifications', () => {
@@ -368,6 +379,11 @@ describe('track a company', () => {
     expect(
       await within(section).findByText(/does not use a job board JobRadar can read yet/),
     ).toBeInTheDocument();
+    // The page still lists where to send a CV, so the address is offered instead.
+    expect(within(section).getByRole('link', { name: 'careers@acme.example' })).toHaveAttribute(
+      'href',
+      'mailto:careers@acme.example',
+    );
   });
 });
 

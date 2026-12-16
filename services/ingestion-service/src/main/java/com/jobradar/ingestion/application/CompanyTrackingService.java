@@ -1,6 +1,7 @@
 package com.jobradar.ingestion.application;
 
 import com.jobradar.ingestion.application.port.CareersBoard;
+import com.jobradar.ingestion.application.port.CareersPage;
 import com.jobradar.ingestion.application.port.PostingPageReader;
 import com.jobradar.ingestion.application.port.SourceStore;
 import com.jobradar.ingestion.domain.SourceConfig;
@@ -29,6 +30,7 @@ public class CompanyTrackingService {
     /** A ceiling on what users can add, so one account cannot fill the scheduler. */
     static final int MAX_TRACKED = 200;
     static final String TRACKED_BY = "trackedBy";
+    static final String CONTACT_EMAILS = "contactEmails";
 
     private final PostingPageReader pages;
     private final SourceStore sources;
@@ -44,10 +46,14 @@ public class CompanyTrackingService {
 
     public Tracked track(UUID userId, String careersUrl, String companyName) {
         URI url = parse(careersUrl);
-        CareersBoard board = pages.findBoard(url).orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
+        CareersPage page = pages.inspectCareersPage(url);
+        CareersBoard board = page.board().orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                 "no-careers-board", "No job board found",
                 "this page does not link to a Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Breezy or "
-                        + "Personio board; add single jobs with Add a job instead"));
+                        + "Personio board; add single jobs with Add a job instead"
+                        + (page.contactEmails().isEmpty() ? ""
+                                : ". The page lists these addresses for applicants: "
+                                        + String.join(", ", page.contactEmails()))));
         String key = board.sourceType() + ":" + board.boardToken().toLowerCase(Locale.ROOT);
         if (sources.findByKey(key).isPresent()) {
             return new Tracked(service.view(key), false);
@@ -62,6 +68,9 @@ public class CompanyTrackingService {
         config.put("companyName", companyName == null || companyName.isBlank() ? board.boardToken() : companyName.strip());
         config.put(TRACKED_BY, userId.toString());
         config.put("careersPage", url.toString());
+        if (!page.contactEmails().isEmpty()) {
+            config.put(CONTACT_EMAILS, page.contactEmails());
+        }
         sources.upsert(new SourceDefinition(key, board.sourceType(), new SourceConfig(config), true, SCHEDULE,
                 RATE_LIMIT_PER_MINUTE, null, null));
         startFirstRead(key);

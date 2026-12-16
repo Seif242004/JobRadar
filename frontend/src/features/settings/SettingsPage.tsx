@@ -25,7 +25,7 @@ import { Page, Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
-import { formatSchedule, sourceName } from '@/features/settings/sources';
+import { emailsIn, formatSchedule, sourceName } from '@/features/settings/sources';
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
@@ -234,6 +234,8 @@ function TrackCompanyForm() {
   const [url, setUrl] = useState('');
   const [company, setCompany] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // A page with no readable board may still list where to send a CV; the server names them.
+  const [emails, setEmails] = useState<string[]>([]);
   const track = useMutation({
     mutationFn: () => ingestionApi.track(url.trim(), company.trim() || undefined),
     onSuccess: (source) => {
@@ -245,8 +247,10 @@ function TrackCompanyForm() {
       void queryClient.invalidateQueries({ queryKey: qk.sources });
     },
     onError: (e) => {
-      if (e instanceof ApiError && e.code === 'no-careers-board') setError(t.noBoard);
-      else setError(messageOf(e));
+      if (e instanceof ApiError && e.code === 'no-careers-board') {
+        setError(t.noBoard);
+        setEmails(emailsIn(e.problem.detail));
+      } else setError(messageOf(e));
     },
   });
   return (
@@ -257,6 +261,7 @@ function TrackCompanyForm() {
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
+        setEmails([]);
         if (!/^https?:\/\/\S+\.\S+/i.test(url.trim())) {
           setError(en.share.badLink);
           return;
@@ -285,12 +290,31 @@ function TrackCompanyForm() {
           <Input value={company} autoComplete="organization" onChange={(e) => setCompany(e.target.value)} />
         </Field>
       </div>
+      {emails.length > 0 && <ContactList label={t.noBoardEmails} emails={emails} />}
       <div>
         <Button type="submit" icon="plus" loading={track.isPending}>
           {track.isPending ? t.tracking : t.track}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Addresses a careers page lists for applicants, each opening the user's own mail app. */
+function ContactList({ label, emails }: { label: string; emails: string[] }) {
+  return (
+    <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-ink-2">
+      <span>{label}</span>
+      {emails.map((address) => (
+        <a
+          key={address}
+          href={`mailto:${address}`}
+          className="font-medium break-all text-accent-strong hover:underline"
+        >
+          {address}
+        </a>
+      ))}
+    </p>
   );
 }
 
@@ -338,6 +362,9 @@ function SourceRow({
             </span>
           )}
         </p>
+        {source.contactEmails.length > 0 && (
+          <ContactList label={t.sourceContact} emails={source.contactEmails} />
+        )}
         {hint && tone !== 'good' && <p className="mt-0.5 text-sm text-ink-3">{hint}</p>}
         {showRetry && source.blockedUntil && (
           <p className="mt-0.5 text-sm text-ink-3">

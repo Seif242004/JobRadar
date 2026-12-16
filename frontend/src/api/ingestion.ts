@@ -28,6 +28,8 @@ export const postingSchema = z.object({
   closedAt: z.string().nullish(),
   deadline: z.string().nullish(),
   trust: trustSchema.default({ score: 1, flags: [], lowTrust: false }),
+  /** Addresses the posting publishes for applicants, the apply address first. */
+  contactEmails: z.array(z.string()).default([]),
 });
 export type Posting = z.infer<typeof postingSchema>;
 
@@ -75,6 +77,9 @@ export const sourceSchema = z.object({
   companyName: z.string().nullish(),
   /** Added by a user with Track a company, not seeded by the server's settings. */
   tracked: z.boolean().default(false),
+  /** The careers page a tracked company was added from, and the addresses it lists for applicants. */
+  careersPage: z.string().nullish(),
+  contactEmails: z.array(z.string()).default([]),
 });
 export type Source = z.infer<typeof sourceSchema>;
 

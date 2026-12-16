@@ -197,6 +197,7 @@ export function seedPostings(): MockPosting[] {
       closedAt: null,
       deadline,
       trust: { score: flags.length ? 0.55 : 0.9 + r() * 0.1, flags, lowTrust: flags.length > 1 },
+      contactEmails: [],
       track,
       fit,
       ageMinutes,
@@ -350,6 +351,7 @@ function studentPostings(start: number): MockPosting[] {
         ? new Date(Date.now() + row.deadlineDays * day * MIN).toISOString().slice(0, 10)
         : null,
       trust: { score: 0.93, flags: [], lowTrust: false },
+      contactEmails: [],
       track: row.track,
       fit: row.fit,
       ageMinutes: row.age,
@@ -1071,6 +1073,7 @@ export function seedSources(): Source[] {
     health,
     companyName: null,
     tracked: false,
+    contactEmails: [],
     ...extra,
   });
   return [
