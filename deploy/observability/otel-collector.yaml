@@ -1,0 +1,119 @@
+# OpenTelemetry Collector (contrib) for the local and free-VM stacks (docs/v2/12, ADR 0010).
+#
+#   traces  : services --OTLP--> collector --> Tempo, and span metrics --> Prometheus
+#   logs    : JSON stdout of every container (Docker json-file) + OTLP logs --> Loki (native OTLP)
+#   metrics : Kafka consumer-group lag and topic offsets (incl. *.dlt) --> Prometheus on :8889
+#
+# Service metrics are NOT pushed here: Prometheus scrapes /actuator/prometheus and the ranker's
+# /metrics directly (prometheus.yml), so a collector restart never loses counters.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Container logs. Docker writes one JSON line per log line to
+  # /var/lib/docker/containers/<id>/<id>-json.log; the Spring services' own line is ECS JSON.
+  filelog/containers:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    start_at: end
+    include_file_path: false
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      # Only ECS JSON lines are parsed; Kafka, Postgres and nginx lines pass through as text.
+      - type: json_parser
+        if: 'body matches "^\\{"'
+        parse_from: body
+        parse_to: attributes
+        on_error: send_quiet
+      - type: move
+        if: 'attributes.service != nil and attributes.service.name != nil'
+        from: attributes.service.name
+        to: resource["service.name"]
+      - type: move
+        if: 'attributes.message != nil'
+        from: attributes.message
+        to: body
+      - type: severity_parser
+        if: 'attributes.log != nil and attributes.log.level != nil'
+        parse_from: attributes.log.level
+
+  # Consumer lag per group and partition, and the end offset of every topic (DLT growth).
+  kafkametrics:
+    brokers: ["${env:KAFKA_BOOTSTRAP_SERVERS}"]
+    collection_interval: 15s
+    scrapers: [brokers, topics, consumers]
+    topic_match: "jobradar\\..*"
+    group_match: ".*"
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  batch:
+    send_batch_size: 1024
+    timeout: 2s
+  # Health probes and Prometheus scrapes would otherwise be most of the spans.
+  filter/noise:
+    error_mode: ignore
+    traces:
+      span:
+        - 'attributes["url.path"] != nil and IsMatch(attributes["url.path"], "^/(actuator|healthz|readyz|metrics)")'
+        - 'attributes["http.url"] != nil and IsMatch(attributes["http.url"], "/(actuator|healthz|readyz|metrics)")'
+
+connectors:
+  # RED metrics per service and span name, derived from the traces themselves.
+  spanmetrics:
+    namespace: traces.spanmetrics
+    histogram:
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s]
+    dimensions:
+      - name: http.response.status_code
+      - name: messaging.destination.name
+    metrics_flush_interval: 15s
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  # Loki 3 ingests OTLP natively; resource service.name becomes the service_name label.
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Keep the receivers' own names (kafka_partition_current_offset, kafka_consumer_group_lag)
+    # instead of unit suffixes such as _ratio.
+    add_metric_suffixes: false
+    resource_to_telemetry_conversion:
+      enabled: true
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/noise, batch]
+      exporters: [otlp/tempo, spanmetrics]
+    metrics:
+      receivers: [kafkametrics, spanmetrics]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp, filelog/containers]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

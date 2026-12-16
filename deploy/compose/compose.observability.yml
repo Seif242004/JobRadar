@@ -1,0 +1,124 @@
+# JobRadar v2: observability stack (docs/v2/12-observability-and-security.md, ADR 0010).
+#
+#   make up-obs     # = full stack + this file, with JOBRADAR_TRACING_EXPORT=true
+#   docker compose --env-file .env -f deploy/compose/compose.yml -f deploy/compose/compose.observability.yml up -d
+#
+# Grafana on http://localhost:3001 (admin / GRAFANA_ADMIN_PASSWORD from .env) with three provisioned
+# dashboards: Service overview (RED), Kafka consumers and outbox, LLM usage.
+#
+#   services --OTLP traces--> otel-collector --> tempo
+#   container stdout (ECS JSON) --> otel-collector filelog --> loki
+#   prometheus scrapes /actuator/prometheus, ranker /metrics and the collector (span metrics, Kafka lag)
+#
+# Memory: about 1.6 GB on top of compose.yml. The collector runs as root only to read
+# /var/lib/docker/containers (read-only); nothing here is published beyond 127.0.0.1.
+
+name: jobradar
+
+services:
+  otel-collector:
+    restart: unless-stopped
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.137.0}
+    command: ["--config=/etc/otelcol/config.yaml"]
+    user: "0:0"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    volumes:
+      - ../observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    ports:
+      - "127.0.0.1:4317:4317"   # OTLP gRPC, for a service started from the IDE
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+    mem_limit: 256m
+    depends_on:
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  prometheus:
+    restart: unless-stopped
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.7.2}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-remote-write-receiver   # Tempo's metrics generator writes service graphs here
+      - --web.enable-lifecycle
+    volumes:
+      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/rules:/etc/prometheus/rules:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  tempo:
+    restart: unless-stopped
+    image: ${TEMPO_IMAGE:-grafana/tempo:2.9.0}
+    command: ["-config.file=/etc/tempo.yaml"]
+    user: "0:0"   # writes to the named volume, which Docker creates root-owned
+    volumes:
+      - ../observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempodata:/var/tempo
+    mem_limit: 384m
+
+  loki:
+    restart: unless-stopped
+    image: ${LOKI_IMAGE:-grafana/loki:3.5.7}
+    command: ["-config.file=/etc/loki/config.yaml"]
+    user: "0:0"
+    volumes:
+      - ../observability/loki.yaml:/etc/loki/config.yaml:ro
+      - lokidata:/loki
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready | grep -q ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  grafana:
+    restart: unless-stopped
+    image: ${GRAFANA_IMAGE:-grafana/grafana:12.2.1}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run make env to generate it}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/overview.json
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    mem_limit: 256m
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+      tempo:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health | grep -q ok"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  promdata:
+  tempodata:
+  lokidata:
+  grafanadata:
