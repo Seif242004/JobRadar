@@ -1,0 +1,82 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jobradar-ranker"
+version = "2.0.0"
+description = "JobRadar learned ranker: a pairwise (RankNet) MLP over match features, served by FastAPI."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+# Torch is deliberately not listed here: the right wheel differs per target (CPU-only in the
+# container from download.pytorch.org, CUDA or CPU on a laptop). Install it first, see README.
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.32,<1.0",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "sqlalchemy>=2.0.36,<2.1",
+    "psycopg[binary]>=3.2,<4",
+    "httpx>=0.27,<1.0",
+    "pyjwt[crypto]>=2.9,<3",
+    "confluent-kafka>=2.6,<3",
+    "boto3>=1.35,<2",
+    "prometheus-client>=0.21,<1.0",
+    "apscheduler>=3.10,<4",
+    "numpy>=2.1,<3",  # torch warns at import without it; also handy for tensor conversion
+]
+
+[project.optional-dependencies]
+torch = ["torch>=2.5,<3"]
+dev = [
+    "pytest>=8.3,<9",
+    "ruff>=0.8,<1.0",
+    "mypy>=1.13,<2",
+    "cryptography>=43",
+    "boto3-stubs[s3]>=1.35,<2",
+]
+
+[project.scripts]
+jobradar-ranker = "jobradar_ranker.main:run"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_ranker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "error::DeprecationWarning:jobradar_ranker.*",
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "C4", "RET", "TID"]
+ignore = [
+    "PLR0913",  # constructors wire several collaborators on purpose
+    "PLR2004",  # small numeric literals are clearer inline in ML code
+    "RUF012",
+    "PLR0917",  # ditto for positional parameters
+    "PLC0415",  # lazy imports keep librdkafka, boto3 and APScheduler out of tests that do not need them
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004", "S101", "PLC0415"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+files = ["src", "tests"]
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["confluent_kafka.*", "apscheduler.*"]
+ignore_missing_imports = true
