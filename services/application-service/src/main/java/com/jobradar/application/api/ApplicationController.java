@@ -1,6 +1,7 @@
 package com.jobradar.application.api;
 
 import com.jobradar.application.application.ApplicationQueryService;
+import com.jobradar.application.application.ManualApplyService;
 import com.jobradar.application.application.ProposalService;
 import com.jobradar.application.application.StatsService;
 import com.jobradar.application.application.StatusService;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,19 +41,26 @@ class ApplicationController {
     private final ProposalService proposals;
     private final StatusService statuses;
     private final StatsService stats;
+    private final ManualApplyService manualApply;
 
     ApplicationController(ApplicationQueryService queries, ProposalService proposals, StatusService statuses,
-            StatsService stats) {
+            StatsService stats, ManualApplyService manualApply) {
         this.queries = queries;
         this.proposals = proposals;
         this.statuses = statuses;
         this.stats = stats;
+        this.manualApply = manualApply;
     }
 
     @GetMapping
-    @Operation(summary = "List applications, newest first; ?status=PROPOSED is the review queue")
+    @Operation(summary = "List applications, newest first; ?status=PROPOSED is the review queue, "
+            + "?postingId= returns the one for that posting, if any")
     CursorPage<ApplicationView> list(CurrentUser user, @RequestParam(required = false) ApplicationStatus status,
-            @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit) {
+            @RequestParam(required = false) UUID postingId, @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer limit) {
+        if (postingId != null) {
+            return queries.forPosting(user.id(), postingId);
+        }
         return queries.list(user.id(), status, cursor, limit);
     }
 
@@ -68,6 +77,15 @@ class ApplicationController {
             @RequestHeader(name = PROPOSED_BY_HEADER, required = false) String proposedBy) {
         ProposedBy by = "agent".equalsIgnoreCase(proposedBy) ? ProposedBy.AGENT : ProposedBy.USER;
         return proposals.propose(user.id(), request.toCommand(), by);
+    }
+
+    @PostMapping("/applied")
+    @Operation(summary = "Record that the user applied on the site: creates or moves the application to "
+            + "APPLIED_MANUALLY and schedules the follow-up; repeating it changes nothing")
+    ResponseEntity<ApplicationView> applied(CurrentUser user, @Valid @RequestBody AppliedRequest request) {
+        ManualApplyService.Recorded recorded = manualApply.recordApplied(user.id(), request.postingId(), request.note());
+        return ResponseEntity.status(recorded.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(recorded.application());
     }
 
     @PatchMapping(path = "/{id}", consumes = {"application/merge-patch+json", "application/json"})

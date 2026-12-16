@@ -171,6 +171,20 @@ Hourly polling of all five would need 3,600 requests a month, which only a paid 
 JSearch searches look back a week (`datePosted: week`), so a query every 8 to 12 hours still catches
 each new posting within hours of Google indexing it.
 
+## Keeping the list clean
+
+- **One posting, one card.** The same job found on LinkedIn (through JSearch), Wuzzuf and the
+  company's own board is stored once. Two postings match when their apply link is the same after
+  tracking parameters are removed (`utm_*`, `gh_src`, `lever-source`, `trk`, `fbclid` and the like),
+  or when the company, the title and the city agree within 14 days. The city is compared by its
+  first real part, so "Cairo", "Cairo, Cairo Governorate, Egypt", "Greater Cairo Area" and
+  "القاهرة، مصر" all count as Cairo, while "Giza" and "Alexandria" stay separate.
+- **Closed when it is gone.** A company board lists every open job, so a job missing from two runs
+  in a row is closed. A posting past its stated deadline is closed within 15 minutes. Search pages
+  (Wuzzuf, Bayt, JSearch) never list everything, so a posting none of them has shown for 30 days
+  (`INGESTION_RULES_STALE_AFTER`) is closed as stale. Jobs you added yourself are never closed this
+  way.
+
 ## Risk note
 
 Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.

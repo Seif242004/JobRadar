@@ -37,7 +37,7 @@ class IngestionConfiguration {
     IngestionRules ingestionRules(IngestionProperties properties) {
         IngestionProperties.Rules rules = properties.rules();
         return new IngestionRules(rules.dedupeWindow(), rules.closeAfterMissedRuns(), rules.maxDescriptionChars(),
-                rules.leaseDuration());
+                rules.leaseDuration(), rules.staleAfter());
     }
 
     @Bean

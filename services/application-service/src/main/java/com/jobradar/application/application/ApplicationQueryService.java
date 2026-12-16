@@ -60,6 +60,15 @@ public class ApplicationQueryService {
         return CursorPage.of(page.stream().map(this::view).toList(), next);
     }
 
+    /**
+     * The caller's application for one posting, as a page of zero or one, so the posting page can show
+     * "Applied 3 days ago" without loading the whole tracker.
+     */
+    public CursorPage<ApplicationView> forPosting(UUID userId, UUID postingId) {
+        return CursorPage.of(applications.findByUserIdAndPostingId(userId, postingId).map(this::view).stream().toList(),
+                null);
+    }
+
     public ApplicationDetailView get(UUID userId, UUID id) {
         Application application = applications.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> Problems.applicationNotFound(id));

@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jobradar.application.application.ApplicationQueryService;
 import com.jobradar.application.application.ProposalCommand;
+import com.jobradar.application.application.ManualApplyService;
 import com.jobradar.application.application.ProposalService;
 import com.jobradar.application.application.StatsService;
 import com.jobradar.application.application.StatusService;
@@ -65,6 +66,9 @@ class ApplicationControllerTests {
 
     @MockitoBean
     StatsService stats;
+
+    @MockitoBean
+    ManualApplyService manualApply;
 
     @Test
     void listsTheReviewQueueWithACursor() throws Exception {
@@ -138,6 +142,38 @@ class ApplicationControllerTests {
                 .andExpect(jsonPath("$.applyUrl").value("https://boards.greenhouse.io/acme/jobs/1"));
 
         then(proposals).should().propose(USER, new ProposalCommand(postingId, null, null, "Hello"), ProposedBy.AGENT);
+    }
+
+    @Test
+    void appliedOnTheSiteIsCreatedOnceAndOkAfterThat() throws Exception {
+        UUID postingId = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        given(manualApply.recordApplied(USER, postingId, null))
+                .willReturn(new ManualApplyService.Recorded(web(id, ApplicationStatus.APPLIED_MANUALLY), true))
+                .willReturn(new ManualApplyService.Recorded(web(id, ApplicationStatus.APPLIED_MANUALLY), false));
+        String body = "{\"postingId\": \"" + postingId + "\"}";
+
+        mvc.perform(post("/applications/applied").with(user()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("APPLIED_MANUALLY"));
+        mvc.perform(post("/applications/applied").with(user()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()));
+        mvc.perform(post("/applications/applied").with(user()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listsTheApplicationForOnePosting() throws Exception {
+        UUID postingId = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        given(queries.forPosting(USER, postingId))
+                .willReturn(CursorPage.of(List.of(web(id, ApplicationStatus.APPLIED_MANUALLY)), null));
+
+        mvc.perform(get("/applications").param("postingId", postingId.toString()).with(user()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(id.toString()));
+        then(queries).should(never()).list(any(), any(), any(), any());
     }
 
     @Test

@@ -652,7 +652,7 @@ function toExperience(e: Entry): Experience {
 function takeKind(raw: string): { rest: string; kind: string } {
   const parts = raw.split('\t');
   const last = parts[parts.length - 1]?.trim() ?? '';
-  if (parts.length > 1 && last.length <= 40 && !splitDates(last).end && !/^https?:|www\./i.test(last))
+  if (parts.length > 1 && last.length <= 40 && !splitDates(last).end && !/^(?:https?:|www\.)/i.test(last))
     return { rest: parts.slice(0, -1).join('\t'), kind: last };
   const m = PROJECT_KIND.exec(raw);
   if (m?.[1]) return { rest: trimSep(raw.slice(0, m.index)), kind: m[1].trim() };
@@ -695,7 +695,7 @@ function toProject(e: Entry): Project {
     else out.bullets.push(t);
   }
   // A project name that is itself a link ("github.com/me/app") reads better as its last part.
-  if (/github\.com|gitlab\.com/i.test(out.name)) {
+  if (/^(?:https?:\/\/)?(?:www\.)?(?:github|gitlab)\.com\//i.test(out.name.trim())) {
     out.link ||= out.name;
     out.name = out.name.split('/').filter(Boolean).pop() ?? out.name;
   }

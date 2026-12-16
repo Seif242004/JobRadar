@@ -37,6 +37,12 @@ public interface PostingStore {
 
     List<UUID> findOpenPastDeadline(Instant now, int limit);
 
+    /**
+     * Open postings found by a source (not added by a user) that no source has seen since
+     * {@code cutoff}, oldest first.
+     */
+    List<UUID> findOpenNotSeenSince(Instant cutoff, int limit);
+
     /** One page plus one row (see {@link PostingSearch#limit()}). */
     List<Posting> search(PostingSearch search);
 }

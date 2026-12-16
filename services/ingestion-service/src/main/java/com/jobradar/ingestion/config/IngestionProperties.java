@@ -47,7 +47,8 @@ public record IngestionProperties(
             @DefaultValue("14d") Duration dedupeWindow,
             @DefaultValue("2") int closeAfterMissedRuns,
             @DefaultValue("20000") int maxDescriptionChars,
-            @DefaultValue("30m") Duration leaseDuration) {}
+            @DefaultValue("30m") Duration leaseDuration,
+            @DefaultValue("30d") Duration staleAfter) {}
 
     /**
      * @param weights score deducted per flag, by flag name (for example {@code PAY_TO_APPLY: 0.6});

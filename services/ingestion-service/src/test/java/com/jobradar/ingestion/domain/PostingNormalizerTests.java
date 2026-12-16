@@ -32,6 +32,35 @@ class PostingNormalizerTests {
     }
 
     @Test
+    void contentHashTreatsTheSameCitySpelledOutDifferentlyAsOneLocation() {
+        String base = PostingNormalizer.contentHash("Instabug", "Backend Engineer", "Cairo");
+
+        assertThat(PostingNormalizer.contentHash("Instabug", "Backend Engineer", "Cairo, Cairo Governorate, Egypt"))
+                .isEqualTo(base);
+        assertThat(PostingNormalizer.contentHash("Instabug", "Backend Engineer", "Cairo, Egypt (Hybrid)")).isEqualTo(base);
+        assertThat(PostingNormalizer.contentHash("Instabug", "Backend Engineer", "القاهرة، مصر")).isEqualTo(base);
+        assertThat(PostingNormalizer.contentHash("Instabug", "Backend Engineer", "Greater Cairo Area")).isEqualTo(base);
+    }
+
+    @Test
+    void locationKeyKeepsDifferentCitiesAndCountryOnlyLocationsApart() {
+        assertThat(PostingNormalizer.locationKey("Giza, Egypt")).isEqualTo("giza");
+        assertThat(PostingNormalizer.locationKey("Alexandria")).isNotEqualTo(PostingNormalizer.locationKey("Cairo"));
+        assertThat(PostingNormalizer.locationKey("Egypt")).isEqualTo("egypt");
+        assertThat(PostingNormalizer.locationKey("Remote")).isEqualTo("remote");
+        assertThat(PostingNormalizer.locationKey("6th of October, Giza")).isEqualTo("6th of october");
+        assertThat(PostingNormalizer.locationKey(null)).isEmpty();
+    }
+
+    @Test
+    void applyUrlLosesClickTrackingParametersButKeepsTheJobId() {
+        assertThat(PostingNormalizer.applyUrl("https://boards.greenhouse.io/acme/jobs/1?gh_jid=42&gh_src=linkedin&trk=abc"))
+                .isEqualTo("https://boards.greenhouse.io/acme/jobs/1?gh_jid=42");
+        assertThat(PostingNormalizer.applyUrl("https://jobs.lever.co/acme/x?lever-source=LinkedIn"))
+                .isEqualTo("https://jobs.lever.co/acme/x");
+    }
+
+    @Test
     void contentHashKeepsArabicLetters() {
         // If non-Latin letters were stripped, every Arabic title would hash the same.
         assertThat(PostingNormalizer.contentHash("شركة", "مهندس برمجيات", "القاهرة"))
