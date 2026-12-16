@@ -293,6 +293,6 @@ public class Router {
 
     /** A caller can name the model, so line breaks are taken out before it reaches a log line. */
     private static String forLog(String value) {
-        return value == null ? null : value.replaceAll("[\\r\\n\\t]", "_");
+        return value == null ? null : value.replace('\n', '_').replace('\r', '_');
     }
 }
