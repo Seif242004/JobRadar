@@ -30,28 +30,29 @@ variable "admin_cidr" {
 }
 
 # --- Always Free limits -------------------------------------------------------------------------
-# Ampere A1: 4 OCPUs and 24 GB of memory per tenancy; 200 GB of block storage in total. The
-# validations keep this module inside the free allowance, so a typo cannot create a paid shape.
+# Ampere A1: 2 OCPUs and 12 GB of memory per tenancy since June 15, 2026 (it was 4 and 24);
+# 200 GB of block storage in total. The validations keep this module inside the free allowance, so
+# a typo cannot create a paid shape.
 
 variable "ocpus" {
-  description = "Ampere A1 OCPUs (Always Free: at most 4 per tenancy)."
+  description = "Ampere A1 OCPUs (Always Free: at most 2 per tenancy)."
   type        = number
-  default     = 4
+  default     = 2
 
   validation {
-    condition     = var.ocpus >= 1 && var.ocpus <= 4
-    error_message = "Always Free allows 1 to 4 Ampere A1 OCPUs."
+    condition     = var.ocpus >= 1 && var.ocpus <= 2
+    error_message = "Always Free allows 1 or 2 Ampere A1 OCPUs."
   }
 }
 
 variable "memory_gb" {
-  description = "Memory in GB (Always Free: at most 24 per tenancy)."
+  description = "Memory in GB (Always Free: at most 12 per tenancy)."
   type        = number
-  default     = 24
+  default     = 12
 
   validation {
-    condition     = var.memory_gb >= 6 && var.memory_gb <= 24
-    error_message = "Always Free allows up to 24 GB on Ampere A1; the stack needs at least 6."
+    condition     = var.memory_gb >= 10 && var.memory_gb <= 12
+    error_message = "Always Free allows up to 12 GB on Ampere A1; the stack needs at least 10."
   }
 }
 

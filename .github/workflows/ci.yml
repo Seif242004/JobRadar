@@ -53,7 +53,7 @@ jobs:
             ranker: [services/ranker-service/**, .github/workflows/ci.yml]
             helm: [deploy/helm/**, .github/workflows/ci.yml]
             terraform: [deploy/terraform/**, .github/workflows/ci.yml]
-            compose: [deploy/compose/**, deploy/observability/**, deploy/scripts/**, .env.example, .github/workflows/ci.yml]
+            compose: [deploy/compose/**, deploy/observability/**, deploy/scripts/**, deploy/oracle/**, .env.example, .github/workflows/ci.yml]
       # Shared code (root pom, platform libraries) changed: every Java module. Otherwise only the
       # services whose directory changed. Emitted as a JSON list for the matrix.
       - name: Select Maven modules
@@ -295,7 +295,14 @@ jobs:
             echo "ok: $files"
           done
       - name: Shell scripts
-        run: shellcheck deploy/compose/postgres/*.sh deploy/compose/kafka/*.sh deploy/scripts/*.sh
+        run: shellcheck deploy/compose/postgres/*.sh deploy/compose/kafka/*.sh deploy/scripts/*.sh deploy/oracle/*.sh
+      # The Oracle VM is set up by pasting this file into the console, so a broken file only shows up
+      # after a 10-minute boot. Catch it here: valid YAML, a #cloud-config header, the bootstrap present.
+      - name: Oracle cloud-init
+        run: |
+          head -1 deploy/oracle/cloud-init.yaml | grep -qx '#cloud-config'
+          python3 -c "import yaml,sys; d=yaml.safe_load(open('deploy/oracle/cloud-init.yaml')); assert any('bootstrap.sh' in c for c in d['runcmd']), 'runcmd must run bootstrap.sh'"
+          systemd-analyze verify deploy/oracle/jobradar-update.timer deploy/oracle/jobradar-update.service 2>&1 | grep -v 'opt/jobradar' || true
 
   ci-ok:
     name: ci-ok

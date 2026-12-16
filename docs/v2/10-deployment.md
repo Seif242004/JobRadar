@@ -39,8 +39,9 @@ running), so the whole system works offline.
 
 ## Free-tier hosting: one Always Free VM
 
-The default production target is a single **Oracle Cloud Always Free** Ampere A1 VM (Arm, up to
-4 OCPUs and 24 GB RAM within the free allowance, Ubuntu), running the compose stack. Nothing on the
+The default production target is a single **Oracle Cloud Always Free** Ampere A1 VM (Arm, 2 OCPUs
+and 12 GB RAM, the whole free allowance since Oracle halved it on June 15, 2026; Ubuntu 24.04),
+running the compose stack. Step-by-step setup with no terminal: [19](19-oracle-free-deploy.md). Nothing on the
 account is upgraded to a paid shape, block volumes stay inside the free storage allowance, and a
 budget alert is set so any charge is noticed at once.
 
@@ -54,21 +55,27 @@ flowchart LR
   SVC --> OT[OTel Collector → Grafana stack]
 ```
 
-| Budget (24 GB) | Memory limit |
+| Budget (12 GB + 4 GB swap) | Memory limit |
 | --- | --- |
-| 9 servlet services + gateway (`-XX:MaxRAMPercentage=75`) | 10 × 512 MB |
-| Kafka, Postgres, Redis, MinIO | 1.5 GB, 1.5 GB, 256 MB, 512 MB |
-| Ranker, observability stack, Caddy | 1 GB, 2 GB, 128 MB |
-| Headroom for page cache and spikes | ~12 GB |
+| 9 servlet services + gateway (`-XX:MaxRAMPercentage=75`) | 9 × 512 MB, matching 640 MB |
+| Kafka, Postgres, Redis, MinIO | 1 GB, 768 MB, 256 MB, 256 MB |
+| Ranker, web, Caddy | 768 MB, 64 MB, 128 MB |
+| Headroom for the OS and page cache | ~3.5 GB |
+
+The observability stack (`compose.observability.yml`, about 1.5 GB more) is left off on the free VM.
 
 - Only ports 80/443 (and SSH from the owner's IP) are open in the VCN security list and in `ufw`.
   Postgres, Kafka and Redis bind to the compose network only.
 - A free DNS name (a DuckDNS subdomain or the owner's domain) points at the VM.
 - Backups: nightly `pg_dumpall` piped through `age` encryption into a free object-storage bucket on
   the same account; restore is tested monthly with `deploy/compose/restore.sh`.
-- Known risk: Oracle may reclaim Always Free instances that stay idle for long periods. The 1-minute
-  ingestion schedule keeps it busy, and the VM is reproducible from `deploy/terraform/oci-free-vm`
-  plus a cloud-init script, so losing it costs a restore, not a rebuild.
+- Idle reclaim: Oracle may reclaim an Always Free VM when, over 7 days, CPU (95th percentile),
+  network *and* memory use all stay under 20%. The stack holds well over 20% of the 12 GB in memory
+  at all times, so the memory test alone keeps it from counting as idle; nothing artificial is
+  run to fake load. The VM is reproducible from `deploy/oracle/cloud-init.yaml` (or
+  `deploy/terraform/modules/oracle-free-vm`), so losing it costs a restore, not a rebuild.
+- Deploys are automatic: `jobradar-update.timer` checks every 5 minutes for the newest commit whose
+  *Images* workflow passed and moves the VM to exactly that commit's images.
 
 ## Kubernetes with the Helm chart
 

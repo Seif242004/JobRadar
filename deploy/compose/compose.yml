@@ -16,7 +16,7 @@
 # shared ones, so a renamed variable is changed in one place.
 #
 # Memory: limits add up to about 8.5 GB (10 GB with compose.observability.yml), which fits a 16 GB
-# laptop and the 24 GB Always Free VM.
+# laptop and the 12 GB Always Free VM (run it without the observability file there).
 
 name: jobradar
 
