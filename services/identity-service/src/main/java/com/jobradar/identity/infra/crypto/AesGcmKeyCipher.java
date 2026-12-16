@@ -71,7 +71,7 @@ public class AesGcmKeyCipher implements KeyCipher {
             cipher.updateAAD(associatedData.getBytes(StandardCharsets.UTF_8));
             byte[] ciphertext = cipher.doFinal(plaintext);
             return Base64.getEncoder().encodeToString(
-                    ByteBuffer.allocate(iv.length + ciphertext.length).put(iv).put(ciphertext).array());
+                    ByteBuffer.allocate(Math.addExact(iv.length, ciphertext.length)).put(iv).put(ciphertext).array());
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("AES-GCM encryption failed", e);
         }

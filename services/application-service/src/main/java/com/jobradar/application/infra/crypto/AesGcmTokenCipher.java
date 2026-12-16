@@ -59,7 +59,7 @@ public final class AesGcmTokenCipher implements TokenCipher {
             Cipher cipher = cipher(Cipher.ENCRYPT_MODE, nonce, owner);
             byte[] sealed = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
             return PREFIX + Base64.getEncoder().encodeToString(
-                    ByteBuffer.allocate(nonce.length + sealed.length).put(nonce).put(sealed).array());
+                    ByteBuffer.allocate(Math.addExact(nonce.length, sealed.length)).put(nonce).put(sealed).array());
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("AES-GCM encryption failed", e);
         }
