@@ -10,8 +10,10 @@ import com.jobradar.contracts.events.Band;
 import com.jobradar.contracts.events.FeedbackKind;
 import com.jobradar.matching.application.MatchExplanation;
 import com.jobradar.matching.application.MatchRecord;
+import com.jobradar.matching.application.port.MatchFilters;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.domain.BandWindow;
+import com.jobradar.matching.domain.PostingSnapshot;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -110,17 +112,18 @@ class JdbcMatchStore implements MatchStore {
     }
 
     @Override
-    public List<StoredMatch> list(UUID userId, Band band, UUID trackId, BandWindow window, Position after, int limit) {
+    public List<StoredMatch> list(UUID userId, MatchFilters f, BandWindow window, Position after, int limit) {
         StringBuilder sql = new StringBuilder(SELECT).append(" where ").append(VISIBLE);
         Map<String, Object> params = new java.util.HashMap<>(windowParams(window));
         params.put("user", userId);
-        if (band != null) {
-            sql.append(" and ").append(condition(band));
+        if (f.band() != null) {
+            sql.append(" and ").append(condition(f.band()));
         }
-        if (trackId != null) {
+        if (f.trackId() != null) {
             sql.append(" and m.track_id = :trackId");
-            params.put("trackId", trackId);
+            params.put("trackId", f.trackId());
         }
+        appendFacetFilters(f, sql, params);
         if (after != null) {
             sql.append(" and (m.rank_key < :rankKey or (m.rank_key = :rankKey and m.posting_id < :postingId))");
             params.put("rankKey", after.rankKey());
@@ -168,6 +171,88 @@ class JdbcMatchStore implements MatchStore {
         jdbc.sql("delete from match where user_id = :user").param("user", userId).update();
     }
 
+    /**
+     * The facet filters. Values arrive as bind parameters only (never in the SQL text). A row whose
+     * facets the backfill has not reached yet is kept rather than hidden, so a fresh deploy shows
+     * everything until it catches up.
+     */
+    static void appendFacetFilters(MatchFilters f, StringBuilder sql, Map<String, Object> params) {
+        String pending = "p.facets_version is null or ";
+        if (f.text() != null) {
+            sql.append(" and (p.title ilike :text or p.company_name ilike :text)");
+            params.put("text", "%" + likeEscape(f.text()) + "%");
+        }
+        if (f.company() != null) {
+            sql.append(" and p.company_name ilike :company");
+            params.put("company", "%" + likeEscape(f.company()) + "%");
+        }
+        if (!f.countries().isEmpty()) {
+            sql.append(" and (").append(pending).append("p.country = any(cast(:countries as text[]))");
+            if (f.includeRemoteAnywhere()) {
+                sql.append(" or (p.country is null and p.remote_policy = 'REMOTE')");
+            }
+            sql.append(")");
+            params.put("countries", Sql.textArray(f.countries()));
+        }
+        if (!f.remote().isEmpty()) {
+            sql.append(" and p.remote_policy = any(cast(:remote as text[]))");
+            params.put("remote", Sql.textArray(f.remote()));
+        }
+        if (!f.kinds().isEmpty()) {
+            sql.append(" and (").append(pending).append("p.kind = any(cast(:kinds as text[])))");
+            params.put("kinds", Sql.textArray(f.kinds()));
+        }
+        if (!f.seniorities().isEmpty()) {
+            sql.append(" and (").append(pending).append("p.seniority = any(cast(:seniorities as text[])))");
+            params.put("seniorities", Sql.textArray(f.seniorities()));
+        }
+        if (!f.fields().isEmpty()) {
+            sql.append(" and (").append(pending).append("p.field = any(cast(:fields as text[])))");
+            params.put("fields", Sql.textArray(f.fields()));
+        }
+        if (f.postedSince() != null) {
+            sql.append(" and ").append(REFERENCE).append(" >= :postedSince");
+            params.put("postedSince", ts(f.postedSince()));
+        }
+        if (f.forStudents()) {
+            sql.append(" and (").append(pending).append("p.for_students)");
+        }
+        if (f.withSalary()) {
+            sql.append(" and p.salary_text is not null");
+        }
+    }
+
+    private static String likeEscape(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    @Override
+    public FacetCounts facetCounts(UUID userId) {
+        String from = " from match m join posting_embedding p on p.posting_id = m.posting_id where "
+                + VISIBLE;
+        java.util.function.Function<String, Map<String, Long>> group = column -> {
+            Map<String, Long> out = new java.util.LinkedHashMap<>();
+            jdbc.sql("select " + column + " as v, count(*) as n" + from + " and " + column
+                            + " is not null group by " + column + " order by n desc, v limit 30")
+                    .param("user", userId)
+                    .query((rs, n) -> Map.entry(rs.getString("v"), rs.getLong("n")))
+                    .list()
+                    .forEach(e -> out.put(e.getKey(), e.getValue()));
+            return out;
+        };
+        Map<String, Long> totals = new java.util.HashMap<>();
+        jdbc.sql("select count(*) as total, count(*) filter (where p.for_students) as students,"
+                        + " count(*) filter (where p.salary_text is not null) as salary" + from)
+                .param("user", userId)
+                .query((rs, n) -> Map.of("total", rs.getLong("total"), "students", rs.getLong("students"),
+                        "salary", rs.getLong("salary")))
+                .single()
+                .forEach(totals::put);
+        return new FacetCounts(group.apply("p.country"), group.apply("p.kind"), group.apply("p.seniority"),
+                group.apply("p.field"), group.apply("p.remote_policy"), group.apply("p.company_name"),
+                totals.getOrDefault("students", 0L), totals.getOrDefault("salary", 0L), totals.getOrDefault("total", 0L));
+    }
+
     static String condition(Band band) {
         return switch (band) {
             case HOT -> HOT;
@@ -203,7 +288,8 @@ class JdbcMatchStore implements MatchStore {
                 instant(rs, "scored_at"),
                 rs.getString("model_version"),
                 rs.getString("last_feedback"));
-        return new StoredMatch(match, JdbcPostingStore.map(rs));
+        PostingSnapshot posting = JdbcPostingStore.map(rs);
+        return new StoredMatch(match, posting, JdbcPostingStore.facets(rs, posting));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {

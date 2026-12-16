@@ -15,18 +15,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jobradar.contracts.events.Band;
 import com.jobradar.contracts.events.FeedbackKind;
+import com.jobradar.matching.application.port.MatchFilters;
+import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.Fixtures;
 import com.jobradar.matching.application.FeedbackService;
 import com.jobradar.matching.application.MatchQueries;
 import com.jobradar.matching.application.MatchQueries.MatchStats;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -46,6 +54,59 @@ class MatchControllerTests {
     @MockitoBean
     FeedbackService feedback;
 
+    static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        Clock clock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
+    @Test
+    void passesEveryFilterThrough() throws Exception {
+        given(queries.list(any(), any(MatchFilters.class), any(), anyInt())).willReturn(CursorPage.of(List.of(), null));
+
+        mvc.perform(get("/matches").with(user())
+                        .param("kind", "internship,WORKING_STUDENT")
+                        .param("seniority", "STUDENT")
+                        .param("country", "Egypt", "Germany")
+                        .param("remote", "REMOTE")
+                        .param("remoteAnywhere", "true")
+                        .param("field", "SOFTWARE")
+                        .param("company", "Instabug")
+                        .param("q", "backend")
+                        .param("postedWithinDays", "7")
+                        .param("students", "true")
+                        .param("salary", "true"))
+                .andExpect(status().isOk());
+
+        then(queries).should().list(USER, new MatchFilters(null, null, "backend", List.of("Egypt", "Germany"),
+                List.of("REMOTE"), true, List.of("INTERNSHIP", "WORKING_STUDENT"), List.of("STUDENT"),
+                List.of("SOFTWARE"), "Instabug", NOW.minus(Duration.ofDays(7)), true, true), null, 20);
+    }
+
+    @Test
+    void anUnknownFilterValueIsABadRequest() throws Exception {
+        mvc.perform(get("/matches").param("kind", "GIG").with(user())).andExpect(status().isBadRequest());
+        mvc.perform(get("/matches").param("postedWithinDays", "0").with(user())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void countsEachFilterValue() throws Exception {
+        given(queries.facets(USER)).willReturn(new MatchStore.FacetCounts(Map.of("Egypt", 12L),
+                Map.of("INTERNSHIP", 4L), Map.of("STUDENT", 5L), Map.of("SOFTWARE", 9L), Map.of("REMOTE", 3L),
+                Map.of("Instabug", 2L), 6, 1, 14));
+
+        mvc.perform(get("/matches/facets").with(user()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.countries.Egypt").value(12))
+                .andExpect(jsonPath("$.kinds.INTERNSHIP").value(4))
+                .andExpect(jsonPath("$.forStudents").value(6))
+                .andExpect(jsonPath("$.total").value(14));
+    }
+
     private static RequestPostProcessor user() {
         return jwt().jwt(j -> j.subject(USER.toString()).claim("roles", List.of("USER")));
     }
@@ -53,7 +114,7 @@ class MatchControllerTests {
     @Test
     void listsTheCallersMatchesWithTheBandAndPriorityComputedNow() throws Exception {
         var view = ApiFixtures.hotMatch();
-        given(queries.list(USER, Band.HOT, null, null, 20)).willReturn(CursorPage.of(List.of(view), "next"));
+        given(queries.list(USER, MatchFilters.of(Band.HOT, null), null, 20)).willReturn(CursorPage.of(List.of(view), "next"));
 
         mvc.perform(get("/matches").param("band", "HOT").with(user()))
                 .andExpect(status().isOk())
@@ -69,11 +130,11 @@ class MatchControllerTests {
 
     @Test
     void theLimitIsClamped() throws Exception {
-        given(queries.list(any(), any(), any(), any(), anyInt())).willReturn(CursorPage.of(List.of(), null));
+        given(queries.list(any(), any(MatchFilters.class), any(), anyInt())).willReturn(CursorPage.of(List.of(), null));
 
         mvc.perform(get("/matches").param("limit", "1000").with(user())).andExpect(status().isOk());
 
-        then(queries).should().list(USER, null, null, null, 100);
+        then(queries).should().list(USER, MatchFilters.of(null, null), null, 100);
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.jobradar.contracts.events.Band;
 import com.jobradar.matching.Fixtures;
 import com.jobradar.matching.application.MatchExplanation.BulletRef;
 import com.jobradar.matching.application.port.BulletStore;
+import com.jobradar.matching.application.port.MatchFilters;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.MatchStore.Position;
 import com.jobradar.matching.application.port.MatchStore.StoredMatch;
@@ -106,7 +107,7 @@ class MatchQueriesTest {
         List<StoredMatch> rows = List.of(stored(Fixtures.internship(Duration.ofMinutes(10)), 90.0),
                 stored(Fixtures.internship(Duration.ofMinutes(20)), 85.0),
                 stored(Fixtures.internship(Duration.ofMinutes(30)), 80.0));
-        when(matches.list(eq(userId), eq(Band.HOT), isNull(), any(), isNull(), eq(3))).thenReturn(rows);
+        when(matches.list(eq(userId), eq(MatchFilters.of(Band.HOT, null)), any(), isNull(), eq(3))).thenReturn(rows);
 
         var page = at(NOW).list(userId, Band.HOT, null, null, 2);
 
@@ -115,13 +116,13 @@ class MatchQueriesTest {
 
         at(NOW).list(userId, Band.HOT, null, page.nextCursor(), 2);
         MatchRecord last = rows.get(1).match();
-        verify(matches).list(eq(userId), eq(Band.HOT), isNull(), eq(BandWindow.at(NOW)),
+        verify(matches).list(eq(userId), eq(MatchFilters.of(Band.HOT, null)), eq(BandWindow.at(NOW)),
                 eq(new Position(last.rankKey(), last.postingId())), eq(3));
     }
 
     @Test
     void theLastPageHasNoCursor() {
-        when(matches.list(any(), any(), any(), any(), any(), anyInt()))
+        when(matches.list(any(), any(), any(), any(), anyInt()))
                 .thenReturn(List.of(stored(Fixtures.internship(Duration.ofMinutes(10)), 90.0)));
 
         assertThat(at(NOW).list(userId, null, null, null, 20).nextCursor()).isNull();

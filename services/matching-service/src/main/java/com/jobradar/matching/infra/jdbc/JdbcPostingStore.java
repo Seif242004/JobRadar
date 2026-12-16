@@ -7,6 +7,7 @@ import static com.jobradar.matching.infra.jdbc.Sql.textList;
 import static com.jobradar.matching.infra.jdbc.Sql.ts;
 
 import com.jobradar.matching.application.port.PostingStore;
+import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -22,7 +23,8 @@ class JdbcPostingStore implements PostingStore {
 
     static final String COLUMNS = """
             p.posting_id, p.title, p.company_name, p.location, p.remote_policy, p.level, p.job_type, p.description,
-            p.description_length, p.source, p.trust_score, p.low_trust, p.trust_flags, p.deadline, p.posted_at, p.first_seen_at, p.closed_at""";
+            p.description_length, p.source, p.trust_score, p.low_trust, p.trust_flags, p.deadline, p.posted_at, p.first_seen_at, p.closed_at,
+            p.kind, p.seniority, p.field, p.for_students, p.salary_text, p.country, p.facets_version""";
 
     private final JdbcClient jdbc;
 
@@ -48,13 +50,16 @@ class JdbcPostingStore implements PostingStore {
 
     @Override
     public void upsert(PostingSnapshot p, String contentHash, Instant now) {
+        PostingFacets facets = PostingFacets.of(p);
         // A changed text invalidates the vector (and its model and time) in the same statement.
         jdbc.sql("""
                 insert into posting_embedding (posting_id, content_hash, title, company_name, location, remote_policy,
                     level, job_type, description, description_length, source, trust_score, low_trust, trust_flags,
-                    deadline, posted_at, first_seen_at, closed_at, updated_at)
+                    deadline, posted_at, first_seen_at, closed_at, updated_at, kind, seniority, field, for_students,
+                    salary_text, country, facets_version)
                 values (:id, :hash, :title, :company, :location, :remote, :level, :jobType, :description, :length,
-                    :source, :trust, :lowTrust, cast(:trustFlags as text[]), :deadline, :postedAt, :firstSeenAt, :closedAt, :now)
+                    :source, :trust, :lowTrust, cast(:trustFlags as text[]), :deadline, :postedAt, :firstSeenAt, :closedAt, :now,
+                    :kind, :seniority, :field, :forStudents, :salary, :country, :facetsVersion)
                 on conflict (posting_id) do update set
                     embedding = case when posting_embedding.content_hash = excluded.content_hash
                                      then posting_embedding.embedding end,
@@ -69,7 +74,10 @@ class JdbcPostingStore implements PostingStore {
                     source = excluded.source, trust_score = excluded.trust_score, low_trust = excluded.low_trust,
                     trust_flags = excluded.trust_flags, deadline = excluded.deadline,
                     posted_at = excluded.posted_at, first_seen_at = excluded.first_seen_at,
-                    closed_at = excluded.closed_at, updated_at = excluded.updated_at
+                    closed_at = excluded.closed_at, updated_at = excluded.updated_at,
+                    kind = excluded.kind, seniority = excluded.seniority, field = excluded.field,
+                    for_students = excluded.for_students, salary_text = excluded.salary_text,
+                    country = excluded.country, facets_version = excluded.facets_version
                 """)
                 .param("id", p.id())
                 .param("hash", contentHash)
@@ -90,6 +98,13 @@ class JdbcPostingStore implements PostingStore {
                 .param("firstSeenAt", ts(p.firstSeenAt() == null ? now : p.firstSeenAt()))
                 .param("closedAt", ts(p.closedAt()))
                 .param("now", ts(now))
+                .param("kind", facets.kind())
+                .param("seniority", facets.seniority())
+                .param("field", facets.field())
+                .param("forStudents", facets.forStudents())
+                .param("salary", facets.salary())
+                .param("country", facets.country())
+                .param("facetsVersion", PostingFacets.VERSION)
                 .update();
     }
 
@@ -174,5 +189,46 @@ class JdbcPostingStore implements PostingStore {
                 instant(rs, "posted_at"),
                 instant(rs, "first_seen_at"),
                 instant(rs, "closed_at"));
+    }
+
+    /** The stored facets, or freshly read ones for a row the backfill has not reached yet. */
+    static PostingFacets facets(ResultSet rs, PostingSnapshot posting) throws SQLException {
+        int version = rs.getInt("facets_version");
+        if (rs.wasNull() || version < PostingFacets.VERSION) {
+            return PostingFacets.of(posting);
+        }
+        return new PostingFacets(rs.getString("kind"), rs.getString("seniority"), rs.getString("field"),
+                rs.getBoolean("for_students"), rs.getString("salary_text"), rs.getString("country"));
+    }
+
+    @Override
+    public int backfillFacets(int batch) {
+        List<PostingSnapshot> todo = jdbc.sql("select " + COLUMNS + """
+                 from posting_embedding p
+                where p.facets_version is null or p.facets_version < :version
+                order by p.posting_id limit :limit
+                """)
+                .param("version", PostingFacets.VERSION)
+                .param("limit", batch)
+                .query((rs, n) -> map(rs))
+                .list();
+        for (PostingSnapshot p : todo) {
+            PostingFacets f = PostingFacets.of(p);
+            jdbc.sql("""
+                    update posting_embedding set kind = :kind, seniority = :seniority, field = :field,
+                        for_students = :forStudents, salary_text = :salary, country = :country, facets_version = :version
+                    where posting_id = :id
+                    """)
+                    .param("kind", f.kind())
+                    .param("seniority", f.seniority())
+                    .param("field", f.field())
+                    .param("forStudents", f.forStudents())
+                    .param("salary", f.salary())
+                    .param("country", f.country())
+                    .param("version", PostingFacets.VERSION)
+                    .param("id", p.id())
+                    .update();
+        }
+        return todo.size();
     }
 }

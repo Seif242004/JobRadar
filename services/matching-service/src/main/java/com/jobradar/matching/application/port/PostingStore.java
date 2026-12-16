@@ -34,5 +34,12 @@ public interface PostingStore {
     /** Open postings nearest to the vector by cosine distance. */
     List<SimilarPosting> nearestOpen(float[] query, int limit);
 
+    /**
+     * Reads the facets of up to {@code batch} rows stored before them (or under older rules).
+     *
+     * @return how many rows were updated; 0 when none are left
+     */
+    int backfillFacets(int batch);
+
     record SimilarPosting(UUID postingId, String title, String companyName, double similarity) {}
 }

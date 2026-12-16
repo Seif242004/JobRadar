@@ -139,7 +139,32 @@ class MatchingFlowIT {
             mvc.perform(get("/matches").param("band", "HOT").with(user()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].postingId").value(POSTING.toString()))
-                    .andExpect(jsonPath("$.items[0].reason").value("Strong Java and Spring Boot match"));
+                    .andExpect(jsonPath("$.items[0].reason").value("Strong Java and Spring Boot match"))
+                    .andExpect(jsonPath("$.items[0].kind").value("INTERNSHIP"))
+                    .andExpect(jsonPath("$.items[0].seniority").value("STUDENT"))
+                    .andExpect(jsonPath("$.items[0].country").value("Egypt"));
+            // Every filter at once runs the real SQL, and one that rules the posting out empties the list.
+            mvc.perform(get("/matches").with(user()).param("kind", "INTERNSHIP,WORKING_STUDENT")
+                            .param("seniority", "STUDENT").param("country", "Egypt").param("remote", "HYBRID")
+                            .param("field", "SOFTWARE").param("company", "acm").param("q", "backend")
+                            .param("postedWithinDays", "7").param("students", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].postingId").value(POSTING.toString()));
+            mvc.perform(get("/matches").with(user()).param("kind", "FULL_TIME"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(get("/matches").with(user()).param("country", "Germany").param("remoteAnywhere", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(get("/matches").with(user()).param("salary", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(get("/matches/facets").with(user()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.countries.Egypt").value(1))
+                    .andExpect(jsonPath("$.kinds.INTERNSHIP").value(1))
+                    .andExpect(jsonPath("$.forStudents").value(1))
+                    .andExpect(jsonPath("$.total").value(1));
             mvc.perform(get("/matches/{id}", POSTING).with(user()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.explanation.degraded[0]").value("ranker:unavailable"))

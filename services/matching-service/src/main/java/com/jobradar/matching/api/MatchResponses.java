@@ -8,6 +8,8 @@ import com.jobradar.matching.application.MatchQueries.MatchStats;
 import com.jobradar.matching.application.MatchRecord;
 import com.jobradar.matching.application.MatchView;
 import com.jobradar.matching.domain.BlendWeights;
+import com.jobradar.matching.application.port.MatchStore;
+import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.time.Instant;
 import java.util.List;
@@ -22,13 +24,20 @@ final class MatchResponses {
     /** One row of {@code GET /matches}. */
     record MatchSummary(UUID postingId, String title, String companyName, String location, String remotePolicy,
             Band band, double priority, Double fitScore, String reason, long ageMinutes, Instant deadline,
-            UUID trackId, FeedbackKind feedback) {}
+            UUID trackId, FeedbackKind feedback, String kind, String seniority, String field, boolean forStudents,
+            String salary, String country) {}
+
+    /** {@code GET /matches/facets}: value to count per filter, most common first. */
+    record Facets(Map<String, Long> countries, Map<String, Long> kinds, Map<String, Long> seniorities,
+            Map<String, Long> fields, Map<String, Long> remote, Map<String, Long> companies, long forStudents,
+            long withSalary, long total) {}
 
     /** {@code GET /matches/{postingId}}; {@code features} only on the internal endpoint. */
     record MatchDetail(UUID postingId, String title, String companyName, String location, String remotePolicy,
             String level, String jobType, Instant postedAt, Instant firstSeenAt, Instant deadline, boolean closed,
             boolean eligible, String ineligibleReason, Band band, double priority, long ageMinutes, Double fitScore,
-            UUID trackId, FeedbackKind feedback, Instant scoredAt, String modelVersion, Explanation explanation,
+            UUID trackId, FeedbackKind feedback, Instant scoredAt, String modelVersion, String kind, String seniority,
+            String field, boolean forStudents, String salary, String country, Explanation explanation,
             @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Object> features) {}
 
     /**
@@ -52,9 +61,15 @@ final class MatchResponses {
     static MatchSummary summary(MatchView view) {
         MatchRecord m = view.stored().match();
         PostingSnapshot p = view.stored().posting();
+        PostingFacets f = view.stored().facets();
         return new MatchSummary(p.id(), p.title(), p.companyName(), p.location(), p.remotePolicy(), view.band(),
                 round(view.priority()), m.fitScore(), reason(m), view.ageMinutes(), p.deadline(), m.trackId(),
-                feedback(m));
+                feedback(m), f.kind(), f.seniority(), f.field(), f.forStudents(), f.salary(), f.country());
+    }
+
+    static Facets facets(MatchStore.FacetCounts c) {
+        return new Facets(c.countries(), c.kinds(), c.seniorities(), c.fields(), c.remote(), c.companies(),
+                c.forStudents(), c.withSalary(), c.total());
     }
 
     static MatchDetail detail(MatchView view, boolean withFeatures) {
@@ -73,7 +88,9 @@ final class MatchResponses {
         return new MatchDetail(p.id(), p.title(), p.companyName(), p.location(), p.remotePolicy(), p.level(),
                 p.jobType(), p.postedAt(), p.firstSeenAt(), p.deadline(), p.closed(), m.eligible(), m.ineligibleReason(),
                 view.band(), round(view.priority()), view.ageMinutes(), m.fitScore(), m.trackId(), feedback(m),
-                m.scoredAt(), m.modelVersion(), explanation, withFeatures ? m.features() : null);
+                m.scoredAt(), m.modelVersion(), view.stored().facets().kind(), view.stored().facets().seniority(),
+                view.stored().facets().field(), view.stored().facets().forStudents(), view.stored().facets().salary(),
+                view.stored().facets().country(), explanation, withFeatures ? m.features() : null);
     }
 
     static Stats stats(MatchStats stats) {

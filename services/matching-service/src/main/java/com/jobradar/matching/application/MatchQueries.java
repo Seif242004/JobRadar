@@ -3,6 +3,7 @@ package com.jobradar.matching.application;
 import com.jobradar.contracts.events.Band;
 import com.jobradar.matching.application.MatchView.BulletView;
 import com.jobradar.matching.application.port.BulletStore;
+import com.jobradar.matching.application.port.MatchFilters;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.MatchStore.Position;
 import com.jobradar.matching.application.port.MatchStore.StoredMatch;
@@ -47,13 +48,19 @@ public class MatchQueries {
 
     /** Eligible matches of open postings, by priority, optionally of one band and one track. */
     public CursorPage<MatchView> list(UUID userId, Band band, UUID trackId, String cursor, int limit) {
+        return list(userId, MatchFilters.of(band, trackId), cursor, limit);
+    }
+
+    /** Eligible matches of open postings, by priority, narrowed by the filters. */
+    public CursorPage<MatchView> list(UUID userId, MatchFilters filters, String cursor, int limit) {
+        Band band = filters.band();
         if (band == Band.INELIGIBLE) {
             throw ApiException.badRequest("invalid-band", "Invalid band", "band must be HOT, WARM, BACKLOG or DEADLINE");
         }
         Instant now = clock.instant();
         Position after = cursor == null || cursor.isBlank() ? null : decode(cursor);
         // One extra row tells whether a next page exists without a count query.
-        List<StoredMatch> rows = matches.list(userId, band, trackId, BandWindow.at(now), after, limit + 1);
+        List<StoredMatch> rows = matches.list(userId, filters, BandWindow.at(now), after, limit + 1);
         boolean more = rows.size() > limit;
         List<StoredMatch> page = more ? rows.subList(0, limit) : rows;
         String next = more ? encode(page.getLast()) : null;
@@ -70,6 +77,11 @@ public class MatchQueries {
                 .map(r -> new BulletView(r.bulletId(), texts.get(r.bulletId()), r.similarity()))
                 .toList();
         return view(stored, clock.instant(), best);
+    }
+
+    /** How many of the user's visible matches carry each filter value. */
+    public MatchStore.FacetCounts facets(UUID userId) {
+        return matches.facetCounts(userId);
     }
 
     public MatchStats stats(UUID userId) {
