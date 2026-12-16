@@ -88,9 +88,7 @@ export function ScoreBreakdown({
       )}
 
       {degraded.length > 0 && (
-        <p className="text-sm text-ink-3">
-          {fmt(t.degraded, { what: degraded.map((d) => d.split(':')[0]).join(', ') })}
-        </p>
+        <p className="text-sm text-ink-3">{fmt(t.degraded, { what: signalNames(degraded) })}</p>
       )}
 
       {bestBullets.length > 0 && (
@@ -127,4 +125,12 @@ export function ScoreBreakdown({
       )}
     </section>
   );
+}
+
+const signalLabels: Record<string, string> = t.signals;
+
+/** "llm:mock" becomes "AI rerank": a signal is named the way its bar is, never by its internal key. */
+function signalNames(degraded: string[]): string {
+  const keys = new Set(degraded.map((d) => d.split(':', 1).join('')));
+  return [...keys].map((k) => signalLabels[k] ?? k).join(', ');
 }
