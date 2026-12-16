@@ -1,6 +1,6 @@
 # JobRadar
 
-[![CI](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml/badge.svg?branch=v2)](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml)
+[![CI](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)

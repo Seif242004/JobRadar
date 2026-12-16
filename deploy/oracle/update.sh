@@ -11,12 +11,12 @@ APP=/opt/jobradar
 # shellcheck source=/dev/null
 . /etc/jobradar/settings.env
 REPO="${REPO:-Seif242004/JobRadar}"
-BRANCH="${BRANCH:-v2}"
+BRANCH="${BRANCH:-main}"
 STATE=/var/lib/jobradar/deployed-sha
 mkdir -p /var/lib/jobradar
 cd "$APP"
 
-# After the v2 pull request is merged the branch may be deleted; follow main from then on.
+# If the configured branch was deleted (for example a merged feature branch), follow main instead.
 # Git runs as the owner of the checkout (root would refuse it as "dubious ownership").
 git_() { sudo -u ubuntu git -C "$APP" "$@"; }
 

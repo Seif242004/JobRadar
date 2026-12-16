@@ -11,8 +11,12 @@ on:
         description: Also try candidate company boards
         type: boolean
         default: false
+      jsearch:
+        description: Test the JSearch key (uses 1 of its 200 free monthly requests)
+        type: boolean
+        default: false
   push:
-    branches: [v2]
+    branches: [main]
     paths:
       - .github/scripts/check_sources.py
       - .github/workflows/sources.yml
@@ -33,7 +37,7 @@ jobs:
       - name: Check every source
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
-        run: python3 .github/scripts/check_sources.py
+        run: python3 .github/scripts/check_sources.py ${{ inputs.jsearch && '--jsearch' || '' }}
       - name: Try candidate company boards
         if: inputs.candidates
         run: python3 .github/scripts/check_sources.py --candidates

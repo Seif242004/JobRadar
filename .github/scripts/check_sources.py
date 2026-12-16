@@ -7,7 +7,8 @@ the connector parses, and how many jobs it lists. Public boards (Wuzzuf, Bayt) a
 their robots.txt first and are only fetched when robots.txt allows the listing page. Writes a
 Markdown table to $GITHUB_STEP_SUMMARY (when set) and the raw results to source-check.json.
 
-Run: python3 .github/scripts/check_sources.py
+Run: python3 .github/scripts/check_sources.py [--jsearch]
+(--jsearch makes one real JSearch request with $JSEARCH_API_KEY to confirm the key works.)
 """
 import json
 import os
@@ -141,6 +142,32 @@ def candidates():
     return 0
 
 
+def check_jsearch(live):
+    """JSearch costs one request of a 200-a-month free quota, so it is only called when asked."""
+    row = {"source": "jsearch:* (Google for Jobs)", "jobs": None}
+    key = os.environ.get("JSEARCH_API_KEY", "").strip()
+    if not key:
+        return {**row, "status": "info", "note": "not checked: no JSEARCH_API_KEY secret"}
+    if not live:
+        return {**row, "status": "info", "note": "key set; run with 'Test the JSearch key' to check it (uses 1 request)"}
+    host = "jsearch.p.rapidapi.com"
+    url = f"https://{host}/search?query=software%20engineer%20in%20Egypt&page=1&num_pages=1&country=eg&date_posted=month"
+    status, body = get(url, {"X-RapidAPI-Key": key, "X-RapidAPI-Host": host})
+    row["http"] = status
+    if status in (401, 403):
+        # Never print the body: it can echo request details.
+        return {**row, "status": "down", "note": f"HTTP {status}: key rejected, or not subscribed to JSearch's Basic plan"}
+    if status == 429:
+        return {**row, "status": "down", "note": "HTTP 429: this month's free requests are used up"}
+    if status != 200:
+        return {**row, "status": "down", "note": f"HTTP {status}"}
+    try:
+        n = count_json("data")(body)
+    except Exception as e:
+        return {**row, "status": "changed", "note": f"shape changed: {e}"}
+    return {**row, "status": "ok" if n else "empty", "jobs": n, "note": "key works (used 1 request)"}
+
+
 def main():
     if "--candidates" in sys.argv:
         return candidates()
@@ -168,8 +195,7 @@ def main():
                 row.update(status="changed", jobs=None, note=f"shape changed: {e}")
         results.append(row)
         time.sleep(2)  # be polite between hosts
-    jsearch = "configured" if os.environ.get("JSEARCH_API_KEY") else "not checked: no JSEARCH_API_KEY"
-    results.append({"source": "jsearch:* (Google for Jobs)", "status": "info", "jobs": None, "note": jsearch})
+    results.append(check_jsearch("--jsearch" in sys.argv))
 
     with open("source-check.json", "w") as f:
         json.dump(results, f, indent=2)

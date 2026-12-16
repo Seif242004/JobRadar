@@ -25,7 +25,7 @@ write_files:
       JSEARCH_API_KEY=
       # Leave as is unless you own a domain pointed at this VM.
       DOMAIN=
-      BRANCH=v2
+      BRANCH=main
       REPO=Seif242004/JobRadar
 
 runcmd:

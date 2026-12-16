@@ -8,7 +8,7 @@ APP=/opt/jobradar
 SETTINGS=/etc/jobradar/settings.env
 # shellcheck source=/dev/null
 . "$SETTINGS"
-BRANCH="${BRANCH:-v2}"
+BRANCH="${BRANCH:-main}"
 
 echo "== $(date -Is) bootstrap start"
 

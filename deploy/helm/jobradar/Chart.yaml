@@ -12,7 +12,7 @@ kubeVersion: ">=1.27.0-0"
 home: https://github.com/Seif242004/JobRadar
 sources:
   - https://github.com/Seif242004/JobRadar
-icon: https://raw.githubusercontent.com/Seif242004/JobRadar/v2/frontend/public/favicon.svg
+icon: https://raw.githubusercontent.com/Seif242004/JobRadar/main/frontend/public/favicon.svg
 keywords: [jobs, spring-boot, kafka, llm, microservices]
 maintainers:
   - name: Seif242004

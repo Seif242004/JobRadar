@@ -56,7 +56,7 @@ On a laptop is easier than on a phone, because you paste a file.
 5. **Boot volume**: leave the default size (about 47 GB, inside the free 200 GB).
 6. **Show advanced options** → **Management** → **Paste cloud-init script**. Paste the whole of
    `deploy/oracle/cloud-init.yaml` from the repository (raw file:
-   `https://raw.githubusercontent.com/Seif242004/JobRadar/v2/deploy/oracle/cloud-init.yaml`).
+   `https://raw.githubusercontent.com/Seif242004/JobRadar/main/deploy/oracle/cloud-init.yaml`).
    Then edit the three lines marked `EDIT` in the pasted text:
    - `ADMIN_EMAIL`: the email you will sign in to JobRadar with.
    - `ADMIN_PASSWORD`: a **new** password for JobRadar only, 12+ characters, letters, digits, `-`
@@ -64,7 +64,8 @@ On a laptop is easier than on a phone, because you paste a file.
    - `ACME_EMAIL`: the same email is fine.
    Optional: paste a free Gemini or Groq key so the AI agent gives real answers (it uses a
    built-in offline model until then), and a JSearch key for Google for Jobs (see
-   [18](18-job-sources.md)).
+   [18](18-job-sources.md)). Keys pasted here stay in the instance's settings, which only your
+   Oracle account can see; never commit them.
 7. **Create**.
 
 ### If it says "Out of capacity for shape VM.Standard.A1.Flex"
