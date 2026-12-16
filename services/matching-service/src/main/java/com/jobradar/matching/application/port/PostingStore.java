@@ -1,0 +1,38 @@
+package com.jobradar.matching.application.port;
+
+import com.jobradar.matching.domain.PostingSnapshot;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** {@code posting_embedding}: matching's copy of the catalog, with the posting vectors. */
+public interface PostingStore {
+
+    Optional<PostingSnapshot> find(UUID postingId);
+
+    /**
+     * Inserts or updates the posting. When {@code contentHash} differs from the stored one the vector is
+     * cleared, because it no longer describes the text.
+     */
+    void upsert(PostingSnapshot posting, String contentHash, Instant now);
+
+    /** The model of the posting's current vector; empty when it has none. */
+    Optional<String> embeddingModel(UUID postingId);
+
+    /** Hash of the text the stored row was built from; empty for an unknown posting. */
+    Optional<String> contentHash(UUID postingId);
+
+    void saveEmbedding(UUID postingId, float[] vector, String model, Instant now);
+
+    /** @return false when the posting is unknown */
+    boolean markClosed(UUID postingId, Instant closedAt);
+
+    /** Open postings dated on or after {@code since} (their own date when known, else first seen). */
+    List<PostingSnapshot> findOpenSince(Instant since);
+
+    /** Open postings nearest to the vector by cosine distance. */
+    List<SimilarPosting> nearestOpen(float[] query, int limit);
+
+    record SimilarPosting(UUID postingId, String title, String companyName, double similarity) {}
+}
