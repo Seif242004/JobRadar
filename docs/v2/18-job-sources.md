@@ -208,17 +208,29 @@ Open-source projects such as JobSpy reach LinkedIn and Indeed through guest endp
 proxies. JobRadar takes their parsing and pagination ideas but not the proxy rotation, which exists
 to get around the sites' own limits.
 
-## Getting a free JSearch key (2 minutes, no card)
+## Getting a free JSearch key (5 minutes, no card)
 
 JSearch returns Google for Jobs results, so one key adds LinkedIn, Indeed, Glassdoor, Bayt and
-company-site postings in Egypt and the Gulf. The free plan allows 200 requests a month; the three
-default searches use about 90.
+company-site postings in Egypt and the Gulf. The free plan allows 200 requests a month; the five
+default searches use about 180 (see *JSearch budget* above). JobRadar calls it through RapidAPI
+(`X-RapidAPI-Key`). OpenWeb Ninja, who run JSearch, also sell keys on their own portal, but those use
+another header and are not wired in.
 
-1. Sign in to RapidAPI with GitHub or Google.
-2. Open the **JSearch** API by OpenWeb Ninja and choose the **Basic (free)** plan. It asks for no card.
-3. Copy the `X-RapidAPI-Key` from the API's *Endpoints* tab.
-4. Put it in `JSEARCH_API_KEY` (`.env` locally, or the `JSEARCH_API_KEY` repository secret for the
-   hosted backend). Leave it empty and the source is skipped.
+1. Sign in to RapidAPI (rapidapi.com) with GitHub or Google.
+2. Search for **JSearch** by OpenWeb Ninja, open **Pricing** and subscribe to **Basic**, the $0
+   plan. If any step asks for a card, stop: that is a paid plan.
+3. Open the API's **Playground** (or *Endpoints*) tab and copy the `X-RapidAPI-Key` shown there.
+   Treat it like a password: never paste it in a chat, an issue or a commit.
+4. Put it where the backend runs:
+   - **Oracle VM:** the `JSEARCH_API_KEY=` line of the cloud-init settings when you create the VM
+     ([19](19-oracle-free-deploy.md)), or later in `/opt/jobradar/.env`.
+   - **Locally:** `JSEARCH_API_KEY` in `.env`, which git ignores.
+5. Optional check without a VM: add it as the repository secret `JSEARCH_API_KEY` (*Settings →
+   Secrets and variables → Actions → New repository secret*), then run the **Sources** workflow with
+   **Test the JSearch key** ticked. It makes one request and reports whether the key works.
+
+Leave the key empty and the JSearch sources are skipped; every other source still runs. The live
+demo on GitHub Pages uses sample data, so a key changes nothing there.
 
 ## Adding a source
 
