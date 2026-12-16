@@ -10,8 +10,9 @@ Facts checked against Oracle's documentation on 2026-12-16:
   24 on June 15, 2026). JobRadar uses exactly that.
 - Also free: 200 GB of block storage (the boot volume counts), 10 TB of outbound data a month,
   and one public IPv4 address per VM.
-- Oracle asks for a card to confirm who you are. It may place a temporary authorization hold;
-  Oracle states these holds are not charges.
+- Oracle asks for a card to confirm who you are: a credit card, or a debit card that works like one
+  (not PIN debit, prepaid or virtual cards). It may place a temporary authorization hold, which
+  the bank removes in about 3 to 5 days; Oracle states these holds are not charges.
 - Always Free resources keep running after the 30-day trial ends. You are only ever charged for
   usage beyond Always Free **on a paid (Pay As You Go) account**.
 
