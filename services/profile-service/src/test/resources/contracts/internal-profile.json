@@ -1,0 +1,69 @@
+{
+  "userId": "0193e0a0-0000-7000-8000-000000000001",
+  "header": {
+    "fullName": "Nour Hassan",
+    "headline": "Backend engineer (Java, Spring Boot)",
+    "email": "nour@example.com",
+    "phone": "+20 100 000 0000",
+    "location": "Cairo, Egypt",
+    "links": [{"label": "GitHub", "url": "https://github.com/example"}],
+    "education": [{"school": "Cairo University", "degree": "BSc Computer Science", "start": "2022", "end": "2026", "details": null}],
+    "languages": ["Arabic", "English"],
+    "groups": [{"name": "Acme - Backend Intern", "dates": "Jun 2025 - Sep 2025", "subtitle": "Payments team"}]
+  },
+  "preferences": {
+    "roles": ["Backend Engineer"],
+    "levels": ["INTERN", "JUNIOR"],
+    "cities": ["Cairo"],
+    "remote": ["REMOTE", "HYBRID"],
+    "jobTypes": ["FULL_TIME", "INTERNSHIP"],
+    "maxPostingAgeDays": 21,
+    "excludeKeywords": ["senior"],
+    "timezone": "Africa/Cairo",
+    "dailyApplicationCap": 10,
+    "onboardingCompletedAt": "2026-12-01T12:00:00Z"
+  },
+  "bullets": [
+    {
+      "id": "0193e0a0-0000-7000-8000-0000000000b1",
+      "section": "EXPERIENCE",
+      "group": "Acme - Backend Intern",
+      "text": "Built 15+ REST services with Spring Boot.",
+      "tags": ["spring-boot"],
+      "skills": ["Spring Boot"],
+      "metrics": ["15+"],
+      "priority": 3,
+      "position": 0,
+      "status": "ACTIVE",
+      "source": "MANUAL",
+      "updatedAt": "2026-12-16T10:00:00Z"
+    }
+  ],
+  "baseCvs": [
+    {
+      "id": "0193e0a0-0000-7000-8000-0000000000c1",
+      "name": "Backend CV",
+      "trackId": "0193e0a0-0000-7000-8000-0000000000d1",
+      "bulletIds": ["0193e0a0-0000-7000-8000-0000000000b1"]
+    }
+  ],
+  "tracks": [
+    {
+      "id": "0193e0a0-0000-7000-8000-0000000000d1",
+      "name": "Backend",
+      "roles": ["Backend Engineer"],
+      "keywords": ["java", "spring"],
+      "baseCvId": "0193e0a0-0000-7000-8000-0000000000c1",
+      "active": true
+    }
+  ],
+  "watchlist": [
+    {
+      "id": "0193e0a0-0000-7000-8000-0000000000e1",
+      "companyName": "Instabug",
+      "careersUrl": "https://instabug.com/careers",
+      "notes": null
+    }
+  ],
+  "updatedAt": "2026-12-16T10:00:00Z"
+}
