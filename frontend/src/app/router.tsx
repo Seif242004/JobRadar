@@ -111,7 +111,9 @@ export function routes(queryClient: QueryClient): RouteObject[] {
 }
 
 export function createAppRouter(queryClient: QueryClient) {
-  return createBrowserRouter(routes(queryClient));
+  // Under GitHub Pages the app lives below /<repo>/, so routes are matched past that prefix.
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+  return createBrowserRouter(routes(queryClient), { basename });
 }
 
 export function createTestRouter(queryClient: QueryClient, initialEntries: string[]) {

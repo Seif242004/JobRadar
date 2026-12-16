@@ -1,0 +1,59 @@
+# Publishes the web app to GitHub Pages: https://<owner>.github.io/<repo>/
+#
+# Without the API_BASE_URL repository variable the build runs in demo mode: a service worker in
+# the browser answers every API call with sample data, so the link works with no backend.
+# Set API_BASE_URL (Settings > Secrets and variables > Actions > Variables) to the deployed
+# gateway's https://<host>/api to point the same site at the real backend.
+name: pages
+
+on:
+  push:
+    branches: [main, v2]
+    paths: ["frontend/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_API_MOCK: ${{ vars.API_BASE_URL == '' && 'true' || 'false' }}
+        run: npm run build
+      - name: Serve deep links
+        # Pages has no rewrites; its 404 page is the app itself, so /JobRadar/matches loads too.
+        run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

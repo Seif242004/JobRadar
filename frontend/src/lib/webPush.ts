@@ -29,7 +29,9 @@ export class PushPermissionDenied extends Error {
 export async function subscribeToPush(publicKey: string) {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new PushPermissionDenied();
-  const registration = await navigator.serviceWorker.register('/push-sw.js', { scope: '/push/' });
+  const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}push-sw.js`, {
+    scope: `${import.meta.env.BASE_URL}push/`,
+  });
   const existing = await registration.pushManager.getSubscription();
   const subscription =
     existing ??

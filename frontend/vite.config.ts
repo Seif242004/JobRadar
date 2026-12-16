@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const gateway = env.VITE_GATEWAY_URL || 'http://localhost:8080';
   return {
+    // GitHub Pages serves the app under /<repo>/; VITE_BASE_PATH sets it there and stays "/" elsewhere.
+    base: env.VITE_BASE_PATH || '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

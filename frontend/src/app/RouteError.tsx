@@ -22,7 +22,10 @@ export function RouteError() {
         >
           {en.app.retry}
         </button>
-        <a className="inline-flex h-10 items-center rounded-sm border border-line-strong px-4" href="/">
+        <a
+          className="inline-flex h-10 items-center rounded-sm border border-line-strong px-4"
+          href={import.meta.env.BASE_URL}
+        >
           {en.errors.goHome}
         </a>
       </div>

@@ -10,7 +10,9 @@ import { session, type Tokens } from './session';
  *  - validates the JSON body with a zod schema so a contract drift fails loudly, not silently.
  */
 
-export const API_BASE = '/api';
+/** The gateway's /api prefix; VITE_API_BASE_URL points a static build at a gateway on another host. */
+const configuredBase = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '';
+export const API_BASE: string = configuredBase.length > 0 ? configuredBase : '/api';
 
 export interface RequestOptions<T> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
