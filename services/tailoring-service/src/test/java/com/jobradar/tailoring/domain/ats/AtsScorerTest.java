@@ -83,4 +83,14 @@ class AtsScorerTest {
         AtsResult result = scorer.score(keywords, "Worked on distributed systems");
         assertThat(result.matched()).contains("distributed systems");
     }
+
+    @Test
+    void positionWordsEmailsAndPartsOfSkillNamesAreNotKeywords() {
+        PostingKeywords keywords = scorer.keywords("Junior Backend Engineer (Hybrid)", """
+                We are hiring a junior backend engineer for Spring Boot services. Spring Boot and Kafka daily.
+                Hybrid from Cairo. Send your CV to careers@acme-fintech.example or careers@acme-fintech.example.""");
+
+        assertThat(keywords.texts()).contains("Spring Boot", "Kafka", "backend", "engineer")
+                .doesNotContain("junior", "hybrid", "boot", "spring", "acme", "careers", "cairo");
+    }
 }
