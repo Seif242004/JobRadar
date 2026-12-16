@@ -1,0 +1,68 @@
+{{- /*
+Non-secret configuration. The shared ConfigMap holds what every Spring service reads (Kafka, JWKS,
+tracing); each service's own ConfigMap holds its infrastructure endpoints and `env`. Deployments
+carry a checksum of both, so a configuration change rolls the pods.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobradar-shared
+  labels:
+    {{- include "jobradar.labels" . | nindent 4 }}
+data:
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.infra.kafka.bootstrapServers | quote }}
+  JWKS_URI: "http://identity-service:8081/.well-known/jwks.json"
+  JWT_ISSUER: {{ .Values.global.jwtIssuer | quote }}
+  SERVICE_TOKEN_URI: "http://identity-service:8081/oauth2/token"
+  SPRING_PROFILES_ACTIVE: {{ .Values.global.springProfile | quote }}
+  JOBRADAR_LOG_FORMAT: {{ .Values.global.logFormat | quote }}
+  JOBRADAR_TRACING_EXPORT: {{ .Values.global.tracing.enabled | toString | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.global.tracing.otlpEndpoint | quote }}
+{{- range $name, $values := .Values.services }}
+{{- if ne (toString $values.enabled) "false" }}
+{{- $svc := include "jobradar.service" (dict "root" $ "name" $name "values" $values) | fromYaml }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config
+  labels:
+    {{- include "jobradar.componentLabels" $ctx | nindent 4 }}
+data:
+  PORT: {{ $svc.port | quote }}
+  {{- if and (eq $svc.kind "spring-boot") $svc.database }}
+  DB_URL: {{ printf "jdbc:postgresql://%s:%v/%s?sslmode=%s" $.Values.infra.postgres.host $.Values.infra.postgres.port (include "jobradar.databaseName" $ctx) $.Values.infra.postgres.sslMode | quote }}
+  DB_USER: {{ include "jobradar.databaseName" $ctx | quote }}
+  {{- end }}
+  {{- if eq $svc.kind "spring-boot" }}
+  SERVICE_CLIENT_ID: {{ $name | quote }}
+  {{- end }}
+  {{- if eq $svc.kind "python" }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ $.Values.infra.kafka.bootstrapServers | quote }}
+  JWKS_URI: "http://identity-service:8081/.well-known/jwks.json"
+  JWT_ISSUER: {{ $.Values.global.jwtIssuer | quote }}
+  SERVICE_TOKEN_URI: "http://identity-service:8081/oauth2/token"
+  SERVICE_CLIENT_ID: {{ $name | quote }}
+  {{- end }}
+  {{- if $svc.redis }}
+  REDIS_HOST: {{ $.Values.infra.redis.host | quote }}
+  REDIS_PORT: {{ $.Values.infra.redis.port | quote }}
+  {{- end }}
+  {{- if $svc.s3 }}
+  S3_ENDPOINT: {{ $.Values.infra.s3.endpoint | quote }}
+  S3_REGION: {{ $.Values.infra.s3.region | quote }}
+  AWS_DEFAULT_REGION: {{ $.Values.infra.s3.region | quote }}
+  {{- end }}
+  {{- if $svc.smtp }}
+  SMTP_HOST: {{ $.Values.infra.smtp.host | quote }}
+  SMTP_PORT: {{ $.Values.infra.smtp.port | quote }}
+  {{- end }}
+  {{- with $svc.javaToolOptions }}
+  JAVA_TOOL_OPTIONS: {{ . | quote }}
+  {{- end }}
+  {{- range $k, $v := $svc.env }}
+  {{ $k }}: {{ $v | toString | quote }}
+  {{- end }}
+{{- end }}
+{{- end }}

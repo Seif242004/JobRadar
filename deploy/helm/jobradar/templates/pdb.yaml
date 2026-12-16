@@ -1,0 +1,21 @@
+{{- /* A PodDisruptionBudget only makes sense when a service can have more than one replica. */ -}}
+{{- range $name, $values := .Values.services }}
+{{- if ne (toString $values.enabled) "false" }}
+{{- $svc := include "jobradar.service" (dict "root" $ "name" $name "values" $values) | fromYaml }}
+{{- if or (gt (int $svc.replicas) 1) (and $svc.autoscaling.enabled (gt (int $svc.autoscaling.minReplicas) 1)) }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "jobradar.componentLabels" $ctx | nindent 4 }}
+spec:
+  minAvailable: {{ $svc.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "jobradar.selectorLabels" $ctx | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- end }}
