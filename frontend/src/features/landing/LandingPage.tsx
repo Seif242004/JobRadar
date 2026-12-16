@@ -137,19 +137,21 @@ export function LandingPage() {
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
-      <header className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
-        <Link to="/start" aria-label={t.nav} className="flex items-center gap-2.5">
-          <Logo size={30} />
-          <span className="font-display text-lg font-semibold">{en.app.name}</span>
-        </Link>
-        {!signedIn && (
-          <Link
-            to="/sign-in"
-            className="rounded-sm px-3 py-2 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink"
-          >
-            {t.signIn}
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
+          <Link to="/start" aria-label={t.nav} className="flex items-center gap-2.5">
+            <Logo size={30} />
+            <span className="font-display text-lg font-semibold">{en.app.name}</span>
           </Link>
-        )}
+          {!signedIn && (
+            <Link
+              to="/sign-in"
+              className="rounded-sm px-3 py-2 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink"
+            >
+              {t.signIn}
+            </Link>
+          )}
+        </div>
       </header>
 
       <main>

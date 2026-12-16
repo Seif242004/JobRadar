@@ -59,40 +59,34 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-sm text-ink-3" title={t.savedLocallyHint}>
           <Icon name="check" size={16} className="text-accent" />
           {t.savedLocally}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setStarting(true)}>
-            {t.replace}
-          </Button>
-          {profile && (
-            <Button
-              size="sm"
-              icon="radar"
-              loading={bank.save.isPending}
-              disabled={bank.blocked || bank.pending === 0}
-              title={bank.blocked ? t.bank.template : t.bank.hint}
-              onClick={() => bank.save.mutate()}
-            >
-              {bank.pending === 0 ? t.bank.upToDate : fmt(t.bank.actionCount, { n: bank.pending })}
-            </Button>
-          )}
-          <Button size="sm" icon="search" onClick={onCheck}>
-            {t.checkAts}
-          </Button>
+        <Button variant="ghost" size="sm" onClick={() => setStarting(true)}>
+          {t.replace}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="primary" icon="file" title={t.downloadHint} onClick={() => window.print()}>
+          {t.download}
+        </Button>
+        <Button size="sm" icon="search" onClick={onCheck}>
+          {t.checkAts}
+        </Button>
+        {profile && (
           <Button
             size="sm"
-            variant="primary"
-            icon="file"
-            title={t.downloadHint}
-            onClick={() => window.print()}
+            icon="radar"
+            loading={bank.save.isPending}
+            disabled={bank.blocked || bank.pending === 0}
+            title={bank.blocked ? t.bank.template : t.bank.hint}
+            onClick={() => bank.save.mutate()}
           >
-            {t.download}
+            {bank.pending === 0 ? t.bank.upToDate : fmt(t.bank.actionCount, { n: bank.pending })}
           </Button>
-        </div>
+        )}
       </div>
 
       {profile && bank.blocked && <p className="text-sm text-ink-3">{t.bank.template}</p>}
@@ -120,7 +114,7 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         {showEditor && <ResumeEditor resume={resume} onChange={save} />}
         {showPreview && (
           <div className="lg:sticky lg:top-20">

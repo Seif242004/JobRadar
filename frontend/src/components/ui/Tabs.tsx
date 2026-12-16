@@ -37,6 +37,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
     if (tab) {
       onChange(tab.id);
       refs.current[next]?.focus();
+      refs.current[next]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   };
   return (
@@ -44,7 +45,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn('flex gap-1 overflow-x-auto border-b border-line', className)}
+      className={cn('scrollbar-none flex gap-1 overflow-x-auto border-b border-line', className)}
     >
       {tabs.map((t, i) => {
         const selected = t.id === value;
@@ -60,8 +61,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
             aria-selected={selected}
             aria-controls={`${idPrefix}-panel`}
             tabIndex={selected ? 0 : -1}
-            onClick={() => {
+            onClick={(e) => {
               onChange(t.id);
+              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }}
             className={cn(
               '-mb-px inline-flex h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors duration-[var(--duration-fast)]',

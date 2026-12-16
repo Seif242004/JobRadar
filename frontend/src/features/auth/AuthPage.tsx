@@ -42,7 +42,7 @@ function AuthFrame({
   footer: ReactNode;
 }) {
   return (
-    <main className="grid min-h-dvh place-items-center px-4 py-10">
+    <main className="grid min-h-dvh place-items-center px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
         <div className="flex items-center gap-2.5">
           <Logo size={32} />

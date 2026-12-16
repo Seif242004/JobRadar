@@ -95,45 +95,49 @@ export function AppShell() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
-          <div className="flex items-center gap-2 md:hidden">
-            <Logo size={24} />
-            <span className="font-display font-semibold">{en.app.name}</span>
-          </div>
-          {navigation.state === 'loading' && (
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 animate-pulse bg-accent" />
-          )}
-          <div className="ml-auto flex items-center gap-1">
-            {!onboarding && (
-              <NavLink
-                to="/share"
-                title={en.nav.addJob}
-                data-tour="add-job"
-                className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
-              >
-                <Icon name="plus" />
-                <span className="sr-only sm:not-sr-only">{en.nav.addJob}</span>
-              </NavLink>
+        {/* One sticky block so the account menu and Exit demo stay reachable while scrolling.
+            The top inset keeps it below the iPhone status bar, where taps only scroll the page. */}
+        <div className="sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top)]">
+          <header className="relative flex h-14 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
+            <div className="flex items-center gap-2 md:hidden">
+              <Logo size={24} />
+              <span className="font-display font-semibold">{en.app.name}</span>
+            </div>
+            {navigation.state === 'loading' && (
+              <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 animate-pulse bg-accent" />
             )}
-            {!onboarding && <NotificationBell />}
-            <AccountMenu email={me.data?.email} demo={MOCK} onSignOut={() => void signOut()} />
-          </div>
-        </header>
-        {MOCK && (
-          <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-sm md:px-6">
-            <p className="min-w-0 text-ink-2">
-              <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
-              <span className="hidden sm:inline">{en.account.demoBody}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="shrink-0 rounded-sm px-2 py-1 font-medium text-accent-strong underline-offset-2 hover:underline"
-            >
-              {en.account.exitDemo}
-            </button>
-          </div>
-        )}
+            <div className="ml-auto flex items-center gap-1">
+              {!onboarding && (
+                <NavLink
+                  to="/share"
+                  title={en.nav.addJob}
+                  data-tour="add-job"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
+                >
+                  <Icon name="plus" />
+                  <span className="sr-only sm:not-sr-only">{en.nav.addJob}</span>
+                </NavLink>
+              )}
+              {!onboarding && <NotificationBell />}
+              <AccountMenu email={me.data?.email} demo={MOCK} onSignOut={() => void signOut()} />
+            </div>
+          </header>
+          {MOCK && (
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6">
+              <p className="min-w-0 text-ink-2">
+                <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
+                <span className="hidden sm:inline">{en.account.demoBody}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="-my-1 inline-flex min-h-10 shrink-0 items-center rounded-sm px-2 font-medium text-accent-strong underline-offset-2 hover:underline"
+              >
+                {en.account.exitDemo}
+              </button>
+            </div>
+          )}
+        </div>
         {!online && (
           <p
             role="status"

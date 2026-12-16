@@ -69,7 +69,7 @@ export function StartCv({
                 accept="application/pdf,.pdf"
                 className="sr-only"
                 tabIndex={-1}
-                aria-label={t.uploadAction}
+                aria-hidden="true"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) void read(file);
