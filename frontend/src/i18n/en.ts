@@ -15,6 +15,11 @@ export const en = {
     saving: 'Saving…',
     saved: 'Saved',
     remove: 'Remove',
+    undo: 'Undo',
+    show: 'Show',
+    hide: 'Hide',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     edit: 'Edit',
     back: 'Back',
     next: 'Next',
@@ -22,6 +27,80 @@ export const en = {
     showTable: 'Show table',
     hideTable: 'Hide table',
     mockBanner: 'Demo mode: sample data, nothing leaves your browser.',
+    mockBannerShort: 'Demo with sample data',
+    offline:
+      'You are offline. What you see may be out of date, and changes will not save until you are back.',
+    titleSuffix: 'JobRadar',
+  },
+  help: {
+    title: 'How JobRadar works',
+    lede: 'What each part does and what to do next. Press ? anywhere to come back here.',
+    flowTitle: 'The daily loop',
+    flow: [
+      {
+        title: 'Jobs come in',
+        body: 'Job boards, company careers pages and Google for Jobs are read on a schedule. You can add any job yourself with Add a job.',
+      },
+      {
+        title: 'Each job gets a score',
+        body: 'It compares the job with your CV and with the jobs you kept or hid before. Hot means apply today, Warm means this week, Later means no rush.',
+      },
+      {
+        title: 'You pick, it prepares',
+        body: 'Open a match to see why it scored as it did, tailor your CV to it in CV studio, and queue the application.',
+      },
+      {
+        title: 'You approve every send',
+        body: 'Nothing goes out without your yes in the review queue. The tracker then keeps the follow-ups.',
+      },
+    ],
+    pagesTitle: 'Where things are',
+    pages: [
+      {
+        to: '/',
+        name: 'Radar',
+        body: 'Today at a glance: the best new matches and anything waiting on you.',
+      },
+      {
+        to: '/matches',
+        name: 'Matches',
+        body: 'Every scored job, with filters for place, type, level and date.',
+      },
+      {
+        to: '/share',
+        name: 'Add a job',
+        body: 'Paste a link or the text of any posting, including LinkedIn ones.',
+      },
+      { to: '/applications', name: 'Applications', body: 'The review queue, the tracker and follow-ups.' },
+      { to: '/cv', name: 'CV studio', body: 'Your bullets, base CVs and the versions tailored to each job.' },
+      { to: '/copilot', name: 'Copilot', body: 'Ask about your matches, or build your CV in a chat.' },
+      {
+        to: '/settings',
+        name: 'Settings',
+        body: 'Preferences, job sources, alerts, AI providers and your data.',
+      },
+    ],
+    scoreTitle: 'What the score means',
+    score: [
+      {
+        name: 'Closeness to your CV',
+        body: 'How much the job’s wording overlaps with your confirmed CV bullets.',
+      },
+      {
+        name: 'Like jobs you kept before',
+        body: 'It learns from what you keep, apply to and hide. It starts neutral.',
+      },
+      {
+        name: 'AI read of the posting',
+        body: 'A language model reads the posting against your CV, when a provider is set up.',
+      },
+    ],
+    shortcutsTitle: 'Keyboard shortcuts',
+    shortcutsLede: 'Press g, then a letter, to jump to a page. Shortcuts pause while you type in a field.',
+    goTo: 'g then {key}',
+    privacyTitle: 'Your data',
+    privacy:
+      'Your CV and applications stay in your account. You can download or delete everything from Settings at any time.',
   },
   nav: {
     radar: 'Radar',
@@ -35,6 +114,7 @@ export const en = {
     themeToLight: 'Switch to light theme',
     themeToDark: 'Switch to dark theme',
     signOut: 'Sign out',
+    help: 'Help',
     account: 'Account',
     addJob: 'Add a job',
   },
@@ -74,7 +154,7 @@ export const en = {
   bands: {
     HOT: 'Hot',
     WARM: 'Warm',
-    BACKLOG: 'Backlog',
+    BACKLOG: 'Later',
     DEADLINE: 'Deadline',
     INELIGIBLE: 'Not eligible',
   },
@@ -113,6 +193,7 @@ export const en = {
     toCreate: 'Create an account',
     badCredentials: 'That email and password do not match an account.',
     sessionEnded: 'Your session ended. Sign in again to continue.',
+    tryDemo: 'Try the demo account',
     demoHint: 'Demo: any email and a password of 10+ characters. Invite code: RADAR-2027.',
     required: 'Fill in this field.',
     invalidEmail: 'Enter an email address like name@example.com.',
@@ -151,6 +232,7 @@ export const en = {
     confirm: 'Confirm',
     confirmAll: 'Confirm all {n}',
     discard: 'Discard',
+    discarded: 'Draft discarded.',
     confirmedCount: '{n} confirmed',
     noDrafts: 'No drafts waiting. Upload a CV, or skip ahead and add bullets later in CV studio.',
     headerTitle: 'Your CV header',
@@ -245,9 +327,14 @@ export const en = {
     deadline: 'Closes {date}',
     description: 'Description',
     whyScore: 'Why this score',
-    blendNote: 'Each bar is one signal; its length is the signal, its share of the total is the weight.',
+    blendNote:
+      'Three things make up the score. A longer bar is a better fit; the weight is how much each one counts.',
     weight: 'weight {n}%',
-    signals: { embedding: 'CV similarity', ranker: 'Learned ranker', llm: 'AI rerank' },
+    signals: {
+      embedding: 'Closeness to your CV',
+      ranker: 'Like jobs you kept before',
+      llm: 'AI read of the posting',
+    },
     notScored: 'Not scored yet. The score appears once the matcher has run.',
     degraded: 'Scored without some signals ({what}), so treat it as a rough guide.',
     bestBullets: 'Your best matching bullets',
@@ -496,6 +583,7 @@ export const en = {
     maxSteps: 'I stopped after the most steps one answer may take. Ask me to continue if you need more.',
     budgetExceeded: 'I stopped because today’s AI budget is used up. It resets tomorrow.',
     deleteChat: 'Delete conversation',
+    chatDeleted: 'Conversation deleted.',
   },
   notifications: {
     title: 'Notifications',
@@ -508,6 +596,7 @@ export const en = {
     live: 'Live',
   },
   settings: {
+    jumpTo: 'Jump to a section',
     title: 'Settings',
     sections: {
       account: 'Account',
@@ -562,6 +651,7 @@ export const en = {
     testChannel: 'Send test',
     testSent: 'Test notification sent.',
     noChannels: 'No channels yet. Without one, alerts only show inside the app.',
+    channelRemoved: '{kind} channel removed.',
     telegramConnect: 'Connect Telegram',
     telegramOpen: 'Open Telegram and press Start',
     telegramWaiting: 'Waiting for the bot…',

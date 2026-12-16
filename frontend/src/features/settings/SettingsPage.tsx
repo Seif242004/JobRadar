@@ -33,6 +33,7 @@ import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
+import { putBack, useUndoable } from '@/lib/useUndoable';
 import { subscribeToPush, webPushSupported } from '@/lib/webPush';
 
 const t = en.settings;
@@ -49,7 +50,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Panel aria-labelledby={`${id}-title`} id={id} className="scroll-mt-20 p-5 md:p-6">
+    <Panel aria-labelledby={`${id}-title`} id={id} className="scroll-mt-32 lg:scroll-mt-20 p-5 md:p-6">
       <h2 id={`${id}-title`} className="text-xl font-semibold">
         {title}
       </h2>
@@ -82,6 +83,24 @@ export function SettingsPage() {
                 <a
                   href={`#${id}`}
                   className="block rounded-sm px-3 py-1.5 text-sm text-ink-2 hover:bg-raised hover:text-ink"
+                >
+                  {t.sections[id]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {/* Phones and tablets: the same jump list as a scrolling row, so the long page is never a blind scroll. */}
+        <nav
+          aria-label={t.jumpTo}
+          className="sticky top-14 z-20 -mx-4 -mt-2 bg-canvas/95 px-4 py-2 lg:hidden"
+        >
+          <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+            {SECTION_IDS.map((id) => (
+              <li key={id} className="shrink-0">
+                <a
+                  href={`#${id}`}
+                  className="block rounded-full border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-raised hover:text-ink"
                 >
                   {t.sections[id]}
                 </a>
@@ -550,10 +569,20 @@ function ChannelsSection() {
   });
   const remove = useMutation({
     mutationFn: (id: string) => notificationsApi.deleteChannel(id),
-    onSuccess: (_v, id) =>
-      queryClient.setQueryData<Channel[]>(qk.channels, (old) => old?.filter((c) => c.id !== id)),
-    onError: (e) => toast.show(messageOf(e), 'error'),
+    onError: (e) => {
+      toast.show(messageOf(e), 'error');
+      void queryClient.invalidateQueries({ queryKey: qk.channels });
+    },
   });
+  const undoable = useUndoable();
+  const removeChannel = (c: Channel, at: number) =>
+    undoable({
+      message: fmt(t.channelRemoved, { kind: t.channelKinds[c.kind] }),
+      apply: () =>
+        queryClient.setQueryData<Channel[]>(qk.channels, (old) => old?.filter((x) => x.id !== c.id)),
+      revert: () => queryClient.setQueryData<Channel[]>(qk.channels, (old) => putBack(old, c, at)),
+      commit: () => remove.mutate(c.id),
+    });
   const test = useMutation({
     mutationFn: (id: string) => notificationsApi.testChannel(id),
     onSuccess: () => toast.show(t.testSent, 'success'),
@@ -570,7 +599,7 @@ function ChannelsSection() {
         <EmptyState body={t.noChannels} className="mb-5" />
       ) : (
         <ul className="mb-5 flex flex-col divide-y divide-line rounded-md border border-line">
-          {channels.data.map((c) => (
+          {channels.data.map((c, i) => (
             <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-ink">{t.channelKinds[c.kind]}</p>
@@ -591,7 +620,7 @@ function ChannelsSection() {
                 icon="trash"
                 size="sm"
                 label={`${en.app.remove}: ${t.channelKinds[c.kind]}`}
-                onClick={() => remove.mutate(c.id)}
+                onClick={() => removeChannel(c, i)}
               />
             </li>
           ))}

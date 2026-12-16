@@ -1,14 +1,15 @@
-import { useState, type SyntheticEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type SyntheticEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { identityApi } from '@/api/identity';
 import { Logo } from '@/components/domain/Logo';
 import { Button } from '@/components/ui/Button';
-import { Field, Input } from '@/components/ui/Field';
+import { Field, Input, PasswordInput } from '@/components/ui/Field';
 import { en } from '@/i18n/en';
 import { ApiError, messageOf } from '@/lib/http/errors';
 
 const t = en.auth;
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
+const DEMO = { email: 'demo@example.com', password: 'radar-demo-2027' };
 
 type Errors = Partial<Record<'email' | 'password' | 'displayName' | 'inviteCode', string>>;
 
@@ -71,21 +72,24 @@ export function SignInPage() {
   const onBlur = (field: keyof Errors) => {
     setErrors((e) => ({ ...e, [field]: validate(values, [field])[field] }));
   };
-  const onSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const found = validate(values, ['email', 'password']);
-    setErrors(found);
-    if (Object.values(found).some(Boolean)) return;
+  const signIn = async (email: string, password: string) => {
     setBusy(true);
     setFormError(null);
     try {
-      await identityApi.login(values.email.trim(), values.password);
+      await identityApi.login(email, password);
       void navigate(safeNext(params.get('next')), { replace: true });
     } catch (err) {
       setFormError(err instanceof ApiError && err.status === 401 ? t.badCredentials : messageOf(err));
     } finally {
       setBusy(false);
     }
+  };
+  const onSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const found = validate(values, ['email', 'password']);
+    setErrors(found);
+    if (Object.values(found).some(Boolean)) return;
+    await signIn(values.email.trim(), values.password);
   };
 
   return (
@@ -117,8 +121,7 @@ export function SignInPage() {
           />
         </Field>
         <Field label={t.password} error={errors.password}>
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             value={values.password}
             onBlur={() => {
@@ -138,6 +141,17 @@ export function SignInPage() {
         <Button type="submit" variant="primary" loading={busy}>
           {busy ? t.signingIn : t.signIn}
         </Button>
+        {MOCK && (
+          // The demo should be one tap away for anyone opening the link from a CV.
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void signIn(DEMO.email, DEMO.password)}
+          >
+            {t.tryDemo}
+          </Button>
+        )}
       </form>
     </AuthFrame>
   );
@@ -179,23 +193,30 @@ export function CreateAccountPage() {
     }
   };
 
+  const handlers = (field: keyof Errors) => ({
+    onBlur: () => {
+      setErrors((er) => ({ ...er, [field]: validate(values, [field])[field] }));
+    },
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      setValues((v) => ({ ...v, [field]: e.target.value }));
+      setErrors((er) => ({ ...er, [field]: undefined }));
+    },
+  });
   const input = (
     field: keyof Errors,
     props: { type?: string; autoComplete?: string; hint?: string; label: string },
   ) => (
     <Field label={props.label} hint={props.hint} error={errors[field]}>
-      <Input
-        type={props.type ?? 'text'}
-        autoComplete={props.autoComplete}
-        value={values[field]}
-        onBlur={() => {
-          setErrors((er) => ({ ...er, [field]: validate(values, [field])[field] }));
-        }}
-        onChange={(e) => {
-          setValues((v) => ({ ...v, [field]: e.target.value }));
-          setErrors((er) => ({ ...er, [field]: undefined }));
-        }}
-      />
+      {props.type === 'password' ? (
+        <PasswordInput autoComplete={props.autoComplete} value={values[field]} {...handlers(field)} />
+      ) : (
+        <Input
+          type={props.type ?? 'text'}
+          autoComplete={props.autoComplete}
+          value={values[field]}
+          {...handlers(field)}
+        />
+      )}
     </Field>
   );
 

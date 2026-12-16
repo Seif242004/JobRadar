@@ -5,11 +5,13 @@ import { qk } from '@/api/queryKeys';
 import { Logo } from '@/components/domain/Logo';
 import { IconButton } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { useShortcuts } from '@/features/help/shortcuts';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { useLiveNotifications } from '@/features/notifications/useLiveNotifications';
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { setThemeChoice } from '@/lib/theme';
+import { useOnline } from '@/lib/useOnline';
 import { ErrorBoundary } from './ErrorBoundary';
 
 interface NavItem {
@@ -37,6 +39,8 @@ export function AppShell() {
   const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
   useLiveNotifications();
   const onboarding = location.pathname.startsWith('/welcome');
+  const online = useOnline();
+  useShortcuts(!onboarding);
 
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
@@ -115,13 +119,23 @@ export function AppShell() {
               <NavLink
                 to="/share"
                 title={en.nav.addJob}
-                className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent"
+                className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
               >
                 <Icon name="plus" />
                 <span className="sr-only sm:not-sr-only">{en.nav.addJob}</span>
               </NavLink>
             )}
             {!onboarding && <NotificationBell />}
+            {!onboarding && (
+              <NavLink
+                to="/help"
+                aria-label={en.nav.help}
+                title={en.nav.help}
+                className="inline-flex size-10 items-center justify-center rounded-sm text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
+              >
+                <Icon name="help" />
+              </NavLink>
+            )}
             <IconButton
               icon="sun"
               label={en.nav.themeToLight}
@@ -146,6 +160,20 @@ export function AppShell() {
             )}
           </div>
         </header>
+        {MOCK && (
+          <p className="border-b border-line bg-raised px-4 py-1.5 text-center text-xs text-ink-2 sm:hidden">
+            {en.app.mockBannerShort}
+          </p>
+        )}
+        {!online && (
+          <p
+            role="status"
+            className="flex items-center justify-center gap-2 border-b border-warm bg-raised px-4 py-2 text-sm text-ink"
+          >
+            <Icon name="wifiOff" className="shrink-0 text-warm" />
+            {en.app.offline}
+          </p>
+        )}
 
         <main id="main" tabIndex={-1} className="flex-1 pb-20 outline-none md:pb-0">
           <ErrorBoundary resetKey={location.pathname}>

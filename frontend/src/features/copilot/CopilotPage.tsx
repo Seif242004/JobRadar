@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
-import { agentApi, type AgentMode, type Conversation } from '@/api/agent';
+import { agentApi, type AgentMode, type Conversation, type ConversationSummary } from '@/api/agent';
 import { ingestionApi } from '@/api/ingestion';
 import { qk } from '@/api/queryKeys';
 import { Logo } from '@/components/domain/Logo';
@@ -14,6 +14,7 @@ import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { messageOf } from '@/lib/http/errors';
 import { formatAgeSince } from '@/lib/time';
+import { putBack, useUndoable } from '@/lib/useUndoable';
 import { turnsFromMessages, type ChatTurn } from './chatModel';
 import { Markdown } from './Markdown';
 import { ToolCard } from './ToolCard';
@@ -61,12 +62,24 @@ export function CopilotPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => agentApi.remove(id),
-    onSuccess: (_v, id) => {
-      void queryClient.invalidateQueries({ queryKey: qk.agent.list });
-      if (id === conversationId) void navigate('/copilot');
-    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.agent.list }),
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
+  const undoable = useUndoable();
+  type Page = { items: ConversationSummary[] } & Record<string, unknown>;
+  const deleteConversation = (c: ConversationSummary, at: number) => {
+    const edit = (fn: (items: ConversationSummary[]) => ConversationSummary[]) =>
+      queryClient.setQueryData<Page>(qk.agent.list, (old) => (old ? { ...old, items: fn(old.items) } : old));
+    undoable({
+      message: t.chatDeleted,
+      apply: () => {
+        edit((items) => items.filter((x) => x.id !== c.id));
+        if (c.id === conversationId) void navigate('/copilot');
+      },
+      revert: () => edit((items) => putBack(items, c, at)),
+      commit: () => remove.mutate(c.id),
+    });
+  };
 
   const submit = async (text: string) => {
     const content = text.trim();
@@ -126,7 +139,7 @@ export function CopilotPage() {
               <Skeleton className="h-8" />
             </li>
           ) : list.data?.items.length ? (
-            list.data.items.map((c) => (
+            list.data.items.map((c, i) => (
               <li key={c.id} className="group relative">
                 <NavLink
                   to={`/copilot/${c.id}`}
@@ -147,8 +160,8 @@ export function CopilotPage() {
                   icon="trash"
                   size="sm"
                   label={t.deleteChat}
-                  className="absolute top-1.5 right-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-                  onClick={() => remove.mutate(c.id)}
+                  className="absolute top-1.5 right-1 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                  onClick={() => deleteConversation(c, i)}
                 />
               </li>
             ))

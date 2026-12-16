@@ -2,12 +2,13 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { en } from '@/i18n/en';
 import { IconButton } from './Button';
-import { ToastContext, type ToastTone as Tone } from './toastContext';
+import { ToastContext, type ToastAction, type ToastOptions, type ToastTone as Tone } from './toastContext';
 
 interface Toast {
   id: number;
   message: string;
   tone: Tone;
+  action?: ToastAction;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -17,14 +18,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((ts) => ts.filter((t) => t.id !== id));
   }, []);
   const show = useCallback(
-    (message: string, tone: Tone = 'info') => {
+    (message: string, tone: Tone = 'info', options: ToastOptions = {}) => {
       const id = next.current++;
-      setToasts((ts) => [...ts.slice(-2), { id, message, tone }]);
+      setToasts((ts) => [...ts.slice(-2), { id, message, tone, action: options.action }]);
       window.setTimeout(
         () => {
           dismiss(id);
         },
-        tone === 'error' ? 8000 : 4500,
+        options.durationMs ?? (tone === 'error' ? 8000 : 4500),
       );
     },
     [dismiss],
@@ -51,6 +52,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             )}
           >
             <span>{t.message}</span>
+            {t.action && (
+              <button
+                type="button"
+                className="rounded-sm px-2 py-1 text-sm font-semibold text-accent-strong hover:bg-raised"
+                onClick={() => {
+                  t.action?.onClick();
+                  dismiss(t.id);
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
             <IconButton
               icon="x"
               size="sm"

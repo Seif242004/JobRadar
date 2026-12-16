@@ -167,7 +167,7 @@ describe('posting detail', () => {
     renderRoute(`/postings/${posting.id}`);
     expect(await screen.findByRole('heading', { name: posting.title })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Why this score' })).toBeInTheDocument();
-    expect(screen.getByText('CV similarity')).toBeInTheDocument();
+    expect(screen.getByText('Closeness to your CV')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tailor CV' }));
     await waitFor(() => {
       expect(db.cvVersions).toHaveLength(versionsBefore + 1);
@@ -290,5 +290,74 @@ describe('track a company', () => {
     expect(
       await within(section).findByText(/does not use a job board JobRadar can read yet/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('usability', () => {
+  it('removes a channel only after the undo window, and Undo keeps it', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    renderRoute('/settings');
+    const before = db.channels.length;
+    const remove = await screen.findByRole('button', { name: 'Remove: Email' });
+    await user.click(remove);
+    expect(screen.queryByRole('button', { name: 'Remove: Email' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Remove: Email' })).toBeInTheDocument();
+    expect(db.channels).toHaveLength(before);
+  });
+
+  it('names the page in the browser tab', async () => {
+    signInDemo();
+    renderRoute('/help');
+    expect(await screen.findByRole('heading', { name: 'How JobRadar works' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toBe('How JobRadar works · JobRadar');
+    });
+  });
+
+  it('jumps to a page with g then a letter, but not while typing', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    const { router } = renderRoute('/help');
+    await screen.findByRole('heading', { name: 'How JobRadar works' });
+    await user.keyboard('gm');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/matches');
+    });
+    await user.keyboard('n');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/share');
+    });
+    const field = await screen.findByLabelText(/link/i);
+    await user.click(field);
+    await user.keyboard('gs');
+    expect(router.state.location.pathname).toBe('/share');
+  });
+
+  it('says so when the browser goes offline', async () => {
+    signInDemo();
+    renderRoute('/help');
+    await screen.findByRole('heading', { name: 'How JobRadar works' });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    window.dispatchEvent(new Event('offline'));
+    expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => {
+      expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('lets people see the password they typed', async () => {
+    const user = userEvent.setup();
+    renderRoute('/sign-in');
+    const box = await screen.findByLabelText('Password');
+    await user.type(box, 'radar-demo-2027');
+    expect(box).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(box).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(box).toHaveAttribute('type', 'password');
   });
 });

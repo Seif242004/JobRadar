@@ -3,12 +3,14 @@ import {
   forwardRef,
   isValidElement,
   useId,
+  useState,
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 
 const control =
@@ -19,6 +21,35 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   ref,
 ) {
   return <input ref={ref} className={cn(control, 'h-10', className)} {...rest} />;
+});
+
+/** A password box with a Show/Hide button, so people can check what they typed (Nielsen #5). */
+export const PasswordInput = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>
+>(function PasswordInput({ className, ...rest }, ref) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        type={shown ? 'text' : 'password'}
+        className={cn(control, 'h-10 pr-16', className)}
+        {...rest}
+      />
+      <button
+        type="button"
+        aria-label={shown ? en.app.hidePassword : en.app.showPassword}
+        aria-controls={rest.id}
+        onClick={() => {
+          setShown((v) => !v);
+        }}
+        className="absolute inset-y-1 right-1 rounded-xs px-2 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink"
+      >
+        {shown ? en.app.hide : en.app.show}
+      </button>
+    </div>
+  );
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(

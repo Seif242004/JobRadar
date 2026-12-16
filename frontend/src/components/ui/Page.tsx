@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 
 /** Page frame: a heading row (title, optional lede and actions) and the body. */
@@ -17,6 +18,10 @@ export function Page({
   className?: string;
   wide?: boolean;
 }) {
+  // The tab, history and app switcher name the page too (Nielsen #1, visibility of system status).
+  useEffect(() => {
+    document.title = `${title} · ${en.app.titleSuffix}`;
+  }, [title]);
   return (
     <div
       className={cn(

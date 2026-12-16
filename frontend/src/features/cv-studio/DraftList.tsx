@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
+import { putBack, useUndoable } from '@/lib/useUndoable';
 
 const t = en.onboarding;
 
@@ -52,9 +53,9 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
       void queryClient.invalidateQueries({ queryKey: qk.drafts });
     },
   });
-  const discard = useMutation({
+  const undoable = useUndoable();
+  const discardNow = useMutation({
     mutationFn: (id: string) => profileApi.discardDrafts([id]),
-    onMutate: (id) => removeFromCache([id]),
     onError: (e) => {
       toast.show(messageOf(e), 'error');
       void queryClient.invalidateQueries({ queryKey: qk.drafts });
@@ -135,7 +136,20 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
                 >
                   {t.confirm}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => discard.mutate(d.id)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    const at = items.indexOf(d);
+                    undoable({
+                      message: t.discarded,
+                      apply: () => removeFromCache([d.id]),
+                      revert: () =>
+                        queryClient.setQueryData<Bullet[]>(qk.drafts, (old) => putBack(old, d, at)),
+                      commit: () => discardNow.mutate(d.id),
+                    });
+                  }}
+                >
                   {t.discard}
                 </Button>
               </div>

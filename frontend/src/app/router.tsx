@@ -102,6 +102,7 @@ export function routes(queryClient: QueryClient): RouteObject[] {
               ...page(() => import('@/features/notifications/NotificationsPage'), 'NotificationsPage'),
             },
             { path: 'share', ...page(() => import('@/features/share/SharePage'), 'SharePage') },
+            { path: 'help', ...page(() => import('@/features/help/HelpPage'), 'HelpPage') },
             { path: 'settings', ...page(() => import('@/features/settings/SettingsPage'), 'SettingsPage') },
             { path: '*', element: <NotFound /> },
           ],
