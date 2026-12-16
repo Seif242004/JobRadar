@@ -67,7 +67,7 @@ class AccessTokenIssuerTest {
 
     @Test
     void theLocalDecoderAcceptsOurTokensWithoutHttp() {
-        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(identity.signingKeys, TestIdentity.jobRadarProperties());
+        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(identity.signingKeys, TestIdentity.jobRadarProperties(), identity.clock);
         Jwt jwt = decoder.decode(identity.issuer.forUser(user).value());
         assertThat(jwt.getSubject()).isEqualTo(user.id().toString());
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("USER", "ADMIN");
@@ -75,7 +75,7 @@ class AccessTokenIssuerTest {
 
     @Test
     void theLocalDecoderStillAcceptsTokensSignedBeforeARotation() {
-        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(identity.signingKeys, TestIdentity.jobRadarProperties());
+        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(identity.signingKeys, TestIdentity.jobRadarProperties(), identity.clock);
         String beforeRotation = identity.issuer.forUser(user).value();
         identity.rotation.rotateNow();
         assertThat(decoder.decode(beforeRotation).getSubject()).isEqualTo(user.id().toString());
@@ -85,19 +85,23 @@ class AccessTokenIssuerTest {
     void theLocalDecoderRejectsAnotherIssuer() {
         var otherIssuer = new JobRadarProperties("x",
                 new JobRadarProperties.Security(null, "https://evil.example", List.of(), true), null);
-        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(identity.signingKeys, otherIssuer);
+        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(identity.signingKeys, otherIssuer, identity.clock);
         String token = identity.issuer.forUser(user).value();
         assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtValidationException.class);
     }
 
     @Test
     void expiredTokensAreRejectedByTheDecoder() {
-        // The decoder validates exp against the system clock; a token issued long ago has expired.
+        // The decoder checks exp against the service clock, so it agrees with the issuer whatever the wall time is.
         TestIdentity past = new TestIdentity(new MutableClock(Instant.parse("2020-01-01T00:00:00Z")),
                 TestIdentity.properties(false));
         AppUser pastUser = AppUser.register(UUID.randomUUID(), "old@example.com", "h", "Old", Set.of(), Instant.EPOCH);
         String token = past.issuer.forUser(pastUser).value();
-        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(past.signingKeys, TestIdentity.jobRadarProperties());
+        JwtDecoder decoder = LocalJwtDecoderConfigAccess.decoder(past.signingKeys, TestIdentity.jobRadarProperties(), past.clock);
+        assertThat(decoder.decode(token).getSubject()).isEqualTo(pastUser.id().toString());
+
+        past.clock.advance(Duration.ofMinutes(20)); // past the lifetime plus the validator's 60-second leeway
+
         assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtValidationException.class);
     }
 }
