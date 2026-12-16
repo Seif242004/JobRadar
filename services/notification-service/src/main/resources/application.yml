@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_notification}
     username: ${DB_USER:jobradar_notification}
-    password: ${DB_PASSWORD:jobradar_notification}
+    password: ${DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:

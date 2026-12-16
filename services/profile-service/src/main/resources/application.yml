@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_profile}
     username: ${DB_USER:jobradar_profile}
-    password: ${DB_PASSWORD:jobradar_profile}
+    password: ${DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:

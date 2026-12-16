@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_ingestion}
     username: ${DB_USER:jobradar_ingestion}
-    password: ${DB_PASSWORD:jobradar_ingestion}
+    password: ${DB_PASSWORD:}
   kafka:
     consumer:
       group-id: ingestion-service

@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_matching}
     username: ${DB_USER:jobradar_matching}
-    password: ${DB_PASSWORD:jobradar_matching}
+    password: ${DB_PASSWORD:}
   kafka:
     consumer:
       group-id: matching-service
