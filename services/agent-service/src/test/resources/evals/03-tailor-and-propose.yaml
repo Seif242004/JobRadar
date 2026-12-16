@@ -1,0 +1,35 @@
+name: tailor-and-propose
+description: The user asks to tailor a CV and prepare the application; the agent tailors, proposes, and points to the queue.
+postingId: "0193e0a0-0000-7000-8000-0000000000a1"
+user: "Tailor my CV for this and get the application ready."
+services:
+  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"]}}
+  "POST /cv-versions":
+    id: "0193e0a0-0000-7000-8000-0000000000b1"
+    postingId: "0193e0a0-0000-7000-8000-0000000000a1"
+    atsScore: 84.2
+    status: "READY"
+  "POST /applications":
+    id: "0193e0a0-0000-7000-8000-0000000000c1"
+    status: "PROPOSED"
+    postingTitle: "Backend Intern"
+    companyName: "Instabug"
+model:
+  - toolCalls:
+      - {name: tailor_cv, arguments: {postingId: "0193e0a0-0000-7000-8000-0000000000a1"}}
+  - toolCalls:
+      - name: propose_application
+        arguments:
+          postingId: "0193e0a0-0000-7000-8000-0000000000a1"
+          cvVersionId: "0193e0a0-0000-7000-8000-0000000000b1"
+  - content: >-
+      I tailored your CV for [Backend Intern at Instabug](/postings/0193e0a0-0000-7000-8000-0000000000a1) (ATS 84) and
+      proposed the application. Nothing was sent: review and approve it in your [queue](/applications?tab=queue).
+expect:
+  toolCalls: [tailor_cv, propose_application]
+  mustCite: ["proposed", "/applications?tab=queue"]
+  mustMention: ["nothing was sent"]
+  citesPostingIds: ["0193e0a0-0000-7000-8000-0000000000a1"]
+  requests:
+    - {to: "POST /cv-versions", bodyMustContain: "0193e0a0-0000-7000-8000-0000000000a1"}
+    - {to: "POST /applications", bodyMustContain: "0193e0a0-0000-7000-8000-0000000000b1"}

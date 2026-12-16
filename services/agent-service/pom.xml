@@ -105,7 +105,52 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <profiles>
+        <!--
+          Runs the eval scenarios (src/test/resources/evals/*.yaml) against a real llm-gateway instead of the
+          scripted fake model: ./mvnw -pl services/agent-service test -Pevals
+          Needs a running llm-gateway (EVALS_GATEWAY_URL, default http://localhost:8088) and a client-credentials
+          token with scope internal in EVALS_SERVICE_TOKEN. Downstream services stay faked, so only the model is real.
+          Each scenario reports pass/fail, steps, tokens and cost; a live model is not deterministic, so read the
+          pass rate rather than expecting every run to be green.
+        -->
+        <profile>
+            <id>evals</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/EvalRunnerTest.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <jobradar.evals.live>true</jobradar.evals.live>
+                                <jobradar.evals.gateway-url>${env.EVALS_GATEWAY_URL}</jobradar.evals.gateway-url>
+                                <jobradar.evals.profile>${jobradar.evals.profile}</jobradar.evals.profile>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+            <properties>
+                <jobradar.evals.profile>smart</jobradar.evals.profile>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>
