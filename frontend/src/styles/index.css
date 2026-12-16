@@ -454,6 +454,21 @@
 .resume-paper .rp-placeholder {
   color: #9a9a9a;
 }
+.resume-paper .rp-text {
+  font-size: 0.88em;
+  margin-left: 0.5em;
+}
+.resume-paper .rp-text p + p {
+  margin-top: 0.3em;
+}
+.resume-paper .rp-cols {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2.5em;
+}
+.resume-paper .rp-plain {
+  font-style: normal;
+}
 
 /* Printing CV studio prints only the CV: a copy of the page that lives straight under <body>. */
 .resume-print-root {

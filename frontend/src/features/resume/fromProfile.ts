@@ -47,6 +47,7 @@ export function resumeFromProfile(profile: Profile): Resume {
       id: newId('exp'),
       role,
       company: company || (meta?.subtitle ?? ''),
+      team: '',
       location: '',
       start,
       end,
@@ -56,7 +57,16 @@ export function resumeFromProfile(profile: Profile): Resume {
   r.projects = byGroup('PROJECT').map(([group, bullets]) => {
     const meta = groupMeta.get(group);
     const [start, end] = splitDates(meta?.dates ?? '');
-    return { id: newId('prj'), name: group, tech: meta?.subtitle ?? '', start, end, link: '', bullets };
+    return {
+      id: newId('prj'),
+      name: group,
+      tech: meta?.subtitle ?? '',
+      kind: '',
+      start,
+      end,
+      link: '',
+      bullets,
+    };
   });
   r.skills = active
     .filter((b) => b.section === 'SKILL')

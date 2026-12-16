@@ -35,7 +35,7 @@ export interface ResumeLine {
   links?: { text: string; url: string }[];
 }
 
-type SectionKind = 'contact' | 'education' | 'experience' | 'projects' | 'skills' | 'other';
+type SectionKind = 'contact' | 'summary' | 'education' | 'experience' | 'projects' | 'skills' | 'other';
 
 const HEADINGS: [SectionKind, RegExp][] = [
   ['contact', /^(contact|contact (info|information|details)|personal (info|information|details))$/i],
@@ -53,8 +53,12 @@ const HEADINGS: [SectionKind, RegExp][] = [
     /^(skills|technical skills|skills (and|&) (interests|tools|technologies)|technologies|tools|core (skills|competencies)|tech stack|competencies|programming languages)$/i,
   ],
   [
+    'summary',
+    /^((professional |career |personal )?(summary|profile)|objective|career objective|about( me)?)$/i,
+  ],
+  [
     'other',
-    /^(summary|professional summary|profile|objective|about( me)?|awards|honou?rs( (and|&) awards)?|achievements|certifications?|certificates|licenses( (and|&) certifications)?|publications|languages|interests|hobbies|references|courses|relevant coursework|coursework)$/i,
+    /^(awards|honou?rs( (and|&) awards)?|achievements|certifications?|certificates|licenses( (and|&) certifications)?|publications|languages|interests|hobbies|references|courses|relevant coursework|coursework)$/i,
   ],
 ];
 
@@ -62,8 +66,12 @@ const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.
 const SEASON = '(?:spring|summer|fall|autumn|winter)';
 const DATE = `(?:(?:${MONTH}|${SEASON})\\s*\\d{4}|\\d{1,2}[/.]\\d{4}|\\d{4})`;
 const END = `(?:${DATE}|present|current|now|today|ongoing)`;
-const RANGE_AT_END = new RegExp(`(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END})\\s*$`, 'i');
-const SINGLE_AT_END = new RegExp(`(?:^|[\\s(|,–—-])((?:expected\\s+)?${END})\\s*\\)?\\s*$`, 'i');
+const NOTE = '(?:\\s*\\((?:expected|anticipated|planned)\\))?';
+const RANGE_AT_END = new RegExp(`(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END}${NOTE})\\s*$`, 'i');
+const SINGLE_AT_END = new RegExp(
+  `(?:^|[\\s(|,–—-])((?:(?:expected|graduated|graduating|since|from|class of)\\s+)?${END}${NOTE})\\s*\\)?\\s*$`,
+  'i',
+);
 const BULLET = /^\s*[•●▪◦‣∙·○■□➢►▸*]\s*|^\s*[–-]\s+/;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 const PHONE = /\+?\(?\d[\d\s().-]{7,}\d/;
@@ -73,7 +81,11 @@ const DEGREE =
   /\b(b\.?\s?sc|m\.?\s?sc|b\.?\s?eng|m\.?\s?eng|b\.?a\.?|b\.?s\.?|m\.?s\.?|ph\.?d|bachelor|master|diploma|associate|doctor|mba|high school|a-levels?|igcse|abitur)\b/i;
 
 const flat = (s: string) => s.replace(/\t/g, ' ').replace(/ +/g, ' ').trim();
-const present = (s: string) => (/^(present|current|now|today|ongoing)$/i.test(s) ? 'Present' : s);
+const present = (s: string) =>
+  s
+    .replace(/^(present|current|now|today|ongoing)\b/i, 'Present')
+    .replace(/\s+/g, ' ')
+    .trim();
 const startsLower = (s: string) => /^[a-z(&,;%]/.test(s);
 
 interface Line {
@@ -88,21 +100,122 @@ interface Line {
   links: { text: string; url: string }[];
 }
 
-function headingOf(text: string): SectionKind | null {
+/** The heading text with small caps and letter spacing undone: "E DUCATION" → "EDUCATION". */
+function headingVariants(text: string): string[] {
   const t = flat(text)
     .replace(/^[^\p{L}]+|[^\p{L})]+$/gu, '')
     .trim();
-  if (!t || t.length > 48) return null;
-  const variants = [
+  if (!t || t.length > 48) return [];
+  return [
     t,
-    // Small caps come out as "E DUCATION" or "T ECHNICAL S KILLS".
     t.replace(/\b(\p{Lu})\s(?=\p{Lu}{2,})/gu, '$1'),
-    // Letter-spaced headings: "E X P E R I E N C E".
     /^(\p{L}\s)+\p{L}$/u.test(t) ? t.replace(/\s/g, '') : t,
   ];
-  for (const v of variants) for (const [kind, re] of HEADINGS) if (re.test(v)) return kind;
+}
+
+/** A heading that is exactly one of the usual names ("Experience", "Technical Skills"). */
+function headingOf(text: string): SectionKind | null {
+  for (const v of headingVariants(text)) for (const [kind, re] of HEADINGS) if (re.test(v)) return kind;
   return null;
 }
+
+/** The section a free-form heading is about, from a word in it ("AI & Machine Learning Projects"). */
+const KEYWORDS: [SectionKind, RegExp][] = [
+  ['experience', /\b(experience|employment|work history|internships?|positions)\b/i],
+  ['projects', /\bprojects?\b/i],
+  ['education', /\b(education|academic background|qualifications)\b/i],
+  ['skills', /\b(skills|technologies|tech stack|toolkit|competencies)\b/i],
+  ['summary', /\b(summary|profile|about me|objective)\b/i],
+];
+function keywordKind(text: string): SectionKind | null {
+  for (const v of headingVariants(text)) for (const [kind, re] of KEYWORDS) if (re.test(v)) return kind;
+  return null;
+}
+
+const isCaps = (text: string) => {
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  return letters.length >= 3 && letters === letters.toUpperCase();
+};
+
+/** Short enough, and shaped like a title rather than a sentence or an entry. */
+const headingShaped = (l: Line) =>
+  !l.glyph &&
+  !l.raw.includes('\t') &&
+  l.text.length <= 48 &&
+  l.text.split(' ').length <= 6 &&
+  !/[.:;,]$/.test(l.text) &&
+  !/\d{3}/.test(l.text) &&
+  !EMAIL.test(l.text) &&
+  l.links.length === 0;
+
+/**
+ * Finds the section headings. Lines named like a usual heading count first; their look (size,
+ * capitals, weight, indent) then picks out the CV's other headings, such as "AI & Machine Learning
+ * Projects" or "Languages", so no section is lost or read as part of the one above it.
+ */
+function findHeadings(lines: Line[], geo: boolean): (SectionKind | null)[] {
+  const exact = lines.map((l) => (l.glyph ? null : headingOf(l.raw)));
+  const known = lines.filter((_, i) => exact[i]);
+  const firstKnown = exact.findIndex(Boolean);
+  const sizes = known.map((l) => l.size).sort((a, b) => a - b);
+  const style = known.length
+    ? {
+        size: sizes[Math.floor(sizes.length / 2)] ?? 0,
+        caps: known.every((l) => isCaps(l.text)),
+        bold: known.every((l) => l.bold),
+        x: Math.min(...known.map((l) => l.x)),
+      }
+    : null;
+  const bodySize = (() => {
+    const s = lines.map((l) => l.size).sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)] ?? 0;
+  })();
+
+  return lines.map((l, i) => {
+    const hit = exact[i];
+    if (hit) return hit;
+    if (!headingShaped(l)) return null;
+    const topic = keywordKind(l.raw);
+    if (geo && style) {
+      const looks =
+        Math.abs(l.size - style.size) <= 0.6 &&
+        (!style.caps || isCaps(l.text)) &&
+        (!style.bold || l.bold) &&
+        Math.abs(l.x - style.x) <= 3;
+      if (!looks) return null;
+      if (topic) return topic;
+      return i > firstKnown ? 'other' : null;
+    }
+    if (geo) return topic && (isCaps(l.text) || (l.bold && l.size > bodySize + 0.5)) ? topic : null;
+    // Plain text: a free-form heading must be in capitals and name its topic.
+    return topic && isCaps(l.text) && (!style || style.caps) ? topic : null;
+  });
+}
+
+/** "AI & MACHINE LEARNING PROJECTS" → "AI & Machine Learning Projects": acronyms stay in capitals. */
+function tidyHeading(text: string): string {
+  const t = headingVariants(text)[1] ?? flat(text);
+  if (!isCaps(t)) return t;
+  const small = /^(and|or|of|in|on|at|to|for|the|a|an|&)$/i;
+  return t
+    .toLowerCase()
+    .split(' ')
+    .map((w, i) => {
+      const plain = w.replace(/[^\p{L}]/gu, '');
+      if (i > 0 && small.test(plain)) return w;
+      if (plain.length > 0 && plain.length <= 2 && !small.test(plain)) return w.toUpperCase();
+      return w.replace(/\p{L}/u, (c) => c.toUpperCase());
+    })
+    .join(' ');
+}
+
+const DEFAULT_HEADINGS: Record<string, string> = {
+  summary: 'Summary',
+  education: 'Education',
+  experience: 'Experience',
+  projects: 'Projects',
+  skills: 'Technical Skills',
+};
 
 /** Splits "Title<TAB>Jun 2025 – Present" into the text and its dates. Only dates at the end count. */
 function splitDates(raw: string): { rest: string; start: string; end: string } {
@@ -113,8 +226,7 @@ function splitDates(raw: string): { rest: string; start: string; end: string } {
     if (single?.[1]) {
       const at = part.length - single[0].length + single[0].indexOf(single[1]);
       // A bare year needs a gap or a separator before it, so "Windows 2000" stays text.
-      if (at > 0 || part.trim() === single[1])
-        return { index: at, start: '', end: present(single[1].replace(/^expected\s+/i, '')) };
+      if (at > 0 || part.trim() === single[1]) return { index: at, start: '', end: present(single[1]) };
     }
     return null;
   };
@@ -134,14 +246,42 @@ function splitDates(raw: string): { rest: string; start: string; end: string } {
 
 const trimSep = (s: string) => s.replace(/[\s|,–—(-]+$/, '').trim();
 
-/** "Role, Company" / "Role at Company" / "Role | Company" / "Role — Company". */
+/** "Role · Company" / "Role, Company" / "Role at Company" / "Role | Company" / "Role — Company". */
 function splitRole(s: string): [string, string] {
-  const m = /^(.*?)\s+(?:at|@|\||—|–|-)\s+(.*)$/i.exec(s) ?? /^(.*?),\s+(.*)$/.exec(s);
+  const m =
+    /^(.*?)\s+·\s+(.*)$/.exec(s) ??
+    /^(.*?)\s+(?:at|@|\||—|–|-)\s+(.*)$/i.exec(s) ??
+    /^(.*?),\s+(.*)$/.exec(s);
   return m ? [(m[1] ?? '').trim(), (m[2] ?? '').trim()] : [s.trim(), ''];
 }
 
-/** "Name | React, Node" → name and tech. */
+const CORPORATE = /^(inc|llc|ltd|limited|co|corp|corporation|gmbh|plc|s\.?a\.?e?|ag|bv|llp|pvt)\.?$/i;
+/** Places of two or more words that could pass for a team name. */
+const PLACE =
+  /^(new york( city)?|san (francisco|jose|diego)|los angeles|las vegas|hong kong|abu dhabi|saudi arabia|united (states|kingdom|arab emirates)|new delhi|kuala lumpur|cape town|tel aviv|sao paulo|são paulo|buenos aires|mexico city|new zealand|south africa|el gouna|sharm el sheikh|6th of october|new cairo|north coast|bay area|greater \w+ area)$/i;
+const TEAMISH = /\b(team|department|dept|division|group|unit|squad|tribe|office|lab|labs|chapter)\b|&/i;
+
+/** "Orbit Telecom, Network Automation Team" → company and team. A place or "Inc." stays with the company. */
+function splitTeam(company: string): [string, string] {
+  const m = /^(.+),\s+([^,]+)$/.exec(company);
+  const name = m?.[1]?.trim() ?? '';
+  const rest = m?.[2]?.trim() ?? '';
+  if (!name || !rest || CORPORATE.test(rest)) return [company, ''];
+  if (looksLikeLocation(rest) || PLACE.test(rest)) return [company, ''];
+  // One word after the comma is usually a city ("Acme, Cairo"); a team takes more words.
+  if (!TEAMISH.test(rest) && (rest.split(' ').length < 2 || !/^\p{Lu}/u.test(rest))) return [company, ''];
+  return [name, rest];
+}
+
+/** What kind of project, written after it: "Academic Project", "Personal Project, Live". */
+const PROJECT_KIND =
+  /(?:^|\s[|·–—-]\s|\s{2,}|\s\()((?:academic|personal|university|course|class|team|group|side|freelance|hackathon|capstone|graduation|bachelor'?s?|master'?s?|thesis|research|open[- ]source|client|internship|competition|school)\s+project(?:,\s*[\w ]{2,20})?)\)?\s*$/i;
+
+/** "Name · React, Node" / "Name | React, Node" / "Name – React, Node" → name and tech. */
 function splitProject(s: string): [string, string] {
+  // A dot or bar between parts is the CV's own separator, so a dash inside the name stays.
+  const dot = /^(.*?)\s+[·|]\s+(.*)$/.exec(s);
+  if (dot) return [(dot[1] ?? '').trim(), (dot[2] ?? '').trim()];
   const m = /^(.*?)\s*(?:[|–—:]|\s-\s)\s*(.*)$/.exec(s);
   return m ? [(m[1] ?? '').trim(), (m[2] ?? '').trim()] : [s.trim(), ''];
 }
@@ -200,21 +340,38 @@ export function parseResumeText(input: (string | ResumeLine)[]): Resume {
   );
 
   // Split into the header (before the first heading) and sections.
+  const kinds = findHeadings(all, geo);
   const header: Line[] = [];
-  const sections: { kind: SectionKind; lines: Line[] }[] = [];
-  for (const line of all) {
-    const kind = line.glyph ? null : headingOf(line.raw);
-    if (kind) sections.push({ kind, lines: [] });
+  const sections: { kind: SectionKind; heading: string; lines: Line[] }[] = [];
+  all.forEach((line, i) => {
+    const kind = kinds[i];
+    if (kind) sections.push({ kind, heading: line.raw, lines: [] });
     else if (sections.length) sections[sections.length - 1]?.lines.push(line);
     else header.push(line);
-  }
+  });
   for (const s of sections) if (s.kind === 'contact') header.push(...s.lines);
 
   const r = emptyResume();
+  r.origin = 'pdf';
   readHeader(r, header, all);
+  const seen = new Set<string>();
   for (const s of sections) {
-    if (s.kind === 'skills') r.skills.push(...readSkills(s.lines, geo));
-    else if (s.kind === 'education' || s.kind === 'experience' || s.kind === 'projects') {
+    if (s.kind === 'contact') continue;
+    // A second section of the same kind ("Leadership" after "Experience") is kept as written.
+    if (s.kind === 'other' || seen.has(s.kind)) {
+      const extra = { id: newId('sec'), heading: tidyHeading(s.heading), text: readBlock(s.lines, geo) };
+      if (!extra.text) continue;
+      r.extra.push(extra);
+      r.order.push(extra.id);
+      continue;
+    }
+    seen.add(s.kind);
+    r.order.push(s.kind);
+    const title = tidyHeading(s.heading);
+    if (title.toLowerCase() !== (DEFAULT_HEADINGS[s.kind] ?? '').toLowerCase()) r.headings[s.kind] = title;
+    if (s.kind === 'summary') r.summary = readBlock(s.lines, geo, true);
+    else if (s.kind === 'skills') r.skills.push(...readSkills(s.lines, geo));
+    else {
       for (const entry of entries(s.lines, geo)) {
         if (s.kind === 'education') r.education.push(toEducation(entry));
         else if (s.kind === 'experience') r.experience.push(toExperience(entry));
@@ -225,6 +382,32 @@ export function parseResumeText(input: (string | ResumeLine)[]): Resume {
   for (const e of r.experience) if (e.bullets.length === 0) e.bullets.push('');
   for (const p of r.projects) if (p.bullets.length === 0) p.bullets.push('');
   return r;
+}
+
+/**
+ * A section JobRadar keeps as text (the summary, Languages, Awards …): wrapped lines are joined,
+ * and each paragraph, bullet and row stays on its own line, tabs included, so it reads as on the page.
+ */
+function readBlock(lines: Line[], geo: boolean, prose = false): string {
+  const margin = geo && lines.length ? Math.min(...lines.map((l) => l.x)) : 0;
+  const maxRight = geo && lines.length ? Math.max(...lines.map((l) => l.right)) : 0;
+  const fullAt = maxRight - Math.max((maxRight - margin) * 0.13, 24);
+  const out: string[] = [];
+  let prev: Line | null = null;
+  for (const line of lines) {
+    const last = out.length - 1;
+    const wrapped =
+      prev !== null &&
+      !line.glyph &&
+      (startsLower(line.text) ||
+        (geo && line.x > margin + 4 && prev.glyph) ||
+        (geo && prose && prev.right >= fullAt && !/[.!?:]$/.test(prev.text)) ||
+        (!geo && prose && !/[.!?:]$/.test(prev.text)));
+    if (wrapped && last >= 0) out[last] = joinWrapped(out[last] ?? '', line.raw.replace(/\t/g, ' '));
+    else out.push(line.glyph ? `• ${line.raw}` : line.raw);
+    prev = line;
+  }
+  return out.join('\n').trim();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -337,6 +520,17 @@ function entries(lines: Line[], geo: boolean): Entry[] {
     else if (indented && !dated) kind = 'bullet';
     else kind = 'head';
 
+    if (kind === 'head' && prev?.kind === 'head' && cur && /[,·|&/+]$/.test(prev.line.text)) {
+      // A heading line that wrapped: "Role · Company," / "Team".
+      const head = cur.heads[cur.heads.length - 1];
+      if (head) {
+        head.raw = `${head.raw} ${line.raw}`;
+        head.text = flat(head.raw);
+        head.links = [...head.links, ...line.links];
+      }
+      prev = { line: head ?? line, kind };
+      continue;
+    }
     if (kind === 'cont' && cur?.bullets.length) {
       const last = cur.bullets.length - 1;
       cur.bullets[last] = joinWrapped(cur.bullets[last] ?? '', line.text);
@@ -393,6 +587,7 @@ function toExperience(e: Entry): Experience {
     id: newId('exp'),
     role: '',
     company: '',
+    team: '',
     location: '',
     start: '',
     end: '',
@@ -405,29 +600,63 @@ function toExperience(e: Entry): Experience {
     out.start = dated.start;
     out.end = dated.end;
   }
-  const texts = parsed.map((p) => {
+  const texts = parsed.map((p, i) => {
     const loc = splitLocation(p.rest);
-    return { text: flat(loc ? loc.rest : p.rest), location: loc?.location ?? '' };
+    return {
+      text: flat(loc ? loc.rest : p.rest),
+      location: loc?.location ?? '',
+      line: e.heads[i],
+    };
   });
   out.location = texts.find((t) => t.location)?.location ?? '';
   const named = texts.filter((t) => t.text);
+  let used = 1;
   if (datedAt > 0 && named.length >= 2) {
     // "Company  City" above "Role  Dates".
     out.company = named[0]?.text ?? '';
     out.role = named[1]?.text ?? '';
+    used = 2;
   } else {
     const [role, company] = splitRole(named[0]?.text ?? '');
     out.role = role;
-    out.company = company || (named[1]?.text ?? '');
-    if (company && named[1]) out.bullets.push(named[1].text);
+    if (company) out.company = company;
+    else if (named[1]) {
+      out.company = named[1].text;
+      used = 2;
+    }
   }
   const loc = splitLocation(out.company);
   if (loc?.rest && !out.location) {
     out.company = loc.rest;
     out.location = loc.location;
   }
-  out.bullets.push(...named.slice(2).map((t) => t.text), ...e.bullets);
+  [out.company, out.team] = splitTeam(out.company);
+  // A short plain line under the heading names the team: "Network Automation Team".
+  const next = named[used];
+  if (
+    next &&
+    !out.team &&
+    next.text.length <= 60 &&
+    !/[.!?;]$/.test(next.text) &&
+    next.text.split(' ').length <= 8 &&
+    !(next.line?.bold && named[0]?.line?.bold === false)
+  ) {
+    out.team = next.text;
+    used += 1;
+  }
+  out.bullets.push(...named.slice(used).map((t) => t.text), ...e.bullets);
   return out;
+}
+
+/** Takes the project kind off a heading: from its own column, or written at the end. */
+function takeKind(raw: string): { rest: string; kind: string } {
+  const parts = raw.split('\t');
+  const last = parts[parts.length - 1]?.trim() ?? '';
+  if (parts.length > 1 && last.length <= 40 && !splitDates(last).end && !/^https?:|www\./i.test(last))
+    return { rest: parts.slice(0, -1).join('\t'), kind: last };
+  const m = PROJECT_KIND.exec(raw);
+  if (m?.[1]) return { rest: trimSep(raw.slice(0, m.index)), kind: m[1].trim() };
+  return { rest: raw, kind: '' };
 }
 
 function toProject(e: Entry): Project {
@@ -435,6 +664,7 @@ function toProject(e: Entry): Project {
     id: newId('prj'),
     name: '',
     tech: '',
+    kind: '',
     start: '',
     end: '',
     link: linkOf(e.heads),
@@ -445,7 +675,9 @@ function toProject(e: Entry): Project {
     const d = splitDates(first.raw);
     out.start = d.start;
     out.end = d.end;
-    const [name, tech] = splitProject(flat(d.rest));
+    const k = takeKind(d.rest);
+    out.kind = k.kind;
+    const [name, tech] = splitProject(flat(k.rest));
     out.name = name;
     out.tech = tech;
   }
@@ -455,7 +687,9 @@ function toProject(e: Entry): Project {
       out.start = d.start;
       out.end = d.end;
     }
-    const t = flat(d.rest).replace(/^(tech(nologies)?|stack|tools|built with)\s*:\s*/i, '');
+    const k = out.kind ? { rest: d.rest, kind: '' } : takeKind(d.rest);
+    if (k.kind) out.kind = k.kind;
+    const t = flat(k.rest).replace(/^(tech(nologies)?|stack|tools|built with)\s*:\s*/i, '');
     if (!t || (out.link && normalizeUrl(t) === normalizeUrl(out.link))) continue;
     if (!out.tech && t.length < 90 && !/[.!?]$/.test(t)) out.tech = t;
     else out.bullets.push(t);
@@ -492,10 +726,17 @@ function toEducation(e: Entry): Education {
     if (!text) continue;
     if (!out.school) {
       // "University, BSc Computer Science" or "University – BSc …" on one line.
-      const both = /^(.*?)\s*(?:,|–|—|\||\s-\s)\s*(.*)$/.exec(text);
-      if (both?.[1] && both[2] && DEGREE.test(both[2]) && !DEGREE.test(both[1])) {
-        out.school = both[1];
-        out.degree = both[2];
+      const dot = /^(.*?)\s+·\s+(.*)$/.exec(text);
+      const both = dot ?? /^(.*?)\s*(?:,|–|—|\||\s-\s)\s*(.*)$/.exec(text);
+      const left = both?.[1]?.trim() ?? '';
+      const right = both?.[2]?.trim() ?? '';
+      if (left && right && DEGREE.test(right) && !DEGREE.test(left)) {
+        out.school = left;
+        out.degree = right;
+      } else if (left && right && DEGREE.test(left) && (dot || !DEGREE.test(right))) {
+        // "B.Sc. Computer Engineering · Alexandria University": degree first.
+        out.degree = left;
+        out.school = right;
       } else out.school = text;
     } else if (!out.degree) out.degree = text;
     else details.push(text);

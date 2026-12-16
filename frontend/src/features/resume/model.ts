@@ -25,6 +25,8 @@ export const experienceSchema = z.object({
   id,
   role: text,
   company: text,
+  /** The team or department, when the CV names one ("Network Automation Team"). */
+  team: text,
   location: text,
   start: text,
   end: text,
@@ -35,6 +37,8 @@ export const projectSchema = z.object({
   id,
   name: text,
   tech: text,
+  /** What kind of project it was, as the CV says: "Academic Project", "Personal Project, Live". */
+  kind: text,
   start: text,
   end: text,
   link: text,
@@ -43,6 +47,13 @@ export const projectSchema = z.object({
 
 export const skillGroupSchema = z.object({ id, label: text, items: text });
 
+/** A section JobRadar has no form for (Languages, Certifications, Awards …), kept word for word. */
+export const extraSectionSchema = z.object({ id, heading: text, text });
+
+/** The sections a CV can have, in the order they appear on the page. Extra ones go by id. */
+export const SECTION_KEYS = ['summary', 'education', 'experience', 'projects', 'skills'] as const;
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
 export const resumeSchema = z.object({
   version: z.literal(1).default(1),
   name: text,
@@ -50,10 +61,19 @@ export const resumeSchema = z.object({
   phone: text,
   location: text,
   links: z.array(linkSchema).default([]),
+  /** The opening paragraph (Professional Summary, Profile, About me). */
+  summary: text,
   education: z.array(educationSchema).default([]),
   experience: z.array(experienceSchema).default([]),
   projects: z.array(projectSchema).default([]),
   skills: z.array(skillGroupSchema).default([]),
+  extra: z.array(extraSectionSchema).default([]),
+  /** Section titles as the CV wrote them ("AI & Machine Learning Projects"); empty means the default. */
+  headings: z.record(z.string(), z.string()).default({}),
+  /** Section order as on the page: section keys and extra section ids. Empty means the default. */
+  order: z.array(z.string()).default([]),
+  /** "pdf" when the CV came from an uploaded file, which stays the original. */
+  origin: z.enum(['pdf', 'editor']).default('editor'),
   updatedAt: z.string().nullish(),
 });
 
@@ -63,6 +83,7 @@ export type Experience = z.infer<typeof experienceSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type SkillGroup = z.infer<typeof skillGroupSchema>;
 export type ResumeLink = z.infer<typeof linkSchema>;
+export type ExtraSection = z.infer<typeof extraSectionSchema>;
 
 /** The list sections, in the order the preview prints them. */
 export const LIST_SECTIONS = ['education', 'experience', 'projects', 'skills'] as const;
@@ -92,6 +113,7 @@ export const emptyExperience = (): Experience => ({
   id: newId('exp'),
   role: '',
   company: '',
+  team: '',
   location: '',
   start: '',
   end: '',
@@ -101,6 +123,7 @@ export const emptyProject = (): Project => ({
   id: newId('prj'),
   name: '',
   tech: '',
+  kind: '',
   start: '',
   end: '',
   link: '',
@@ -116,10 +139,15 @@ export function emptyResume(): Resume {
     phone: '',
     location: '',
     links: [],
+    summary: '',
     education: [],
     experience: [],
     projects: [],
     skills: [],
+    extra: [],
+    headings: {},
+    order: [],
+    origin: 'editor',
     updatedAt: null,
   };
 }
@@ -129,6 +157,8 @@ export function isBlank(r: Resume): boolean {
   return (
     !r.name.trim() &&
     !r.email.trim() &&
+    !r.summary.trim() &&
+    r.extra.length === 0 &&
     r.education.length === 0 &&
     r.experience.length === 0 &&
     r.projects.length === 0 &&
@@ -151,6 +181,7 @@ export function sampleResume(): Resume {
       { label: 'linkedin.com/in/nour-hassan', url: 'https://linkedin.com/in/nour-hassan' },
       { label: 'github.com/nourhassan', url: 'https://github.com/nourhassan' },
     ],
+    summary: '',
     education: [
       {
         id: newId('edu'),
@@ -167,6 +198,7 @@ export function sampleResume(): Resume {
         id: newId('exp'),
         role: 'Software Engineering Intern',
         company: 'Nile Logistics',
+        team: '',
         location: 'Cairo, Egypt',
         start: 'Jun 2026',
         end: 'Sep 2026',
@@ -180,6 +212,7 @@ export function sampleResume(): Resume {
         id: newId('exp'),
         role: 'Teaching Assistant, Computer Programming Lab',
         company: 'German University in Cairo',
+        team: '',
         location: 'Cairo, Egypt',
         start: 'Feb 2025',
         end: 'Present',
@@ -194,6 +227,7 @@ export function sampleResume(): Resume {
         id: newId('prj'),
         name: 'Orbit Renderer',
         tech: 'C++, OpenGL, GLSL',
+        kind: '',
         start: 'Jan 2026',
         end: 'Mar 2026',
         link: '',
@@ -206,6 +240,7 @@ export function sampleResume(): Resume {
         id: newId('prj'),
         name: 'Course Helper Bot',
         tech: 'Python, FastAPI, PostgreSQL, React',
+        kind: '',
         start: 'Oct 2025',
         end: 'Dec 2025',
         link: '',
@@ -220,6 +255,10 @@ export function sampleResume(): Resume {
       { id: newId('skl'), label: 'Frameworks', items: 'Spring Boot, React, FastAPI, OpenGL' },
       { id: newId('skl'), label: 'Developer Tools', items: 'Git, Docker, GitHub Actions, Blender, Maya' },
     ],
+    extra: [],
+    headings: {},
+    order: [],
+    origin: 'editor',
     updatedAt: null,
   };
 }
@@ -235,34 +274,59 @@ export function dateRange(start: string, end: string): string {
   return s || e;
 }
 
+/**
+ * The sections in the order the CV has them: section keys and extra section ids. Sections the
+ * order leaves out follow in the usual order, so a CV from an older version still shows everything.
+ */
+export function sectionOrder(r: Resume): string[] {
+  const known = new Set<string>([...SECTION_KEYS, ...r.extra.map((x) => x.id)]);
+  const out = r.order.filter((k, i) => known.has(k) && r.order.indexOf(k) === i);
+  for (const k of [...SECTION_KEYS, ...r.extra.map((x) => x.id)]) if (!out.includes(k)) out.push(k);
+  return out;
+}
+
+/** "Orbit Telecom, Network Automation Team": the company with its team. */
+export const companyWithTeam = (company: string, team: string) =>
+  [company.trim(), team.trim()].filter(Boolean).join(', ');
+
 /** The whole CV as plain text, in reading order. The ATS checker reads this, like a parser would. */
 export function resumeToText(r: Resume): string {
   const lines: string[] = [
     r.name,
     [r.email, r.phone, r.location, ...r.links.map((l) => l.label)].join(' | '),
   ];
-  if (r.education.length) {
-    lines.push('Education');
-    for (const e of r.education)
-      lines.push(`${e.school} ${e.location}`, `${e.degree} ${dateRange(e.start, e.end)}`, e.details);
-  }
-  if (r.experience.length) {
-    lines.push('Experience');
-    for (const e of r.experience)
-      lines.push(
-        `${e.role} ${dateRange(e.start, e.end)}`,
-        `${e.company} ${e.location}`,
-        ...filled(e.bullets),
-      );
-  }
-  if (r.projects.length) {
-    lines.push('Projects');
-    for (const p of r.projects)
-      lines.push(`${p.name} | ${p.tech} ${dateRange(p.start, p.end)}`, ...filled(p.bullets));
-  }
-  if (r.skills.length) {
-    lines.push('Technical Skills');
-    for (const s of r.skills) lines.push(`${s.label}: ${s.items}`);
+  const title = (key: string, fallback: string) => {
+    return (r.headings[key] ?? '').trim() || fallback;
+  };
+  for (const key of sectionOrder(r)) {
+    if (key === 'summary' && r.summary.trim()) lines.push(title(key, 'Summary'), r.summary);
+    else if (key === 'education' && r.education.length) {
+      lines.push(title(key, 'Education'));
+      for (const e of r.education)
+        lines.push(`${e.school} ${e.location}`, `${e.degree} ${dateRange(e.start, e.end)}`, e.details);
+    } else if (key === 'experience' && r.experience.length) {
+      lines.push(title(key, 'Experience'));
+      for (const e of r.experience)
+        lines.push(
+          `${e.role} ${dateRange(e.start, e.end)}`,
+          `${companyWithTeam(e.company, e.team)} ${e.location}`,
+          ...filled(e.bullets),
+        );
+    } else if (key === 'projects' && r.projects.length) {
+      lines.push(title(key, 'Projects'));
+      for (const p of r.projects)
+        lines.push(
+          [p.name, p.tech].filter((x) => x.trim()).join(' | ') +
+            ` ${[p.kind, dateRange(p.start, p.end)].filter(Boolean).join(' ')}`,
+          ...filled(p.bullets),
+        );
+    } else if (key === 'skills' && r.skills.length) {
+      lines.push(title(key, 'Technical Skills'));
+      for (const s of r.skills) lines.push(`${s.label}: ${s.items}`);
+    } else {
+      const x = r.extra.find((e) => e.id === key);
+      if (x?.text.trim()) lines.push(x.heading, x.text.replace(/\t/g, '  '));
+    }
   }
   return lines.filter((l) => l.trim()).join('\n');
 }

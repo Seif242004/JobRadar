@@ -78,3 +78,49 @@ describe('parseResumeText', () => {
     expect(empty.name).toBe('hello');
   });
 });
+
+describe('sections a CV names its own way', () => {
+  const r = parseResumeText([
+    'Sara Adel',
+    'sara@example.com',
+    'PROFILE',
+    'Backend developer who likes small, fast services.',
+    'EDUCATION',
+    'BSc Computer Science · Cairo University\t2020 – 2024',
+    'AI & MACHINE LEARNING PROJECTS',
+    'Leaf Doctor · PyTorch, FastAPI\tCapstone Project',
+    '• Classifies 38 plant diseases from phone photos at 94% accuracy.',
+    'EXPERIENCE',
+    'Backend Intern · Acme, Cairo\tJul 2023 – Sep 2023',
+    '• Wrote billing jobs in Go.',
+    'LEADERSHIP',
+    'Chair · IEEE Student Branch\t2022 – 2023',
+    '• Ran 12 workshops for 400 students.',
+    'CERTIFICATIONS',
+    'AWS Certified Cloud Practitioner (2023)',
+  ]);
+
+  it('files a free-form projects heading as projects, not under the section above it', () => {
+    expect(r.education).toHaveLength(1);
+    expect(r.education[0]).toMatchObject({ degree: 'BSc Computer Science', school: 'Cairo University' });
+    expect(r.projects.map((p) => [p.name, p.tech, p.kind])).toEqual([
+      ['Leaf Doctor', 'PyTorch, FastAPI', 'Capstone Project'],
+    ]);
+    expect(r.headings.projects).toBe('AI & Machine Learning Projects');
+  });
+
+  it('keeps the summary and every section it has no form for, in page order', () => {
+    expect(r.summary).toBe('Backend developer who likes small, fast services.');
+    expect(r.headings.summary).toBe('Profile');
+    expect(r.extra.map((x) => [x.heading, x.text])).toEqual([
+      ['Leadership', 'Chair · IEEE Student Branch\t2022 – 2023\n• Ran 12 workshops for 400 students.'],
+      ['Certifications', 'AWS Certified Cloud Practitioner (2023)'],
+    ]);
+    expect(r.order.slice(0, 4)).toEqual(['summary', 'education', 'projects', 'experience']);
+    expect(r.order).toHaveLength(6);
+  });
+
+  it('leaves a one-word city with the company instead of calling it a team', () => {
+    expect(r.experience[0]).toMatchObject({ role: 'Backend Intern', company: 'Acme, Cairo', team: '' });
+  });
+});

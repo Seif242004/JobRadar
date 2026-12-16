@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Resume } from './model';
-import { parseResumeText } from './parse';
+import { resumeToText, type Resume } from './model';
+import { parseResumeText, type ResumeLine } from './parse';
 import { readDoc, type PdfDoc } from './pdfText';
+import denseA from './__fixtures__/dense-a.pdf?inline';
+import denseB from './__fixtures__/dense-b.pdf?inline';
 import drawn from './__fixtures__/drawn-bullets.pdf?inline';
 import jake from './__fixtures__/jake-links.pdf?inline';
 import twoColumn from './__fixtures__/two-column.pdf?inline';
@@ -12,6 +14,8 @@ const FILES: Record<string, string> = {
   'word-export.pdf': word,
   'drawn-bullets.pdf': drawn,
   'two-column.pdf': twoColumn,
+  'dense-a.pdf': denseA,
+  'dense-b.pdf': denseB,
 };
 
 /** The fixture's bytes, from the data URL that Vite inlines. */
@@ -26,15 +30,19 @@ function bytes(name: string): Uint8Array {
  * parsed. scripts/make-cv-fixtures.py builds three of them; word-export.pdf is
  * scripts/cv-fixtures/word-export.md turned into a .docx by pandoc and printed to PDF by LibreOffice.
  */
-async function read(name: string): Promise<Resume> {
+async function readLines(name: string): Promise<ResumeLine[]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({ data: bytes(name), fontExtraProperties: true, verbosity: 0 });
   try {
     const doc: PdfDoc = await task.promise;
-    return parseResumeText(await readDoc(doc));
+    return await readDoc(doc);
   } finally {
     void task.destroy();
   }
+}
+
+async function read(name: string): Promise<Resume> {
+  return parseResumeText(await readLines(name));
 }
 
 describe('CV import from real PDFs', () => {
@@ -132,5 +140,107 @@ describe('CV import from real PDFs', () => {
       school: 'Giza Technical University',
       degree: 'BSc in Computer Science',
     });
+  });
+});
+
+describe('dense CVs read back word for word', () => {
+  it('keeps the summary, every section, teams, project types and the real link addresses', async () => {
+    const r = await read('dense-a.pdf');
+    expect(r.name).toBe('Layla Mansour');
+    expect(r.location).toBe('Alexandria, Egypt');
+    expect(r.links).toEqual([
+      // The visible text is short; the address is the one in the PDF's link.
+      { label: 'linkedin.com/in/layla-mansour', url: 'https://www.linkedin.com/in/layla-mansour-5a7b9c11/' },
+      { label: 'github.com/laylam', url: 'https://github.com/laylam' },
+    ]);
+    expect(r.headings).toEqual({ summary: 'Professional Summary' });
+    expect(r.summary).toBe(
+      'Final-year Computer and Systems Engineering student focused on cloud infrastructure and data pipelines, with hands-on work in automation and observability. Shipped 9 projects alone and in teams, and currently a Cloud Engineering Intern at Orbit Telecom after internships at Pharos Health and Delta Logistics.',
+    );
+    expect(r.order.slice(0, 5)).toEqual(['summary', 'education', 'experience', 'projects', 'skills']);
+
+    expect(r.education.map((e) => [e.degree, e.school, e.start, e.end])).toEqual([
+      ['B.Sc. Computer and Systems Engineering', 'Alexandria University', '2021', '2026 (Expected)'],
+      ['American Diploma', 'Nile Valley School', '', 'Graduated 2021'],
+    ]);
+
+    expect(r.experience.map((e) => [e.role, e.company, e.team, e.start, e.end, e.bullets.length])).toEqual([
+      ['Cloud Engineering Intern', 'Orbit Telecom', 'Network Automation Team', 'Jun 2025', 'Present', 2],
+      ['Data Engineering Intern', 'Pharos Health', 'Analytics Platform', 'Jan 2025', 'Feb 2025', 1],
+      ['Software Intern', 'Delta Logistics', '', 'Jul 2024', 'Aug 2024', 1],
+    ]);
+    expect(r.experience[0]?.bullets[0]).toBe(
+      'Automated provisioning for 120 virtual routers with Terraform and Ansible, cutting setup from two days to forty minutes per site.',
+    );
+
+    expect(r.projects).toHaveLength(2);
+    expect(r.projects.map((p) => [p.name, p.tech, p.kind, p.start, p.end, p.link])).toEqual([
+      [
+        'TideWatch — Coastal Sensor Dashboard',
+        'Go, MQTT, TimescaleDB, React',
+        'Personal Project, Live',
+        '',
+        '',
+        'https://tidewatch.example.dev/#/map',
+      ],
+      [
+        'Clinic Queue System',
+        'MERN Stack · MongoDB, Express, React, Node.js · Scrum',
+        'Academic Project',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    expect(r.projects[1]?.bullets).toEqual([
+      'Built a booking and queue platform for a campus clinic serving 800 students across 4 roles (Students, Nurses, Doctors, Admins), with SMS reminders.',
+    ]);
+
+    expect(r.skills.map((g) => [g.label, g.items])).toEqual([
+      ['Languages', 'Python, Go, Java, SQL, TypeScript'],
+      [
+        'Cloud / DevOps',
+        'AWS (EC2, S3, Lambda), Terraform, Ansible, Docker, Kubernetes, Prometheus, Grafana, GitHub Actions, Linux',
+      ],
+      ['Data', 'PostgreSQL, dbt, Airflow, pandas, Spark'],
+    ]);
+    expect(r.extra.map((x) => [x.heading, x.text])).toEqual([
+      ['Languages', 'Arabic (Native)\tEnglish (Fluent)\tSpanish (Basic)'],
+    ]);
+  });
+
+  it('finds a projects section under its own name and a team written after the company', async () => {
+    const r = await read('dense-b.pdf');
+    expect(r.headings).toEqual({ summary: 'Professional Summary', projects: 'Data & Cloud Projects' });
+    expect(r.order.slice(0, 5)).toEqual(['summary', 'education', 'projects', 'experience', 'skills']);
+    // Nothing from the projects is filed under education.
+    expect(r.education).toHaveLength(2);
+    expect(r.projects.map((p) => p.name)).toEqual([
+      'TideWatch — Coastal Sensor Dashboard',
+      'Clinic Queue System',
+      'Demand Forecasting Pipeline',
+    ]);
+    expect(r.projects.map((p) => p.kind)).toEqual([
+      'Personal Project, Live',
+      'Academic Project',
+      'Academic Project',
+    ]);
+    expect(r.experience.map((e) => [e.company, e.team])).toEqual([
+      ['Orbit Telecom', 'Network Automation Team'],
+      ['Pharos Health', 'Analytics Platform'],
+      ['Delta Logistics', ''],
+    ]);
+    expect(r.extra).toHaveLength(1);
+  });
+
+  it('loses no word of the page', async () => {
+    for (const name of ['dense-a.pdf', 'dense-b.pdf']) {
+      const r = await read(name);
+      const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}&+#%./-]+/gu) ?? [];
+      const got = new Set(words(resumeToText(r)));
+      const lines = await readLines(name);
+      const missing = lines.flatMap((l) => words(l.text)).filter((w) => !got.has(w) && w !== '–');
+      expect(missing, name).toEqual([]);
+    }
   });
 });

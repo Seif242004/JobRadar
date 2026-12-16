@@ -59,6 +59,32 @@ describe('CV studio: My CV', () => {
     expect(screen.getByRole('heading', { name: 'What to fix' })).toBeInTheDocument();
   });
 
+  it('shows an uploaded CV as the file, and only edits a copy when asked', async () => {
+    signInDemo();
+    saveResume({
+      ...sampleResume(),
+      origin: 'pdf',
+      summary: 'Backend developer.',
+      headings: { projects: 'AI & Machine Learning Projects' },
+    });
+    const user = userEvent.setup();
+    renderRoute('/cv?tab=resume');
+    expect(await screen.findByText(/This is your file, unchanged/)).toBeInTheDocument();
+    // No form until the person chooses to edit.
+    expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'What JobRadar read' }));
+    const page = screen.getByRole('article', { name: 'CV preview' });
+    expect(within(page).getByRole('heading', { name: 'AI & Machine Learning Projects' })).toBeInTheDocument();
+    expect(within(page).getByText('Backend developer.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit in the template' }));
+    expect(screen.getByLabelText('Full name')).toHaveValue('Nour Hassan');
+    expect((JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as { origin: string }).origin).toBe(
+      'editor',
+    );
+  });
+
   it('asks for a CV before an ATS check', async () => {
     signInDemo();
     renderRoute('/cv?tab=ats');

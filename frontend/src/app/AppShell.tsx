@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
 import { identityApi } from '@/api/identity';
 import { qk } from '@/api/queryKeys';
@@ -45,6 +46,21 @@ export function AppShell() {
   const online = useOnline();
   useShortcuts(!onboarding);
   useFirstRunTour(!onboarding);
+  const chrome = useRef<HTMLDivElement>(null);
+
+  // Things that stick while the page scrolls (CV studio's Edit/Preview switch) sit under this block,
+  // whose height changes with the demo banner and the phone's status bar.
+  useEffect(() => {
+    const el = chrome.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty('--chrome-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--chrome-h');
+    };
+  }, []);
 
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
@@ -97,7 +113,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* One sticky block so the account menu and Exit demo stay reachable while scrolling.
             The top inset keeps it below the iPhone status bar, where taps only scroll the page. */}
-        <div className="sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top)]">
+        <div ref={chrome} className="sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top)]">
           <header className="relative flex h-14 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
             <div className="flex items-center gap-2 md:hidden">
               <Logo size={24} />

@@ -303,9 +303,160 @@ def two_column():
     p.save()
 
 
+def dense(name, variant):
+    """A dense one-page CV in the style many LaTeX templates produce: ALL-CAPS bold headings, a
+    summary, "Role · Company" heads with the dates or project type right-aligned, en-dash bullets
+    that wrap, a team on its own line or after a comma, link text that differs from its address,
+    a project heading with its own name, and a Languages row laid out with tab stops."""
+    p = Page(name, left=43, right=W - 43, top=H - 46)
+    TR, TB = "Times-Roman", "Times-Bold"
+    p.c.setFont(TB, 19)
+    p.c.drawCentredString(W / 2, p.y, "LAYLA MANSOUR")
+    p.down(15)
+    parts = [
+        ("Alexandria, Egypt", None),
+        ("+20 122 333 4444", None),
+        ("layla.mansour@example.com", "mailto:layla.mansour@example.com"),
+        ("linkedin.com/in/layla-mansour", "https://www.linkedin.com/in/layla-mansour-5a7b9c11/"),
+        ("github.com/laylam", "https://github.com/laylam"),
+    ]
+    sep = " | "
+    total = sum(stringWidth(s, TR, 9) for s, _ in parts) + stringWidth(sep, TR, 9) * (len(parts) - 1)
+    x = W / 2 - total / 2
+    for i, (s, link) in enumerate(parts):
+        x = p.text(s, x, font=TR, size=9, link=link)
+        if i < len(parts) - 1:
+            x = p.text(sep, x, font=TR, size=9)
+    p.down(20)
+
+    def heading(s):
+        p.text(s, font=TB, size=12)
+        p.c.line(p.left, p.y - 3, p.right, p.y - 3)
+        p.down(15)
+
+    def head(left, right, link=None):
+        p.text(left, font=TB, size=10, link=link)
+        p.right_text(right, font=TB, size=10)
+        p.down(12)
+
+    def plain(s):
+        p.text(s, font=TR, size=10)
+        p.down(12)
+
+    def bullets(items):
+        for b in items:
+            lines = p.wrap(b, p.left + 16, p.right - p.left - 16, font=TR, size=10)
+            p.text("\u2013 " + lines[0], p.left + 6, font=TR, size=10)
+            p.down(12)
+            for l in lines[1:]:
+                p.text(l, p.left + 16, font=TR, size=10)
+                p.down(12)
+        p.down(3)
+
+    def summary(text):
+        for l in p.wrap(text, p.left, p.right - p.left, font=TR, size=10):
+            plain(l)
+        p.down(3)
+
+    def education():
+        heading("EDUCATION")
+        head("B.Sc. Computer and Systems Engineering · Alexandria University", "2021 \u2013 2026 (Expected)")
+        head("American Diploma · Nile Valley School", "Graduated 2021")
+        p.down(3)
+
+    def experience(inline_team):
+        heading("EXPERIENCE")
+        jobs = [
+            ("Cloud Engineering Intern", "Orbit Telecom", "Network Automation Team", "Jun 2025 \u2013 Present", [
+                "Automated provisioning for 120 virtual routers with Terraform and Ansible, cutting setup from two days to forty minutes per site.",
+                "Wrote a Go service that streams interface counters to Prometheus and alerts on packet loss above two percent within thirty seconds.",
+            ]),
+            ("Data Engineering Intern", "Pharos Health", "Analytics Platform", "Jan 2025 \u2013 Feb 2025", [
+                "Moved 14 nightly SQL reports to dbt models with tests, so analysts catch broken joins before the dashboards refresh each morning.",
+            ]),
+            ("Software Intern", "Delta Logistics", "", "Jul 2024 \u2013 Aug 2024", [
+                "Built a Flask API for depot scanners that handles 3,000 parcels an hour and replaced a fragile spreadsheet upload process.",
+            ]),
+        ]
+        for role, company, team, dates, items in jobs:
+            org = f"{company}, {team}" if inline_team and team else company
+            head(f"{role} · {org}", dates)
+            if team and not inline_team:
+                plain(team)
+            bullets(items)
+
+    def projects(title, items):
+        heading(title)
+        for name_, tech, kind, link, bl in items:
+            head(f"{name_} · {tech}", kind, link=link)
+            bullets(bl)
+
+    def skills():
+        heading("TECHNICAL SKILLS")
+        plain("Languages: Python, Go, Java, SQL, TypeScript")
+        plain("Cloud / DevOps: AWS (EC2, S3, Lambda), Terraform, Ansible, Docker, Kubernetes, Prometheus, Grafana,")
+        p.text("GitHub Actions, Linux", p.left + 40, font=TR, size=10)
+        p.down(12)
+        plain("Data: PostgreSQL, dbt, Airflow, pandas, Spark")
+        p.down(3)
+
+    def languages():
+        heading("LANGUAGES")
+        x = p.left
+        for s in ["Arabic (Native)", "English (Fluent)", "Spanish (Basic)"]:
+            p.text(s, x, font=TR, size=10)
+            x += 110
+        p.down(12)
+
+    heading("PROFESSIONAL SUMMARY")
+    summary(
+        "Final-year Computer and Systems Engineering student focused on cloud infrastructure and data pipelines, "
+        "with hands-on work in automation and observability. Shipped 9 projects alone and in teams, and currently "
+        "a Cloud Engineering Intern at Orbit Telecom after internships at Pharos Health and Delta Logistics."
+    )
+    education()
+    tide = (
+        "TideWatch \u2014 Coastal Sensor Dashboard",
+        "Go, MQTT, TimescaleDB, React",
+        "Personal Project, Live",
+        "https://tidewatch.example.dev/#/map",
+        [
+            "Collects readings from 40 buoys over MQTT and stores two years of data in TimescaleDB with hourly rollups for fast charts.",
+            "Serves a React dashboard that 60 fishermen check daily, with storm alerts sent by SMS when wave height passes three metres.",
+        ],
+    )
+    clinic = (
+        "Clinic Queue System",
+        "MERN Stack · MongoDB, Express, React, Node.js · Scrum",
+        "Academic Project",
+        None,
+        [
+            "Built a booking and queue platform for a campus clinic serving 800 students across 4 roles (Students, Nurses, Doctors, Admins), with SMS reminders.",
+        ],
+    )
+    forecast = (
+        "Demand Forecasting Pipeline",
+        "Python, Airflow, Prophet, PostgreSQL",
+        "Academic Project",
+        None,
+        ["Forecast weekly demand for 300 products with Prophet in an Airflow pipeline, beating the naive baseline by 18 percent."],
+    )
+    if variant == "a":
+        experience(inline_team=False)
+        projects("PROJECTS", [tide, clinic])
+    else:
+        projects("DATA & CLOUD PROJECTS", [tide, clinic, forecast])
+        experience(inline_team=True)
+    skills()
+    languages()
+    p.save()
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     jake()
     shapes()
     two_column()
+    dense("dense-a.pdf", "a")
+    dense("dense-b.pdf", "b")
     print("wrote", sorted(f.name for f in OUT.glob("*.pdf")))

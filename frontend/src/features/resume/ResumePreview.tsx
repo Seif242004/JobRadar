@@ -4,7 +4,7 @@ import '@fontsource/cmu-serif/latin-700.css';
 import type { ReactNode } from 'react';
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
-import { dateRange, filled, type Resume } from './model';
+import { companyWithTeam, dateRange, filled, isBlank, sectionOrder, type Resume } from './model';
 
 const t = en.resume.preview;
 
@@ -20,20 +20,34 @@ function safeHref(url: string): string | undefined {
   }
 }
 
-/** Shows grey sample words where a field is still empty, so the layout reads while you type. */
-function Or({ value, fallback }: { value: string; fallback: string }) {
-  return value.trim() ? <>{value}</> : <span className="rp-placeholder">{fallback}</span>;
+/** A line of a kept-as-written section: its tab stops become even gaps, as on the page. */
+function TextLine({ line }: { line: string }) {
+  const parts = line.split('\t').filter((p) => p.trim());
+  if (parts.length < 2) return <div>{line}</div>;
+  return (
+    <div className="rp-cols">
+      {parts.map((p, i) => (
+        <span key={i}>{p}</span>
+      ))}
+    </div>
+  );
 }
 
-/** The CV as a page, in the layout of Jake's resume. */
+/**
+ * The CV as a page, in the layout of Jake's resume. Only what the CV holds is printed: an empty
+ * field leaves no label behind, so the page never shows words that are not the person's own.
+ */
 export function ResumePreview({ resume, className }: { resume: Resume; className?: string }) {
   const r = resume;
+  const heading = (key: string, fallback: string) => {
+    return (r.headings[key] ?? '').trim() || fallback;
+  };
   const contact: { key: string; node: ReactNode }[] = [
+    ...(r.location.trim() ? [{ key: 'loc', node: r.location }] : []),
     ...(r.phone.trim() ? [{ key: 'phone', node: r.phone }] : []),
     ...(r.email.trim()
       ? [{ key: 'email', node: <a href={`mailto:${r.email.trim()}`}>{r.email.trim()}</a> }]
       : []),
-    ...(r.location.trim() ? [{ key: 'loc', node: r.location }] : []),
     ...r.links
       .filter((l) => l.label.trim() || l.url.trim())
       .map((l, i) => {
@@ -43,100 +57,91 @@ export function ResumePreview({ resume, className }: { resume: Resume; className
       }),
   ];
 
-  return (
-    <div className={cn('resume-sheet', className)}>
-      <article className="resume-paper rounded-xs shadow-[0_1px_3px_rgba(0,0,0,0.12)]" aria-label={t.label}>
-        <div className="rp-name">
-          <Or value={r.name} fallback={t.name} />
-        </div>
-        <div className="rp-contact">
-          {contact.length ? (
-            contact.map((c) => <span key={c.key}>{c.node}</span>)
-          ) : (
-            <span className="rp-placeholder">{t.contact}</span>
-          )}
-        </div>
-
-        {r.education.length > 0 && (
-          <section>
-            <h2 className="rp-heading">{t.education}</h2>
+  const section = (key: string): ReactNode => {
+    switch (key) {
+      case 'summary':
+        return r.summary.trim() ? (
+          <section key={key}>
+            <h2 className="rp-heading">{heading(key, t.summary)}</h2>
+            <div className="rp-text">
+              {r.summary.split('\n').map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      case 'education':
+        return r.education.length > 0 ? (
+          <section key={key}>
+            <h2 className="rp-heading">{heading(key, t.education)}</h2>
             {r.education.map((e) => (
               <div key={e.id} className="rp-entry">
                 <div className="rp-row">
-                  <strong>
-                    <Or value={e.school} fallback={t.school} />
-                  </strong>
+                  <strong>{e.school}</strong>
                   <span>{e.location}</span>
                 </div>
-                <div className="rp-row rp-sub">
-                  <span>
-                    <Or value={e.degree} fallback={t.degree} />
-                  </span>
-                  <span>{dateRange(e.start, e.end)}</span>
-                </div>
-                {e.details.trim() && (
-                  <div className="rp-sub" style={{ fontStyle: 'normal' }}>
-                    {e.details}
+                {(e.degree.trim() || e.start.trim() || e.end.trim()) && (
+                  <div className="rp-row rp-sub">
+                    <span>{e.degree}</span>
+                    <span>{dateRange(e.start, e.end)}</span>
                   </div>
                 )}
+                {e.details.trim() && <div className="rp-sub rp-plain">{e.details}</div>}
               </div>
             ))}
           </section>
-        )}
-
-        {r.experience.length > 0 && (
-          <section>
-            <h2 className="rp-heading">{t.experience}</h2>
-            {r.experience.map((e) => (
-              <div key={e.id} className="rp-entry">
-                <div className="rp-row">
-                  <strong>
-                    <Or value={e.role} fallback={t.role} />
-                  </strong>
-                  <span>{dateRange(e.start, e.end)}</span>
+        ) : null;
+      case 'experience':
+        return r.experience.length > 0 ? (
+          <section key={key}>
+            <h2 className="rp-heading">{heading(key, t.experience)}</h2>
+            {r.experience.map((e) => {
+              const org = companyWithTeam(e.company, e.team);
+              return (
+                <div key={e.id} className="rp-entry">
+                  <div className="rp-row">
+                    <strong>{e.role}</strong>
+                    <span>{dateRange(e.start, e.end)}</span>
+                  </div>
+                  {(org || e.location.trim()) && (
+                    <div className="rp-row rp-sub">
+                      <span>{org}</span>
+                      <span>{e.location}</span>
+                    </div>
+                  )}
+                  {filled(e.bullets).length > 0 && (
+                    <ul>
+                      {filled(e.bullets).map((b, i) => (
+                        <li key={i}>{b}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                <div className="rp-row rp-sub">
-                  <span>
-                    <Or value={e.company} fallback={t.company} />
-                  </span>
-                  <span>{e.location}</span>
-                </div>
-                {filled(e.bullets).length > 0 && (
-                  <ul>
-                    {filled(e.bullets).map((b, i) => (
-                      <li key={i}>{b}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </section>
-        )}
-
-        {r.projects.length > 0 && (
-          <section>
-            <h2 className="rp-heading">{t.projects}</h2>
+        ) : null;
+      case 'projects':
+        return r.projects.length > 0 ? (
+          <section key={key}>
+            <h2 className="rp-heading">{heading(key, t.projects)}</h2>
             {r.projects.map((p) => {
               const href = p.link.trim() ? safeHref(p.link) : undefined;
+              const right = [p.kind.trim(), dateRange(p.start, p.end)].filter(Boolean).join(', ');
               return (
                 <div key={p.id} className="rp-entry">
                   <div className="rp-row">
                     <span>
-                      <strong>
-                        {href ? (
-                          <a href={href}>{p.name || t.project}</a>
-                        ) : (
-                          <Or value={p.name} fallback={t.project} />
-                        )}
-                      </strong>
+                      <strong>{href && p.name.trim() ? <a href={href}>{p.name}</a> : p.name}</strong>
                       {p.tech.trim() && (
                         <>
-                          {' | '}
+                          {p.name.trim() ? ' | ' : ''}
                           <em>{p.tech}</em>
                         </>
                       )}
+                      {href && !p.name.trim() && <a href={href}>{p.link}</a>}
                     </span>
-                    <span>{dateRange(p.start, p.end)}</span>
+                    <span>{right}</span>
                   </div>
                   {filled(p.bullets).length > 0 && (
                     <ul>
@@ -149,23 +154,61 @@ export function ResumePreview({ resume, className }: { resume: Resume; className
               );
             })}
           </section>
-        )}
-
-        {r.skills.length > 0 && (
-          <section>
-            <h2 className="rp-heading">{t.skills}</h2>
+        ) : null;
+      case 'skills':
+        return r.skills.length > 0 ? (
+          <section key={key}>
+            <h2 className="rp-heading">{heading(key, t.skills)}</h2>
             <div className="rp-skills">
-              {r.skills.map((s) => (
-                <div key={s.id}>
-                  <strong>
-                    <Or value={s.label} fallback={t.skillLabel} />
-                  </strong>
-                  : {s.items}
-                </div>
+              {r.skills
+                .filter((s) => s.label.trim() || s.items.trim())
+                .map((s) => (
+                  <div key={s.id}>
+                    {s.label.trim() ? (
+                      <>
+                        <strong>{s.label}</strong>: {s.items}
+                      </>
+                    ) : (
+                      s.items
+                    )}
+                  </div>
+                ))}
+            </div>
+          </section>
+        ) : null;
+      default: {
+        const x = r.extra.find((e) => e.id === key);
+        if (!x || !(x.heading.trim() || x.text.trim())) return null;
+        return (
+          <section key={key}>
+            {x.heading.trim() && <h2 className="rp-heading">{x.heading}</h2>}
+            <div className="rp-text">
+              {x.text.split('\n').map((line, i) => (
+                <TextLine key={i} line={line} />
               ))}
             </div>
           </section>
+        );
+      }
+    }
+  };
+
+  return (
+    <div className={cn('resume-sheet', className)}>
+      <article className="resume-paper rounded-xs shadow-[0_1px_3px_rgba(0,0,0,0.12)]" aria-label={t.label}>
+        {r.name.trim() ? (
+          <div className="rp-name">{r.name}</div>
+        ) : (
+          isBlank(r) && <div className="rp-name rp-placeholder">{t.name}</div>
         )}
+        {contact.length > 0 && (
+          <div className="rp-contact">
+            {contact.map((c) => (
+              <span key={c.key}>{c.node}</span>
+            ))}
+          </div>
+        )}
+        {sectionOrder(r).map(section)}
       </article>
     </div>
   );

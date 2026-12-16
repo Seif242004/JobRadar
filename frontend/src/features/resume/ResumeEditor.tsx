@@ -13,7 +13,9 @@ import {
   emptyExperience,
   emptyProject,
   emptySkillGroup,
+  newId,
   type Education,
+  type ExtraSection,
   type Experience,
   type Project,
   type Resume,
@@ -176,8 +178,21 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
         </div>
       </Panel>
 
+      <Panel className="p-4 md:p-5" aria-labelledby="cv-summary">
+        <h2 id="cv-summary" className="mb-1 text-lg font-semibold">
+          {resume.headings.summary ?? t.sections.summary}
+        </h2>
+        <p className="mb-3 text-sm text-ink-3">{t.fields.summaryHint}</p>
+        <Textarea
+          rows={4}
+          aria-labelledby="cv-summary"
+          value={resume.summary}
+          onChange={(e) => set({ summary: e.target.value })}
+        />
+      </Panel>
+
       <ListPanel
-        title={t.sections.education}
+        title={resume.headings.education ?? t.sections.education}
         addLabel={t.add.education}
         onAdd={() => add('education')}
         empty={resume.education.length === 0}
@@ -195,7 +210,7 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
       </ListPanel>
 
       <ListPanel
-        title={t.sections.experience}
+        title={resume.headings.experience ?? t.sections.experience}
         addLabel={t.add.experience}
         onAdd={() => add('experience')}
         empty={resume.experience.length === 0}
@@ -204,7 +219,7 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
           <Entry
             key={e.id}
             title={e.role || t.untitled.experience}
-            meta={[e.company, dateRange(e.start, e.end)]}
+            meta={[e.company, e.team, dateRange(e.start, e.end)]}
             {...entryProps('experience', e, i, resume.experience.length)}
           >
             <ExperienceFields value={e} onChange={(p) => update('experience', e.id, p)} />
@@ -213,7 +228,7 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
       </ListPanel>
 
       <ListPanel
-        title={t.sections.projects}
+        title={resume.headings.projects ?? t.sections.projects}
         addLabel={t.add.projects}
         onAdd={() => add('projects')}
         empty={resume.projects.length === 0}
@@ -222,7 +237,7 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
           <Entry
             key={p.id}
             title={p.name || t.untitled.projects}
-            meta={[p.tech, dateRange(p.start, p.end)]}
+            meta={[p.tech, p.kind, dateRange(p.start, p.end)]}
             {...entryProps('projects', p, i, resume.projects.length)}
           >
             <ProjectFields value={p} onChange={(patch) => update('projects', p.id, patch)} />
@@ -231,7 +246,7 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
       </ListPanel>
 
       <ListPanel
-        title={t.sections.skills}
+        title={resume.headings.skills ?? t.sections.skills}
         addLabel={t.add.skills}
         onAdd={() => add('skills')}
         empty={resume.skills.length === 0}
@@ -247,7 +262,72 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
           </Entry>
         ))}
       </ListPanel>
+
+      <ExtraSections
+        value={resume.extra}
+        onChange={(extra) =>
+          set({
+            extra,
+            order: resume.order.filter(
+              (k) => !resume.extra.some((x) => x.id === k) || extra.some((x) => x.id === k),
+            ),
+          })
+        }
+      />
     </div>
+  );
+}
+
+/** Sections JobRadar has no form for, such as Languages or Awards: a title and the words as written. */
+function ExtraSections({
+  value,
+  onChange,
+}: {
+  value: ExtraSection[];
+  onChange: (next: ExtraSection[]) => void;
+}) {
+  const edit = (id: string, patch: Partial<ExtraSection>) =>
+    onChange(value.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  return (
+    <Panel className="overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-5">
+        <h2 className="text-lg font-semibold">{t.sections.other}</h2>
+        <Button
+          size="sm"
+          icon="plus"
+          onClick={() => onChange([...value, { id: newId('sec'), heading: '', text: '' }])}
+        >
+          {t.add.other}
+        </Button>
+      </div>
+      {value.length === 0 ? (
+        <p className="border-t border-line px-4 py-4 text-sm text-ink-3 md:px-5">{t.otherHint}</p>
+      ) : (
+        <ul className="divide-y divide-line border-t border-line">
+          {value.map((x) => (
+            <li key={x.id} className="flex flex-col gap-3 px-4 py-4 md:px-5">
+              <div className="flex items-end gap-2">
+                <Field label={t.fields.sectionTitle} className="min-w-0 flex-1">
+                  <Input
+                    value={x.heading}
+                    placeholder="Languages"
+                    onChange={(e) => edit(x.id, { heading: e.target.value })}
+                  />
+                </Field>
+                <IconButton
+                  icon="trash"
+                  label={t.remove}
+                  onClick={() => onChange(value.filter((y) => y.id !== x.id))}
+                />
+              </div>
+              <Field label={t.fields.sectionText} hint={t.fields.sectionTextHint}>
+                <Textarea rows={3} value={x.text} onChange={(e) => edit(x.id, { text: e.target.value })} />
+              </Field>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
@@ -406,9 +486,14 @@ function ExperienceFields({
           <Input value={value.company} onChange={(e) => onChange({ company: e.target.value })} />
         </Field>
       </div>
-      <Field label={t.fields.place}>
-        <Input value={value.location} onChange={(e) => onChange({ location: e.target.value })} />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t.fields.team}>
+          <Input value={value.team} onChange={(e) => onChange({ team: e.target.value })} />
+        </Field>
+        <Field label={t.fields.place}>
+          <Input value={value.location} onChange={(e) => onChange({ location: e.target.value })} />
+        </Field>
+      </div>
       <Dates start={value.start} end={value.end} onChange={onChange} />
       <Bullets value={value.bullets} onChange={(bullets) => onChange({ bullets })} />
     </>
@@ -430,15 +515,24 @@ function ProjectFields({ value, onChange }: { value: Project; onChange: (p: Part
           />
         </Field>
       </div>
-      <Field label={t.fields.link}>
-        <Input
-          type="url"
-          inputMode="url"
-          value={value.link}
-          placeholder="https://"
-          onChange={(e) => onChange({ link: e.target.value })}
-        />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t.fields.link}>
+          <Input
+            type="url"
+            inputMode="url"
+            value={value.link}
+            placeholder="https://"
+            onChange={(e) => onChange({ link: e.target.value })}
+          />
+        </Field>
+        <Field label={t.fields.kind}>
+          <Input
+            value={value.kind}
+            placeholder="Personal project"
+            onChange={(e) => onChange({ kind: e.target.value })}
+          />
+        </Field>
+      </div>
       <Dates start={value.start} end={value.end} onChange={onChange} />
       <Bullets value={value.bullets} onChange={(bullets) => onChange({ bullets })} />
     </>

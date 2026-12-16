@@ -483,12 +483,28 @@ export function formatChecks(r: Resume): Check[] {
     fixes: pronouns.slice(0, 3).map((b) => `Drop “I”, “my” and “we”: “${clip(b)}”`),
   });
 
-  const dates = [...r.education, ...r.experience, ...r.projects]
-    .flatMap((e) => [e.start, e.end])
-    .map((d) => d.trim())
-    .filter((d) => d && !/^(present|current|now)$/i.test(d));
-  const styles = new Set(dates.map((d) => DATE_STYLES.find(([, re]) => re.test(d))?.[0] ?? 'other'));
-  const datedEntries = [...r.experience, ...r.projects, ...r.education];
+  // "Graduated 2022" and "2027 (Expected)" are the year written the usual way.
+  const bare = (d: string) =>
+    d
+      .trim()
+      .replace(/\s*\((expected|anticipated|planned)\)$/i, '')
+      .replace(/^(expected|graduated|graduating|since|from|class of)\s+/i, '');
+  const styleSet = (entries: { start: string; end: string }[]) =>
+    new Set(
+      entries
+        .flatMap((e) => [e.start, e.end])
+        .map(bare)
+        .filter((d) => d && !/^(present|current|now)$/i.test(d))
+        .map((d) => DATE_STYLES.find(([, re]) => re.test(d))?.[0] ?? 'other'),
+    );
+  // Schools often give years only while jobs give months, which is fine: each must be consistent.
+  const workStyles = styleSet([...r.experience, ...r.projects]);
+  const schoolStyles = styleSet(r.education);
+  const styles = new Set([...workStyles, ...[...schoolStyles].map((x) => (x === 'other' ? x : ''))]);
+  styles.delete('');
+  if (schoolStyles.size > 1) styles.add('mixed school dates');
+  // A project with its kind written ("Academic Project") needs no dates.
+  const datedEntries = [...r.experience, ...r.projects.filter((p) => !p.kind.trim()), ...r.education];
   const undated = datedEntries.filter((e) => !e.start.trim() && !e.end.trim()).length;
   checks.push({
     id: 'dates',

@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { resumeFromProfile } from './fromProfile';
 import { emptyResume, isBlank, sampleResume, type Resume } from './model';
+import { saveOriginal } from './originalFile';
 import { resumeFromPdf } from './readPdf';
 
 const t = en.resume;
@@ -36,7 +37,10 @@ export function StartCv({
   const read = async (file: File) => {
     setReading(true);
     try {
-      onStart(await resumeFromPdf(file), 'pdf');
+      const resume = await resumeFromPdf(file);
+      // The file itself is kept unchanged; what was read from it only feeds matching and the checks.
+      await saveOriginal(file);
+      onStart(resume, 'pdf');
       toast.show(t.readDone, 'success');
       onPdf?.(file);
     } catch (e) {
