@@ -134,6 +134,38 @@ class TrustScorerTests {
     }
 
     @Test
+    void payToApplyAloneIsLowTrustEvenWhenItsScoreSitsExactlyOnTheThreshold() {
+        // 1.0 - 0.6 = 0.40, which is not below the default 0.4 threshold: the rule must still mark it.
+        TrustAssessment trust = assess(DESCRIPTION + " A refundable registration fee of 500 EGP is required.");
+
+        assertThat(trust.score()).isEqualTo(0.4);
+        assertThat(trust.flags()).containsExactly(TrustFlag.PAY_TO_APPLY, TrustFlag.LOW_TRUST);
+        assertThat(trust.lowTrust()).isTrue();
+    }
+
+    @Test
+    void payToApplyIsLowTrustWhateverItsConfiguredWeight() {
+        TrustScorer lenient = new TrustScorer(new TrustWeights(Map.of(TrustFlag.PAY_TO_APPLY, 0.05), 0.4, 150, 3000));
+
+        TrustAssessment trust = lenient.assess(new TrustScorer.Input("Instabug", "Backend Engineer",
+                DESCRIPTION + " Pay a small fee for the training kit.", "https://acme.com/jobs/1", null, Level.UNKNOWN));
+
+        assertThat(trust.score()).isEqualTo(0.95);
+        assertThat(trust.lowTrust()).isTrue();
+    }
+
+    @Test
+    void anotherSignalLandingExactlyOnTheThresholdIsNotLowTrust() {
+        TrustScorer scorer = new TrustScorer(new TrustWeights(Map.of(TrustFlag.NO_COMPANY, 0.6), 0.4, 150, 3000));
+
+        TrustAssessment trust = scorer.assess(new TrustScorer.Input(null, "Backend Engineer", DESCRIPTION,
+                "https://acme.com/jobs/1", null, Level.UNKNOWN));
+
+        assertThat(trust.score()).isEqualTo(0.4);
+        assertThat(trust.lowTrust()).isFalse();
+    }
+
+    @Test
     void weightsComeFromConfiguration() {
         TrustScorer lenient = new TrustScorer(new TrustWeights(Map.of(TrustFlag.NO_COMPANY, 0.05), 0.4, 150, 3000));
 

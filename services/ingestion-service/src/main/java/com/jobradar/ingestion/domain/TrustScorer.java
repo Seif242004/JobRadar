@@ -110,7 +110,7 @@ public final class TrustScorer {
             score -= weights.weight(flag);
         }
         score = Math.round(Math.max(0.0, Math.min(1.0, score)) * 100) / 100.0;
-        if (score < weights.lowTrustBelow()) {
+        if (weights.isLowTrust(score, flags)) {
             flags.add(TrustFlag.LOW_TRUST);
         }
         return new TrustAssessment(score, new ArrayList<>(flags));

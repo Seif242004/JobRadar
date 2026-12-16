@@ -36,7 +36,12 @@ public record PostingResponse(
         Instant deadline,
         Trust trust) {
 
-    /** @param lowTrust true below the configured threshold: stored and listed, but shown with a warning */
+    /**
+     * @param flags    the signals found; {@code LOW_TRUST} itself is left out, {@code lowTrust} carries it
+     * @param lowTrust ingestion's verdict: below the configured threshold, or pay-to-apply whatever the
+     *                 score. Stored and listed, but shown with a warning; consumers take it as given
+     *                 rather than recomputing it from {@code score}
+     */
     public record Trust(double score, List<TrustFlag> flags, boolean lowTrust) {}
 
     static PostingResponse of(Posting p) {
