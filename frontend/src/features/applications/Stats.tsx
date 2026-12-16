@@ -1,0 +1,85 @@
+import { useQuery } from '@tanstack/react-query';
+import { applicationsApi } from '@/api/applications';
+import { qk } from '@/api/queryKeys';
+import { BarChart } from '@/components/ui/BarChart';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Panel } from '@/components/ui/Page';
+import { plainSourceName } from '@/features/settings/sources';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { en } from '@/i18n/en';
+import { fmt } from '@/i18n/fmt';
+import { formatDate } from '@/lib/time';
+
+const t = en.applications;
+
+export function Stats() {
+  const stats = useQuery({
+    queryKey: qk.applications.stats,
+    queryFn: ({ signal }) => applicationsApi.stats(signal),
+  });
+  if (stats.isPending) return <Skeleton className="h-72" />;
+  if (stats.isError) return <ErrorState error={stats.error} onRetry={() => void stats.refetch()} />;
+  const s = stats.data;
+  return (
+    <div className="flex flex-col gap-6">
+      <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {[
+          { label: t.sent, value: String(s.sent) },
+          { label: t.responseRate, value: `${Math.round(s.responseRate * 100)}%` },
+          {
+            label: fmt(t.interviews, { days: s.interviewWindowDays }),
+            value: String(s.interviewsWithin21Days),
+          },
+          { label: t.approvalsToday, value: `${s.approvedToday} / ${s.dailyCap}` },
+        ].map((item) => (
+          <Panel as="div" key={item.label} className="flex flex-col justify-between gap-1 p-4 sm:p-5">
+            <dt className="text-sm text-ink-2">{item.label}</dt>
+            <dd className="font-display text-2xl font-semibold tabular sm:text-3xl">{item.value}</dd>
+          </Panel>
+        ))}
+      </dl>
+
+      <Panel className="p-5">
+        <h2 className="mb-4 text-lg font-semibold">{t.perWeek}</h2>
+        {s.weekly.length === 0 ? (
+          <p className="text-ink-2">{t.trackerEmpty}</p>
+        ) : (
+          <BarChart
+            valueLabel={t.applicationsLabel}
+            partLabel={t.responses}
+            data={s.weekly.map((w) => ({
+              key: w.weekStart,
+              label: formatDate(w.weekStart),
+              value: w.applications,
+              part: w.responses,
+            }))}
+          />
+        )}
+      </Panel>
+
+      {s.bySource.length > 0 && (
+        <Panel className="p-5">
+          <h2 className="mb-4 text-lg font-semibold">{t.bySource}</h2>
+          <table className="w-full text-sm">
+            <thead className="text-left text-ink-2">
+              <tr>
+                <th className="py-1 font-medium">{en.applications.title}</th>
+                <th className="py-1 text-right font-medium">{t.sent}</th>
+                <th className="py-1 text-right font-medium">{t.responseRate}</th>
+              </tr>
+            </thead>
+            <tbody className="tabular">
+              {s.bySource.map((row) => (
+                <tr key={row.key} className="border-t border-line">
+                  <td className="py-1.5">{plainSourceName(row.key)}</td>
+                  <td className="py-1.5 text-right">{row.sent}</td>
+                  <td className="py-1.5 text-right">{Math.round(row.responseRate * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+    </div>
+  );
+}

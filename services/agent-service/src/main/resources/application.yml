@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: agent-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_agent}
+    username: ${DB_USER:jobradar_agent}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      # JSON columns hold Jackson 3 trees (tool arguments and results); Hibernate would otherwise pick the
+      # Jackson 2 mapper that is also on the classpath, which cannot read tools.jackson types.
+      hibernate.type.json_format_mapper: jackson3
+  flyway:
+    enabled: true
+  kafka:
+    consumer:
+      group-id: agent-service
+  # The starter's ProblemDetailsAdvice renders all errors; Boot's own handler would otherwise win for
+  # MVC exceptions such as validation failures.
+  mvc:
+    problemdetails:
+      enabled: false
+    async:
+      # An agent turn can take a while (up to 8 model calls and their tools); the run has its own limits.
+      request-timeout: 180s
+
+server:
+  port: ${PORT:8089}
+
+jobradar:
+  service: agent-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:agent-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+  agent:
+    # Task profile asked of llm-gateway for the loop (fast | smart | cheap | local | provider/model).
+    profile: ${AGENT_LLM_PROFILE:smart}
+    # Profile for the narrow task prompts behind draft_application_email and interview_prep.
+    task-profile: ${AGENT_TASK_PROFILE:smart}
+    max-steps: 8
+    temperature: 0.2
+    max-output-tokens: 1024
+    # Approximate tokens (characters / 4).
+    run-token-budget: ${AGENT_RUN_TOKEN_BUDGET:60000}
+    history-token-budget: 6000
+    tool-result-token-budget: 1500
+    step-payload-max-chars: 4000
+    tool-timeout: 20s
+    timezone: Africa/Cairo
+    messages-per-hour: ${AGENT_MESSAGES_PER_HOUR:30}
+    stream-timeout: 170s
+    clients:
+      llm-gateway: ${LLM_GATEWAY_URL:http://localhost:8088}
+      profile: ${PROFILE_URL:http://localhost:8082}
+      ingestion: ${INGESTION_URL:http://localhost:8083}
+      matching: ${MATCHING_URL:http://localhost:8084}
+      tailoring: ${TAILORING_URL:http://localhost:8085}
+      application: ${APPLICATION_URL:http://localhost:8086}
+      connect-timeout: 3s
+      read-timeout: 15s
+      # Model calls stream for a while; tailoring renders a PDF.
+      llm-read-timeout: 120s

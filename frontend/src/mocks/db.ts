@@ -1,0 +1,146 @@
+import type { Application, DueFollowUp } from '@/api/applications';
+import type { AgentMessage, ConversationSummary } from '@/api/agent';
+import type { Channel, Notification, NotificationPrefs } from '@/api/notifications';
+import type { Profile, Suggestion } from '@/api/profile';
+import type { CvVersion } from '@/api/tailoring';
+import type { User } from '@/api/identity';
+import type { Source } from '@/api/ingestion';
+import { mockId } from './random';
+import {
+  SEED_CHANNELS,
+  SEED_NOTIFICATION_PREFS,
+  SEED_SUGGESTIONS,
+  seedApplications,
+  seedFollowUps,
+  seedConversations,
+  seedCvVersions,
+  seedNotifications,
+  seedPostings,
+  seedProfile,
+  seedSources,
+  type MockPosting,
+} from './seed';
+
+/** The in-memory backend behind the MSW handlers. `resetDb()` rebuilds it from the seed. */
+
+export const DEMO_USER_ID = mockId('usr', 1);
+export const INVITE_CODE = 'RADAR-2027';
+
+interface Db {
+  /** The mock keeps no passwords: any email with a 10+ character password signs in. */
+  users: Map<string, User>;
+  profiles: Map<string, Profile>;
+  accessTokens: Map<string, string>;
+  refreshTokens: Map<string, string>;
+  postings: MockPosting[];
+  /** Latest feedback kind per posting (matching-service keeps the newest). */
+  feedback: Map<string, string>;
+  suggestions: Suggestion[];
+  cvVersions: CvVersion[];
+  /** CV versions still PENDING, with the time they turn READY. */
+  pendingCv: Map<string, number>;
+  applications: Application[];
+  /** Application emails sent today; the daily cap counts these only. */
+  approvedToday: number;
+  gmailLinked: boolean;
+  followUps: DueFollowUp[];
+  telegramBinds: Map<string, { polls: number; createdAt: number }>;
+  notifications: Notification[];
+  channels: Channel[];
+  /** GET /sources: one of each state the Settings page shows. */
+  sources: Source[];
+  notificationPrefs: NotificationPrefs;
+  conversations: Map<string, { summary: ConversationSummary; messages: AgentMessage[] }>;
+  seq: number;
+}
+
+function build(): Db {
+  const postings = seedPostings();
+  const applications = seedApplications(postings);
+  const demo = {
+    id: DEMO_USER_ID,
+    email: 'demo@example.com',
+    displayName: 'Demo Student',
+    // Each demo browser is its own JobRadar install, so its visitor is also its operator.
+    roles: ['USER', 'ADMIN'],
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
+  };
+  return {
+    users: new Map([[demo.email, demo]]),
+    profiles: new Map([[DEMO_USER_ID, seedProfile(DEMO_USER_ID, true)]]),
+    accessTokens: new Map(),
+    refreshTokens: new Map(),
+    postings,
+    feedback: new Map([[postings[2]!.id, 'SAVED']]),
+    suggestions: SEED_SUGGESTIONS.map((s) => ({
+      ...s,
+      flags: [...s.flags],
+      flagDetails: [...s.flagDetails],
+    })),
+    cvVersions: seedCvVersions(postings),
+    pendingCv: new Map(),
+    applications,
+    approvedToday: 2,
+    gmailLinked: true,
+    followUps: seedFollowUps(applications),
+    telegramBinds: new Map(),
+    notifications: seedNotifications(postings),
+    channels: SEED_CHANNELS.map((c) => ({ ...c })),
+    sources: seedSources(),
+    notificationPrefs: { ...SEED_NOTIFICATION_PREFS },
+    conversations: new Map(seedConversations(postings).map((c) => [c.summary.id, c])),
+    seq: 1000,
+  };
+}
+
+export let db: Db = build();
+
+export function resetDb() {
+  db = build();
+}
+
+export function nextId(prefix: string): string {
+  db.seq += 1;
+  return mockId(prefix, db.seq);
+}
+
+export function issueTokens(userId: string) {
+  const accessToken = `mock-access.${userId}.${crypto.randomUUID()}`;
+  const refreshToken = `mock-refresh.${userId}.${crypto.randomUUID()}`;
+  db.accessTokens.set(accessToken, userId);
+  db.refreshTokens.set(refreshToken, userId);
+  return { accessToken, refreshToken, expiresIn: 900, tokenType: 'Bearer' };
+}
+
+/** Accepts tokens it issued; after a page reload the map is empty, so the embedded user id is trusted. */
+export function userIdForAccess(token: string | null): string | null {
+  if (!token) return null;
+  const known = db.accessTokens.get(token);
+  if (known) return known;
+  return null;
+}
+
+export function userIdForRefresh(token: string): string | null {
+  const known = db.refreshTokens.get(token);
+  if (known) return known;
+  // Survive a page reload in mock mode: the seed has no record of earlier tokens.
+  const match = /^mock-refresh\.([^.]+)\./.exec(token);
+  if (match && !db.refreshTokens.size) return db.profiles.has(match[1]!) ? match[1]! : DEMO_USER_ID;
+  return null;
+}
+
+/** Matches whose posting the user has not hidden or skipped. */
+export const isHidden = (postingId: string) => {
+  const kind = db.feedback.get(postingId);
+  return kind === 'HIDDEN' || kind === 'SKIPPED';
+};
+
+export function profileFor(userId: string): Profile {
+  let p = db.profiles.get(userId);
+  if (!p) {
+    p = seedProfile(userId, true);
+    db.profiles.set(userId, p);
+  }
+  return p;
+}

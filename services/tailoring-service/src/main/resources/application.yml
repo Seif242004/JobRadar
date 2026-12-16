@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: tailoring-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_tailoring}
+    username: ${DB_USER:jobradar_tailoring}
+    password: ${DB_PASSWORD:}
+  kafka:
+    consumer:
+      group-id: tailoring-service
+    producer:
+      # spring-modulith-events-kafka converts each envelope to JSON bytes before sending
+      # (ByteArrayJacksonJsonMessageConverter); a JSON serializer on top would base64-encode them.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+
+server:
+  port: ${PORT:8085}
+
+jobradar:
+  service: tailoring-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:tailoring-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+  tailoring:
+    # Which match.scored events get a CV without the user asking: every eligible HOT match, and an
+    # eligible WARM match with at least this fit.
+    auto:
+      min-warm-fit: ${TAILORING_MIN_WARM_FIT:60}
+    llm:
+      profile: ${TAILORING_LLM_PROFILE:smart}
+      max-tokens: 600
+      max-posting-chars: 6000
+    # Typst renders when this binary is on the PATH (or is an executable path); otherwise the
+    # built-in PDFBox renderer does, so the container needs no install either way.
+    typst-path: ${TYPST_PATH:typst}
+    on-demand-timeout: 55s
+    pending-stale-after: 10m
+    ats-cache-ttl: 6h
+    idempotency-window: 24h
+    max-missing-keywords: 15
+    storage:
+      # S3 (MinIO locally) when a bucket is set; the local directory otherwise.
+      bucket: ${S3_BUCKET:}
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:us-east-1}
+      path-style: ${S3_PATH_STYLE:true}
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+      local-dir: ${TAILORING_LOCAL_DIR:./data/cv}
+    clients:
+      profile-service: ${PROFILE_URL:http://localhost:8082}
+      ingestion-service: ${INGESTION_URL:http://localhost:8083}
+      llm-gateway: ${LLM_GATEWAY_URL:http://localhost:8088}
+      connect-timeout: 1s
+      read-timeout: 5s
+      llm-read-timeout: 60s
+    listeners:
+      auto-startup: ${TAILORING_LISTENERS_ENABLED:true}

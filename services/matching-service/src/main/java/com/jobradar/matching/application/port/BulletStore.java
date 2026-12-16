@@ -1,0 +1,35 @@
+package com.jobradar.matching.application.port;
+
+import com.jobradar.matching.domain.NearBullet;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** {@code bullet_embedding}: the user's CV bullets and their vectors. */
+public interface BulletStore {
+
+    /** Text hash per bullet id, to tell which bullets changed. */
+    Map<UUID, String> hashes(UUID userId);
+
+    /** Inserts or updates a bullet; a changed hash clears its vector so it is embedded again. */
+    void upsert(UUID userId, UUID bulletId, String text, String textHash, Instant now);
+
+    /** Removes the user's bullets that are not in {@code keep}. */
+    void deleteOthers(UUID userId, Collection<UUID> keep);
+
+    List<PendingBullet> withoutEmbedding(UUID userId);
+
+    void saveEmbedding(UUID bulletId, float[] vector, String model, Instant now);
+
+    /** The user's {@code limit} bullets nearest to the posting's vector; empty when either side has none. */
+    List<NearBullet> nearest(UUID userId, UUID postingId, int limit);
+
+    /** Texts of the given bullets, for explanations; missing ids are skipped. */
+    Map<UUID, String> texts(UUID userId, Collection<UUID> bulletIds);
+
+    void deleteUser(UUID userId);
+
+    record PendingBullet(UUID id, String text) {}
+}

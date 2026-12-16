@@ -1,0 +1,472 @@
+spring:
+  application:
+    name: llm-gateway
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_llm_gateway}
+    username: ${DB_USER:jobradar_llm_gateway}
+    password: ${DB_PASSWORD:}
+  kafka:
+    consumer:
+      group-id: llm-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # Fail fast: the cache is an optimisation and must never add seconds to a call when Redis is down.
+      timeout: 500ms
+      connect-timeout: 500ms
+
+server:
+  port: ${PORT:8088}
+
+management:
+  health:
+    # Redis only backs the cache; an outage must not mark the gateway DOWN.
+    redis:
+      enabled: false
+
+jobradar:
+  service: llm-gateway
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:llm-gateway}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+
+  # ---------------------------------------------------------------------------------------------------------
+  # LLM providers. A provider is enabled only when its key (and, for self-hosted servers, its base URL) is set,
+  # so this one file works on a laptop with nothing configured (mock only) and in production with many keys.
+  # Prices are USD per 1M tokens; 0 marks free endpoints, which stay usable once a budget is spent.
+  # ---------------------------------------------------------------------------------------------------------
+  llm:
+    allow-mock: ${LLM_ALLOW_MOCK:true}
+    default-timeout: ${LLM_TIMEOUT:60s}
+    budgets:
+      global-daily-usd: ${LLM_GLOBAL_DAILY_USD:5.00}
+      per-user-daily-usd: ${LLM_USER_DAILY_USD:0.50}
+      per-user-daily-calls: ${LLM_USER_DAILY_CALLS:300}
+    cache:
+      enabled: ${LLM_CACHE_ENABLED:true}
+      ttl: 24h
+      embedding-ttl: 30d
+
+    providers:
+      # NVIDIA build.nvidia.com / NIM: free hosted endpoints (the v1 default).
+      nvidia:
+        protocol: openai
+        base-url: ${NVIDIA_BASE_URL:https://integrate.api.nvidia.com/v1}
+        api-key: ${NVIDIA_API_KEY:}
+        models:
+          - id: openai/gpt-oss-20b
+            alias: gpt-oss-20b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+            context: 131072
+          - id: openai/gpt-oss-120b
+            alias: gpt-oss-120b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+            context: 131072
+          - id: nvidia/nemotron-3.5-lightning-30b-a3b
+            alias: nemotron-lightning
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+            context: 131072
+            # Reasoning models otherwise spend the whole budget thinking (seen in v1).
+            extra-body:
+              chat_template_kwargs:
+                enable_thinking: false
+          # Returns 2048 values and rejects "dimensions"; the gateway truncates to 1024 and renormalises.
+          - id: nvidia/nemotron-3-embed-1b
+            alias: nemotron-embed
+            capabilities: [embedding]
+            price-in: 0
+            price-out: 0
+            dimensions: 2048
+            extra-body:
+              input_type: passage
+
+      groq:
+        protocol: openai
+        base-url: https://api.groq.com/openai/v1
+        api-key: ${GROQ_API_KEY:}
+        models:
+          - id: llama-3.3-70b-versatile
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.59
+            price-out: 0.79
+            context: 131072
+          - id: llama-3.1-8b-instant
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.05
+            price-out: 0.08
+            context: 131072
+          - id: openai/gpt-oss-20b
+            alias: gpt-oss-20b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.10
+            price-out: 0.50
+            context: 131072
+
+      gemini:
+        protocol: gemini
+        base-url: https://generativelanguage.googleapis.com/v1beta
+        api-key: ${GEMINI_API_KEY:}
+        models:
+          - id: gemini-2.5-flash
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 0.30
+            price-out: 2.50
+            context: 1048576
+          - id: gemini-2.5-flash-lite
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 0.10
+            price-out: 0.40
+            context: 1048576
+          - id: gemini-2.5-pro
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 1.25
+            price-out: 10.00
+            context: 1048576
+          - id: gemini-embedding-001
+            capabilities: [embedding]
+            price-in: 0.15
+            price-out: 0
+            dimensions: 3072
+            request-dimensions: true
+
+      openrouter:
+        protocol: openai
+        base-url: https://openrouter.ai/api/v1
+        api-key: ${OPENROUTER_API_KEY:}
+        headers:
+          "[HTTP-Referer]": https://jobradar.dev
+          "[X-Title]": JobRadar
+        models:
+          - id: openai/gpt-oss-20b:free
+            alias: gpt-oss-20b-free
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+            context: 131072
+          - id: meta-llama/llama-3.3-70b-instruct:free
+            alias: llama-3.3-70b-free
+            capabilities: [chat, tools, streaming]
+            price-in: 0
+            price-out: 0
+            context: 131072
+          - id: anthropic/claude-sonnet-4.5
+            alias: claude-sonnet
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 3.00
+            price-out: 15.00
+            context: 200000
+
+      openai:
+        protocol: openai
+        base-url: https://api.openai.com/v1
+        api-key: ${OPENAI_API_KEY:}
+        options:
+          max-tokens-field: max_completion_tokens
+        models:
+          - id: gpt-4.1-mini
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 0.40
+            price-out: 1.60
+            context: 1047576
+          - id: gpt-4.1
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 2.00
+            price-out: 8.00
+            context: 1047576
+          - id: text-embedding-3-small
+            capabilities: [embedding]
+            price-in: 0.02
+            price-out: 0
+            dimensions: 1536
+            request-dimensions: true
+
+      # Azure OpenAI: base URL like https://<resource>.openai.azure.com/openai/deployments; model ids are deployments.
+      azure-openai:
+        protocol: openai
+        base-url: ${AZURE_OPENAI_BASE_URL:}
+        api-key: ${AZURE_OPENAI_API_KEY:}
+        options:
+          auth: api-key
+          deployment-path: "true"
+          api-version: ${AZURE_OPENAI_API_VERSION:2024-10-21}
+        models:
+          - id: ${AZURE_OPENAI_CHAT_DEPLOYMENT:gpt-4.1-mini}
+            alias: chat
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 0.40
+            price-out: 1.60
+          - id: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:text-embedding-3-small}
+            alias: embedding
+            capabilities: [embedding]
+            price-in: 0.02
+            price-out: 0
+            dimensions: 1536
+            request-dimensions: true
+
+      anthropic:
+        protocol: anthropic
+        base-url: https://api.anthropic.com
+        api-key: ${ANTHROPIC_API_KEY:}
+        models:
+          - id: claude-sonnet-4-5
+            alias: claude-sonnet
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 3.00
+            price-out: 15.00
+            context: 200000
+          - id: claude-haiku-4-5
+            alias: claude-haiku
+            capabilities: [chat, tools, json, vision, streaming]
+            price-in: 1.00
+            price-out: 5.00
+            context: 200000
+
+      mistral:
+        protocol: openai
+        base-url: https://api.mistral.ai/v1
+        api-key: ${MISTRAL_API_KEY:}
+        models:
+          - id: mistral-small-latest
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.10
+            price-out: 0.30
+            context: 131072
+          - id: mistral-large-latest
+            capabilities: [chat, tools, json, streaming]
+            price-in: 2.00
+            price-out: 6.00
+            context: 131072
+          - id: mistral-embed
+            capabilities: [embedding]
+            price-in: 0.10
+            price-out: 0
+            dimensions: 1024
+
+      deepseek:
+        protocol: openai
+        base-url: https://api.deepseek.com/v1
+        api-key: ${DEEPSEEK_API_KEY:}
+        options:
+          # DeepSeek supports JSON output but not schema-constrained output.
+          json-mode: json_object
+        models:
+          - id: deepseek-chat
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.27
+            price-out: 1.10
+            context: 65536
+
+      xai:
+        protocol: openai
+        base-url: https://api.x.ai/v1
+        api-key: ${XAI_API_KEY:}
+        models:
+          - id: grok-3-mini
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.30
+            price-out: 0.50
+            context: 131072
+
+      together:
+        protocol: openai
+        base-url: https://api.together.xyz/v1
+        api-key: ${TOGETHER_API_KEY:}
+        models:
+          - id: meta-llama/Llama-3.3-70B-Instruct-Turbo
+            alias: llama-3.3-70b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.88
+            price-out: 0.88
+            context: 131072
+          - id: BAAI/bge-large-en-v1.5
+            alias: bge-large
+            capabilities: [embedding]
+            price-in: 0.02
+            price-out: 0
+            dimensions: 1024
+
+      fireworks:
+        protocol: openai
+        base-url: https://api.fireworks.ai/inference/v1
+        api-key: ${FIREWORKS_API_KEY:}
+        models:
+          - id: accounts/fireworks/models/llama-v3p3-70b-instruct
+            alias: llama-3.3-70b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.90
+            price-out: 0.90
+            context: 131072
+
+      perplexity:
+        protocol: openai
+        base-url: https://api.perplexity.ai
+        api-key: ${PERPLEXITY_API_KEY:}
+        options:
+          stream-usage: "false"
+        models:
+          - id: sonar
+            capabilities: [chat, json, streaming]
+            price-in: 1.00
+            price-out: 1.00
+            context: 127072
+
+      cerebras:
+        protocol: openai
+        base-url: https://api.cerebras.ai/v1
+        api-key: ${CEREBRAS_API_KEY:}
+        models:
+          - id: gpt-oss-120b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.25
+            price-out: 0.69
+            context: 131072
+          - id: llama3.1-8b
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.10
+            price-out: 0.10
+            context: 32768
+
+      cohere:
+        protocol: cohere
+        base-url: https://api.cohere.com
+        api-key: ${COHERE_API_KEY:}
+        models:
+          - id: command-r-08-2024
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0.15
+            price-out: 0.60
+            context: 128000
+          - id: command-a-03-2025
+            capabilities: [chat, tools, json, streaming]
+            price-in: 2.50
+            price-out: 10.00
+            context: 256000
+          - id: embed-v4.0
+            capabilities: [embedding]
+            price-in: 0.12
+            price-out: 0
+            dimensions: 1536
+            request-dimensions: true
+
+      # Self-hosted servers: no key, enabled once their base URL is set.
+      ollama:
+        protocol: ollama
+        base-url: ${OLLAMA_BASE_URL:}
+        requires-key: false
+        timeout: 120s
+        models:
+          - id: qwen3
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+            context: 40960
+          - id: llama3.2
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+            context: 131072
+          - id: nomic-embed-text
+            capabilities: [embedding]
+            price-in: 0
+            price-out: 0
+            dimensions: 768
+
+      ollama-openai:
+        protocol: openai
+        base-url: ${OLLAMA_OPENAI_BASE_URL:}
+        requires-key: false
+        timeout: 120s
+        models:
+          - id: ${OLLAMA_OPENAI_MODEL:qwen3}
+            alias: default
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+
+      vllm:
+        protocol: openai
+        base-url: ${VLLM_BASE_URL:}
+        api-key: ${VLLM_API_KEY:}
+        requires-key: false
+        timeout: 120s
+        models:
+          - id: ${VLLM_MODEL:Qwen/Qwen3-8B}
+            alias: default
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+
+      lmstudio:
+        protocol: openai
+        base-url: ${LMSTUDIO_BASE_URL:}
+        requires-key: false
+        timeout: 120s
+        models:
+          - id: ${LMSTUDIO_MODEL:qwen3-8b}
+            alias: default
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+
+      # Deterministic and offline; the last resort when jobradar.llm.allow-mock is true.
+      mock:
+        protocol: mock
+        models:
+          - id: echo
+            capabilities: [chat, tools, json, streaming]
+            price-in: 0
+            price-out: 0
+          - id: embed
+            capabilities: [embedding]
+            price-in: 0
+            price-out: 0
+            dimensions: 1024
+
+    routes:
+      smart: [anthropic/claude-sonnet, openai/gpt-4.1, gemini/gemini-2.5-pro, openrouter/claude-sonnet,
+              nvidia/gpt-oss-120b, cerebras/gpt-oss-120b, groq/llama-3.3-70b-versatile, azure-openai/chat,
+              ollama/qwen3, mock/echo]
+      fast: [groq/llama-3.3-70b-versatile, gemini/gemini-2.5-flash, cerebras/gpt-oss-120b, nvidia/gpt-oss-20b,
+             openrouter/gpt-oss-20b-free, mistral/mistral-small-latest, ollama/qwen3, mock/echo]
+      cheap: [nvidia/gpt-oss-20b, openrouter/gpt-oss-20b-free, gemini/gemini-2.5-flash-lite, groq/llama-3.1-8b-instant,
+              deepseek/deepseek-chat, ollama/llama3.2, mock/echo]
+      local: [ollama/qwen3, ollama/llama3.2, ollama-openai/default, vllm/default, lmstudio/default, mock/echo]
+      embedding: [nvidia/nemotron-embed, openai/text-embedding-3-small, gemini/gemini-embedding-001, cohere/embed-v4.0,
+                  mistral/mistral-embed, azure-openai/embedding, ollama/nomic-embed-text, mock/embed]
+
+# Per-provider circuit breakers (named llm-<provider>): open after half of the last 20 calls failed (at least
+# 5 calls), stay open 30 s, then let 2 trial calls through.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: count-based
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: false
+        register-health-indicator: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+jobradar:
+  llm:
+    # Production must never answer with mock text.
+    allow-mock: false

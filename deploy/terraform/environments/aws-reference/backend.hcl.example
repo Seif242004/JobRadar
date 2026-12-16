@@ -1,0 +1,7 @@
+# S3 remote state with native locking. Copy to backend.hcl (git-ignored):
+#   terraform init -backend-config=backend.hcl
+bucket       = "jobradar-tfstate-123456789012"
+key          = "aws-reference/terraform.tfstate"
+region       = "eu-central-1"
+encrypt      = true
+use_lockfile = true

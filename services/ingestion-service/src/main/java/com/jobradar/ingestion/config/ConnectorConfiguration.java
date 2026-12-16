@@ -1,0 +1,158 @@
+package com.jobradar.ingestion.config;
+
+import com.jobradar.ingestion.infra.gmail.GmailAlertConnector;
+import com.jobradar.ingestion.infra.gmail.GmailSettings;
+import com.jobradar.ingestion.infra.http.HostRateLimiter;
+import com.jobradar.ingestion.infra.http.HttpFetcher;
+import com.jobradar.ingestion.infra.http.JdkHttpFetcher;
+import com.jobradar.ingestion.infra.http.JsonFetch;
+import com.jobradar.ingestion.infra.http.RobotsCache;
+import com.jobradar.ingestion.infra.source.AshbyConnector;
+import com.jobradar.ingestion.infra.source.BreezyConnector;
+import com.jobradar.ingestion.infra.source.PersonioConnector;
+import com.jobradar.ingestion.infra.source.RecruiteeConnector;
+import com.jobradar.ingestion.infra.source.SmartRecruitersConnector;
+import com.jobradar.ingestion.infra.source.AtsJobSource;
+import com.jobradar.ingestion.infra.source.GreenhouseConnector;
+import com.jobradar.ingestion.infra.source.HimalayasConnector;
+import com.jobradar.ingestion.infra.source.JSearchConnector;
+import com.jobradar.ingestion.infra.source.LeverConnector;
+import com.jobradar.ingestion.infra.source.PublicBoardConnector;
+import com.jobradar.ingestion.infra.source.RemotiveConnector;
+import com.jobradar.ingestion.infra.source.WorkableBoardConnector;
+import com.jobradar.ingestion.infra.source.WorkableSearchConnector;
+import com.jobradar.ingestion.infra.web.UrlGuard;
+import com.jobradar.ingestion.infra.web.UrlPostingReader;
+import java.time.Clock;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Network access: one rate limiter and robots cache for the process, and every connector. */
+@Configuration(proxyBeanMethods = false)
+class ConnectorConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    HostRateLimiter hostRateLimiter(Clock clock) {
+        return HostRateLimiter.realTime(clock);
+    }
+
+    /** For the documented JSON APIs; follows redirects. */
+    @Bean
+    @Qualifier("apiHttp")
+    @ConditionalOnMissingBean(name = "apiHttpFetcher")
+    HttpFetcher apiHttpFetcher(IngestionProperties properties) {
+        return new JdkHttpFetcher(properties.http().connectTimeout(), properties.http().readTimeout(), true);
+    }
+
+    /** For pages users paste; every redirect is vetted by {@link UrlPostingReader} instead. */
+    @Bean
+    @Qualifier("pageHttp")
+    @ConditionalOnMissingBean(name = "pageHttpFetcher")
+    HttpFetcher pageHttpFetcher(IngestionProperties properties) {
+        return new JdkHttpFetcher(properties.http().connectTimeout(), properties.http().readTimeout(), false);
+    }
+
+    @Bean
+    JsonFetch jsonFetch(@Qualifier("apiHttp") HttpFetcher http, HostRateLimiter limiter, JsonMapper json) {
+        return new JsonFetch(http, limiter, json);
+    }
+
+    @Bean
+    RobotsCache robotsCache(@Qualifier("apiHttp") HttpFetcher http, HostRateLimiter limiter, Clock clock,
+            IngestionProperties properties) {
+        return new RobotsCache(http, limiter, clock, properties.http().robotsTtl(), properties.http().manualRatePerMinute());
+    }
+
+    @Bean
+    GreenhouseConnector greenhouseConnector(JsonFetch json) {
+        return new GreenhouseConnector(json);
+    }
+
+    @Bean
+    LeverConnector leverConnector(JsonFetch json) {
+        return new LeverConnector(json);
+    }
+
+    @Bean
+    AshbyConnector ashbyConnector(JsonFetch json) {
+        return new AshbyConnector(json);
+    }
+
+    @Bean
+    SmartRecruitersConnector smartRecruitersConnector(JsonFetch json) {
+        return new SmartRecruitersConnector(json);
+    }
+
+    @Bean
+    RecruiteeConnector recruiteeConnector(JsonFetch json) {
+        return new RecruiteeConnector(json);
+    }
+
+    @Bean
+    BreezyConnector breezyConnector(JsonFetch json) {
+        return new BreezyConnector(json);
+    }
+
+    @Bean
+    PersonioConnector personioConnector(JsonFetch json) {
+        return new PersonioConnector(json);
+    }
+
+    @Bean
+    WorkableBoardConnector workableBoardConnector(JsonFetch json, Clock clock) {
+        return new WorkableBoardConnector(json, clock);
+    }
+
+    @Bean
+    WorkableSearchConnector workableSearchConnector(JsonFetch json) {
+        return new WorkableSearchConnector(json);
+    }
+
+    @Bean
+    RemotiveConnector remotiveConnector(JsonFetch json) {
+        return new RemotiveConnector(json);
+    }
+
+    @Bean
+    HimalayasConnector himalayasConnector(JsonFetch json, IngestionProperties properties) {
+        return new HimalayasConnector(json, properties.himalayas().apiKey());
+    }
+
+    @Bean
+    JSearchConnector jSearchConnector(JsonFetch json, IngestionProperties properties) {
+        return new JSearchConnector(json, properties.jsearch().apiKey(), properties.jsearch().baseUrl());
+    }
+
+    /** Wuzzuf's public listing and job pages, within its robots.txt. */
+    @Bean
+    PublicBoardConnector wuzzufConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("wuzzuf", http, limiter, robots, clock);
+    }
+
+    /** Bayt's public listing and job pages, within its robots.txt. */
+    @Bean
+    PublicBoardConnector baytConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("bayt", http, limiter, robots, clock);
+    }
+
+    @Bean
+    GmailAlertConnector gmailAlertConnector(IngestionProperties properties, JsonMapper json) {
+        IngestionProperties.Gmail gmail = properties.gmail();
+        return GmailAlertConnector.overHttp(new GmailSettings(gmail.clientId(), gmail.clientSecret(), gmail.refreshToken(),
+                gmail.label(), gmail.lookbackDays(), gmail.maxMessagesPerRun(), gmail.tokenUrl(), gmail.apiUrl()), json);
+    }
+
+    @Bean
+    UrlPostingReader urlPostingReader(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, List<AtsJobSource> ats, IngestionProperties properties) {
+        return new UrlPostingReader(http, limiter, robots, ats, properties.http().manualRatePerMinute(),
+                UrlGuard.PUBLIC_ONLY);
+    }
+}

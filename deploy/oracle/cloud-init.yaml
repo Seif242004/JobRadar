@@ -1,0 +1,38 @@
+#cloud-config
+# JobRadar on one Oracle Cloud Always Free VM (Ampere A1, 2 OCPUs, 12 GB, Ubuntu 24.04).
+#
+# Paste this whole file into: Create instance > Show advanced options > Management >
+# "Paste cloud-init script". Fill in the three lines marked EDIT first. Steps with pictures:
+# docs/v2/19-oracle-free-deploy.md. Progress log on the VM: /var/log/jobradar-bootstrap.log
+#
+# What happens: Docker is installed, the repository is cloned, every internal secret is generated on
+# the VM itself, and the app starts behind Caddy with a free HTTPS name (<ip>.sslip.io). A timer then
+# checks every 5 minutes for a newer build that passed CI and updates the app by itself.
+write_files:
+  - path: /etc/jobradar/settings.env
+    permissions: "0600"
+    content: |
+      # EDIT: the email you will sign in with.
+      ADMIN_EMAIL=you@example.com
+      # EDIT: a new password for JobRadar only, 12+ characters, letters, digits, - and _ only.
+      ADMIN_PASSWORD=change-me-to-a-long-new-password
+      # EDIT (optional): where Let's Encrypt sends certificate notices. Can be the same email.
+      ACME_EMAIL=you@example.com
+      # Optional free keys; leave empty to start without them. Gemini and Groq give the AI agent
+      # real answers (it uses a built-in offline model until then); JSearch adds Google for Jobs.
+      GEMINI_API_KEY=
+      GROQ_API_KEY=
+      JSEARCH_API_KEY=
+      # Leave as is unless you own a domain pointed at this VM.
+      DOMAIN=
+      BRANCH=v2
+      REPO=Seif242004/JobRadar
+
+runcmd:
+  - mkdir -p /var/log && touch /var/log/jobradar-bootstrap.log
+  - apt-get update -y >> /var/log/jobradar-bootstrap.log 2>&1
+  - apt-get install -y git >> /var/log/jobradar-bootstrap.log 2>&1
+  - . /etc/jobradar/settings.env && git clone --depth 20 --branch "$BRANCH" "https://github.com/$REPO.git" /opt/jobradar >> /var/log/jobradar-bootstrap.log 2>&1
+  - bash /opt/jobradar/deploy/oracle/bootstrap.sh >> /var/log/jobradar-bootstrap.log 2>&1
+
+final_message: "JobRadar cloud-init finished after $UPTIME seconds"

@@ -1,0 +1,59 @@
+#cloud-config
+# Rendered by Terraform (templatefile). Installs Docker from Ubuntu's archive, opens 80/443 in the
+# host firewall, clones JobRadar, generates .env with local secrets on the VM itself and starts the
+# compose stack with the Caddy edge. Logs: /var/log/cloud-init-output.log
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - make
+  - openssl
+  - fail2ban
+  - unattended-upgrades
+
+write_files:
+  # Small JSON logs that rotate, so the boot volume never fills up with container output.
+  - path: /etc/docker/daemon.json
+    permissions: "0644"
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "20m", "max-file": "5" },
+        "live-restore": true
+      }
+  # Nightly logical backup of every database, 7 days kept on the VM (copy them off-box with
+  # `age` + object storage as described in docs/v2/10-deployment.md).
+  - path: /etc/cron.d/jobradar-backup
+    permissions: "0644"
+    content: |
+      30 3 * * * root mkdir -p /var/backups/jobradar && docker exec jobradar-postgres-1 pg_dumpall -U postgres | gzip > /var/backups/jobradar/pg-$(date +\%F).sql.gz && find /var/backups/jobradar -name 'pg-*.sql.gz' -mtime +7 -delete
+
+runcmd:
+  # Oracle's Ubuntu images ship iptables rules that reject everything but SSH; open 80 and 443.
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+  - netfilter-persistent save
+  - systemctl enable --now docker
+  - usermod -aG docker ubuntu
+  - git clone --depth 1 --branch "${git_ref}" "${repo_url}" /opt/jobradar
+  - chown -R ubuntu:ubuntu /opt/jobradar
+  # .env from .env.example with every local secret generated here; third-party keys are added
+  # later over SSH (the LLM gateway answers from its mock provider until then).
+  - sudo -u ubuntu bash /opt/jobradar/deploy/scripts/init-env.sh
+  - |
+    cat >> /opt/jobradar/.env <<'ENV'
+    # Set by cloud-init (later lines win)
+    TAG=${image_tag}
+    SPRING_PROFILES_ACTIVE=prod
+    JOBRADAR_DOMAIN=${domain}
+    ACME_EMAIL=${acme_email}
+    FRONTEND_URL=https://${domain}
+    GOOGLE_REDIRECT_URI=https://${domain}/api/applications/gmail/callback
+    INGESTION_SCHEDULING_ENABLED=true
+    ENV
+  - cd /opt/jobradar && sudo -u ubuntu docker compose --env-file .env -f deploy/compose/compose.yml --profile edge pull
+  - cd /opt/jobradar && sudo -u ubuntu docker compose --env-file .env -f deploy/compose/compose.yml --profile edge up -d --no-build
+
+final_message: "JobRadar cloud-init finished after $UPTIME seconds"

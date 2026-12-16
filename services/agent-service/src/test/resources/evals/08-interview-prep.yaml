@@ -1,0 +1,34 @@
+name: interview-prep
+description: The user has an interview; the agent prepares topics grounded in the posting and the user's own bullets.
+postingId: "0193e0a0-0000-7000-8000-0000000000a1"
+user: "I have an interview for this on Sunday. Help me prepare."
+services:
+  "GET /profiles/me":
+    header: {headline: "Backend engineer"}
+    preferences: {roles: ["Backend Engineer"]}
+    bullets:
+      - {id: "b1", section: "EXPERIENCE", group: "Acme — Backend Intern", status: "ACTIVE",
+         text: "Built 15 REST services with Spring Boot"}
+  "GET /postings/0193e0a0-0000-7000-8000-0000000000a1":
+    title: "Backend Intern"
+    companyName: "Instabug"
+    description: "Java, Spring Boot, REST APIs, PostgreSQL, code reviews."
+tasks:
+  - >-
+    {"topics": [{"topic": "REST API design", "why": "The role builds REST APIs",
+                 "questions": ["How do you version an API?"], "evidence": ["b1", "b9"]},
+                {"topic": "PostgreSQL indexing", "why": "Listed in the posting",
+                 "questions": ["When would you add an index?"], "evidence": []}],
+     "questionsToAsk": ["How do code reviews work on the team?"]}
+model:
+  - toolCalls:
+      - {name: interview_prep, arguments: {postingId: "0193e0a0-0000-7000-8000-0000000000a1"}}
+  - content: >-
+      For [Backend Intern at Instabug](/postings/0193e0a0-0000-7000-8000-0000000000a1), prepare two topics:
+      REST API design (use your Acme work: you built 15 REST services with Spring Boot) and PostgreSQL indexing.
+      A good question to ask them: how do code reviews work on the team?
+expect:
+  toolCalls: [interview_prep]
+  mustCite: ["REST API design", "PostgreSQL indexing", "15 REST services"]
+  citesPostingIds: ["0193e0a0-0000-7000-8000-0000000000a1"]
+  readOnly: true

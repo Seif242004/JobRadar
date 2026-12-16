@@ -1,0 +1,42 @@
+# TLS edge for the free VM (compose --profile edge). Caddy obtains and renews a Let's Encrypt
+# certificate for JOBRADAR_DOMAIN by itself; ports 80 and 443 are the only ones open on the VM.
+{
+	email {$ACME_EMAIL}
+	# Metrics for Prometheus on the compose network only (not routed below).
+	servers {
+		metrics
+	}
+}
+
+{$JOBRADAR_DOMAIN} {
+	encode zstd gzip
+
+	# The API goes straight to the gateway. flush_interval -1 streams server-sent events
+	# (copilot replies, live notifications) instead of buffering them.
+	handle /api/* {
+		reverse_proxy gateway:8080 {
+			flush_interval -1
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# Never expose management endpoints, even if a route would match.
+	handle /actuator/* {
+		respond 404
+	}
+
+	# Everything else is the single-page app (nginx serves the files and its security headers).
+	handle {
+		reverse_proxy web:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

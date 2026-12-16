@@ -1,0 +1,133 @@
+{{- range $name, $values := .Values.services }}
+{{- if ne (toString $values.enabled) "false" }}
+{{- $svc := include "jobradar.service" (dict "root" $ "name" $name "values" $values) | fromYaml }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "jobradar.componentLabels" $ctx | nindent 4 }}
+spec:
+  {{- if not $svc.autoscaling.enabled }}
+  replicas: {{ $svc.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "jobradar.selectorLabels" $ctx | nindent 6 }}
+  # Zero-downtime rollout: a new pod must be ready before an old one goes (docs/v2/10).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "jobradar.componentLabels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $svc.port | quote }}
+        prometheus.io/path: {{ $svc.metricsPath | default (eq $svc.kind "spring-boot" | ternary "/actuator/prometheus" "/metrics") | quote }}
+        {{- with $svc.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $svc.terminationGracePeriodSeconds }}
+      {{- with $.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $svc.podSecurityContext | nindent 8 }}
+      {{- if gt (int $svc.replicas) 1 }}
+      # Spread replicas over nodes so one node loss never takes a whole service down.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "jobradar.selectorLabels" $ctx | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "jobradar.image" $ctx }}
+          imagePullPolicy: {{ $.Values.global.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+              protocol: TCP
+          envFrom:
+            {{- if eq $svc.kind "spring-boot" }}
+            - configMapRef:
+                name: jobradar-shared
+            {{- end }}
+            - configMapRef:
+                name: {{ $name }}-config
+            {{- if $svc.requiredSecretKeys }}
+            # Secret created out of band (kubectl, External Secrets); never rendered by this chart.
+            - secretRef:
+                name: {{ include "jobradar.secretName" $ctx }}
+            {{- end }}
+          {{- with $svc.probes }}
+          startupProbe:
+            httpGet: { path: {{ .startup.path }}, port: http }
+            periodSeconds: {{ .startup.periodSeconds }}
+            failureThreshold: {{ .startup.failureThreshold }}
+          livenessProbe:
+            httpGet: { path: {{ .liveness.path }}, port: http }
+            initialDelaySeconds: {{ .liveness.initialDelaySeconds }}
+            periodSeconds: {{ .liveness.periodSeconds }}
+            failureThreshold: {{ .liveness.failureThreshold }}
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: {{ .readiness.path }}, port: http }
+            initialDelaySeconds: {{ .readiness.initialDelaySeconds }}
+            periodSeconds: {{ .readiness.periodSeconds }}
+            failureThreshold: {{ .readiness.failureThreshold }}
+            timeoutSeconds: 3
+          {{- end }}
+          lifecycle:
+            preStop:
+              # Let the endpoint removal reach every proxy before the app starts shutting down.
+              exec:
+                command: ["sh", "-c", "sleep {{ $svc.preStopSleepSeconds }}"]
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $svc.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- range $i, $path := $svc.writablePaths }}
+            - name: writable-{{ $i }}
+              mountPath: {{ $path }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        {{- range $i, $path := $svc.writablePaths }}
+        - name: writable-{{ $i }}
+          emptyDir: {}
+        {{- end }}
+      {{- with $svc.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $svc.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $svc.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}

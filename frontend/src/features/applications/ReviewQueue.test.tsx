@@ -1,0 +1,125 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
+import { renderWithProviders, signInDemo } from '@/test/render';
+import { ReviewQueue } from './ReviewQueue';
+
+const proposed = () => db.applications.filter((a) => a.status === 'PROPOSED');
+
+/** Records every approve call the queue makes. */
+function recordApprovals() {
+  const calls: { path: string; ids: unknown; key: string | null }[] = [];
+  server.events.on('request:start', ({ request }) => {
+    const path = new URL(request.url).pathname;
+    if (!path.endsWith('/approve')) return;
+    void request
+      .clone()
+      .json()
+      .catch(() => null)
+      .then((body: { ids?: unknown } | null) => {
+        calls.push({ path, ids: body?.ids, key: request.headers.get('Idempotency-Key') });
+      });
+  });
+  return calls;
+}
+
+describe('ReviewQueue', () => {
+  it('approves the whole selection in one request after confirming the emails', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const calls = recordApprovals();
+    const queue = proposed();
+    const emails = queue.filter((a) => a.channel === 'EMAIL');
+    renderWithProviders(<ReviewQueue />);
+
+    expect(await screen.findByText('2 of 10 application emails sent today')).toBeInTheDocument();
+    expect(within(screen.getByRole('list')).getAllByRole('checkbox')).toHaveLength(queue.length);
+    await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: `Approve ${String(queue.length)}` }));
+
+    // Nothing goes out until the user confirms the exact list of emails.
+    const dialog = await screen.findByRole('dialog', {
+      name: `Send ${String(emails.length)} application emails now?`,
+    });
+    for (const a of emails)
+      expect(within(dialog).getByText(`→ ${a.target ?? ''}`, { exact: false })).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: `Send ${String(emails.length)} emails` }));
+
+    expect(await screen.findByText(`Approved ${String(queue.length)}.`)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]?.path).toBe('/api/applications/approve');
+    expect(calls[0]?.ids).toEqual(queue.map((a) => a.id));
+    expect(calls[0]?.key).toBeTruthy();
+    expect(proposed()).toEqual([]);
+    for (const a of emails) expect(db.applications.find((x) => x.id === a.id)?.status).toBe('SENT');
+    const results = screen.getByRole('region', { name: 'Last approval' });
+    expect(within(results).getAllByRole('link', { name: /Apply on the site/ })).not.toHaveLength(0);
+    server.events.removeAllListeners();
+  });
+
+  it('approves site applications without the email confirmation', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const site = proposed().find((a) => a.channel !== 'EMAIL')!;
+    renderWithProviders(<ReviewQueue />);
+    await user.click(
+      await screen.findByRole('checkbox', { name: `${site.postingTitle ?? ''}, ${site.companyName ?? ''}` }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
+  });
+
+  it('marks select-all as indeterminate for a partial selection', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderWithProviders(<ReviewQueue />);
+    const boxes = within(await screen.findByRole('list')).getAllByRole('checkbox');
+    await user.click(boxes[0]!);
+    const all = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select all' });
+    expect(all.indeterminate).toBe(true);
+    expect(all.checked).toBe(false);
+  });
+
+  it('blocks more emails than the daily cap has left', async () => {
+    db.approvedToday = 9; // cap 10: one email left, two email applications proposed
+    signInDemo();
+    const user = userEvent.setup();
+    renderWithProviders(<ReviewQueue />);
+    await screen.findByText('9 of 10 application emails sent today');
+    await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Only 1 more emails can go out today');
+    expect(screen.getByRole('button', { name: /^Approve/ })).toBeDisabled();
+  });
+
+  it('keeps email applications in the queue when Gmail is not connected', async () => {
+    db.gmailLinked = false;
+    signInDemo();
+    const user = userEvent.setup();
+    const email = proposed().find((a) => a.channel === 'EMAIL')!;
+    renderWithProviders(<ReviewQueue />);
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: `${email.postingTitle ?? ''}, ${email.companyName ?? ''}`,
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gmail is not connected');
+    await user.click(screen.getByRole('button', { name: 'Approve 1' }));
+    await user.click(await screen.findByRole('button', { name: 'Send 1 emails' }));
+
+    expect(await screen.findByText('0 went through, 1 need a look.')).toBeInTheDocument();
+    const results = screen.getByRole('region', { name: 'Last approval' });
+    expect(within(results).getByText(/was not sent/)).toBeInTheDocument();
+    expect(within(results).getByRole('link', { name: 'Connect Gmail' })).toHaveAttribute(
+      'href',
+      '/settings#gmail',
+    );
+    expect(db.applications.find((a) => a.id === email.id)?.status).toBe('PROPOSED');
+  });
+});

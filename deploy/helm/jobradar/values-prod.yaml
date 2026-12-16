@@ -1,0 +1,64 @@
+# Production: managed infrastructure (for example the outputs of deploy/terraform/aws), two replicas
+# of everything on the request path, autoscaling on the hot path, TLS from cert-manager.
+#   helm upgrade --install jobradar oci://ghcr.io/seif242004/charts/jobradar --version 2.1.0 \
+#     -n jobradar -f values-prod.yaml --set ingress.host=jobradar.example.com
+global:
+  springProfile: prod
+  tracing:
+    enabled: true
+    otlpEndpoint: http://otel-collector.observability:4318
+
+infra:
+  postgres:
+    host: jobradar.xxxxxxxx.eu-central-1.rds.amazonaws.com   # terraform output rds_endpoint
+    sslMode: require
+  kafka:
+    bootstrapServers: b-1.jobradar.xxxxxx.kafka.eu-central-1.amazonaws.com:9092
+  redis:
+    host: jobradar.xxxxxx.cache.amazonaws.com
+  s3:
+    endpoint: ""            # AWS S3 itself
+    region: eu-central-1
+
+ingress:
+  host: jobradar.example.com
+  tls:
+    enabled: true
+    secretName: jobradar-tls
+
+defaults:
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 768Mi }
+
+services:
+  gateway:
+    replicas: 2
+  web:
+    replicas: 2
+  identity-service:
+    replicas: 2
+  profile-service:
+    replicas: 2
+  ingestion-service:
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4 }
+  matching-service:
+    resources:
+      requests: { cpu: 500m, memory: 768Mi }
+      limits: { memory: 1Gi }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6 }
+  llm-gateway:
+    env:
+      # In production a missing provider is an error, not a silent mock answer.
+      LLM_ALLOW_MOCK: "false"
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4 }
+  application-service:
+    replicas: 2
+  notification-service:
+    replicas: 2
+  agent-service:
+    replicas: 2
+  ranker-service:
+    resources:
+      requests: { cpu: 500m, memory: 1Gi }
+      limits: { memory: 2Gi }

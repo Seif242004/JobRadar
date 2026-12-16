@@ -1,0 +1,2 @@
+com.jobradar.starter.web.WebAutoConfiguration
+com.jobradar.starter.security.ResourceServerAutoConfiguration

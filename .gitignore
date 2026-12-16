@@ -7,12 +7,29 @@ target/
 .env.*
 !.env.example
 
-# Terraform
-infra/.terraform/
+# Terraform: state, provider caches, real variable and backend files stay local
+**/.terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+crash.log
 *.tfvars
 !*.tfvars.example
+backend.hcl
+!backend.hcl.example
+
+# Helm packages built locally
+deploy/helm/**/*.tgz
+deploy/helm/**/charts/
+
+# Python (ranker)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pt
 
 # IDE
 .idea/
@@ -20,9 +37,11 @@ infra/.terraform/
 .vscode/
 .DS_Store
 
-# Node (web/)
+# Node (frontend/)
 node_modules/
 dist/
+coverage/
+*.tsbuildinfo
 
 # Profile seed files hold personal data: only the example is committed.
 seed/*
@@ -30,4 +49,4 @@ seed/*
 logs/
 
 # Downloaded helper binaries (cloudflared)
-tools/
+/tools/

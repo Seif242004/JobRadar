@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work as documented.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please never paste tokens, API keys, CV text or other personal data.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [web app, gateway, identity, profile, ingestion, matching, tailoring, application, notification, llm-gateway, agent, ranker, deployment, other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. make up  2. log in as the admin  3. ..."
+    validations:
+      required: true
+  - type: input
+    id: request-id
+    attributes:
+      label: X-Request-Id of the failing call (shown in the error message)
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "2.0.0 / a1b2c3d"
+  - type: dropdown
+    id: env
+    attributes:
+      label: Where
+      options: [make up (compose), free VM, Kubernetes, frontend dev:mock]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines (redacted)
+      render: text

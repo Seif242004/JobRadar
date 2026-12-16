@@ -1,0 +1,66 @@
+{{- /*
+Default deny for ingress traffic to every JobRadar pod, then one allow-list per component:
+  - gateway and web: only from the ingress controller's namespace;
+  - every other service: only from the components in its `allowFrom` (llm-gateway: profile, matching,
+    tailoring, agent; ranker: matching);
+  - metrics ports: from the monitoring namespace.
+Egress stays open: services reach external Postgres, Kafka, Redis, S3 and the LLM providers.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jobradar-default-deny-ingress
+  labels:
+    {{- include "jobradar.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/part-of: jobradar
+  policyTypes: [Ingress]
+{{- range $name, $values := .Values.services }}
+{{- if ne (toString $values.enabled) "false" }}
+{{- $svc := include "jobradar.service" (dict "root" $ "name" $name "values" $values) | fromYaml }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-ingress
+  labels:
+    {{- include "jobradar.componentLabels" $ctx | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "jobradar.selectorLabels" $ctx | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    {{- if $svc.exposed }}
+    - from:
+        - namespaceSelector:
+            {{- toYaml $.Values.networkPolicy.ingressControllerNamespaceSelector | nindent 12 }}
+      ports:
+        - port: http
+    {{- end }}
+    {{- if $svc.allowFrom }}
+    - from:
+        {{- range $caller := $svc.allowFrom }}
+        {{- if ne $caller $name }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $caller }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+        {{- end }}
+        {{- end }}
+      ports:
+        - port: http
+    {{- end }}
+    - from:
+        - namespaceSelector:
+            {{- toYaml $.Values.networkPolicy.monitoringNamespaceSelector | nindent 12 }}
+      ports:
+        - port: http
+{{- end }}
+{{- end }}
+{{- end }}

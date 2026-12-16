@@ -1,0 +1,29 @@
+{
+  "offers": [
+    {
+      "id": 2210001,
+      "slug": "frontend-engineer",
+      "title": "Frontend Engineer (React)",
+      "status": "published",
+      "company_name": "Sample Labs",
+      "description": "<p>Build our customer dashboard in React and TypeScript.</p>",
+      "requirements": "<ul><li>3+ years React</li></ul>",
+      "location": "Cairo, Egypt",
+      "city": "Cairo",
+      "country": "Egypt",
+      "remote": false,
+      "hybrid": true,
+      "on_site": false,
+      "careers_url": "https://samplelabs.recruitee.com/o/frontend-engineer",
+      "careers_apply_url": "https://samplelabs.recruitee.com/o/frontend-engineer/c/new",
+      "published_at": "2026-11-15 08:00:00 UTC",
+      "employment_type_code": "fulltime"
+    },
+    {
+      "id": 2210002,
+      "title": "Archived role",
+      "status": "archived",
+      "careers_url": "https://samplelabs.recruitee.com/o/archived"
+    }
+  ]
+}

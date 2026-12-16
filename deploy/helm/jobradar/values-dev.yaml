@@ -1,0 +1,60 @@
+# Development / kind cluster: one replica each, small requests, mock LLM, no TLS, in-cluster infra
+# reachable under the default host names (for example the Bitnami-free manifests or the compose
+# images run as plain Deployments). Usage:
+#   helm upgrade --install jobradar deploy/helm/jobradar -n jobradar --create-namespace \
+#     -f deploy/helm/jobradar/values-dev.yaml --set global.image.tag=local
+global:
+  springProfile: local
+  image:
+    pullPolicy: IfNotPresent
+
+infra:
+  postgres:
+    host: postgres
+    sslMode: disable
+  kafka:
+    bootstrapServers: kafka:9092
+  s3:
+    endpoint: http://minio:8333
+    region: us-east-1
+
+ingress:
+  className: nginx
+  host: jobradar.localtest.me
+  annotations: {}
+  tls:
+    enabled: false
+
+networkPolicy:
+  # kind's default CNI does not enforce NetworkPolicy; keep the objects so they are tested by lint.
+  enabled: true
+
+defaults:
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+services:
+  ingestion-service:
+    env:
+      INGESTION_SCHEDULING_ENABLED: "false"
+    autoscaling: { enabled: false }
+  matching-service:
+    autoscaling: { enabled: false }
+  gateway:
+    env:
+      FRONTEND_ORIGIN: http://jobradar.localtest.me,http://localhost:5173
+  llm-gateway:
+    env:
+      # Zero API keys: the deterministic MockProvider answers every route.
+      LLM_ALLOW_MOCK: "true"
+    autoscaling: { enabled: false }
+  identity-service:
+    env:
+      JOBRADAR_OPEN_REGISTRATION: "true"
+  application-service:
+    env:
+      GOOGLE_REDIRECT_URI: http://jobradar.localtest.me/api/applications/gmail/callback
+  notification-service:
+    env:
+      FRONTEND_URL: http://jobradar.localtest.me

@@ -1,0 +1,21 @@
+apiVersion: v2
+name: jobradar
+description: >-
+  JobRadar v2 application tier: gateway, nine Spring Boot services, the Python ranker and the web app.
+  Stateful infrastructure (PostgreSQL + pgvector, Kafka, Redis, S3) is external: managed services or
+  operators such as CloudNativePG and Strimzi.
+type: application
+# Chart version; release.yml sets it and appVersion from the v* tag when packaging.
+version: 2.0.0-dev
+appVersion: "2.0.0-dev"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/Seif242004/JobRadar
+sources:
+  - https://github.com/Seif242004/JobRadar
+icon: https://raw.githubusercontent.com/Seif242004/JobRadar/v2/frontend/public/favicon.svg
+keywords: [jobs, spring-boot, kafka, llm, microservices]
+maintainers:
+  - name: Seif242004
+    url: https://github.com/Seif242004
+annotations:
+  artifacthub.io/license: MIT

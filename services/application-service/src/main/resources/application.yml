@@ -1,0 +1,77 @@
+spring:
+  application:
+    name: application-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_application}
+    username: ${DB_USER:jobradar_application}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  kafka:
+    consumer:
+      group-id: application-service
+    producer:
+      # Spring Modulith's Kafka externalizer already converts the envelope to JSON bytes; the starter's
+      # JSON value serializer on top would wrap those bytes in a base64 string.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+  # The starter's ProblemDetailsAdvice renders all errors; Boot's own handler would otherwise win for
+  # MVC exceptions such as validation failures.
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: ${PORT:8086}
+
+jobradar:
+  service: application-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+    # Google's redirect after consent carries no JWT; the single-use OAuth state identifies the user.
+    public-paths:
+      - /applications/gmail/callback
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:application-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+  clients:
+    profile-service: ${PROFILE_URL:http://localhost:8082}
+    ingestion-service: ${INGESTION_URL:http://localhost:8083}
+    tailoring-service: ${TAILORING_URL:http://localhost:8085}
+  google:
+    # Secrets: no defaults. Without them the service runs and Gmail reports "not configured".
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:}
+    token-encryption-secret: ${JOBRADAR_TOKEN_ENCRYPTION_SECRET:}
+  applications:
+    # gmail (the user's own account) | smtp (Mailpit in docker compose) | log (.eml files, nothing leaves)
+    sender: ${APPLICATION_SENDER:log}
+    smtp:
+      host: ${SMTP_HOST:}
+      port: ${SMTP_PORT:1025}
+      username: ${SMTP_USERNAME:}
+      password: ${SMTP_PASSWORD:}
+      from: ${SMTP_FROM:applications@jobradar.local}
+    log:
+      dir: ${APPLICATION_MAIL_LOG_DIR:${java.io.tmpdir}/jobradar-mail}
+    default-daily-cap: 10
+    cap-zone: Africa/Cairo
+    follow-up-after: ${APPLICATION_FOLLOW_UP_AFTER:7d}
+    ghost-after: ${APPLICATION_GHOST_AFTER:21d}
+    interview-window: 21d
+    stats-weeks: 8
+    bulk-limit: 50
+    idempotency-ttl: 24h
+    send-stuck-after: 10m
+    oauth-state-ttl: 10m
+    gmail-linked-redirect: ${WEB_APP_URL:http://localhost:5173}/settings
+    maintenance:
+      interval: PT5M

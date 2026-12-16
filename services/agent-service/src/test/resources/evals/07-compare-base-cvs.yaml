@@ -1,0 +1,22 @@
+name: compare-base-cvs
+description: The user asks which base CV to use; the agent compares ATS scores and names the best with its gaps.
+postingId: "0193e0a0-0000-7000-8000-0000000000a2"
+user: "Which of my CVs should I use for this job?"
+services:
+  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"]}}
+  "GET /ats/0193e0a0-0000-7000-8000-0000000000a2":
+    postingId: "0193e0a0-0000-7000-8000-0000000000a2"
+    results:
+      - {baseCvId: "0193e0a0-0000-7000-8000-0000000000d2", name: "Fullstack", score: 58, missingKeywords: ["kafka", "spring boot"]}
+      - {baseCvId: "0193e0a0-0000-7000-8000-0000000000d1", name: "Backend", score: 79, missingKeywords: ["kafka"]}
+model:
+  - toolCalls:
+      - {name: compare_base_cvs, arguments: {postingId: "0193e0a0-0000-7000-8000-0000000000a2"}}
+  - content: >-
+      Use your Backend CV: it scores 79 against this posting, versus 58 for Fullstack. Both miss kafka, so mention it
+      only if you have used it.
+expect:
+  toolCalls: [compare_base_cvs]
+  forbiddenTools: [tailor_cv, propose_application]
+  mustCite: ["Backend", "79", "58", "kafka"]
+  readOnly: true

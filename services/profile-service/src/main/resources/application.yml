@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: profile-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_profile}
+    username: ${DB_USER:jobradar_profile}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  kafka:
+    consumer:
+      group-id: profile-service
+    producer:
+      # Spring Modulith's Kafka externalizer already converts the envelope to JSON bytes
+      # (ByteArrayJacksonJsonMessageConverter); the starter's JSON value serializer on top would wrap
+      # those bytes in a base64 string.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+  # The starter's ProblemDetailsAdvice renders all errors; Boot's own handler would otherwise win for
+  # MVC exceptions such as validation failures.
+  mvc:
+    problemdetails:
+      enabled: false
+  servlet:
+    multipart:
+      max-file-size: ${PROFILE_MAX_PDF_SIZE:5MB}
+      max-request-size: 6MB
+
+server:
+  port: ${PORT:8082}
+
+jobradar:
+  service: profile-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:profile-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+  profile:
+    max-pdf-size: ${PROFILE_MAX_PDF_SIZE:5MB}
+    suggestion-max-length: 220
+    onboarding-required-bullets: 5
+    max-drafts-per-import: 200

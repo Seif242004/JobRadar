@@ -1,91 +1,338 @@
+# Pull-request and branch CI for JobRadar v2 (docs/v2/11-ci-cd.md).
+# Only the parts that changed are built: the `changes` job maps paths to jobs and Maven modules, and
+# `ci-ok` is the single required check that stays green when a filtered job is skipped.
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  push:
+    branches: [v2, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  build:
-    name: Build and test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-      - uses: actions/setup-java@v4
+env:
+  # The mirror settings avoid Maven Central's 429s on shared runner IPs (.github/maven/settings.xml).
+  MAVEN_ARGS: -B -ntp -Dstyle.color=always -s .github/maven/settings.xml
+  JAVA_VERSION: "21"
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      java-modules: ${{ steps.modules.outputs.modules }}
+      java: ${{ steps.modules.outputs.any }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      ranker: ${{ steps.filter.outputs.ranker }}
+      helm: ${{ steps.filter.outputs.helm }}
+      terraform: ${{ steps.filter.outputs.terraform }}
+      compose: ${{ steps.filter.outputs.compose }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared: [pom.xml, mvnw, .mvn/**, platform/**, .github/workflows/ci.yml]
+            gateway: services/gateway/**
+            identity-service: services/identity-service/**
+            profile-service: services/profile-service/**
+            ingestion-service: services/ingestion-service/**
+            matching-service: services/matching-service/**
+            tailoring-service: services/tailoring-service/**
+            application-service: services/application-service/**
+            notification-service: services/notification-service/**
+            llm-gateway: services/llm-gateway/**
+            agent-service: services/agent-service/**
+            frontend: [frontend/**, .github/workflows/ci.yml]
+            ranker: [services/ranker-service/**, .github/workflows/ci.yml]
+            helm: [deploy/helm/**, .github/workflows/ci.yml]
+            terraform: [deploy/terraform/**, .github/workflows/ci.yml]
+            compose: [deploy/compose/**, deploy/observability/**, deploy/scripts/**, deploy/oracle/**, .env.example, .github/workflows/ci.yml]
+      # Shared code (root pom, platform libraries) changed: every Java module. Otherwise only the
+      # services whose directory changed. Emitted as a JSON list for the matrix.
+      - name: Select Maven modules
+        id: modules
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+        run: |
+          all='["platform/jobradar-contracts","platform/jobradar-starter","services/gateway","services/identity-service","services/profile-service","services/ingestion-service","services/matching-service","services/tailoring-service","services/application-service","services/notification-service","services/llm-gateway","services/agent-service"]'
+          if [[ "${{ github.event_name }}" != "pull_request" ]] || jq -e 'index("shared")' <<<"$CHANGES" >/dev/null; then
+            modules="$all"
+          else
+            modules=$(jq -c --argjson all "$all" '[.[] as $c | $all[] | select(endswith("/" + $c))]' <<<"$CHANGES")
+          fi
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "any=$(jq -r 'if length > 0 then "true" else "false" end' <<<"$modules")" >> "$GITHUB_OUTPUT"
+          echo "Java modules: $modules" >> "$GITHUB_STEP_SUMMARY"
+
+  java:
+    name: Java ${{ matrix.module }}
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      checks: write   # JUnit report annotations
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.changes.outputs.java-modules) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: ${{ env.JAVA_VERSION }}
           cache: maven
-
-      # The tailoring-worker tests render real PDFs: they need the Typst CLI and the CV font.
-      - name: Install Typst and fonts
+      # A 429 from Maven Central leaves a *.lastUpdated marker that the cached ~/.m2 carries into
+      # later runs as "could not find artifact". Drop the markers so every run asks again.
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
+      - name: Install Typst (tailoring renders real PDFs)
+        if: matrix.module == 'services/tailoring-service'
         run: |
-          # The runner's apt mirrors are sometimes unreachable. Carlito is only a nicety: without it
-          # Typst falls back to its bundled Libertinus Serif, so a failed install must not fail the build.
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq || true
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -qq fonts-crosextra-carlito \
-            || echo "::warning::Carlito not installed; the CV tests run with the fallback font"
           curl -fsSL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz \
             | tar -xJ --strip-components=1 -C /tmp typst-x86_64-unknown-linux-musl/typst
           sudo install /tmp/typst /usr/local/bin/typst
-          typst --version
-
-      # Runs unit tests, the Modulith boundary checks and the Flyway migration test
-      # (Testcontainers starts Postgres + pgvector on the runner's Docker).
-      - name: Maven verify
-        run: ./mvnw -B -ntp verify
-
-  terraform:
-    name: Terraform validate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: hashicorp/setup-terraform@v3
-
-      - name: Format check
-        run: terraform -chdir=infra fmt -check -recursive
-
-      # -backend=false: validation needs the providers but no state and no AWS credentials.
-      - name: Validate
+      # Unit (*Test), slice (*Tests) and ArchUnit tests; -Pfast skips the Docker-based *IT.
+      - name: Unit and slice tests
+        run: ./mvnw -pl ${{ matrix.module }} -am verify -Pfast
+      # Maven Central answers bursts with 429. The retry settings in .mvn/maven.config only help if
+      # they use the names this Maven's resolver reads (3.9 reads aether.connector.http.*, Maven 4
+      # aether.transport.http.*); a wrong name is silently ignored, which is how 429s once failed CI.
+      - name: Maven retry settings are read by this Maven
         run: |
-          terraform -chdir=infra init -backend=false -input=false
-          terraform -chdir=infra validate
+          jar=$(find ~/.m2/wrapper -name 'maven-resolver-transport-http-*.jar' | head -1)
+          for key in $(grep -o 'aether\.[A-Za-z.]*' .mvn/maven.config); do
+            unzip -p "$jar" | strings | grep -qF "$key" || { echo "::error::$key is not read by $(basename "$jar")"; exit 1; }
+          done
+      - name: JaCoCo summary
+        if: always()
+        run: |
+          csv=${{ matrix.module }}/target/site/jacoco/jacoco.csv
+          [[ -f "$csv" ]] || exit 0
+          awk -F, 'NR > 1 { im += $8; ic += $9; bm += $6; bc += $7 }
+                   END { if (ic + im > 0) printf "| %s | %.1f %% | %.1f %% |\n", m, 100 * ic / (ic + im), (bc + bm > 0 ? 100 * bc / (bc + bm) : 100) }' \
+              m="${{ matrix.module }}" "$csv" > /tmp/coverage.md
+          { echo "| Module | Line coverage | Branch coverage |"; echo "| --- | --- | --- |"; cat /tmp/coverage.md; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Test report
+        if: always()
+        uses: mikepenz/action-junit-report@v5
+        with:
+          report_paths: ${{ matrix.module }}/target/surefire-reports/TEST-*.xml
+          check_name: Tests ${{ matrix.module }}
+          annotate_only: ${{ github.event.pull_request.head.repo.fork == true }}
+          require_tests: false
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ strategy.job-index }}-unit
+          path: |
+            ${{ matrix.module }}/target/surefire-reports/
+            ${{ matrix.module }}/target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
 
-  web:
-    name: Web build
+  java-it:
+    name: IT ${{ matrix.module }}
+    needs: [changes, java]
+    if: needs.changes.outputs.java == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.changes.outputs.java-modules) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # A 429 from Maven Central leaves a *.lastUpdated marker that the cached ~/.m2 carries into
+      # later runs as "could not find artifact". Drop the markers so every run asks again.
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
+      - name: Install Typst
+        if: matrix.module == 'services/tailoring-service'
+        run: |
+          curl -fsSL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz \
+            | tar -xJ --strip-components=1 -C /tmp typst-x86_64-unknown-linux-musl/typst
+          sudo install /tmp/typst /usr/local/bin/typst
+      # Testcontainers (pgvector/pgvector:pg17, apache/kafka:4.1.0) on the runner's Docker. Surefire
+      # is narrowed to nothing (unit tests already ran above), so only failsafe's *IT run here.
+      - name: Integration tests
+        env:
+          TESTCONTAINERS_REUSE_ENABLE: "false"
+        run: ./mvnw -pl ${{ matrix.module }} -am verify -Dtest=NoUnitTests -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ strategy.job-index }}-it
+          path: ${{ matrix.module }}/target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 14
 
-      - uses: actions/setup-node@v4
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint (no warnings allowed)
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Format check
+        run: npm run format:check
+      - name: Unit and page tests (Vitest + MSW)
+        run: npx vitest run
+      - name: Build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: frontend/dist/
+          retention-days: 7
 
-      - name: Install and build
-        working-directory: web
+  ranker:
+    name: Ranker (Python)
+    needs: changes
+    if: needs.changes.outputs.ranker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/ranker-service
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/ranker-service/pyproject.toml
+      # CPU-only PyTorch first (the same wheel index as the Dockerfile), then the package with dev tools.
+      - name: Install
         run: |
-          npm ci
-          npm run build
+          python -m pip install --upgrade pip
+          pip install "torch>=2.5,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Mypy (strict)
+        run: mypy
+      - name: Pytest
+        run: pytest --junitxml=pytest-report.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ranker-pytest
+          path: services/ranker-service/pytest-report.xml
+          retention-days: 14
 
-  extension:
-    name: Extension tests
+  helm:
+    name: Helm chart
+    needs: changes
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+      - name: Lint and validate every values file
+        run: |
+          chart=deploy/helm/jobradar
+          for values in "" "-f $chart/values-dev.yaml" "-f $chart/values-prod.yaml"; do
+            helm lint "$chart" --strict $values
+            helm template jobradar "$chart" -n jobradar $values \
+              | kubeconform -strict -summary -kubernetes-version 1.31.0
+          done
+
+  terraform:
+    name: Terraform
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+      - name: Format
+        run: terraform fmt -recursive -check deploy/terraform
+      # -backend=false: providers only, no state and no cloud credentials. Never plan or apply here.
+      - name: Validate
+        run: |
+          for env in deploy/terraform/environments/*/; do
+            terraform -chdir="$env" init -backend=false -input=false
+            terraform -chdir="$env" validate
+          done
+
+  compose:
+    name: Compose files
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate a throwaway .env
+        run: ENV_FILE="$RUNNER_TEMP/ci.env" deploy/scripts/init-env.sh
+      - name: docker compose config
+        run: |
+          cd deploy/compose
+          for files in "-f compose.infra.yml" "-f compose.yml" "-f compose.yml -f compose.observability.yml"; do
+            docker compose --env-file "$RUNNER_TEMP/ci.env" $files --profile edge --profile tools config -q
+            echo "ok: $files"
+          done
+      - name: Shell scripts
+        run: shellcheck deploy/compose/postgres/*.sh deploy/compose/kafka/*.sh deploy/scripts/*.sh deploy/oracle/*.sh
+      # The Oracle VM is set up by pasting this file into the console, so a broken file only shows up
+      # after a 10-minute boot. Catch it here: valid YAML, a #cloud-config header, the bootstrap present.
+      - name: Oracle cloud-init
+        run: |
+          head -1 deploy/oracle/cloud-init.yaml | grep -qx '#cloud-config'
+          python3 -c "import yaml,sys; d=yaml.safe_load(open('deploy/oracle/cloud-init.yaml')); assert any('bootstrap.sh' in c for c in d['runcmd']), 'runcmd must run bootstrap.sh'"
+          systemd-analyze verify deploy/oracle/jobradar-update.timer deploy/oracle/jobradar-update.service 2>&1 | grep -v 'opt/jobradar' || true
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, java, java-it, frontend, ranker, helm, terraform, compose]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Test
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          cd extension
-          npm ci
-          npm test
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            [[ "$r" == "success" || "$r" == "skipped" ]] || { echo "::error::a required job ended with $r"; exit 1; }
+          done

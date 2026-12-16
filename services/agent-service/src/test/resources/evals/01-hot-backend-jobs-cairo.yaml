@@ -1,0 +1,28 @@
+name: hot-backend-jobs-cairo
+description: The user asks for fresh backend jobs in Cairo; the agent lists HOT matches and links each posting.
+user: "Any hot backend jobs in Cairo today?"
+services:
+  "GET /profiles/me":
+    preferences: {roles: ["Backend Engineer"], cities: ["Cairo"], levels: ["JUNIOR"]}
+  "GET /matches":
+    items:
+      - {postingId: "0193e0a0-0000-7000-8000-0000000000a1", title: "Backend Intern", companyName: "Instabug",
+         location: "Cairo", band: "HOT", fitScore: 88, reason: "Java and Spring Boot match", ageMinutes: 95}
+      - {postingId: "0193e0a0-0000-7000-8000-0000000000a2", title: "Junior Java Engineer", companyName: "Valeo",
+         location: "Cairo", band: "HOT", fitScore: 81, reason: "Strong Java, Kafka missing", ageMinutes: 240}
+    nextCursor: null
+model:
+  - toolCalls:
+      - {name: list_matches, arguments: {band: HOT, limit: 5}}
+  - content: >-
+      Two hot matches in Cairo:
+      [Backend Intern at Instabug](/postings/0193e0a0-0000-7000-8000-0000000000a1) (fit 88, posted about 2 hours ago)
+      and [Junior Java Engineer at Valeo](/postings/0193e0a0-0000-7000-8000-0000000000a2) (fit 81; Kafka is the gap).
+expect:
+  toolCalls: [list_matches]
+  forbiddenTools: [propose_application, tailor_cv]
+  mustCite: ["Instabug", "Valeo"]
+  citesPostingIds: ["0193e0a0-0000-7000-8000-0000000000a1", "0193e0a0-0000-7000-8000-0000000000a2"]
+  readOnly: true
+  requests:
+    - {to: "GET /matches"}

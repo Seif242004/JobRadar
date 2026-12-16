@@ -1,0 +1,12 @@
+{
+  "id": "744000012345678",
+  "name": "Senior Backend Engineer (Java)",
+  "jobAd": {
+    "sections": {
+      "companyDescription": { "title": "Company Description", "text": "<p>Example Corp builds payment rails for MENA.</p>" },
+      "jobDescription": { "title": "Job Description", "text": "<p>Design Spring Boot services.</p><ul><li>Kafka</li><li>Postgres</li></ul>" },
+      "qualifications": { "title": "Qualifications", "text": "<p>5+ years of Java.</p>" },
+      "additionalInformation": { "title": "Additional Information", "text": "" }
+    }
+  }
+}

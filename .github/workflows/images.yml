@@ -1,0 +1,197 @@
+# Container images to GitHub Container Registry, then a Trivy scan of each (docs/v2/11-ci-cd.md).
+#   - 10 Spring Boot services: Jib, no Docker daemon, linux/amd64 + linux/arm64 (the free VM is Arm)
+#   - ranker-service and web: their Dockerfiles with Buildx
+# Tags: short commit SHA and the branch name on pushes; the version (2.1.0) on v* tags.
+# Authentication is the job's own GITHUB_TOKEN; no other secret is used.
+name: Images
+
+on:
+  push:
+    branches: [v2, main]
+    tags: ["v*"]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Google's mirror of Maven Central avoids its 429s on shared runner IPs.
+  MAVEN_ARGS: -s .github/maven/settings.xml
+
+jobs:
+  meta:
+    name: Image tags
+    runs-on: ubuntu-latest
+    outputs:
+      registry: ${{ steps.tags.outputs.registry }}
+      tags: ${{ steps.tags.outputs.tags }}
+      primary: ${{ steps.tags.outputs.primary }}
+    steps:
+      - name: Compute registry and tags
+        id: tags
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # GHCR paths must be lower case.
+          registry="ghcr.io/${OWNER,,}/jobradar"
+          sha="${GITHUB_SHA::7}"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            version="${REF_NAME#v}"
+            tags="$version,$sha"
+            primary="$version"
+          else
+            branch="${REF_NAME//\//-}"
+            tags="$sha,$branch"
+            [[ "$REF_NAME" == "main" ]] && tags="$tags,latest"
+            primary="$sha"
+          fi
+          {
+            echo "registry=$registry"
+            echo "tags=$tags"
+            echo "primary=$primary"
+          } >> "$GITHUB_OUTPUT"
+          echo "Pushing $registry/<service> with tags $tags" >> "$GITHUB_STEP_SUMMARY"
+
+  java:
+    name: Jib ${{ matrix.service }}
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gateway, identity-service, profile-service, ingestion-service, matching-service,
+                  tailoring-service, application-service, notification-service, llm-gateway, agent-service]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # A 429 from Maven Central leaves a *.lastUpdated marker that the cached ~/.m2 carries into
+      # later runs as "could not find artifact". Drop the markers so every run asks again.
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
+      - name: Build and push with Jib
+        env:
+          REGISTRY: ${{ needs.meta.outputs.registry }}
+          TAGS: ${{ needs.meta.outputs.tags }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        # Install the shared platform jars first, then run Jib on the service module alone (with -am
+        # Jib would also try to containerize the platform libraries).
+        run: |
+          ./mvnw -B -ntp -q -Pfast -DskipTests -pl services/${{ matrix.service }} -am install
+          ./mvnw -B -ntp -Pfast -DskipTests -pl services/${{ matrix.service }} package jib:build \
+            -Djib.to.image="$REGISTRY/${{ matrix.service }}" \
+            -Djib.to.tags="$TAGS" \
+            -Djib.to.auth.username="$REGISTRY_USER" \
+            -Djib.to.auth.password="$REGISTRY_PASSWORD" \
+            -Djib.from.platforms=linux/amd64,linux/arm64
+
+  docker:
+    name: Buildx ${{ matrix.service }}
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: ranker-service
+            context: services/ranker-service
+          - service: web
+            context: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.meta.outputs.registry }}/${{ matrix.service }}
+          tags: |
+            type=sha,prefix=,format=short
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+          labels: |
+            org.opencontainers.image.source=https://github.com/Seif242004/JobRadar
+            org.opencontainers.image.licenses=MIT
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          provenance: true
+          sbom: true
+
+  scan:
+    name: Trivy ${{ matrix.service }}
+    needs: [meta, java, docker]
+    if: always() && needs.meta.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gateway, identity-service, profile-service, ingestion-service, matching-service,
+                  tailoring-service, application-service, notification-service, llm-gateway, agent-service,
+                  ranker-service, web]
+    env:
+      IMAGE: ${{ needs.meta.outputs.registry }}/${{ matrix.service }}:${{ needs.meta.outputs.primary }}
+      TRIVY_USERNAME: ${{ github.actor }}
+      TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # Pinned to a commit, not a tag: in March 2026 the action's tags 0.0.1 to 0.34.2 were force-pushed
+      # to credential-stealing code (GHSA-69fq-xp46-6x23). v0.36.0 was released after the clean-up.
+      - name: Scan to SARIF (all severities, for code scanning)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: sarif
+          output: trivy.sarif
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-${{ matrix.service }}
+      # The gate: a CRITICAL vulnerability that already has a fixed version fails the run.
+      - name: Fail on fixable CRITICAL
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true

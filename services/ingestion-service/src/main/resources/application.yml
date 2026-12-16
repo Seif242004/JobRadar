@@ -1,0 +1,281 @@
+spring:
+  application:
+    name: ingestion-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_ingestion}
+    username: ${DB_USER:jobradar_ingestion}
+    password: ${DB_PASSWORD:}
+  kafka:
+    consumer:
+      group-id: ingestion-service
+    producer:
+      # Modulith's Kafka externalizer sends a Message whose payload its own converter has already
+      # turned into JSON bytes; the starter's JacksonJsonSerializer would wrap those bytes again as a
+      # base64 JSON string. Pass them through as they are.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+
+server:
+  port: ${PORT:8083}
+
+jobradar:
+  service: ingestion-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:ingestion-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+  ingestion:
+    # The dispatcher polls real job boards; on only where an environment turns it on.
+    scheduling:
+      enabled: ${INGESTION_SCHEDULING_ENABLED:false}
+      tick: PT30S
+      # Each interval source waits up to 10% of its interval extra, fixed per source, so the hourly
+      # boards spread over the hour instead of all calling out in one tick.
+      jitter: 0.1
+      deadline-sweep: PT15M
+    http:
+      connect-timeout: 5s
+      read-timeout: 20s
+      manual-rate-per-minute: 20
+      robots-ttl: 12h
+    rules:
+      dedupe-window: 14d
+      close-after-missed-runs: 2
+      max-description-chars: 20000
+      lease-duration: 30m
+    trust:
+      low-trust-below: 0.4
+      min-description-chars: 150
+      unrealistic-monthly-usd: 3000
+      # Score deducted per flag (1.0 is fully trusted).
+      weights:
+        PAY_TO_APPLY: 0.6
+        MLM: 0.5
+        CONTACT_ONLY_WHATSAPP_OR_TELEGRAM: 0.3
+        FREE_EMAIL_DOMAIN_FOR_COMPANY: 0.25
+        UNREALISTIC_PAY: 0.35
+        NO_COMPANY: 0.2
+        VAGUE_DESCRIPTION: 0.15
+        SUSPICIOUS_URL: 0.35
+    # One mailbox's job-alert label, read over the Gmail API with an OAuth refresh token.
+    # All three secrets come from the environment; without them the gmail source never runs.
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
+      label: ${GMAIL_LABEL:JobRadar}
+      lookback-days: 7
+      max-messages-per-run: 300
+    himalayas:
+      api-key: ${HIMALAYAS_API_KEY:}
+    jsearch:
+      # Free key from RapidAPI's JSearch page (200 requests a month, no card). Empty: the jsearch
+      # sources are skipped.
+      api-key: ${JSEARCH_API_KEY:}
+      base-url: ${JSEARCH_BASE_URL:https://jsearch.p.rapidapi.com}
+    seed-sources: true
+    # Default sources for Egypt/MENA and remote roles. Every source refreshes at least every 2 hours
+    # (company boards every hour), because postings older than a day get few reads. The exceptions
+    # are limits set by the source: Remotive allows 4 requests a day, JSearch's free plan 200 a month. Each environment can switch one off with
+    # e.g. JOBRADAR_INGESTION_SOURCES_0_ENABLED=false. Board tokens were checked against the live
+    # boards when the v1 fixtures were recorded (2026-11).
+    sources:
+      - key: remotive:all
+        type: remotive
+        schedule: PT6H
+        rate-limit-per-minute: 2
+        config:
+          maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
+      - key: himalayas:egypt
+        type: himalayas
+        schedule: PT1H
+        rate-limit-per-minute: 30
+        config:
+          country: Egypt
+          pages: 3
+      - key: workable:egypt
+        type: workable
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+      - key: workable:uae
+        type: workable
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          locations: United Arab Emirates
+      - key: greenhouse:gitlab
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: gitlab
+          companyName: GitLab
+      - key: greenhouse:canonical
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: canonical
+          companyName: Canonical
+      - key: lever:bosta
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: Bosta           # Lever tokens are case-sensitive
+          companyName: Bosta
+      - key: ashby:thndr
+        type: ashby
+        schedule: PT1H
+        config:
+          boardToken: thndr
+          companyName: Thndr
+      - key: workable-board:foodics
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: foodics
+          companyName: Foodics
+      - key: workable-board:moneyfellows
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: moneyfellows
+          companyName: MoneyFellows
+      # Added after the live check of 2026-12-16 (each answered with jobs): Gulf employers that hire
+      # in Egypt, and German employers with many working-student (Werkstudent) and intern roles.
+      - key: greenhouse:careem
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: careem
+          companyName: Careem
+      - key: greenhouse:tamara
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: tamara
+          companyName: Tamara
+      - key: workable-board:robusta
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: robusta
+          companyName: Robusta
+      - key: greenhouse:n26
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: n26
+          companyName: N26
+      - key: greenhouse:celonis
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: celonis
+          companyName: Celonis
+      - key: greenhouse:hellofresh
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: hellofresh
+          companyName: HelloFresh
+      - key: ashby:getyourguide
+        type: ashby
+        schedule: PT1H
+        config:
+          boardToken: getyourguide
+          companyName: GetYourGuide
+      # Public job boards, read logged out like a search engine: listing pages and job pages that
+      # robots.txt allows, a few pages a minute, paused for 12 hours on any block or human check.
+      # JOBRADAR_PUBLIC_BOARDS=false turns both off. See docs/v2/18-job-sources.md for the risks.
+      - key: wuzzuf:egypt-tech
+        type: wuzzuf
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT2H
+        rate-limit-per-minute: 4
+        config:
+          listingUrls: https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt
+          sitemapUrl: https://wuzzuf.net/sitemap-job-1.xml
+          jobUrlPattern: ^https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-
+          idPattern: /jobs/p/([A-Za-z0-9]+)-
+          keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
+          maxJobsPerRun: 25
+      - key: bayt:egypt-uae-tech
+        type: bayt
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT2H
+        rate-limit-per-minute: 4
+        config:
+          listingUrls: https://www.bayt.com/en/egypt/jobs/, https://www.bayt.com/en/uae/jobs/
+          jobUrlPattern: ^https://www\.bayt\.com/en/[a-z-]+/jobs/[a-z0-9-]+-\d+/?$
+          idPattern: -(\d+)/?$
+          keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
+          maxJobsPerRun: 25
+      # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
+      # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days
+      # and run on schedules that add up to 6 a day (about 180 a month), student searches most often:
+      #   internships Egypt PT8H = 3/day, working student DE PT12H = 2/day, software Egypt P2D = 0.5/day,
+      #   data Egypt P4D = 0.25/day, remote MENA P4D = 0.25/day.
+      # Raise JSEARCH_MONTHLY_BUDGET (and shorten these) only on a plan that allows more.
+      - key: jsearch:egypt-software
+        type: jsearch
+        schedule: P2D
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: software engineer in Egypt
+          country: eg
+          datePosted: week
+      - key: jsearch:egypt-data
+        type: jsearch
+        schedule: P4D
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: data engineer OR machine learning engineer in Egypt
+          country: eg
+          datePosted: week
+      - key: jsearch:remote-mena
+        type: jsearch
+        schedule: P4D
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: remote backend developer Middle East
+          country: ae
+          datePosted: week
+      # Student searches: internships and working-student (part-time) roles, the most frequent of the five.
+      - key: jsearch:egypt-internships
+        type: jsearch
+        schedule: PT8H
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: software OR data OR AI intern in Egypt
+          country: eg
+          datePosted: week
+          employmentTypes: INTERN, PARTTIME
+      - key: jsearch:working-student-de
+        type: jsearch
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: Werkstudent OR working student software developer
+          country: de
+          datePosted: week
+          employmentTypes: INTERN, PARTTIME
+      - key: gmail:alerts
+        type: gmail
+        schedule: PT5M
+        rate-limit-per-minute: 60

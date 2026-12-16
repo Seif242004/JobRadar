@@ -1,0 +1,124 @@
+package com.jobradar.ingestion.support;
+
+import com.jobradar.ingestion.application.port.PostingSearch;
+import com.jobradar.ingestion.application.port.PostingStore;
+import com.jobradar.ingestion.domain.Posting;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/** A posting store with the JDBC store's semantics, minus full-text search. */
+public class InMemoryPostingStore implements PostingStore {
+
+    private final Map<UUID, Posting> rows = new LinkedHashMap<>();
+
+    public List<Posting> all() {
+        return List.copyOf(rows.values());
+    }
+
+    public Posting get(UUID id) {
+        return rows.get(id);
+    }
+
+    @Override
+    public Optional<Posting> findById(UUID id) {
+        return Optional.ofNullable(rows.get(id));
+    }
+
+    @Override
+    public List<Posting> findByIds(Collection<UUID> ids) {
+        return ids.stream().map(rows::get).filter(Objects::nonNull).toList();
+    }
+
+    @Override
+    public Optional<Posting> findBySourceAndExternalId(String source, String externalId) {
+        return rows.values().stream()
+                .filter(p -> p.source().equals(source) && p.externalId().equals(externalId))
+                .findFirst();
+    }
+
+    @Override
+    public List<Posting> findDuplicateCandidates(String url, String sourceUrl, String contentHash, Instant hashSince) {
+        return rows.values().stream()
+                .filter(Posting::open)
+                .filter(p -> matchesUrl(p, url) || matchesUrl(p, sourceUrl)
+                        || (contentHash != null && contentHash.equals(p.contentHash()) && !p.firstSeenAt().isBefore(hashSince)))
+                .toList();
+    }
+
+    private static boolean matchesUrl(Posting p, String url) {
+        return url != null && (url.equals(p.applyUrl()) || url.equals(p.sourceUrl()));
+    }
+
+    @Override
+    public void insert(Posting posting) {
+        if (findBySourceAndExternalId(posting.source(), posting.externalId()).isPresent()) {
+            throw new org.springframework.dao.DuplicateKeyException("posting " + posting.source() + "/" + posting.externalId());
+        }
+        rows.put(posting.id(), posting);
+    }
+
+    @Override
+    public void update(Posting posting) {
+        rows.put(posting.id(), posting);
+    }
+
+    @Override
+    public List<UUID> recordMissedRun(String sourceKey, Instant runStartedAt, int threshold) {
+        List<UUID> due = new ArrayList<>();
+        for (Posting p : List.copyOf(rows.values())) {
+            if (p.open() && sourceKey.equals(p.sourceKey()) && p.lastSeenAt().isBefore(runStartedAt)) {
+                Posting missed = new Posting(p.id(), p.source(), p.sourceKey(), p.externalId(), p.companyId(),
+                        p.companyName(), p.title(), p.location(), p.remotePolicy(), p.level(), p.jobType(),
+                        p.description(), p.applyUrl(), p.applyChannel(), p.applyEmail(), p.sourceUrl(), p.contentHash(),
+                        p.postedAt(), p.firstSeenAt(), p.lastSeenAt(), null, null, p.missedRuns() + 1, p.deadline(),
+                        p.trust(), p.submittedBy());
+                rows.put(p.id(), missed);
+                if (missed.missedRuns() >= threshold) {
+                    due.add(p.id());
+                }
+            }
+        }
+        return due;
+    }
+
+    @Override
+    public boolean close(UUID id, Instant closedAt, String reason) {
+        Posting p = rows.get(id);
+        if (p == null || !p.open()) {
+            return false;
+        }
+        rows.put(id, p.withClosure(closedAt, reason));
+        return true;
+    }
+
+    @Override
+    public List<UUID> findOpenPastDeadline(Instant now, int limit) {
+        return rows.values().stream()
+                .filter(p -> p.open() && p.deadline() != null && !p.deadline().isAfter(now))
+                .map(Posting::id)
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
+    public List<Posting> search(PostingSearch search) {
+        return rows.values().stream()
+                .filter(p -> search.includeClosed() || p.open())
+                .filter(p -> search.source() == null || search.source().equals(p.source()))
+                .filter(p -> search.minTrust() == null || p.trust().score() >= search.minTrust())
+                .filter(p -> search.afterSeenAt() == null
+                        || p.firstSeenAt().isBefore(search.afterSeenAt())
+                        || (p.firstSeenAt().equals(search.afterSeenAt()) && p.id().compareTo(search.afterId()) < 0))
+                .sorted(Comparator.comparing(Posting::firstSeenAt).thenComparing(Posting::id).reversed())
+                .limit(search.limit() + 1L)
+                .toList();
+    }
+}

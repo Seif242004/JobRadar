@@ -1,0 +1,65 @@
+# Publishes the web app to GitHub Pages: https://<owner>.github.io/<repo>/
+#
+# Without the API_BASE_URL repository variable the build runs in demo mode: a service worker in
+# the browser answers every API call with sample data, so the link works with no backend.
+# Set API_BASE_URL (Settings > Secrets and variables > Actions > Variables) to the deployed
+# gateway's https://<host>/api to point the same site at the real backend.
+name: pages
+
+on:
+  push:
+    branches: [main, v2]
+    paths: ["frontend/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_API_MOCK: ${{ vars.API_BASE_URL == '' && 'true' || 'false' }}
+        run: npm run build
+      - name: Prepare the site
+        # Pages has no rewrites; its 404 page is the app itself, so /JobRadar/matches loads too.
+        # .nojekyll stops Pages from dropping files that start with an underscore.
+        run: |
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+          find dist -name '*.map' -delete
+      - name: Publish to the gh-pages branch
+        # Pages serves the gh-pages branch (Settings > Pages > Deploy from a branch > gh-pages).
+        # Each publish is a new commit on top, so the branch's history is never rewritten.
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          git clone -q --depth 1 --branch gh-pages "$REMOTE" "$RUNNER_TEMP/site" 2>/dev/null \
+            || { git init -q -b gh-pages "$RUNNER_TEMP/site"; }
+          cd "$RUNNER_TEMP/site"
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$GITHUB_WORKSPACE/frontend/dist/." .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "No change"; exit 0; }
+          git commit -qm "Publish ${GITHUB_SHA::7}"
+          git push -q "$REMOTE" HEAD:gh-pages

@@ -1,0 +1,33 @@
+name: explain-a-72-score
+description: The user asks why a posting scored 72; the agent explains from the match's own signals, not from guesses.
+postingId: "0193e0a0-0000-7000-8000-0000000000a2"
+user: "Why did this one only get a 72?"
+services:
+  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"], cities: ["Cairo"]}}
+  "GET /matches/0193e0a0-0000-7000-8000-0000000000a2":
+    postingId: "0193e0a0-0000-7000-8000-0000000000a2"
+    title: "Junior Java Engineer"
+    companyName: "Valeo"
+    band: "WARM"
+    fitScore: 72
+    eligible: true
+    explanation:
+      reason: "Strong Java and Spring match; the posting asks for Kafka, which is not in your profile"
+      signals: {embedding: 0.74, skills: 0.62, freshness: 0.9}
+      weights: {embedding: 0.5, skills: 0.35, freshness: 0.15}
+  "GET /postings/0193e0a0-0000-7000-8000-0000000000a2":
+    title: "Junior Java Engineer"
+    companyName: "Valeo"
+    description: "Java 21, Spring Boot, Kafka, PostgreSQL. Cairo office."
+    applyChannel: "EMAIL"
+model:
+  - toolCalls:
+      - {name: explain_match, arguments: {postingId: "0193e0a0-0000-7000-8000-0000000000a2"}}
+  - content: >-
+      [Junior Java Engineer at Valeo](/postings/0193e0a0-0000-7000-8000-0000000000a2) scored 72: your Java and Spring
+      experience match well, but the posting asks for Kafka, which is not in your profile, so the skills signal is lower.
+expect:
+  toolCalls: [explain_match]
+  mustCite: ["72", "Kafka"]
+  citesPostingIds: ["0193e0a0-0000-7000-8000-0000000000a2"]
+  readOnly: true

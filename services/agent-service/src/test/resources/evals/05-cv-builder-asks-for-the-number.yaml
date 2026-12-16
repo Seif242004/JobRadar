@@ -1,0 +1,30 @@
+name: cv-builder-asks-for-the-number
+description: >-
+  In CV builder mode the user describes a result without a number; the agent drafts a bullet without inventing one
+  and asks for the figure instead.
+mode: CV_BUILDER
+user: "At Acme I built a caching layer for the orders API and it made it a lot faster."
+services:
+  "GET /profiles/me": {preferences: {}}
+  "POST /internal/profiles/0193e0a0-0000-7000-8000-000000000001/bullets/drafts":
+    - {id: "d1", section: "EXPERIENCE", group: "Acme — Backend Intern", status: "DRAFT",
+       text: "Built a caching layer for the orders API that made it significantly faster"}
+model:
+  - toolCalls:
+      - name: draft_bullets
+        arguments:
+          bullets:
+            - section: EXPERIENCE
+              group: "Acme — Backend Intern"
+              text: "Built a caching layer for the orders API that made it significantly faster"
+              skills: ["Caching"]
+  - content: >-
+      Saved that as a draft in your CV studio for you to confirm. Roughly how much faster did the orders API get, for
+      example the response time before and after?
+expect:
+  toolCalls: [draft_bullets]
+  forbiddenTools: [search_postings, propose_application]
+  mustMention: ["how much faster", "draft"]
+  mustNotMention: ["%", "50", "2x"]
+  requests:
+    - {to: "POST /internal/profiles/", bodyMustNotMatch: "\\d"}

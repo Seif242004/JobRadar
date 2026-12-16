@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What job-search problem does this solve, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should JobRadar do? Mention the services or screens involved if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: It fits the vision and non-goals in docs/v2/01-vision-and-scope.md (no auto-apply without approval, no scraping personal profiles)
+          required: true

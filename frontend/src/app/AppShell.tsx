@@ -1,0 +1,208 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
+import { identityApi } from '@/api/identity';
+import { qk } from '@/api/queryKeys';
+import { Logo } from '@/components/domain/Logo';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { useShortcuts } from '@/features/help/shortcuts';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { useLiveNotifications } from '@/features/notifications/useLiveNotifications';
+import { en } from '@/i18n/en';
+import { cn } from '@/lib/cn';
+import { useOnline } from '@/lib/useOnline';
+import { GuidedTour } from '@/features/tour/GuidedTour';
+import { useFirstRunTour } from '@/features/tour/tourStore';
+import { AccountMenu } from './AccountMenu';
+import { ErrorBoundary } from './ErrorBoundary';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: IconName;
+  mobile: boolean;
+  /** Anchor for the guided tour. */
+  tour?: string;
+}
+
+const NAV: NavItem[] = [
+  { to: '/', tour: 'radar', label: en.nav.radar, icon: 'radar', mobile: true },
+  { to: '/matches', tour: 'matches', label: en.nav.matches, icon: 'list', mobile: true },
+  { to: '/applications', tour: 'applications', label: en.nav.applications, icon: 'briefcase', mobile: true },
+  { to: '/cv', tour: 'cv', label: en.nav.cv, icon: 'file', mobile: true },
+  { to: '/copilot', tour: 'copilot', label: en.nav.copilot, icon: 'chat', mobile: true },
+  { to: '/settings', label: en.nav.settings, icon: 'gear', mobile: false },
+];
+
+const MOCK = import.meta.env.VITE_API_MOCK === 'true';
+
+export function AppShell() {
+  const location = useLocation();
+  const navigation = useNavigation();
+  const navigate = useNavigate();
+  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  useLiveNotifications();
+  const onboarding = location.pathname.startsWith('/welcome');
+  const online = useOnline();
+  useShortcuts(!onboarding);
+  useFirstRunTour(!onboarding);
+  const chrome = useRef<HTMLDivElement>(null);
+
+  // Things that stick while the page scrolls (CV studio's Edit/Preview switch) sit under this block,
+  // whose height changes with the demo banner and the phone's status bar.
+  useEffect(() => {
+    const el = chrome.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty('--chrome-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--chrome-h');
+    };
+  }, []);
+
+  const signOut = async () => {
+    await identityApi.logout().catch(() => undefined);
+    void navigate('/start');
+  };
+
+  return (
+    <div className="flex min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-sm bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {en.app.skipToContent}
+      </a>
+
+      {/* Rail: icons at md, icons + labels at lg. Hidden on phones (bottom bar instead). */}
+      {!onboarding && (
+        <nav
+          aria-label={en.nav.primary}
+          className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col border-r border-line bg-surface md:flex lg:w-56"
+        >
+          <div className="flex h-16 items-center gap-2.5 px-5">
+            <Logo />
+            <span className="hidden font-display text-lg font-semibold lg:inline">{en.app.name}</span>
+          </div>
+          <ul className="flex flex-1 flex-col gap-0.5 px-3 py-2">
+            {NAV.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.to === '/'}
+                  title={item.label}
+                  data-tour={item.tour}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-10 items-center gap-3 rounded-sm px-3 text-sm font-medium transition-colors duration-[var(--duration-fast)]',
+                      isActive ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-raised hover:text-ink',
+                    )
+                  }
+                >
+                  <Icon name={item.icon} size={18} />
+                  <span className="sr-only lg:not-sr-only">{item.label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* One sticky block so the account menu and Exit demo stay reachable while scrolling.
+            The top inset keeps it below the iPhone status bar, where taps only scroll the page. */}
+        <div ref={chrome} className="sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top)]">
+          <header className="relative flex h-14 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
+            <div className="flex items-center gap-2 md:hidden">
+              <Logo size={24} />
+              <span className="font-display font-semibold">{en.app.name}</span>
+            </div>
+            {navigation.state === 'loading' && (
+              <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 animate-pulse bg-accent" />
+            )}
+            <div className="ml-auto flex items-center gap-1">
+              {!onboarding && (
+                <NavLink
+                  to="/share"
+                  title={en.nav.addJob}
+                  data-tour="add-job"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
+                >
+                  <Icon name="plus" />
+                  <span className="sr-only sm:not-sr-only">{en.nav.addJob}</span>
+                </NavLink>
+              )}
+              {!onboarding && <NotificationBell />}
+              <AccountMenu email={me.data?.email} demo={MOCK} onSignOut={() => void signOut()} />
+            </div>
+          </header>
+          {MOCK && (
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6">
+              <p className="min-w-0 text-ink-2">
+                <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
+                <span className="hidden sm:inline">{en.account.demoBody}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="-my-1 inline-flex min-h-10 shrink-0 items-center rounded-sm px-2 font-medium text-accent-strong underline-offset-2 hover:underline"
+              >
+                {en.account.exitDemo}
+              </button>
+            </div>
+          )}
+        </div>
+        {!online && (
+          <p
+            role="status"
+            className="flex items-center justify-center gap-2 border-b border-warm bg-raised px-4 py-2 text-sm text-ink"
+          >
+            <Icon name="wifiOff" className="shrink-0 text-warm" />
+            {en.app.offline}
+          </p>
+        )}
+
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
+        >
+          <ErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
+        </main>
+      </div>
+
+      {!onboarding && (
+        <nav
+          aria-label={en.nav.primary}
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <ul className="grid grid-cols-5">
+            {NAV.filter((n) => n.mobile).map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.to === '/'}
+                  data-tour={item.tour}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium',
+                      isActive ? 'text-accent-strong' : 'text-ink-3',
+                    )
+                  }
+                >
+                  <Icon name={item.icon} size={20} />
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {!onboarding && <GuidedTour />}
+    </div>
+  );
+}

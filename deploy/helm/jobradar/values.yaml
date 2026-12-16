@@ -1,0 +1,336 @@
+# JobRadar v2 Helm chart: defaults (docs/v2/10-deployment.md#kubernetes-with-the-helm-chart).
+#
+# One Deployment + Service + ServiceAccount + ConfigMap per entry under `services`, all rendered from
+# the same templates, so adding a service is a values change. Kubernetes Service names are the
+# entry names (identity-service, matching-service, ...), which keeps the internal URLs identical to
+# the compose stack: install one release per namespace.
+#
+# Secrets are never in values. Each service reads one Secret, `<service>-secrets` by default
+# (`secretName` overrides it), created out of band or synced by External Secrets Operator; the keys
+# it must hold are listed under `requiredSecretKeys` and printed by NOTES.txt.
+
+global:
+  image:
+    registry: ghcr.io/seif242004/jobradar
+    # Empty = the chart's appVersion. CI deploys immutable tags (version or short commit SHA).
+    tag: ""
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  # Spring profile for every Java service; differences between environments live in profiles,
+  # the images are identical everywhere.
+  springProfile: prod
+  logFormat: ecs
+  tracing:
+    # Export OTLP traces (an OpenTelemetry Collector must be reachable at the endpoint).
+    enabled: false
+    otlpEndpoint: http://otel-collector.observability:4318
+  jwtIssuer: https://jobradar.dev
+
+# Stateful infrastructure is external to this chart. Point these at managed services (RDS, MSK,
+# ElastiCache, S3) or at operator-managed clusters in the same cluster.
+infra:
+  postgres:
+    host: postgres
+    port: 5432
+    # Database and role per service: <prefix><name>, e.g. jobradar_matching.
+    databasePrefix: jobradar_
+    sslMode: prefer
+  kafka:
+    bootstrapServers: kafka:9092
+  redis:
+    host: redis
+    port: 6379
+  s3:
+    # Empty endpoint = AWS S3 itself (the SDK default endpoint for the region).
+    endpoint: http://minio:9000
+    region: eu-central-1
+  smtp:
+    host: mailpit
+    port: 1025
+
+# Public entry point: the gateway under /api and the web app for everything else.
+ingress:
+  enabled: true
+  className: nginx
+  host: jobradar.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Server-sent events (copilot, live notifications) must not be buffered or cut after 60 s.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+  tls:
+    enabled: true
+    secretName: jobradar-tls
+
+networkPolicy:
+  enabled: true
+  # Namespace of the ingress controller: the only source allowed to reach gateway and web.
+  ingressControllerNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: ingress-nginx
+  # Namespace allowed to scrape /actuator/prometheus and /metrics (Prometheus).
+  monitoringNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: monitoring
+
+# Defaults merged into every service entry (a service's own values win).
+defaults:
+  replicas: 1
+  # Spring Boot services: Actuator probes. The ranker and web override `probes`.
+  probes:
+    liveness:
+      path: /actuator/health/liveness
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      failureThreshold: 6
+    readiness:
+      path: /actuator/health/readiness
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      failureThreshold: 3
+    startup:
+      path: /actuator/health/liveness
+      periodSeconds: 5
+      # Up to 3 minutes for Flyway migrations and the first Kafka connection.
+      failureThreshold: 36
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      memory: 512Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  # Graceful shutdown: endpoints are removed first (preStop), then Spring drains in-flight requests.
+  preStopSleepSeconds: 5
+  terminationGracePeriodSeconds: 40
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 1
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # Which pods of this release may call the service (component names); "gateway" is the edge.
+  allowFrom: [gateway, agent-service, profile-service, ingestion-service, matching-service,
+              tailoring-service, application-service, notification-service, llm-gateway, ranker-service]
+  # Spring Boot JVM: heap sized from the memory limit (the image sets MaxRAMPercentage=75).
+  javaToolOptions: ""
+
+services:
+  gateway:
+    port: 8080
+    exposed: true          # reachable through the Ingress under /api
+    database: false
+    kafka: false
+    env:
+      IDENTITY_URL: http://identity-service:8081
+      PROFILE_URL: http://profile-service:8082
+      INGESTION_URL: http://ingestion-service:8083
+      MATCHING_URL: http://matching-service:8084
+      TAILORING_URL: http://tailoring-service:8085
+      APPLICATION_URL: http://application-service:8086
+      NOTIFICATION_URL: http://notification-service:8087
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      AGENT_URL: http://agent-service:8089
+      # Browsers send Origin on every POST, even to their own site: list the public URL.
+      FRONTEND_ORIGIN: https://jobradar.example.com
+      GATEWAY_USER_RATE: "20"
+      GATEWAY_USER_BURST: "40"
+      GATEWAY_AUTH_BURST: "30"
+    # The rate limiter reads one URL, password included: redis://:<password>@<host>:6379
+    requiredSecretKeys: [REDIS_URL]
+    allowFrom: []          # only the ingress controller (networkPolicy)
+
+  identity-service:
+    port: 8081
+    env:
+      JOBRADAR_OPEN_REGISTRATION: "false"
+      JOBRADAR_ACCESS_TOKEN_TTL: 15m
+      JOBRADAR_REFRESH_TOKEN_TTL: 30d
+    requiredSecretKeys:
+      - DB_PASSWORD
+      - JOBRADAR_KEY_ENCRYPTION_SECRET
+      - JOBRADAR_ADMIN_EMAIL
+      - JOBRADAR_ADMIN_PASSWORD
+      - PROFILE_SERVICE_CLIENT_SECRET
+      - INGESTION_SERVICE_CLIENT_SECRET
+      - MATCHING_SERVICE_CLIENT_SECRET
+      - TAILORING_SERVICE_CLIENT_SECRET
+      - APPLICATION_SERVICE_CLIENT_SECRET
+      - NOTIFICATION_SERVICE_CLIENT_SECRET
+      - LLM_GATEWAY_CLIENT_SECRET
+      - AGENT_SERVICE_CLIENT_SECRET
+      - RANKER_SERVICE_CLIENT_SECRET
+
+  profile-service:
+    port: 8082
+    env:
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      PROFILE_MAX_PDF_SIZE: 5MB
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET]
+
+  ingestion-service:
+    port: 8083
+    env:
+      INGESTION_SCHEDULING_ENABLED: "true"
+      GMAIL_LABEL: JobRadar
+      JOBRADAR_PUBLIC_BOARDS: "true"
+    # GMAIL_*, HIMALAYAS_API_KEY and JSEARCH_API_KEY are optional keys of the same Secret.
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET]
+    autoscaling:
+      enabled: true
+      minReplicas: 1
+      maxReplicas: 3
+
+  matching-service:
+    port: 8084
+    env:
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      INGESTION_SERVICE_URL: http://ingestion-service:8083
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      RANKER_SERVICE_URL: http://ranker-service:8090
+      MATCHING_RERANK_PROFILE: fast
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET]
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 640Mi
+    autoscaling:
+      enabled: true
+      minReplicas: 1
+      # Never more consumers than jobradar.match.v1 / posting.v1 partitions (6): extras would idle.
+      maxReplicas: 6
+
+  tailoring-service:
+    port: 8085
+    s3: true
+    env:
+      S3_BUCKET: jobradar-cv
+      PROFILE_URL: http://profile-service:8082
+      INGESTION_URL: http://ingestion-service:8083
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET, S3_ACCESS_KEY, S3_SECRET_KEY]
+
+  application-service:
+    port: 8086
+    smtp: true
+    env:
+      GOOGLE_REDIRECT_URI: https://jobradar.example.com/api/applications/gmail/callback
+      INGESTION_URL: http://ingestion-service:8083
+      TAILORING_URL: http://tailoring-service:8085
+      PROFILE_URL: http://profile-service:8082
+    # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are optional keys (Gmail sending disabled without).
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET, JOBRADAR_TOKEN_ENCRYPTION_SECRET]
+
+  notification-service:
+    port: 8087
+    smtp: true
+    env:
+      SMTP_FROM: JobRadar <noreply@jobradar.example.com>
+      NTFY_URL: https://ntfy.sh
+      FRONTEND_URL: https://jobradar.example.com
+    # TELEGRAM_BOT_TOKEN, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY are optional keys.
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET]
+
+  llm-gateway:
+    port: 8088
+    redis: true
+    env:
+      LLM_ALLOW_MOCK: "false"
+      LLM_GLOBAL_DAILY_USD: "5.00"
+      LLM_USER_DAILY_USD: "0.50"
+      LLM_USER_DAILY_CALLS: "300"
+    # Provider keys (NVIDIA_API_KEY, GROQ_API_KEY, GEMINI_API_KEY, ...) are optional keys; a provider
+    # is enabled only when its key is present.
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET, REDIS_PASSWORD]
+    # Provider keys live only here, so only the services that call an LLM may reach it, plus the
+    # gateway for the user-facing usage endpoints (Settings > Usage).
+    allowFrom: [gateway, profile-service, matching-service, tailoring-service, agent-service]
+    autoscaling:
+      enabled: true
+      minReplicas: 1
+      maxReplicas: 4
+
+  agent-service:
+    port: 8089
+    env:
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      PROFILE_URL: http://profile-service:8082
+      MATCHING_URL: http://matching-service:8084
+      INGESTION_URL: http://ingestion-service:8083
+      TAILORING_URL: http://tailoring-service:8085
+      APPLICATION_URL: http://application-service:8086
+    requiredSecretKeys: [DB_PASSWORD, SERVICE_CLIENT_SECRET]
+
+  ranker-service:
+    port: 8090
+    kind: python           # no Spring env; probes on /healthz and /readyz
+    database: false        # DATABASE_URL is a secret key (it embeds the password)
+    s3: true
+    image: ranker-service
+    env:
+      S3_BUCKET: jobradar-models
+      MATCHING_BASE_URL: http://matching-service:8084
+      MODEL_DIR: /var/lib/ranker/models
+    requiredSecretKeys: [DATABASE_URL, SERVICE_CLIENT_SECRET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+    metricsPath: /metrics
+    probes:
+      liveness: { path: /healthz, initialDelaySeconds: 10, periodSeconds: 10, failureThreshold: 6 }
+      readiness: { path: /readyz, initialDelaySeconds: 5, periodSeconds: 5, failureThreshold: 3 }
+      startup: { path: /healthz, periodSeconds: 5, failureThreshold: 24 }
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      fsGroup: 10001
+      seccompProfile: { type: RuntimeDefault }
+    writablePaths: [/var/lib/ranker/models]
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { memory: 1Gi }
+    allowFrom: [matching-service]
+
+  web:
+    port: 8080
+    kind: static
+    exposed: true
+    database: false
+    kafka: false
+    env:
+      GATEWAY_URL: http://gateway:8080
+    requiredSecretKeys: []
+    probes:
+      liveness: { path: /healthz, initialDelaySeconds: 2, periodSeconds: 10, failureThreshold: 3 }
+      readiness: { path: /healthz, initialDelaySeconds: 1, periodSeconds: 5, failureThreshold: 3 }
+      startup: { path: /healthz, periodSeconds: 2, failureThreshold: 15 }
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 101       # nginx-unprivileged
+      runAsGroup: 101
+      seccompProfile: { type: RuntimeDefault }
+    # nginx renders its config from a template at start, into these directories.
+    writablePaths: [/etc/nginx/conf.d, /var/cache/nginx]
+    resources:
+      requests: { cpu: 20m, memory: 32Mi }
+      limits: { memory: 64Mi }
+    preStopSleepSeconds: 2
+    terminationGracePeriodSeconds: 15
+    allowFrom: []

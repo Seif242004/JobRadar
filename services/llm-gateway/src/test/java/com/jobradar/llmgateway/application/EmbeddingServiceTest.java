@@ -1,0 +1,94 @@
+package com.jobradar.llmgateway.application;
+
+import static com.jobradar.llmgateway.application.Fakes.model;
+import static com.jobradar.llmgateway.application.Fakes.registered;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jobradar.llmgateway.application.Fakes.BudgetLimitsSpec;
+import com.jobradar.llmgateway.application.Fakes.Harness;
+import com.jobradar.llmgateway.application.Fakes.ScriptedProvider;
+import com.jobradar.llmgateway.application.port.ProviderException;
+import com.jobradar.llmgateway.domain.Capability;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class EmbeddingServiceTest {
+
+    private final ScriptedProvider primary = new ScriptedProvider("primary");
+    private final ScriptedProvider fallback = new ScriptedProvider("fallback");
+    private final Harness h = new Harness(List.of(
+            registered(primary, true, model("primary", "e1", 0.1, 0, Capability.EMBEDDING)),
+            registered(fallback, true, model("fallback", "e2", 0, 0, Capability.EMBEDDING))),
+            Map.of("embedding", List.of("primary/e1", "fallback/e2")), BudgetLimitsSpec.NONE);
+
+    private EmbeddingResult embed(int dims, String... texts) {
+        return h.embeddings.embed(new EmbedCommand("embedding", UUID.randomUUID(), "test", List.of(texts), dims));
+    }
+
+    private static double norm(float[] v) {
+        double sum = 0;
+        for (float x : v) {
+            sum += x * x;
+        }
+        return Math.sqrt(sum);
+    }
+
+    @Test
+    void alwaysReturnsTheRequestedDimensionsNormalised() {
+        EmbeddingResult padded = embed(6, "java", "kotlin");
+        EmbeddingResult truncated = embed(2, "java");
+
+        assertThat(padded.vectors()).allSatisfy(v -> {
+            assertThat(v).hasSize(6);
+            assertThat(norm(v)).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-6));
+            assertThat(v[4]).isZero();
+        });
+        assertThat(truncated.vectors().getFirst()).hasSize(2);
+        assertThat(truncated.dimensions()).isEqualTo(2);
+    }
+
+    @Test
+    void cachesVectorsPerModelAndOnlyEmbedsMisses() {
+        embed(8, "java");
+        EmbeddingResult second = embed(8, "java", "rust", "rust");
+
+        assertThat(primary.embeddingRequests).hasSize(2);
+        assertThat(primary.embeddingRequests.get(1).inputs()).containsExactly("rust");
+        assertThat(second.vectors()).hasSize(3);
+        assertThat(second.cached()).isFalse();
+
+        EmbeddingResult allCached = embed(8, "rust", "java");
+        assertThat(allCached.cached()).isTrue();
+        assertThat(primary.embeddingRequests).hasSize(2);
+    }
+
+    @Test
+    void fallsBackToTheNextModelWhenTheFirstFails() {
+        primary.fails(ProviderException.fromStatus("primary", 503, null));
+
+        EmbeddingResult result = embed(4, "java");
+
+        assertThat(result.provider()).isEqualTo("fallback");
+        assertThat(result.attempts()).hasSize(2);
+    }
+
+    @Test
+    void validatesInputs() {
+        assertThatThrownBy(() -> embed(4)).isInstanceOf(LlmGatewayException.class);
+        assertThatThrownBy(() -> embed(4, "ok", " ")).isInstanceOf(LlmGatewayException.class);
+        assertThatThrownBy(() -> embed(100_000, "ok")).isInstanceOf(LlmGatewayException.class);
+        assertThatThrownBy(() -> h.embeddings.embed(new EmbedCommand("embedding", null, "t",
+                Collections.nCopies(257, "x"), 4))).isInstanceOf(LlmGatewayException.class);
+    }
+
+    @Test
+    void defaultsTo1024Dimensions() {
+        EmbeddingResult result = embed(0, "java");
+
+        assertThat(result.vectors().getFirst()).hasSize(1024);
+    }
+}

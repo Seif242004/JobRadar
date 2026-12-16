@@ -3,46 +3,71 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!--
+      JobRadar v2 build root. Every Java service and shared library inherits from this POM, so versions,
+      plugins and quality gates are defined once (docs/v2/adr/0009-monorepo.md).
+    -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
     <groupId>com.jobradar</groupId>
-    <artifactId>jobradar</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <artifactId>jobradar-parent</artifactId>
+    <version>2.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>JobRadar</name>
-    <description>Egypt-first job-search copilot</description>
+    <description>Egypt-first job-search copilot: Spring Boot microservices, React, multi-provider AI agent</description>
+    <url>https://github.com/Seif242004/JobRadar</url>
+
+    <licenses>
+        <license>
+            <name>MIT</name>
+            <url>https://opensource.org/licenses/MIT</url>
+        </license>
+    </licenses>
 
     <properties>
-        <java.version>25</java.version>
-        <spring-modulith.version>2.1.2</spring-modulith.version>
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
+        <springdoc.version>3.3.0</springdoc.version>
+        <archunit.version>1.5.1</archunit.version>
+        <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
         <aws-sdk.version>2.57.12</aws-sdk.version>
-        <pdfbox.version>3.0.8</pdfbox.version>
-        <angus-mail.version>2.0.3</angus-mail.version>
+        <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <!-- Images are published to GitHub Container Registry by CI; override for another registry. -->
+        <image.registry>ghcr.io/seif242004/jobradar</image.registry>
     </properties>
 
-    <!-- The shared LLM client library, the seven Spring Modulith modules, then the three deployables. -->
     <modules>
-        <module>llm</module>
-        <module>profile</module>
-        <module>cvscore</module>
-        <module>ingestion</module>
-        <module>matching</module>
-        <module>tailoring</module>
-        <module>apply</module>
-        <module>notifier</module>
-        <module>tracker</module>
-        <module>api</module>
-        <module>ingestion-worker</module>
-        <module>tailoring-worker</module>
+        <module>platform/jobradar-contracts</module>
+        <module>platform/jobradar-starter</module>
+        <module>services/gateway</module>
+        <module>services/identity-service</module>
+        <module>services/profile-service</module>
+        <module>services/ingestion-service</module>
+        <module>services/matching-service</module>
+        <module>services/tailoring-service</module>
+        <module>services/application-service</module>
+        <module>services/notification-service</module>
+        <module>services/llm-gateway</module>
+        <module>services/agent-service</module>
     </modules>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.modulith</groupId>
                 <artifactId>spring-modulith-bom</artifactId>
@@ -59,49 +84,168 @@
             </dependency>
             <dependency>
                 <groupId>com.jobradar</groupId>
-                <artifactId>llm</artifactId>
+                <artifactId>jobradar-contracts</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.jobradar</groupId>
-                <artifactId>profile</artifactId>
+                <artifactId>jobradar-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>ingestion</artifactId>
-                <version>${project.version}</version>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>matching</artifactId>
-                <version>${project.version}</version>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>cvscore</artifactId>
-                <version>${project.version}</version>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>tailoring</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>apply</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>notifier</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.jobradar</groupId>
-                <artifactId>tracker</artifactId>
-                <version>${project.version}</version>
+                <groupId>com.nimbusds</groupId>
+                <artifactId>nimbus-jose-jwt</artifactId>
+                <version>${nimbus-jose-jwt.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>com.google.cloud.tools</groupId>
+                    <artifactId>jib-maven-plugin</artifactId>
+                    <version>${jib-maven-plugin.version}</version>
+                    <!--
+                      Every service image is built the same way, without a Dockerfile:
+                        ./mvnw -Pfast -pl services/<name> -am package jib:dockerBuild -Djib.to.tags=local   (local daemon)
+                        ./mvnw -Pfast package jib:build -Djib.from.platforms=linux/amd64,linux/arm64      (CI, to GHCR)
+                      Each service declares the port it listens on in its own pom
+                      (<jib.container.ports>8081</jib.container.ports>); Jib reads that project property,
+                      so the image's EXPOSE matches the service's server.port default.
+                      The base is the glibc (Ubuntu) JRE rather than Alpine: it is published for amd64 and
+                      arm64 (the free Oracle VM is Arm), and native libraries (Netty, Kafka compression
+                      codecs) load without musl surprises. Override with -Djib.from.image, for example
+                      mirror.gcr.io/library/eclipse-temurin:21-jre when Docker Hub rate-limits.
+                    -->
+                    <configuration>
+                        <from>
+                            <image>eclipse-temurin:21-jre</image>
+                        </from>
+                        <to>
+                            <image>${image.registry}/${project.artifactId}</image>
+                            <tags>
+                                <tag>${project.version}</tag>
+                            </tags>
+                        </to>
+                        <container>
+                            <!-- Docker manifest format (Jib's default): Jib 3.5 builds a multi-platform
+                                 manifest list in this format but cannot yet build an OCI image index. -->
+                            <format>Docker</format>
+                            <!-- Numeric non-root user, so Kubernetes runAsNonRoot can verify it. -->
+                            <user>1000:1000</user>
+                            <jvmFlags>
+                                <!-- Heap sized from the container memory limit; the rest is left for
+                                     metaspace, thread stacks and direct buffers. -->
+                                <jvmFlag>-XX:InitialRAMPercentage=50</jvmFlag>
+                                <jvmFlag>-XX:MaxRAMPercentage=75</jvmFlag>
+                                <!-- A JVM out of memory is broken: exit and let the orchestrator restart it. -->
+                                <jvmFlag>-XX:+ExitOnOutOfMemoryError</jvmFlag>
+                                <jvmFlag>-Duser.timezone=UTC</jvmFlag>
+                            </jvmFlags>
+                            <environment>
+                                <!-- JSON (ECS) logs on stdout in containers (jobradar-defaults.properties). -->
+                                <JOBRADAR_LOG_FORMAT>ecs</JOBRADAR_LOG_FORMAT>
+                            </environment>
+                            <labels>
+                                <org.opencontainers.image.title>${project.artifactId}</org.opencontainers.image.title>
+                                <org.opencontainers.image.description>${project.description}</org.opencontainers.image.description>
+                                <org.opencontainers.image.version>${project.version}</org.opencontainers.image.version>
+                                <org.opencontainers.image.vendor>JobRadar</org.opencontainers.image.vendor>
+                                <org.opencontainers.image.url>https://github.com/Seif242004/JobRadar</org.opencontainers.image.url>
+                                <org.opencontainers.image.source>https://github.com/Seif242004/JobRadar</org.opencontainers.image.source>
+                                <org.opencontainers.image.licenses>MIT</org.opencontainers.image.licenses>
+                                <org.opencontainers.image.base.name>docker.io/library/eclipse-temurin:21-jre</org.opencontainers.image.base.name>
+                            </labels>
+                        </container>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <parameters>true</parameters>
+                    <compilerArgs>
+                        <arg>-Xlint:all,-processing,-serial</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Integration tests that need Docker are named *IT and run in the verify phase. -->
+                    <excludes>
+                        <exclude>**/*IT.java</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Docker-free fast build: unit tests only (./mvnw -Pfast verify). -->
+        <profile>
+            <id>fast</id>
+            <properties>
+                <skipITs>true</skipITs>
+            </properties>
+        </profile>
+    </profiles>
 </project>

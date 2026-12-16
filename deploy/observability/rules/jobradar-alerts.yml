@@ -1,0 +1,49 @@
+# Symptom alerts from docs/v2/12-observability-and-security.md#slos-and-alerts. Routing to the
+# owner's ntfy topic is configured in Grafana alerting on the VM; locally these only show in the UI.
+groups:
+  - name: jobradar-symptoms
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"jobradar-java|ranker"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.service }} is not answering scrapes"
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / clamp_min(sum by (service) (rate(http_server_requests_seconds_count[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.service }} answers more than 5% 5xx"
+
+      - alert: KafkaConsumerLagHigh
+        expr: sum by (group, topic) (kafka_consumer_group_lag) > 1000
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Consumer group {{ $labels.group }} is {{ $value }} records behind on {{ $labels.topic }}"
+
+      - alert: DeadLetterRecords
+        expr: sum by (topic) (increase(kafka_partition_current_offset{topic=~".*\\.dlt"}[15m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "New records on {{ $labels.topic }}"
+
+      - alert: OutboxBacklog
+        expr: max by (service) (jobradar_outbox_incomplete) > 100
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $labels.service }} has {{ $value }} events stuck in the outbox"
+
+      - alert: LlmEveryAttemptFailing
+        expr: |
+          sum(rate(llm_calls_total{outcome!="ok"}[10m])) > 0
+            and sum(rate(llm_calls_total{outcome="ok"}[10m])) == 0
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "No LLM provider has succeeded for 10 minutes (the mock fallback may be off)"

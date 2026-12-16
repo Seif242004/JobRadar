@@ -1,0 +1,125 @@
+package com.jobradar.matching.infra.jdbc;
+
+import static com.jobradar.matching.infra.jdbc.Sql.ts;
+import static com.jobradar.matching.infra.jdbc.Sql.uuidArray;
+
+import com.jobradar.matching.application.port.BulletStore;
+import com.jobradar.matching.domain.NearBullet;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class JdbcBulletStore implements BulletStore {
+
+    private final JdbcClient jdbc;
+
+    JdbcBulletStore(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Map<UUID, String> hashes(UUID userId) {
+        Map<UUID, String> hashes = new HashMap<>();
+        jdbc.sql("select bullet_id, text_hash from bullet_embedding where user_id = :user")
+                .param("user", userId)
+                .query(rs -> {
+                    hashes.put(rs.getObject("bullet_id", UUID.class), rs.getString("text_hash"));
+                });
+        return hashes;
+    }
+
+    @Override
+    public void upsert(UUID userId, UUID bulletId, String text, String textHash, Instant now) {
+        jdbc.sql("""
+                insert into bullet_embedding (bullet_id, user_id, text, text_hash, updated_at)
+                values (:id, :user, :text, :hash, :now)
+                on conflict (bullet_id) do update set
+                    embedding = case when bullet_embedding.text_hash = excluded.text_hash then bullet_embedding.embedding end,
+                    embedding_model = case when bullet_embedding.text_hash = excluded.text_hash
+                                           then bullet_embedding.embedding_model end,
+                    updated_at = case when bullet_embedding.text_hash = excluded.text_hash
+                                      then bullet_embedding.updated_at else excluded.updated_at end,
+                    user_id = excluded.user_id, text = excluded.text, text_hash = excluded.text_hash
+                """)
+                .param("id", bulletId)
+                .param("user", userId)
+                .param("text", text)
+                .param("hash", textHash)
+                .param("now", ts(now))
+                .update();
+    }
+
+    @Override
+    public void deleteOthers(UUID userId, Collection<UUID> keep) {
+        jdbc.sql("delete from bullet_embedding where user_id = :user and not (bullet_id = any (cast(:keep as uuid[])))")
+                .param("user", userId)
+                .param("keep", uuidArray(keep))
+                .update();
+    }
+
+    @Override
+    public List<PendingBullet> withoutEmbedding(UUID userId) {
+        return jdbc.sql("select bullet_id, text from bullet_embedding where user_id = :user and embedding is null order by bullet_id")
+                .param("user", userId)
+                .query((rs, n) -> new PendingBullet(rs.getObject("bullet_id", UUID.class), rs.getString("text")))
+                .list();
+    }
+
+    @Override
+    public void saveEmbedding(UUID bulletId, float[] vector, String model, Instant now) {
+        jdbc.sql("""
+                update bullet_embedding set embedding = cast(:vector as vector), embedding_model = :model, updated_at = :now
+                where bullet_id = :id
+                """)
+                .param("vector", PgVector.literal(vector))
+                .param("model", model)
+                .param("now", ts(now))
+                .param("id", bulletId)
+                .update();
+    }
+
+    @Override
+    public List<NearBullet> nearest(UUID userId, UUID postingId, int limit) {
+        // Cosine distance (<=>) to the posting's vector, joined in so the 1024 floats never leave the database.
+        return jdbc.sql("""
+                select b.bullet_id, b.text, 1 - (b.embedding <=> p.embedding) as similarity
+                from bullet_embedding b
+                join posting_embedding p on p.posting_id = :posting
+                where b.user_id = :user and b.embedding is not null and p.embedding is not null
+                order by b.embedding <=> p.embedding
+                limit :limit
+                """)
+                .param("posting", postingId)
+                .param("user", userId)
+                .param("limit", limit)
+                .query((rs, n) -> new NearBullet(rs.getObject("bullet_id", UUID.class), rs.getString("text"),
+                        rs.getDouble("similarity")))
+                .list();
+    }
+
+    @Override
+    public Map<UUID, String> texts(UUID userId, Collection<UUID> bulletIds) {
+        Map<UUID, String> texts = new HashMap<>();
+        if (bulletIds.isEmpty()) {
+            return texts;
+        }
+        jdbc.sql("select bullet_id, text from bullet_embedding where user_id = :user and bullet_id = any (cast(:ids as uuid[]))")
+                .param("user", userId)
+                .param("ids", uuidArray(bulletIds))
+                .query(rs -> {
+                    texts.put(rs.getObject("bullet_id", UUID.class), rs.getString("text"));
+                });
+        return texts;
+    }
+
+    @Override
+    public void deleteUser(UUID userId) {
+        jdbc.sql("delete from bullet_embedding where user_id = :user").param("user", userId).update();
+    }
+}

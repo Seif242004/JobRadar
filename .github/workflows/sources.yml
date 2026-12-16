@@ -1,0 +1,45 @@
+name: Sources
+
+# Once a day, and on demand: one polite request to each seeded job source to confirm it still
+# answers in the shape its connector parses. Results go to the run summary and an artifact.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      candidates:
+        description: Also try candidate company boards
+        type: boolean
+        default: false
+  push:
+    branches: [v2]
+    paths:
+      - .github/scripts/check_sources.py
+      - .github/workflows/sources.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sources
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check every source
+        env:
+          JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
+        run: python3 .github/scripts/check_sources.py
+      - name: Try candidate company boards
+        if: inputs.candidates
+        run: python3 .github/scripts/check_sources.py --candidates
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-check
+          path: source-check.json
+          retention-days: 14

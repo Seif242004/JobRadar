@@ -1,0 +1,215 @@
+# 18 · Where jobs come from
+
+JobRadar v2 finds jobs without reading anyone's mailbox. Every source below is a `SourceConnector`
+in `ingestion-service`; each run is rate-limited per host, checks `robots.txt` before every page,
+and records its outcome so the Sources page can show which ones are healthy.
+
+| Source | How it reads | On by default | Needs |
+| --- | --- | --- | --- |
+| Company career boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Breezy, Personio) | The board's own public JSON or XML feed | Yes, for tracked companies | Nothing |
+| Wuzzuf | Public listing page and the job sitemap, then each job's own page (JSON-LD `JobPosting`) | Yes | Nothing |
+| Bayt | Public listing pages, then each job's own page | Yes | Nothing |
+| Google for Jobs (covers LinkedIn, Indeed, Glassdoor and company sites) | JSearch API | Only once a key is set | Free `JSEARCH_API_KEY` |
+| Remote boards (Remotive, Himalayas, Arbeitnow, …) | Their public APIs | Yes | Nothing |
+| Share button and bookmarklet | You send JobRadar a link from any site, LinkedIn included | Always | Nothing |
+| Gmail job alerts | One read-only label | No | Optional Google OAuth client |
+
+## Rules every connector follows
+
+These are enforced in code, not just written here.
+
+- **Public pages only.** No sign-in to any job board, ever, with anyone's account.
+- **`robots.txt` decides.** `RobotsCache` checks every URL, redirects included, against the
+  `JobRadarBot` agent. An unreachable or 5xx `robots.txt` counts as "disallow" for 10 minutes.
+- **Slow.** Wuzzuf and Bayt are read at 4 pages a minute and at most 25 job pages a run, every
+  3 hours. A job page read in the last 24 hours is served from cache and not requested again.
+- **Honest identity.** Requests carry `JobRadarBot/2.0 (+https://github.com/Seif242004/JobRadar)`.
+  No browser impersonation, no fingerprint tricks.
+- **Stop on a block, never work around it.** A `429` pauses the source for the time the site asks
+  (`Retry-After`). A `403`, `503` or a human-check page (`SourceBlockedException`) pauses it for
+  12 hours and marks it *Paused by the site* on the Sources page. There is no proxy rotation, no
+  residential proxies and no CAPTCHA solving.
+- **No cross-site redirects.** A job page that redirects off the site it was listed on is skipped.
+
+## Tracking a company
+
+Settings → Job sources → *Track a company* takes a careers page link. ingestion-service looks for the
+ATS behind it, first in the link itself and then in the page's embeds and links (robots rules and the
+blocked-sites list still apply). When it finds a Greenhouse, Lever, Ashby, Workable, SmartRecruiters,
+Recruitee, Breezy or Personio board, it adds that board as a source that is read every 6 hours through
+the ATS's public job API, and starts the first read at once. A board the server already reads is not
+added twice. Pages with no known board get a clear answer, and single jobs from them can still be added
+with *Add a job*. The server keeps at most 200 tracked companies (`POST /api/sources/track`).
+
+## Adding a job yourself: share button, bookmarklet, paste
+
+Every source misses some jobs, and LinkedIn can't be read at all. Three ways to add one in a few seconds:
+
+- **Phone:** install JobRadar (Chrome on Android: menu → *Install app*; Safari on iPhone: Share →
+  *Add to Home Screen*). On Android it then shows up in the share sheet of the LinkedIn, Wuzzuf and Bayt
+  apps and of the browser. Sharing opens *Add a job* with the link filled in. iPhone does not let web
+  apps join the share sheet, so there you copy the link and use the **+ Add a job** button.
+- **Computer:** *Add a job* has a **Save to JobRadar** button to drag to the bookmarks bar. On a job page,
+  click it. It reads only the page's address and title.
+- **Paste:** for sites that forbid reading (LinkedIn, Indeed, Glassdoor), *Add a job* asks for the
+  description text and keeps the link as the apply link. Nothing is fetched from those sites.
+
+Under the hood all three call `POST /api/postings/manual`. A link JobRadar already holds is answered from
+the catalog without a fetch.
+
+## Seeing how each source is doing
+
+Settings → Job sources lists every source with its health, worst first:
+
+| Health | Meaning |
+| --- | --- |
+| Working | The last read finished without errors. |
+| Partly working | The last read finished, but some pages failed. |
+| Waiting for its first read | It runs on its next schedule. |
+| Needs a free API key | Add the key (for example `JSEARCH_API_KEY`) to the server's `.env`. |
+| Slowing down | The site answered 429, so JobRadar backs off before it tries again. |
+| Site said no | The site answered 403, 503 or a challenge page. JobRadar leaves it alone for 12 hours and does not try to get around it. |
+| Failing | The last read failed for another reason. It retries on its schedule. |
+| Paused / Off | An admin paused it, or the server settings turned it off. |
+
+An admin can pause and resume a source from the same list (`PUT /api/sources/{key}/paused`). A pause
+survives restarts; the `enabled` flag in `application.yml` still wins over it.
+
+## Filtering what the sources find
+
+Every posting, from any source, gets the same facets when matching-service indexes it
+(`PostingFacets`): job kind (internship, working student, graduate program, part-time, full-time,
+contract), level (student, entry, junior, mid, senior, lead), field, country, whether it is open to
+students, and the pay when the posting publishes it. The title decides first, then the source's
+own structured fields, then the text, so "Werkstudent", "Summer training" and "Graduate Programme"
+are read correctly even when a board labels them full-time. The Matches page filters on all of them;
+see [20-heuristic-evaluation.md](20-heuristic-evaluation.md#13-matches-filters-m5).
+
+## Contact emails
+
+Many Egyptian and Gulf postings, and many small companies' careers pages, ask for a CV by e-mail
+instead of a form. Ingestion keeps every address a posting publishes for applicants
+(`ContactEmails`): addresses in the text and in `mailto:` links that turning a page into text would
+drop, with recruiting addresses (jobs@, careers@, hr@, talent@…) first and no-reply, support,
+privacy, press and placeholder addresses left out, five at most. The posting page lists them under
+"Contact by email", each opening the user's own mail app with the job title as the subject. When a
+careers page has no job board JobRadar can read, Track a company still shows the addresses the page
+lists, and a tracked company's row in Settings shows its careers e-mail. JobRadar never sends mail
+by itself: the user writes and sends from their own mail app.
+
+## Live check of every source
+
+The `Sources` workflow (`.github/workflows/sources.yml`) is a **health check only**, not how often
+JobRadar refreshes jobs (that is the next section). It sends one polite request to each seeded
+source every morning and on demand, and writes the result to the run summary. It fails only when an
+API changed shape, because that means a parser to fix; a site that is down or refuses is data. Run
+it with "Also try candidate company boards" ticked to test new company tokens.
+
+Result on 2026-12-16, from a GitHub Actions runner:
+
+| Source | Result |
+|---|---|
+| Remotive, Himalayas (Egypt) | answering, 12 and 20 jobs on the first page |
+| Workable search, Egypt and UAE | answering, 20 jobs each on the first page |
+| Greenhouse: GitLab, Canonical | answering, 236 and 320 jobs |
+| Lever: Bosta | answering, 65 jobs |
+| Ashby: Thndr | answering, 17 jobs |
+| Workable boards: Foodics, MoneyFellows | answering; Foodics 32 jobs, MoneyFellows none open that day |
+| Wuzzuf, Bayt | refused with HTTP 403 (Bayt refuses even robots.txt) |
+| JSearch (Google for Jobs) | not run: no key set on the repository |
+
+Seven company boards were added from the candidate run, each of which answered with jobs: Careem,
+Tamara and Robusta for Egypt and the Gulf, and N26, Celonis, HelloFresh and GetYourGuide, which post
+many working-student and intern roles in Germany.
+
+**Wuzzuf and Bayt from a cloud server.** Both sites turn away requests from data-centre addresses
+such as GitHub's runners. JobRadar does not try to get round that: no proxies, no browser
+disguises. When the connector meets a refusal it pauses that source for 12 hours and the Sources
+panel in Settings says so. From a home connection or some cloud hosts they may answer, so they stay
+on. Either way, jobs from these two sites still reach JobRadar in two ways that always work:
+Google for Jobs (JSearch lists Wuzzuf, Bayt and LinkedIn postings) and the share button or paste
+in Add a job.
+
+**Student searches.** Two JSearch queries look only for internships and part-time roles
+(`employment_types=INTERN,PARTTIME`): software, data or AI internships in Egypt, and working-student
+software roles in Germany. They run most often of the five JSearch queries (see the budget below).
+
+## How often sources refresh
+
+Postings older than a day get few reads, so in production (the Oracle VM sets
+`INGESTION_SCHEDULING_ENABLED=true`) every source refreshes at least every two hours:
+
+| Sources | Every | Why |
+|---|---|---|
+| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt | 1 hour | public APIs with no stated limit; one request each |
+| Workable UAE, Wuzzuf, Bayt | 2 hours | busier search pages; Wuzzuf and Bayt at 4 pages a minute at most |
+| Gmail job alerts | 5 minutes | your own mailbox |
+| Remotive | 6 hours | its terms allow 4 requests a day |
+| JSearch (Google for Jobs) | 8 hours to 4 days | free plan: 200 requests a month, see below |
+
+Nothing gets throttled at these rates: each source makes one to three requests a run, a per-host
+rate limiter spaces requests, and a source that answers HTTP 429 or a human check is paused (12
+hours for the public boards) instead of retried. Each hourly source also waits a fixed extra share
+of its interval (up to 10%, from its key), so twenty hourly boards spread over the hour instead of
+calling out in the same 30-second tick.
+
+**JSearch budget.** The five JSearch queries share `budgetPerMonth: 190` (`JSEARCH_MONTHLY_BUDGET`)
+in any rolling 30 days; the scheduler skips a run that would go past it, so the free 200 can never
+be exceeded. Their schedules add up to six requests a day, about 180 a month, with student searches
+first:
+
+| Query | Every | Requests a day |
+|---|---|---|
+| Software, data or AI internships, Egypt | 8 hours | 3 |
+| Working student software, Germany | 12 hours | 2 |
+| Software engineer, Egypt | 2 days | 0.5 |
+| Data or ML engineer, Egypt | 4 days | 0.25 |
+| Remote backend, Middle East | 4 days | 0.25 |
+| **Total** | | **6 (about 180 a month)** |
+
+Hourly polling of all five would need 3,600 requests a month, which only a paid plan covers.
+JSearch searches look back a week (`datePosted: week`), so a query every 8 to 12 hours still catches
+each new posting within hours of Google indexing it.
+
+## Risk note
+
+Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.
+
+- **Wuzzuf.** `robots.txt` allows job pages and blocks search (`?q=`) and filter URLs, which
+  JobRadar never requests. Its user agreement allows personal, non-commercial use. Keep the
+  instance personal, or ask Wuzzuf for a partnership before offering it to the public.
+- **Bayt.** Its `robots.txt` and terms could not be read from the build sandbox; the connector
+  checks `robots.txt` live before every page. JobRadar reads only listing and job pages, slowly,
+  and stops on the first block. Read Bayt's terms before offering the instance to other people;
+  the safest setting for a public instance is `JOBRADAR_PUBLIC_BOARDS=false` plus the Google for Jobs source, which already
+  surfaces many Bayt postings.
+- **LinkedIn.** Not read directly, at all. Its `robots.txt` disallows everything for unnamed bots,
+  and its terms forbid scraping (the *hiQ v. LinkedIn* case ended in hiQ's loss on the user
+  agreement). LinkedIn postings arrive through Google for Jobs, and any single posting through the
+  share button, which reads only what the page shows a logged-out visitor.
+- **Turning it off.** `JOBRADAR_PUBLIC_BOARDS=false` disables Wuzzuf and Bayt together. Each source
+  can also be switched off on the Sources page.
+
+Open-source projects such as JobSpy reach LinkedIn and Indeed through guest endpoints and rotating
+proxies. JobRadar takes their parsing and pagination ideas but not the proxy rotation, which exists
+to get around the sites' own limits.
+
+## Getting a free JSearch key (2 minutes, no card)
+
+JSearch returns Google for Jobs results, so one key adds LinkedIn, Indeed, Glassdoor, Bayt and
+company-site postings in Egypt and the Gulf. The free plan allows 200 requests a month; the three
+default searches use about 90.
+
+1. Sign in to RapidAPI with GitHub or Google.
+2. Open the **JSearch** API by OpenWeb Ninja and choose the **Basic (free)** plan. It asks for no card.
+3. Copy the `X-RapidAPI-Key` from the API's *Endpoints* tab.
+4. Put it in `JSEARCH_API_KEY` (`.env` locally, or the `JSEARCH_API_KEY` repository secret for the
+   hosted backend). Leave it empty and the source is skipped.
+
+## Adding a source
+
+Implement `SourceConnector`, register it in `ConnectorConfiguration`, and seed it in
+`application.yml`. For a site that only offers HTML, configure a `PublicBoardConnector` with
+`listingUrls` or `sitemapUrl`, a `jobUrlPattern` and an `idPattern`; it brings the robots check,
+the rate limit, the cache and the block handling with it. Tests use the synthetic fixtures under
+`src/test/resources/fixtures`, never live requests.

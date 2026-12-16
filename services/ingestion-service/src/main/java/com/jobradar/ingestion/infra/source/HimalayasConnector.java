@@ -1,0 +1,114 @@
+package com.jobradar.ingestion.infra.source;
+
+import com.jobradar.contracts.events.ApplyChannel;
+import com.jobradar.contracts.events.RemotePolicy;
+import com.jobradar.ingestion.application.port.SourceConnector;
+import com.jobradar.ingestion.domain.HtmlText;
+import com.jobradar.ingestion.domain.RawPosting;
+import com.jobradar.ingestion.domain.SourceDefinition;
+import com.jobradar.ingestion.infra.http.JsonFetch;
+import com.jobradar.ingestion.infra.http.JsonText;
+import java.net.URI;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Himalayas' official jobs API, filtered to roles open to one country (config {@code country},
+ * default Egypt; worldwide roles included).
+ * {@code GET https://himalayas.app/jobs/api/search?country=Egypt&page=N}, with the free API key
+ * ({@code HIMALAYAS_API_KEY}) as a bearer token.
+ *
+ * <p>Its terms: jobs may be shown in your own app, never forwarded to other job boards or
+ * aggregators; show a visible source link; use the application link unchanged. So the apply URL is
+ * the unchanged {@code applicationLink} and the description ends with a "Source: Himalayas" line.
+ * The limit is 60 requests a minute and 10,000 a day; a run makes at most {@code pages} requests.
+ * Without a key the connector reports itself as not configured and the source does not run.
+ */
+public class HimalayasConnector implements SourceConnector {
+
+    public static final String TYPE = "himalayas";
+    static final int DEFAULT_PAGES = 3;
+    private static final int PAGE_SIZE = 20;
+    private static final String BASE = "https://himalayas.app/jobs/api/search?country=";
+
+    private final JsonFetch json;
+    private final String apiKey;
+
+    public HimalayasConnector(JsonFetch json, String apiKey) {
+        this.json = json;
+        this.apiKey = apiKey == null ? "" : apiKey.strip();
+    }
+
+    @Override
+    public String type() {
+        return TYPE;
+    }
+
+    @Override
+    public boolean configured() {
+        return !apiKey.isEmpty();
+    }
+
+    @Override
+    public List<RawPosting> fetch(SourceDefinition source) {
+        List<RawPosting> postings = new ArrayList<>();
+        if (!configured()) {
+            return postings;
+        }
+        String country = source.config().string("country", "Egypt");
+        int pages = source.config().integer("pages", DEFAULT_PAGES);
+        Map<String, String> headers = Map.of("Authorization", "Bearer " + apiKey);
+        for (int page = 1; page <= pages; page++) {
+            JsonNode jobs = json.get(TYPE, pageUrl(country, page), headers, source.rateLimitPerMinute()).path("jobs");
+            for (JsonNode job : jobs) {
+                RawPosting posting = map(job);
+                if (posting != null) {
+                    postings.add(posting);
+                }
+            }
+            if (jobs.size() < PAGE_SIZE) {
+                break;
+            }
+        }
+        return postings;
+    }
+
+    static URI pageUrl(String country, int page) {
+        return URI.create(BASE + GreenhouseConnector.encode(country) + "&page=" + page);
+    }
+
+    private static RawPosting map(JsonNode job) {
+        String guid = JsonText.text(job, "guid");
+        String title = JsonText.text(job, "title");
+        if (guid == null || title == null) {
+            return null;
+        }
+        List<String> places = new ArrayList<>();
+        job.path("locationRestrictions").forEach(place -> places.add(place.asString()));
+        String description = HtmlText.plain(JsonText.text(job, "description"));
+        String employment = JsonText.text(job, "employmentType");
+        String text = (employment == null ? "" : "Employment type: " + employment + "\n")
+                + (description == null ? "" : description + "\n")
+                + "Source: Himalayas, " + guid;
+        long published = job.path("pubDate").asLong(0);
+        long expiry = job.path("expiryDate").asLong(0);
+        String link = JsonText.text(job, "applicationLink");
+        return new RawPosting(
+                TYPE,
+                guid,
+                JsonText.text(job, "companyName"),
+                title,
+                // An empty restriction list means open worldwide.
+                places.isEmpty() ? "Worldwide" : String.join(", ", places),
+                RemotePolicy.REMOTE,
+                text,
+                ApplyChannel.WEB,
+                link != null ? link : guid,
+                expiry > 0 ? Instant.ofEpochSecond(expiry) : null,
+                published > 0 ? Instant.ofEpochSecond(published) : null,
+                employment);
+    }
+}

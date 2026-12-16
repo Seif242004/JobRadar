@@ -1,0 +1,494 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { session } from '@/lib/http/session';
+import { mockConfig } from '@/mocks/config';
+import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
+import { renderRoute, signInDemo } from './render';
+
+describe('sign in', () => {
+  it('sends a guest to sign-in and lands on the radar after signing in', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches');
+    expect(await screen.findByRole('heading', { name: 'Sign in to JobRadar' })).toBeInTheDocument();
+    expect(router.state.location.search).toContain('next=%2Fmatches');
+
+    await user.type(screen.getByLabelText('Email'), 'demo@example.com');
+    await user.type(screen.getByLabelText('Password'), 'radar-demo-2027');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/matches');
+    });
+    expect(session.isSignedIn).toBe(true);
+    expect(localStorage.getItem('jobradar.refreshToken')).toMatch(/^mock-refresh\./);
+  });
+
+  it('explains a rejected sign-in', async () => {
+    const user = userEvent.setup();
+    renderRoute('/sign-in');
+    await user.type(await screen.findByLabelText('Email'), 'demo@example.com');
+    await user.type(screen.getByLabelText('Password'), 'not-the-password');
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          {
+            type: 'https://jobradar.dev/problems/bad-credentials',
+            title: 'Wrong email or password.',
+            status: 401,
+          },
+          { status: 401 },
+        ),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('That email and password do not match an account.')).toBeInTheDocument();
+    expect(session.isSignedIn).toBe(false);
+  });
+
+  it('restores the session from the refresh token after a reload', async () => {
+    localStorage.setItem('jobradar.refreshToken', 'mock-refresh.unknown.token');
+    renderRoute('/');
+    expect(await screen.findByRole('heading', { name: 'Radar' })).toBeInTheDocument();
+    expect(session.isSignedIn).toBe(true);
+  });
+});
+
+describe('radar', () => {
+  it('falls back to the SVG scope without WebGL2 and lists every blip as a button', async () => {
+    signInDemo();
+    renderRoute('/');
+    const scope = await screen.findByRole('group', { name: /^Radar of \d+ matches/ });
+    expect(await screen.findByTestId('radar-svg')).toBeInTheDocument();
+    const blips = await within(scope).findAllByRole('button');
+    expect(blips.length).toBeGreaterThan(5);
+    expect(blips[0]).toHaveAccessibleName(/ at .+, fit \d+, /);
+    expect(screen.getByRole('heading', { name: 'Apply now' })).toBeInTheDocument();
+  });
+
+  it('sends a new account to the onboarding wizard', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/join');
+    await user.type(await screen.findByLabelText('Invite code'), 'RADAR-2027');
+    await user.type(screen.getByLabelText('Your name'), 'New Student');
+    await user.type(screen.getByLabelText('Email'), 'new@example.com');
+    await user.type(screen.getByLabelText('Password'), 'a-long-password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('heading', { name: 'Add your CV' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/welcome');
+    // The first step offers the template, and starting from it keeps the CV in this browser.
+    await user.click(screen.getByRole('button', { name: 'Start from the template' }));
+    expect(await screen.findByRole('heading', { name: 'Your CV is in' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Use .* for matching|Matching uses every line/ }),
+    ).toBeDisabled();
+    expect(localStorage.getItem('jobradar.resume.v1')).toContain('Nour Hassan');
+  });
+});
+
+describe('matches', () => {
+  it('pages through a band and switches bands with the tabs', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches');
+    const tabs = await screen.findByRole('tablist');
+    const hot = within(tabs).getByRole('tab', { name: /Hot/ });
+    expect(hot).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(within(tabs).getByRole('tab', { name: /Warm/ }));
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('band=WARM');
+    });
+    expect(within(tabs).getByRole('tab', { name: /Warm/ })).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel');
+    expect(await within(panel).findAllByRole('link')).not.toHaveLength(0);
+  });
+
+  it('opens on the first band with matches when nothing is hot', async () => {
+    signInDemo();
+    server.use(
+      http.get('/api/matches/stats', () =>
+        HttpResponse.json({
+          perBand: { HOT: 0, WARM: 0, BACKLOG: 0, DEADLINE: 1 },
+          newHotToday: 0,
+          total: 1,
+        }),
+      ),
+    );
+    const { router } = renderRoute('/matches');
+    // The band lands in the URL first and the tabs render again from it, so both are checked together.
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('band=DEADLINE');
+      const tabs = screen.getByRole('tablist');
+      expect(within(tabs).getByRole('tab', { name: /Deadline/ })).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+});
+
+describe('match filters', () => {
+  it('lists internships and working-student jobs from every band with one tap', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches');
+    await user.click(await screen.findByRole('button', { name: 'Internships and working student' }));
+    await waitFor(() => {
+      const sp = new URLSearchParams(router.state.location.search);
+      expect(sp.get('band')).toBe('ALL');
+      expect(sp.get('kind')).toBe('INTERNSHIP,WORKING_STUDENT');
+    });
+    const panel = screen.getByRole('tabpanel');
+    expect(
+      await within(panel).findByRole('link', { name: /Working Student, Backend \(Java\)/ }),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByRole('link', { name: /Senior Backend Engineer/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('link', { name: /Graduate Program/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Internships and working student' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('filters by country and can keep remote jobs in', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches?band=ALL');
+    const country = await screen.findByLabelText('Country');
+    await waitFor(() => {
+      expect(within(country).getByRole('option', { name: /^Germany \(\d+\)$/ })).toBeInTheDocument();
+    });
+    await user.selectOptions(country, 'Germany');
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('country=Germany');
+    });
+    const panel = screen.getByRole('tabpanel');
+    await waitFor(() => {
+      const links = within(panel).getAllByRole('link');
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link).toHaveTextContent(/Germany/);
+    });
+    await user.click(screen.getByLabelText('Also show remote jobs'));
+    expect(
+      await within(panel).findByRole('link', { name: /Part-time Frontend Developer/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('tags each row with its job type and pay, and offers every band when a filtered band is empty', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches?band=DEADLINE&kind=GRADUATE_PROGRAM');
+    expect(await screen.findByText('No matches with these filters.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Search every band' }));
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('band=ALL');
+    });
+    const row = await within(screen.getByRole('tabpanel')).findByRole('link', {
+      name: /Graduate Programme, Software Engineering/,
+    });
+    expect(within(row).getByText('Graduate program')).toBeInTheDocument();
+    expect(within(row).getByText('Entry level')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
+    await waitFor(() => {
+      expect(router.state.location.search).not.toContain('kind=');
+    });
+  });
+
+  it('shows the pay when a posting publishes it', async () => {
+    signInDemo();
+    renderRoute('/matches?band=ALL&salary=1');
+    const panel = await screen.findByRole('tabpanel');
+    const row = await within(panel).findByRole('link', { name: /Software Engineering Intern, Summer 2027/ });
+    expect(within(row).getByText('Pays EGP 9,000 per month')).toBeInTheDocument();
+    expect(within(panel).queryByRole('link', { name: /Mid-level QA Engineer/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('copilot', () => {
+  it('streams a reply with a tool-call card and ends with the answer', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/copilot');
+    const input = await screen.findByLabelText('Message the copilot');
+    await user.type(input, 'Which hot postings fit me?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    // As the stream ends the page moves to the conversation's URL and renders the saved thread, which
+    // swaps each node for an identical one; retrying checks look at whatever is on screen at the end.
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
+      expect(screen.getByText('Searched postings')).toBeInTheDocument();
+      expect(screen.getByText(/Here are the three I would look at today/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    });
+    const convo = [...db.conversations.values()].find((c) =>
+      c.messages.some((m) => m.content === 'Which hot postings fit me?'),
+    );
+    expect(convo?.messages.at(-1)?.toolCalls[0]?.name).toBe('search_postings');
+  });
+
+  it('keeps streaming the first answer of a new chat while the address changes', async () => {
+    // With a real delay between tokens the move to /copilot/:id used to stop the first answer.
+    const before = mockConfig.tokenDelayMs;
+    mockConfig.tokenDelayMs = 15;
+    try {
+      signInDemo();
+      const user = userEvent.setup();
+      const { router } = renderRoute('/copilot');
+      await user.type(await screen.findByLabelText('Message the copilot'), 'Which hot postings fit me?');
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(
+        () => {
+          expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
+          expect(screen.getByText(/Here are the three I would look at today/)).toBeInTheDocument();
+        },
+        { timeout: 8000 },
+      );
+      expect(screen.queryByText('Stopped.')).not.toBeInTheDocument();
+    } finally {
+      mockConfig.tokenDelayMs = before;
+    }
+  }, 15000);
+
+  it('queues an application when asked, without applying', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const before = db.applications.filter((a) => a.status === 'PROPOSED').length;
+    renderRoute('/copilot');
+    await user.type(
+      await screen.findByLabelText('Message the copilot'),
+      'Propose an application for my best match',
+    );
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('link', { name: 'Review it in the queue' })).toBeInTheDocument();
+    expect(db.applications.filter((a) => a.status === 'PROPOSED')).toHaveLength(before + 1);
+  });
+});
+
+describe('posting detail', () => {
+  it('explains the score and tailors a CV on request', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const posting = db.postings[3]!;
+    const versionsBefore = db.cvVersions.length;
+    renderRoute(`/postings/${posting.id}`);
+    expect(await screen.findByRole('heading', { name: posting.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Why this score' })).toBeInTheDocument();
+    expect(screen.getByText('Closeness to your CV')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tailor CV' }));
+    await waitFor(() => {
+      expect(db.cvVersions).toHaveLength(versionsBefore + 1);
+    });
+  });
+
+  it('lists the addresses a posting gives for applying by email', async () => {
+    signInDemo();
+    const posting = db.postings.find((x) => x.title === 'Software Engineering Intern, Summer 2027')!;
+    renderRoute(`/postings/${posting.id}`);
+    expect(await screen.findByRole('heading', { name: 'Contact by email' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'internships@nilewave-payments.example.com' });
+    expect(link.getAttribute('href')).toMatch(
+      /^mailto:internships@nilewave-payments\.example\.com\?subject=Application%3A%20Software%20Engineering%20Intern/,
+    );
+  });
+});
+
+describe('notifications', () => {
+  it('shows the unread count on the bell and clears it with mark all read', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/notifications');
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(db.notifications.every((n) => n.readAt)).toBe(true);
+  });
+});
+
+describe('job sources', () => {
+  it('lists sources worst first and lets an admin pause one', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/admin/sources');
+    const section = await screen.findByRole('region', { name: 'Job sources' });
+    const bayt = await within(section).findByText('Bayt · egypt-uae-tech');
+    expect(within(section).getByText('Site said no')).toBeInTheDocument();
+    expect(within(section).getByText('Needs a free API key')).toBeInTheDocument();
+    // The blocked source sits above the healthy ones.
+    const names = within(section)
+      .getAllByText(/ · /)
+      .map((el) => el.textContent);
+    expect(names.indexOf(bayt.textContent)).toBeLessThan(names.indexOf('Wuzzuf · egypt-tech'));
+
+    await user.click(within(section).getByRole('switch', { name: 'Read Wuzzuf · egypt-tech' }));
+    await waitFor(() => {
+      expect(db.sources.find((s) => s.key === 'wuzzuf:egypt-tech')?.paused).toBe(true);
+    });
+    expect(await screen.findByText('Wuzzuf · egypt-tech is paused.')).toBeInTheDocument();
+  });
+
+  it('keeps source status away from someone who is not an admin', async () => {
+    signInDemo();
+    for (const u of db.users.values()) u.roles = ['USER'];
+    renderRoute('/admin/sources');
+    expect(await screen.findByText(/Only an admin/)).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('shows where jobs come from in plain words in Settings', async () => {
+    signInDemo();
+    renderRoute('/settings?tab=search');
+    const section = await screen.findByRole('region', { name: 'Companies you follow' });
+    expect(await within(section).findByText('Wuzzuf')).toBeInTheDocument();
+    expect(within(section).queryByRole('switch')).not.toBeInTheDocument();
+  });
+});
+
+describe('add a job', () => {
+  it('adds a shared link and opens the new posting', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute(
+      '/share?text=' + encodeURIComponent('Backend role https://careers.acme.example/jobs/42'),
+    );
+    expect(await screen.findByLabelText('Link to the job')).toHaveValue(
+      'https://careers.acme.example/jobs/42',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add to my radar' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/postings\//);
+    });
+    expect(db.postings[0]?.sourceUrl).toBe('https://careers.acme.example/jobs/42');
+  });
+
+  it('asks for the pasted text when the link is from LinkedIn and keeps the link', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute(
+      '/share?url=' + encodeURIComponent('https://www.linkedin.com/jobs/view/123') + '&title=Java%20Engineer',
+    );
+    expect(await screen.findByText(/LinkedIn does not let apps read its pages/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Job title (optional)')).toHaveValue('Java Engineer');
+    await user.type(
+      screen.getByLabelText('Job description'),
+      'Java Engineer\nAcme, Cairo\nSpring Boot and Kafka.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add to my radar' }));
+    await waitFor(() => {
+      expect(db.postings[0]?.applyUrl).toBe('https://www.linkedin.com/jobs/view/123');
+    });
+    expect(db.postings[0]?.title).toBe('Java Engineer');
+  });
+
+  it('explains a link that is not a web address', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/share');
+    await user.type(await screen.findByLabelText('Link to the job'), 'wuzzuf jobs');
+    await user.click(screen.getByRole('button', { name: 'Add to my radar' }));
+    expect(await screen.findByText(/should start with https:\/\//)).toBeInTheDocument();
+  });
+});
+
+describe('track a company', () => {
+  it('adds a careers page as a source and lists it', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/settings?tab=search');
+    const section = await screen.findByRole('region', { name: 'Companies you follow' });
+    await user.type(within(section).getByLabelText('Careers page link'), 'https://jobs.lever.co/swvl');
+    await user.type(within(section).getByLabelText('Company name (optional)'), 'Swvl');
+    await user.click(within(section).getByRole('button', { name: 'Track company' }));
+    expect(
+      await screen.findByText('Now tracking Swvl · Lever. Its jobs arrive within a few minutes.'),
+    ).toBeInTheDocument();
+    expect(await within(section).findByText('Swvl')).toBeInTheDocument();
+  });
+
+  it('explains a page with no job board it can read', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/settings?tab=search');
+    const section = await screen.findByRole('region', { name: 'Companies you follow' });
+    await user.type(within(section).getByLabelText('Careers page link'), 'https://acme.example/careers');
+    await user.click(within(section).getByRole('button', { name: 'Track company' }));
+    expect(
+      await within(section).findByText(/does not use a job board JobRadar can read yet/),
+    ).toBeInTheDocument();
+    // The page still lists where to send a CV, so the address is offered instead.
+    expect(within(section).getByRole('link', { name: 'careers@acme.example' })).toHaveAttribute(
+      'href',
+      'mailto:careers@acme.example',
+    );
+  });
+});
+
+describe('usability', () => {
+  it('removes a channel only after the undo window, and Undo keeps it', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    renderRoute('/settings?tab=notifications');
+    const before = db.channels.length;
+    const remove = await screen.findByRole('button', { name: 'Remove: Email' });
+    await user.click(remove);
+    expect(screen.queryByRole('button', { name: 'Remove: Email' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Remove: Email' })).toBeInTheDocument();
+    expect(db.channels).toHaveLength(before);
+  });
+
+  it('names the page in the browser tab', async () => {
+    signInDemo();
+    renderRoute('/help');
+    expect(await screen.findByRole('heading', { name: 'How JobRadar works' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toBe('How JobRadar works · JobRadar');
+    });
+  });
+
+  it('jumps to a page with g then a letter, but not while typing', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    const { router } = renderRoute('/help');
+    await screen.findByRole('heading', { name: 'How JobRadar works' });
+    await user.keyboard('gm');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/matches');
+    });
+    await user.keyboard('n');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/share');
+    });
+    const field = await screen.findByLabelText(/link/i);
+    await user.click(field);
+    await user.keyboard('gs');
+    expect(router.state.location.pathname).toBe('/share');
+  });
+
+  it('says so when the browser goes offline', async () => {
+    signInDemo();
+    renderRoute('/help');
+    await screen.findByRole('heading', { name: 'How JobRadar works' });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    window.dispatchEvent(new Event('offline'));
+    expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => {
+      expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('lets people see the password they typed', async () => {
+    const user = userEvent.setup();
+    renderRoute('/sign-in');
+    const box = await screen.findByLabelText('Password');
+    await user.type(box, 'radar-demo-2027');
+    expect(box).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(box).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(box).toHaveAttribute('type', 'password');
+  });
+});

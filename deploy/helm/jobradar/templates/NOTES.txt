@@ -1,0 +1,31 @@
+JobRadar {{ .Chart.AppVersion }} is installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+{{- if .Values.ingress.enabled }}
+
+Open: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}
+      (API under /api, served by the gateway)
+{{- else }}
+
+No Ingress. Port-forward the web app:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/web 3000:8080   # then http://localhost:3000
+{{- end }}
+
+The pods start only once their Secrets exist. This chart never renders secret values; create each
+Secret out of band (or sync it with External Secrets Operator) with at least these keys:
+{{ range $name, $values := .Values.services }}
+{{- if and (ne (toString $values.enabled) "false") $values.requiredSecretKeys }}
+  {{ $values.secretName | default (printf "%s-secrets" $name) }}: {{ join ", " $values.requiredSecretKeys }}
+{{- end }}
+{{- end }}
+
+Example (values from your secret manager, never from a file in git):
+  kubectl -n {{ .Release.Namespace }} create secret generic profile-service-secrets \
+    --from-literal=DB_PASSWORD="$PROFILE_DB_PASSWORD" \
+    --from-literal=SERVICE_CLIENT_SECRET="$PROFILE_SERVICE_CLIENT_SECRET"
+
+Infrastructure is external: Postgres {{ .Values.infra.postgres.host }}:{{ .Values.infra.postgres.port }} (one database per
+service, pgvector in {{ .Values.infra.postgres.databasePrefix }}matching), Kafka {{ .Values.infra.kafka.bootstrapServers }}
+(topics from deploy/compose/kafka/create-topics.sh), Redis {{ .Values.infra.redis.host }}, S3 {{ .Values.infra.s3.endpoint | default "AWS" }}.
+
+Check the rollout:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}

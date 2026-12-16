@@ -1,0 +1,75 @@
+# Weekly dependency updates, one grouped PR per ecosystem (docs/v2/11-ci-cd.md#dependabot).
+# Spring Boot and Spring Cloud majors are upgraded by hand (ADR 0014): they need coordinated changes.
+version: 2
+
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 5
+    labels: [dependencies, platform]
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      spring:
+        patterns: ["org.springframework*"]
+        update-types: [minor, patch]
+      maven-libraries:
+        patterns: ["*"]
+        exclude-patterns: ["org.springframework*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "org.springframework.boot:*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "org.springframework.cloud:*"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 5
+    labels: [dependencies, frontend]
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      npm-dev:
+        dependency-type: development
+        update-types: [minor, patch]
+      npm-prod:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /services/ranker-service
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
+    labels: [dependencies, ranker]
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
+    labels: [dependencies, ci]
+    commit-message: { prefix: "ci(deps)" }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/frontend, /services/ranker-service]
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
+    labels: [dependencies, deploy]
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
+    labels: [dependencies, deploy]
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      compose-images:
+        patterns: ["*"]

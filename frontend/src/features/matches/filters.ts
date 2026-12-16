@@ -1,0 +1,102 @@
+import { useSearchParams } from 'react-router';
+import { bandSchema, type Band } from '@/api/common';
+import { FIELDS, JOB_KINDS, REMOTE_POLICIES, SENIORITIES, type MatchFilters } from '@/api/matching';
+import type { en } from '@/i18n/en';
+
+/** The band tab, or every band at once. */
+export type BandView = Band | 'ALL';
+
+/** Days the "Date posted" filter offers. */
+export const POSTED_DAYS = ['1', '3', '7', '30'] as const;
+
+/** URL keys for every filter except the band, so "Clear filters" knows what to drop. */
+export const FILTER_KEYS = [
+  'q',
+  'country',
+  'anywhere',
+  'remote',
+  'kind',
+  'level',
+  'field',
+  'company',
+  'days',
+  'students',
+  'salary',
+  'track',
+] as const;
+export type FilterKey = (typeof FILTER_KEYS)[number];
+export type FilterPatch = Partial<Record<FilterKey | 'band', string | undefined>>;
+
+/** One-tap filters for the searches students make most. Each also widens the list to every band. */
+export const PRESETS: { id: keyof typeof en.matches.presets; patch: FilterPatch }[] = [
+  { id: 'students', patch: { kind: 'INTERNSHIP,WORKING_STUDENT' } },
+  { id: 'graduate', patch: { kind: 'GRADUATE_PROGRAM' } },
+  { id: 'remote', patch: { remote: 'REMOTE' } },
+  { id: 'thisWeek', patch: { days: '7' } },
+];
+
+function listOf<T extends string>(raw: string | null, allowed: readonly T[]): T[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((v) => v.trim().toUpperCase())
+    .filter((v): v is T => (allowed as readonly string[]).includes(v));
+}
+
+/** Reads the filters from the URL; unknown values are dropped rather than sent to the server. */
+export function readFilters(params: URLSearchParams): {
+  view: BandView;
+  bandChosen: boolean;
+  filters: MatchFilters;
+} {
+  const raw = params.get('band');
+  const chosen = raw === 'ALL' ? 'ALL' : bandSchema.safeParse(raw).data;
+  const view: BandView = chosen ?? 'HOT';
+  const days = params.get('days');
+  const country = params.get('country')?.trim();
+  return {
+    view,
+    bandChosen: chosen !== undefined,
+    filters: {
+      band: view === 'ALL' ? undefined : view,
+      trackId: params.get('track') ?? undefined,
+      q: params.get('q') ?? undefined,
+      country: country ? [country] : [],
+      remoteAnywhere: params.get('anywhere') === '1',
+      remote: listOf(params.get('remote'), REMOTE_POLICIES),
+      kind: listOf(params.get('kind'), JOB_KINDS),
+      seniority: listOf(params.get('level'), SENIORITIES),
+      field: listOf(params.get('field'), FIELDS),
+      company: params.get('company') ?? undefined,
+      postedWithinDays: days && (POSTED_DAYS as readonly string[]).includes(days) ? Number(days) : undefined,
+      students: params.get('students') === '1',
+      salary: params.get('salary') === '1',
+    },
+  };
+}
+
+/** How many filters are on, not counting the band; shown on the mobile Filters button. */
+export function activeCount(params: URLSearchParams): number {
+  return FILTER_KEYS.filter((k) => k !== 'anywhere' && params.get(k)).length;
+}
+
+export function presetOn(params: URLSearchParams, patch: FilterPatch): boolean {
+  return Object.entries(patch).every(([k, v]) => params.get(k) === v);
+}
+
+/** Filters in the URL, so a filtered list can be bookmarked and the back button works. */
+export function useMatchFilters() {
+  const [params, setParams] = useSearchParams();
+  const set = (patch: FilterPatch) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    setParams(next, { replace: true });
+  };
+  const clear = () => {
+    set(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])));
+  };
+  return { params, set, clear, ...readFilters(params) };
+}

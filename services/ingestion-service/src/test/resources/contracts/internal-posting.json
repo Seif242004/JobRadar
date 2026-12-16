@@ -1,0 +1,23 @@
+{
+  "id": "0190a5b2-0000-7000-8000-0000000000aa",
+  "source": "greenhouse",
+  "externalId": "instabug:4021",
+  "companyName": "Instabug",
+  "title": "Junior Backend Engineer",
+  "location": "Cairo, Egypt",
+  "remotePolicy": "HYBRID",
+  "level": "JUNIOR",
+  "jobType": "FULL_TIME",
+  "description": "Build Java and Spring Boot services. A refundable registration fee is required.",
+  "applyUrl": "https://boards.greenhouse.io/instabug/jobs/4021",
+  "applyChannel": "EMAIL",
+  "applyEmail": "careers@instabug.com",
+  "sourceUrl": "https://boards.greenhouse.io/instabug/jobs/4021",
+  "postedAt": "2026-12-14T08:00:00Z",
+  "firstSeenAt": "2026-12-14T09:30:00Z",
+  "lastSeenAt": "2026-12-16T09:30:00Z",
+  "closedAt": null,
+  "deadline": "2026-12-31T21:59:59Z",
+  "trust": {"score": 0.4, "flags": ["PAY_TO_APPLY"], "lowTrust": true},
+  "contactEmails": ["careers@instabug.com"]
+}

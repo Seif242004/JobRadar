@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: identity-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar_identity}
+    username: ${DB_USER:jobradar_identity}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    consumer:
+      group-id: identity-service
+    producer:
+      # Spring Modulith's Kafka externalizer already converts the envelope to JSON bytes
+      # (ByteArrayJacksonJsonMessageConverter); a JSON value serializer on top would wrap those bytes
+      # in a base64 string. See the note to the lead about moving this into the starter defaults.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+  # The starter's ProblemDetailsAdvice renders all errors (validation errors with an errors[] list).
+  # Boot's own problem-details handler would otherwise be registered too and win for MVC exceptions.
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: ${PORT:8081}
+  # Trust X-Forwarded-For only from internal proxies (the gateway), so the login throttle sees real client IPs.
+  forward-headers-strategy: native
+
+jobradar:
+  service: identity-service
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:https://jobradar.dev}
+    public-paths:
+      - /auth/**
+      - /.well-known/jwks.json
+      - /oauth2/token
+  internal:
+    token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+    client-id: ${SERVICE_CLIENT_ID:identity-service}
+    client-secret: ${SERVICE_CLIENT_SECRET:}
+  identity:
+    open-registration: ${JOBRADAR_OPEN_REGISTRATION:false}
+    access-token-ttl: ${JOBRADAR_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${JOBRADAR_REFRESH_TOKEN_TTL:30d}
+    service-token-ttl: ${JOBRADAR_SERVICE_TOKEN_TTL:10m}
+    invite-ttl: 7d
+    password-hash-strength: 12
+    keys:
+      # No default on purpose; when unset an ephemeral per-boot key is used and a WARN is logged.
+      encryption-secret: ${JOBRADAR_KEY_ENCRYPTION_SECRET:}
+      rotation-period: ${JOBRADAR_KEY_ROTATION_PERIOD:30d}
+      retired-key-grace: ${JOBRADAR_RETIRED_KEY_GRACE:30d}
+      check-interval: PT1H
+    login-throttle:
+      max-failures-per-email: 5
+      max-failures-per-ip: 50
+      window: 15m
+      lockout: 15m
+    bootstrap-admin:
+      email: ${JOBRADAR_ADMIN_EMAIL:}
+      password: ${JOBRADAR_ADMIN_PASSWORD:}
+      display-name: ${JOBRADAR_ADMIN_NAME:Administrator}
+    deletion-replay:
+      enabled: true
+      window: 7d
+    # One entry per service that calls others in the background. A client without a secret is disabled.
+    # Each service's own SERVICE_CLIENT_SECRET must equal the matching variable here.
+    service-clients:
+      - id: profile-service
+        secret: ${PROFILE_SERVICE_CLIENT_SECRET:}
+      - id: ingestion-service
+        secret: ${INGESTION_SERVICE_CLIENT_SECRET:}
+      - id: matching-service
+        secret: ${MATCHING_SERVICE_CLIENT_SECRET:}
+      - id: tailoring-service
+        secret: ${TAILORING_SERVICE_CLIENT_SECRET:}
+      - id: application-service
+        secret: ${APPLICATION_SERVICE_CLIENT_SECRET:}
+      - id: notification-service
+        secret: ${NOTIFICATION_SERVICE_CLIENT_SECRET:}
+      - id: llm-gateway
+        secret: ${LLM_GATEWAY_CLIENT_SECRET:}
+      - id: agent-service
+        secret: ${AGENT_SERVICE_CLIENT_SECRET:}
+      - id: ranker-service
+        secret: ${RANKER_SERVICE_CLIENT_SECRET:}

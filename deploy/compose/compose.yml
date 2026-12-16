@@ -1,0 +1,434 @@
+# JobRadar v2: the whole system on one machine (docs/v2/10-deployment.md).
+#
+#   make up                     # build images if needed, generate .env, start everything
+#   docker compose --env-file .env -f deploy/compose/compose.yml up -d
+#   docker compose --env-file .env -f deploy/compose/compose.yml -f deploy/compose/compose.observability.yml up -d
+#
+# Images: the ten Spring Boot services are built by Jib (`make build`, tag "local"); set TAG to a
+# commit SHA or a release (TAG=2.0.0) to run the images CI pushed to GHCR instead. The ranker and the
+# web app are built from their Dockerfiles.
+#
+# With no LLM key in .env the llm-gateway answers from its deterministic MockProvider, so the whole
+# stack works offline and with zero API keys.
+#
+# Environment: every value comes from the single .env at the repository root. Each service gets only
+# the variables it reads, mapped onto the names in its application.yml; the x-* blocks below hold the
+# shared ones, so a renamed variable is changed in one place.
+#
+# Memory: limits add up to about 8.5 GB (10 GB with compose.observability.yml), which fits a 16 GB
+# laptop and the 12 GB Always Free VM (run it without the observability file there).
+
+name: jobradar
+
+include:
+  - path: compose.infra.yml
+
+x-java-env: &java-env
+  KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  JWKS_URI: http://identity-service:8081/.well-known/jwks.json
+  JWT_ISSUER: ${JWT_ISSUER:-https://jobradar.dev}
+  SERVICE_TOKEN_URI: http://identity-service:8081/oauth2/token
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+  JOBRADAR_LOG_FORMAT: ${JOBRADAR_LOG_FORMAT:-ecs}
+  # Traces go to the OpenTelemetry Collector of compose.observability.yml (make up-obs sets true).
+  JOBRADAR_TRACING_EXPORT: ${JOBRADAR_TRACING_EXPORT:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+  # Extra JVM flags without rebuilding the image (the image already sets MaxRAMPercentage=75).
+  JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS_SERVICES:-}
+
+# The internal base URLs, once. Several services read the same names (docs/v2/16-internal-apis.md).
+x-service-urls: &service-urls
+  IDENTITY_URL: http://identity-service:8081
+  PROFILE_URL: http://profile-service:8082
+  INGESTION_URL: http://ingestion-service:8083
+  MATCHING_URL: http://matching-service:8084
+  TAILORING_URL: http://tailoring-service:8085
+  APPLICATION_URL: http://application-service:8086
+  NOTIFICATION_URL: http://notification-service:8087
+  LLM_GATEWAY_URL: http://llm-gateway:8088
+  AGENT_URL: http://agent-service:8089
+  RANKER_URL: http://ranker-service:8090
+
+x-java-service: &java-service
+  restart: unless-stopped
+  mem_limit: ${JAVA_MEM_LIMIT:-512m}
+  stop_grace_period: 30s
+  # Readiness, not liveness: a service is only "healthy" once its database and Kafka are reachable.
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$${PORT}/actuator/health/readiness >/dev/null || exit 1"]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 60s
+
+x-needs-infra: &needs-infra
+  postgres:
+    condition: service_healthy
+  kafka-init:
+    condition: service_completed_successfully
+
+x-needs-identity: &needs-identity
+  <<: *needs-infra
+  identity-service:
+    condition: service_healthy
+
+services:
+  # ---------------------------------------------------------------------------------------------
+  # Edge
+  # ---------------------------------------------------------------------------------------------
+  gateway:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/gateway:${TAG:-local}
+    environment:
+      <<: [*java-env, *service-urls]
+      PORT: 8080
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      # Browsers send Origin on every POST, even to their own site, so the web app's own URL must be
+      # allowed as well as the Vite dev server's.
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-${FRONTEND_URL:-http://localhost:3000},http://localhost:5173}
+      GATEWAY_USER_RATE: ${GATEWAY_USER_RATE:-20}
+      GATEWAY_USER_BURST: ${GATEWAY_USER_BURST:-40}
+      GATEWAY_AUTH_BURST: ${GATEWAY_AUTH_BURST:-30}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+
+  web:
+    restart: unless-stopped
+    image: ghcr.io/seif242004/jobradar/web:${TAG:-local}
+    build:
+      context: ../../frontend
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    mem_limit: 64m
+    depends_on:
+      gateway:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  # TLS edge for the free VM (`--profile edge`): Caddy gets a Let's Encrypt certificate for
+  # JOBRADAR_DOMAIN and is the only container listening on the public interface.
+  caddy:
+    restart: unless-stopped
+    profiles: ["edge"]
+    image: ${DOCKER_LIBRARY:-docker.io/library}/caddy:2.10-alpine
+    environment:
+      JOBRADAR_DOMAIN: ${JOBRADAR_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    mem_limit: 128m
+    depends_on:
+      web:
+        condition: service_started
+      gateway:
+        condition: service_started
+
+  # ---------------------------------------------------------------------------------------------
+  # Core services
+  # ---------------------------------------------------------------------------------------------
+  identity-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/identity-service:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8081
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_identity
+      DB_USER: jobradar_identity
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      JOBRADAR_KEY_ENCRYPTION_SECRET: ${JOBRADAR_KEY_ENCRYPTION_SECRET:?missing in .env}
+      JOBRADAR_OPEN_REGISTRATION: ${JOBRADAR_OPEN_REGISTRATION:-false}
+      JOBRADAR_ADMIN_EMAIL: ${JOBRADAR_ADMIN_EMAIL:-}
+      JOBRADAR_ADMIN_PASSWORD: ${JOBRADAR_ADMIN_PASSWORD:-}
+      JOBRADAR_ADMIN_NAME: ${JOBRADAR_ADMIN_NAME:-Administrator}
+      JOBRADAR_ACCESS_TOKEN_TTL: ${JOBRADAR_ACCESS_TOKEN_TTL:-15m}
+      JOBRADAR_REFRESH_TOKEN_TTL: ${JOBRADAR_REFRESH_TOKEN_TTL:-30d}
+      # Client-credentials secrets: identity checks them, each service presents its own.
+      PROFILE_SERVICE_CLIENT_SECRET: ${PROFILE_SERVICE_CLIENT_SECRET}
+      INGESTION_SERVICE_CLIENT_SECRET: ${INGESTION_SERVICE_CLIENT_SECRET}
+      MATCHING_SERVICE_CLIENT_SECRET: ${MATCHING_SERVICE_CLIENT_SECRET}
+      TAILORING_SERVICE_CLIENT_SECRET: ${TAILORING_SERVICE_CLIENT_SECRET}
+      APPLICATION_SERVICE_CLIENT_SECRET: ${APPLICATION_SERVICE_CLIENT_SECRET}
+      NOTIFICATION_SERVICE_CLIENT_SECRET: ${NOTIFICATION_SERVICE_CLIENT_SECRET}
+      LLM_GATEWAY_CLIENT_SECRET: ${LLM_GATEWAY_CLIENT_SECRET}
+      AGENT_SERVICE_CLIENT_SECRET: ${AGENT_SERVICE_CLIENT_SECRET}
+      RANKER_SERVICE_CLIENT_SECRET: ${RANKER_SERVICE_CLIENT_SECRET}
+    depends_on: *needs-infra
+
+  profile-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/profile-service:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8082
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_profile
+      DB_USER: jobradar_profile
+      DB_PASSWORD: ${PROFILE_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${PROFILE_SERVICE_CLIENT_SECRET}
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      PROFILE_MAX_PDF_SIZE: ${PROFILE_MAX_PDF_SIZE:-5MB}
+    depends_on: *needs-identity
+
+  ingestion-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/ingestion-service:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8083
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_ingestion
+      DB_USER: jobradar_ingestion
+      DB_PASSWORD: ${INGESTION_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${INGESTION_SERVICE_CLIENT_SECRET}
+      # Off by default: the scheduler polls real job boards every tick. `make demo-seed` runs one
+      # source by hand instead.
+      INGESTION_SCHEDULING_ENABLED: ${INGESTION_SCHEDULING_ENABLED:-false}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
+      GMAIL_LABEL: ${GMAIL_LABEL:-JobRadar}
+      HIMALAYAS_API_KEY: ${HIMALAYAS_API_KEY:-}
+      JOBRADAR_PUBLIC_BOARDS: ${JOBRADAR_PUBLIC_BOARDS:-true}
+      JSEARCH_API_KEY: ${JSEARCH_API_KEY:-}
+      JSEARCH_MONTHLY_BUDGET: ${JSEARCH_MONTHLY_BUDGET:-190}
+    depends_on: *needs-identity
+
+  matching-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/matching-service:${TAG:-local}
+    mem_limit: ${MATCHING_MEM_LIMIT:-640m}
+    environment:
+      <<: *java-env
+      PORT: 8084
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_matching
+      DB_USER: jobradar_matching
+      DB_PASSWORD: ${MATCHING_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${MATCHING_SERVICE_CLIENT_SECRET}
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      INGESTION_SERVICE_URL: http://ingestion-service:8083
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      RANKER_SERVICE_URL: http://ranker-service:8090
+      MATCHING_RERANK_PROFILE: ${MATCHING_RERANK_PROFILE:-fast}
+      MATCHING_WEIGHT_EMBEDDING: ${MATCHING_WEIGHT_EMBEDDING:-0.4}
+      MATCHING_WEIGHT_RANKER: ${MATCHING_WEIGHT_RANKER:-0.2}
+      MATCHING_WEIGHT_LLM: ${MATCHING_WEIGHT_LLM:-0.4}
+    depends_on: *needs-identity
+
+  tailoring-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/tailoring-service:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8085
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_tailoring
+      DB_USER: jobradar_tailoring
+      DB_PASSWORD: ${TAILORING_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${TAILORING_SERVICE_CLIENT_SECRET}
+      S3_ENDPOINT: http://minio:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${TAILORING_S3_BUCKET:-jobradar-cv}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      PROFILE_URL: http://profile-service:8082
+      INGESTION_URL: http://ingestion-service:8083
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+    depends_on:
+      <<: *needs-identity
+      minio-init:
+        condition: service_completed_successfully
+
+  application-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/application-service:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8086
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_application
+      DB_USER: jobradar_application
+      DB_PASSWORD: ${APPLICATION_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${APPLICATION_SERVICE_CLIENT_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/api/applications/gmail/callback}
+      JOBRADAR_TOKEN_ENCRYPTION_SECRET: ${JOBRADAR_TOKEN_ENCRYPTION_SECRET:?missing in .env}
+      # gmail sends from the user's own linked Gmail; smtp delivers to Mailpit locally (open
+      # http://localhost:8025 to read them); log only writes .eml files.
+      APPLICATION_SENDER: ${APPLICATION_SENDER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${APPLICATION_SMTP_FROM:-applications@jobradar.local}
+      WEB_APP_URL: ${FRONTEND_URL:-http://localhost:3000}
+      INGESTION_URL: http://ingestion-service:8083
+      TAILORING_URL: http://tailoring-service:8085
+      PROFILE_URL: http://profile-service:8082
+    depends_on:
+      <<: *needs-identity
+      mailpit:
+        condition: service_healthy
+
+  notification-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/notification-service:${TAG:-local}
+    environment:
+      # service-urls: posting titles in alerts come from ingestion-service.
+      <<: [*java-env, *service-urls]
+      PORT: 8087
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_notification
+      DB_USER: jobradar_notification
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${NOTIFICATION_SERVICE_CLIENT_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-JobRadar <noreply@jobradar.local>}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      # No public webhook on a laptop: set true to poll Telegram instead (one instance only).
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-false}
+      NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:noreply@jobradar.local}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    depends_on:
+      <<: *needs-identity
+      mailpit:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------------------------
+  # AI
+  # ---------------------------------------------------------------------------------------------
+  llm-gateway:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/llm-gateway:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8088
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_llm_gateway
+      DB_USER: jobradar_llm_gateway
+      DB_PASSWORD: ${LLM_GATEWAY_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${LLM_GATEWAY_CLIENT_SECRET}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # The MockProvider is the last candidate of every route, so zero keys still means a working system.
+      LLM_ALLOW_MOCK: ${LLM_ALLOW_MOCK:-true}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-60s}
+      LLM_GLOBAL_DAILY_USD: ${LLM_GLOBAL_DAILY_USD:-5.00}
+      LLM_USER_DAILY_USD: ${LLM_USER_DAILY_USD:-0.50}
+      LLM_USER_DAILY_CALLS: ${LLM_USER_DAILY_CALLS:-300}
+      LLM_CACHE_ENABLED: ${LLM_CACHE_ENABLED:-true}
+      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
+      AZURE_OPENAI_CHAT_DEPLOYMENT: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-gpt-4.1-mini}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
+      # Provider keys: every one is optional; a provider is enabled only when its key is set.
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AZURE_OPENAI_BASE_URL: ${AZURE_OPENAI_BASE_URL:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      TOGETHER_API_KEY: ${TOGETHER_API_KEY:-}
+      FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
+      PERPLEXITY_API_KEY: ${PERPLEXITY_API_KEY:-}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      # Self-hosted models: e.g. OLLAMA_BASE_URL=http://host.docker.internal:11434
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_OPENAI_BASE_URL: ${OLLAMA_OPENAI_BASE_URL:-}
+      VLLM_BASE_URL: ${VLLM_BASE_URL:-}
+      VLLM_API_KEY: ${VLLM_API_KEY:-}
+      LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-}
+      OLLAMA_OPENAI_MODEL: ${OLLAMA_OPENAI_MODEL:-qwen3}
+      VLLM_MODEL: ${VLLM_MODEL:-Qwen/Qwen3-8B}
+      LMSTUDIO_MODEL: ${LMSTUDIO_MODEL:-qwen3-8b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      <<: *needs-identity
+      redis:
+        condition: service_healthy
+
+  agent-service:
+    <<: *java-service
+    image: ghcr.io/seif242004/jobradar/agent-service:${TAG:-local}
+    environment:
+      <<: *java-env
+      PORT: 8089
+      DB_URL: jdbc:postgresql://postgres:5432/jobradar_agent
+      DB_USER: jobradar_agent
+      DB_PASSWORD: ${AGENT_DB_PASSWORD}
+      SERVICE_CLIENT_SECRET: ${AGENT_SERVICE_CLIENT_SECRET}
+      LLM_GATEWAY_URL: http://llm-gateway:8088
+      PROFILE_URL: http://profile-service:8082
+      MATCHING_URL: http://matching-service:8084
+      INGESTION_URL: http://ingestion-service:8083
+      TAILORING_URL: http://tailoring-service:8085
+      APPLICATION_URL: http://application-service:8086
+    depends_on: *needs-identity
+
+  ranker-service:
+    restart: unless-stopped
+    image: ghcr.io/seif242004/jobradar/ranker-service:${TAG:-local}
+    build:
+      context: ../../services/ranker-service
+    environment:
+      PORT: 8090
+      DATABASE_URL: postgresql+psycopg://jobradar_ranker:${RANKER_DB_PASSWORD}@postgres:5432/jobradar_ranker
+      S3_ENDPOINT: http://minio:8333
+      S3_BUCKET: ${RANKER_S3_BUCKET:-jobradar-models}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      JWKS_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-https://jobradar.dev}
+      SERVICE_TOKEN_URI: http://identity-service:8081/oauth2/token
+      SERVICE_CLIENT_ID: ranker-service
+      SERVICE_CLIENT_SECRET: ${RANKER_SERVICE_CLIENT_SECRET}
+      MATCHING_BASE_URL: http://matching-service:8084
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      RANKER_RETRAIN_CRON: ${RANKER_RETRAIN_CRON:-0 2 * * *}
+      RANKER_MIN_USER_EVENTS: ${RANKER_MIN_USER_EVENTS:-30}
+    volumes:
+      - rankermodels:/var/lib/ranker/models
+    mem_limit: ${RANKER_MEM_LIMIT:-768m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/readyz', timeout=2).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      <<: *needs-identity
+      minio-init:
+        condition: service_completed_successfully
+
+volumes:
+  rankermodels:
+  caddydata:
+  caddyconfig:
