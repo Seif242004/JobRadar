@@ -66,7 +66,7 @@ services:
   # ---------------------------------------------------------------------------------------------
   kafka:
     <<: *restart
-    image: ${KAFKA_IMAGE:-apache/kafka:4.1.0}
+    image: ${KAFKA_IMAGE:-apache/kafka:4.3.1}
     hostname: kafka
     environment:
       KAFKA_NODE_ID: 1
@@ -104,7 +104,7 @@ services:
 
   # One-shot: creates every topic and its .dlt, then exits 0. Services wait for it to complete.
   kafka-init:
-    image: ${KAFKA_IMAGE:-apache/kafka:4.1.0}
+    image: ${KAFKA_IMAGE:-apache/kafka:4.3.1}
     depends_on:
       kafka:
         condition: service_healthy
@@ -175,7 +175,7 @@ services:
 
   # One-shot: creates the buckets with the AWS CLI, so it works against any S3 implementation.
   minio-init:
-    image: ${AWS_CLI_IMAGE:-amazon/aws-cli:2.31.18}
+    image: ${AWS_CLI_IMAGE:-amazon/aws-cli:2.43.7}
     depends_on:
       minio:
         condition: service_healthy
@@ -200,7 +200,7 @@ services:
   # ---------------------------------------------------------------------------------------------
   mailpit:
     <<: *restart
-    image: ${MAILPIT_IMAGE:-axllent/mailpit:v1.27}
+    image: ${MAILPIT_IMAGE:-axllent/mailpit:v1.35}
     environment:
       MP_MAX_MESSAGES: 2000
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
@@ -219,7 +219,7 @@ services:
   kafka-ui:
     <<: *restart
     profiles: ["tools"]
-    image: ${KAFKA_UI_IMAGE:-kafbat/kafka-ui:v1.3.0}
+    image: ${KAFKA_UI_IMAGE:-kafbat/kafka-ui:v1.5.1}
     depends_on:
       kafka:
         condition: service_healthy
