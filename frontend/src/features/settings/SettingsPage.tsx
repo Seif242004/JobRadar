@@ -1,9 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { applicationsApi } from '@/api/applications';
+import { labelOf } from '@/api/common';
 import { identityApi } from '@/api/identity';
 import { llmApi } from '@/api/llm';
-import { CHANNEL_KINDS, notificationsApi, type Channel, type NotificationPrefs } from '@/api/notifications';
+import {
+  CHANNEL_KINDS,
+  TYPED_CHANNEL_KINDS,
+  notificationsApi,
+  type Channel,
+  type NotificationPrefs,
+} from '@/api/notifications';
 import { profileApi } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { BarChart } from '@/components/ui/BarChart';
@@ -11,6 +19,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Input, Select, Switch } from '@/components/ui/Field';
+import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
@@ -19,9 +28,10 @@ import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
-import { messageOf } from '@/lib/http/errors';
+import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { formatDate } from '@/lib/time';
+import { subscribeToPush, webPushSupported } from '@/lib/webPush';
 
 const t = en.settings;
 
@@ -47,7 +57,16 @@ function Section({
   );
 }
 
-const SECTION_IDS = ['account', 'preferences', 'channels', 'quiet', 'usage', 'appearance', 'danger'] as const;
+const SECTION_IDS = [
+  'account',
+  'preferences',
+  'gmail',
+  'channels',
+  'alerts',
+  'usage',
+  'appearance',
+  'danger',
+] as const;
 
 export function SettingsPage() {
   return (
@@ -70,8 +89,9 @@ export function SettingsPage() {
         <div className="flex min-w-0 flex-col gap-6">
           <AccountSection />
           <PreferencesSection />
+          <GmailSection />
           <ChannelsSection />
-          <QuietHoursSection />
+          <AlertsSection />
           <UsageSection />
           <AppearanceSection />
           <DeleteSection />
@@ -170,6 +190,92 @@ function PreferencesSection() {
   );
 }
 
+function GmailSection() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const gmail = useQuery({ queryKey: qk.gmail, queryFn: ({ signal }) => applicationsApi.gmail(signal) });
+  // Google sends the browser back to /settings?gmail=linked or ?gmail=error&reason=...
+  const outcome = params.get('gmail');
+  const reason = params.get('reason');
+  const [callbackError, setCallbackError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!outcome) return;
+    if (outcome === 'linked') {
+      toast.show(t.gmailLinked, 'success');
+      void queryClient.invalidateQueries({ queryKey: qk.gmail });
+    } else {
+      setCallbackError(labelOf(t.gmailErrors, reason ?? 'exchange-failed'));
+    }
+    const next = new URLSearchParams(params);
+    next.delete('gmail');
+    next.delete('reason');
+    setParams(next, { replace: true });
+  }, [outcome, reason, params, setParams, toast, queryClient]);
+
+  const connect = useMutation({
+    mutationFn: () => applicationsApi.gmailConnect(),
+    onSuccess: ({ url }) => {
+      window.location.assign(url);
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  const disconnect = useMutation({
+    mutationFn: () => applicationsApi.gmailDisconnect(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.gmail });
+      toast.show(t.gmailDisconnected, 'success');
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+
+  return (
+    <Section id="gmail" title={t.sections.gmail} lede={t.gmailLede}>
+      {callbackError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-md border border-danger/40 bg-danger-soft p-3 text-sm text-ink"
+        >
+          {callbackError}
+        </p>
+      )}
+      {gmail.isPending ? (
+        <Skeleton className="h-16" />
+      ) : gmail.isError ? (
+        <ErrorState error={gmail.error} onRetry={() => void gmail.refetch()} />
+      ) : !gmail.data.configured ? (
+        <p className="text-ink-2">{t.gmailNotConfigured}</p>
+      ) : gmail.data.linked ? (
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="min-w-0 flex-1 text-ink">
+            {fmt(t.gmailSendingAs, { sender: gmail.data.sender ?? t.gmailYourAccount })}
+            {gmail.data.linkedAt && (
+              <span className="ml-2 text-sm text-ink-3">
+                {fmt(t.gmailSince, { date: formatDate(gmail.data.linkedAt) })}
+              </span>
+            )}
+          </p>
+          <Button variant="ghost" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+            {t.gmailDisconnect}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="min-w-0 flex-1 text-ink-2">{t.gmailNotLinked}</p>
+          <Button
+            variant="primary"
+            icon="external"
+            loading={connect.isPending}
+            onClick={() => connect.mutate()}
+          >
+            {t.gmailConnect}
+          </Button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 function ChannelsSection() {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -177,7 +283,7 @@ function ChannelsSection() {
     queryKey: qk.channels,
     queryFn: ({ signal }) => notificationsApi.channels(signal),
   });
-  const [kind, setKind] = useState<Channel['kind']>('NTFY');
+  const [kind, setKind] = useState<(typeof TYPED_CHANNEL_KINDS)[number]>('NTFY');
   const [target, setTarget] = useState('');
 
   const update = useMutation({
@@ -186,6 +292,9 @@ function ChannelsSection() {
       const previous = queryClient.getQueryData<Channel[]>(qk.channels);
       queryClient.setQueryData<Channel[]>(qk.channels, (old) => old?.map((x) => (x.id === c.id ? c : x)));
       return { previous };
+    },
+    onSuccess: (c) => {
+      queryClient.setQueryData<Channel[]>(qk.channels, (old) => old?.map((x) => (x.id === c.id ? c : x)));
     },
     onError: (e, _c, ctx) => {
       queryClient.setQueryData(qk.channels, ctx?.previous);
@@ -227,6 +336,9 @@ function ChannelsSection() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-ink">{t.channelKinds[c.kind]}</p>
                 <p className="truncate text-sm text-ink-3">{c.target}</p>
+                {!c.enabled && c.disabledReason && (
+                  <p className="text-sm text-warm">{fmt(t.channelDisabled, { reason: c.disabledReason })}</p>
+                )}
               </div>
               <Switch
                 checked={c.enabled}
@@ -246,44 +358,159 @@ function ChannelsSection() {
           ))}
         </ul>
       )}
-      <form
-        className="grid gap-4 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (target.trim()) add.mutate();
-        }}
-      >
-        <Field label={t.addChannel}>
-          <Select value={kind} onChange={(e) => setKind(e.target.value as Channel['kind'])}>
-            {CHANNEL_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {t.channelKinds[k]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t.channelKinds[kind]} hint={t.channelHints[kind]}>
-          <Input
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            type={kind === 'EMAIL' ? 'email' : 'text'}
-          />
-        </Field>
-        <Button
-          type="submit"
-          icon="plus"
-          disabled={!target.trim()}
-          loading={add.isPending}
-          className="sm:mb-7"
+      <div className="flex flex-col gap-6">
+        <form
+          className="grid gap-4 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (target.trim()) add.mutate();
+          }}
         >
-          {t.addChannel}
-        </Button>
-      </form>
+          <Field label={t.addChannel}>
+            <Select
+              value={kind}
+              onChange={(e) => setKind(e.target.value as (typeof TYPED_CHANNEL_KINDS)[number])}
+            >
+              {TYPED_CHANNEL_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {t.channelKinds[k]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.channelKinds[kind]} hint={t.channelHints[kind]}>
+            <Input
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              type={kind === 'EMAIL' ? 'email' : 'text'}
+            />
+          </Field>
+          <Button
+            type="submit"
+            icon="plus"
+            disabled={!target.trim()}
+            loading={add.isPending}
+            className="sm:mb-7"
+          >
+            {t.addChannel}
+          </Button>
+        </form>
+        <TelegramConnect />
+        <WebPushConnect />
+      </div>
     </Section>
   );
 }
 
-function QuietHoursSection() {
+const BIND_POLL_MS = 2000;
+
+/** Telegram links through the bot: a typed chat id proves nothing, so the server refuses one. */
+function TelegramConnect() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [code, setCode] = useState<string | null>(null);
+  const start = useMutation({
+    mutationFn: () => notificationsApi.telegramBind(),
+    onSuccess: (bind) => {
+      setCode(bind.code);
+      queryClient.setQueryData(['telegram-bind', bind.code], bind);
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  const status = useQuery({
+    queryKey: ['telegram-bind', code ?? ''],
+    queryFn: ({ signal }) => notificationsApi.telegramBindStatus(code ?? '', signal),
+    enabled: Boolean(code),
+    staleTime: 0,
+    refetchInterval: (q) => (q.state.data?.status === 'PENDING' ? BIND_POLL_MS : false),
+  });
+  const bind = status.data;
+  useEffect(() => {
+    if (bind?.status === 'BOUND') {
+      void queryClient.invalidateQueries({ queryKey: qk.channels });
+      toast.show(t.telegramBound, 'success');
+      setCode(null);
+    }
+  }, [bind?.status, queryClient, toast]);
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-5">
+      <h3 className="font-sans text-base font-semibold tracking-normal">{t.channelKinds.TELEGRAM}</h3>
+      <p className="text-sm text-ink-2">{t.channelHints.TELEGRAM}</p>
+      {code && bind?.status === 'PENDING' ? (
+        <div className="flex flex-wrap items-center gap-3" role="status">
+          {bind.link && (
+            <a
+              href={bind.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium text-accent-strong hover:underline"
+            >
+              {t.telegramOpen}
+              <Icon name="external" size={14} />
+            </a>
+          )}
+          <span className="text-sm text-ink-3">{t.telegramWaiting}</span>
+          <Button size="sm" variant="ghost" onClick={() => setCode(null)}>
+            {en.app.cancel}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button icon="send" loading={start.isPending} onClick={() => start.mutate()}>
+            {t.telegramConnect}
+          </Button>
+          {bind?.status === 'EXPIRED' && <span className="text-sm text-warm">{t.telegramExpired}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WebPushConnect() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const subscribe = useMutation({
+    mutationFn: async () => {
+      const { publicKey } = await notificationsApi.webPushKey();
+      const sub = await subscribeToPush(publicKey);
+      return notificationsApi.addChannel({
+        kind: 'WEB_PUSH',
+        target: sub.endpoint,
+        keys: sub.keys,
+        enabled: true,
+      });
+    },
+    onSuccess: (c) => {
+      queryClient.setQueryData<Channel[]>(qk.channels, (old) => [
+        ...(old ?? []).filter((x) => x.id !== c.id),
+        c,
+      ]);
+      toast.show(t.webPushOn, 'success');
+    },
+    onError: (e) =>
+      toast.show(
+        e instanceof ApiError && e.code === 'web-push-disabled' ? t.webPushDisabled : messageOf(e),
+        'error',
+      ),
+  });
+  if (!webPushSupported()) return null;
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-5">
+      <h3 className="font-sans text-base font-semibold tracking-normal">{t.channelKinds.WEB_PUSH}</h3>
+      <p className="text-sm text-ink-2">{t.channelHints.WEB_PUSH}</p>
+      <div>
+        <Button icon="bell" loading={subscribe.isPending} onClick={() => subscribe.mutate()}>
+          {t.webPushConnect}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const MIN_FIT_OPTIONS = [50, 60, 70, 75, 80, 85, 90, 95, 100];
+
+function AlertsSection() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const prefs = useQuery({
@@ -302,8 +529,10 @@ function QuietHoursSection() {
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
   return (
-    <Section id="quiet" title={t.sections.quiet} lede={t.quietLede}>
-      {!value ? (
+    <Section id="alerts" title={t.sections.alerts} lede={t.alertsLede}>
+      {prefs.isError ? (
+        <ErrorState error={prefs.error} onRetry={() => void prefs.refetch()} />
+      ) : !value ? (
         <Skeleton className="h-24" />
       ) : (
         <form
@@ -347,18 +576,65 @@ function QuietHoursSection() {
               </Field>
             </div>
           )}
-          <Field label={t.applyNowMinFit} className="max-w-sm">
-            <Select
-              value={value.applyNowMinFit}
-              onChange={(e) => setEdit({ ...value, applyNowMinFit: Number(e.target.value) })}
-            >
-              {[70, 75, 80, 85, 90, 95].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+            <Field label={t.applyNowMinFit}>
+              <Select
+                value={value.applyNowMinFit}
+                onChange={(e) => setEdit({ ...value, applyNowMinFit: Number(e.target.value) })}
+              >
+                {MIN_FIT_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t.dailyPushCap} hint={t.dailyPushCapHint}>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                inputMode="numeric"
+                value={value.dailyPushCap}
+                onChange={(e) =>
+                  setEdit({ ...value, dailyPushCap: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })
+                }
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="flex items-center gap-3 pb-2">
+              <Switch
+                checked={value.digestEnabled}
+                label={t.digestOn}
+                onChange={(digestEnabled) => setEdit({ ...value, digestEnabled })}
+              />
+              <span className="text-ink">{t.digestOn}</span>
+            </div>
+            {value.digestEnabled && (
+              <Field label={t.digestTime} className="w-40">
+                <Input
+                  type="time"
+                  value={value.digestTime}
+                  onChange={(e) => setEdit({ ...value, digestTime: e.target.value })}
+                />
+              </Field>
+            )}
+          </div>
+          {value.email && <p className="text-sm text-ink-3">{fmt(t.digestTo, { email: value.email })}</p>}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium text-ink">{t.useChannels}</legend>
+            {CHANNEL_KINDS.map((k) => (
+              <div key={k} className="flex items-center gap-3">
+                <Switch
+                  checked={value.channels[k] ?? true}
+                  label={t.channelKinds[k]}
+                  onChange={(on) => setEdit({ ...value, channels: { ...value.channels, [k]: on } })}
+                />
+                <span className="text-ink-2">{t.channelKinds[k]}</span>
+              </div>
+            ))}
+          </fieldset>
           <div>
             <Button type="submit" variant="primary" disabled={!edit} loading={save.isPending}>
               {en.app.save}
@@ -378,36 +654,48 @@ function UsageSection() {
     queryFn: ({ signal }) => llmApi.usage(USAGE_DAYS, signal),
   });
   const usd = (n: number) => `$${n.toFixed(n < 1 ? 3 : 2)}`;
+  const data = usage.data;
+  // Rows come per day, provider and purpose; the chart wants one bar per day.
+  const perDay = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of data?.rows ?? []) map.set(r.day, (map.get(r.day) ?? 0) + r.calls);
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [data]);
+  const perPurpose = useMemo(() => {
+    const map = new Map<string, { calls: number; costUsd: number }>();
+    for (const r of data?.rows ?? []) {
+      const key = r.purpose ?? '—';
+      const cur = map.get(key) ?? { calls: 0, costUsd: 0 };
+      map.set(key, { calls: cur.calls + r.calls, costUsd: cur.costUsd + r.costUsd });
+    }
+    return [...map.entries()].sort(([, a], [, b]) => b.calls - a.calls);
+  }, [data]);
+  const todayCalls = data?.today?.userCalls ?? null;
+  const capCalls = data?.limits?.userDailyCalls ?? null;
+
   return (
     <Section id="usage" title={t.sections.usage} lede={fmt(t.usageLede, { days: USAGE_DAYS })}>
       {usage.isPending ? (
         <Skeleton className="h-48" />
       ) : usage.isError ? (
         <ErrorState error={usage.error} onRetry={() => void usage.refetch()} />
-      ) : usage.data.days.every((d) => d.calls === 0) ? (
+      ) : usage.data.totalCalls === 0 && perDay.length === 0 ? (
         <p className="text-ink-2">{t.usageEmpty}</p>
       ) : (
         <div className="flex flex-col gap-6">
           <dl className="grid gap-4 sm:grid-cols-3">
             <div>
               <dt className="text-sm text-ink-2">{t.usageCalls}</dt>
-              <dd className="font-display text-2xl font-semibold tabular">
-                {usage.data.days.reduce((s, d) => s + d.calls, 0)}
-              </dd>
+              <dd className="font-display text-2xl font-semibold tabular">{usage.data.totalCalls}</dd>
             </div>
             <div>
               <dt className="text-sm text-ink-2">{t.usageCost}</dt>
-              <dd className="font-display text-2xl font-semibold tabular">
-                {usd(usage.data.days.reduce((s, d) => s + d.costUsd, 0))}
-              </dd>
+              <dd className="font-display text-2xl font-semibold tabular">{usd(usage.data.totalCostUsd)}</dd>
             </div>
-            {usage.data.budget && (
+            {todayCalls !== null && capCalls !== null && capCalls > 0 && (
               <div>
                 <dt className="text-sm text-ink-2">
-                  {fmt(t.usageToday, {
-                    calls: usage.data.budget.usedTodayCalls,
-                    cap: usage.data.budget.dailyCalls,
-                  })}
+                  {fmt(t.usageToday, { calls: todayCalls, cap: capCalls })}
                 </dt>
                 <dd className="mt-2">
                   <div
@@ -415,33 +703,33 @@ function UsageSection() {
                     role="meter"
                     aria-label={t.usageCalls}
                     aria-valuemin={0}
-                    aria-valuemax={usage.data.budget.dailyCalls}
-                    aria-valuenow={usage.data.budget.usedTodayCalls}
+                    aria-valuemax={capCalls}
+                    aria-valuenow={todayCalls}
                   >
                     <div
                       className="h-full rounded-full bg-accent"
-                      style={{
-                        width: `${Math.min(100, (usage.data.budget.usedTodayCalls / Math.max(1, usage.data.budget.dailyCalls)) * 100)}%`,
-                      }}
+                      style={{ width: `${Math.min(100, (todayCalls / capCalls) * 100)}%` }}
                     />
                   </div>
                 </dd>
               </div>
             )}
           </dl>
-          <BarChart
-            valueLabel={t.usageCalls}
-            data={usage.data.days.map((d) => ({ key: d.date, label: formatDate(d.date), value: d.calls }))}
-          />
-          {usage.data.byPurpose.length > 0 && (
+          {perDay.length > 0 && (
+            <BarChart
+              valueLabel={t.usageCalls}
+              data={perDay.map(([day, calls]) => ({ key: day, label: formatDate(day), value: calls }))}
+            />
+          )}
+          {perPurpose.length > 0 && (
             <div>
               <h3 className="mb-2 font-sans text-base font-semibold tracking-normal">{t.usagePurpose}</h3>
               <table className="w-full max-w-md text-sm">
                 <tbody>
-                  {usage.data.byPurpose.map((p) => (
-                    <tr key={p.purpose} className="border-b border-line">
+                  {perPurpose.map(([purpose, p]) => (
+                    <tr key={purpose} className="border-b border-line">
                       <th scope="row" className="py-1.5 text-left font-normal text-ink-2">
-                        {p.purpose}
+                        {purpose}
                       </th>
                       <td className="py-1.5 text-right tabular">
                         {p.calls} {t.usageCalls}
