@@ -78,10 +78,11 @@
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-events-kafka</artifactId>
         </dependency>
+        <!-- Spring Mail (JavaMailSender over Angus Mail): SMTP for Mailpit, and Jakarta Mail to build the raw
+             MIME message that the Gmail API sends. -->
         <dependency>
-            <groupId>org.eclipse.angus</groupId>
-            <artifactId>angus-mail</artifactId>
-            <version>2.0.3</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
