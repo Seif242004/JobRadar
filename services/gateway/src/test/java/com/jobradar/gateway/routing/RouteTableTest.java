@@ -46,8 +46,20 @@ class RouteTableTest {
     }
 
     @Test
-    void onlyTheAuthEndpointsArePublic() {
-        assertThat(RouteTable.publicPathPatterns()).containsExactly("/api/auth", "/api/auth/**");
+    void onlyAuthAndTheTwoThirdPartyCallbacksArePublic() {
+        assertThat(RouteTable.publicPathPatterns()).containsExactly("/api/auth", "/api/auth/**",
+                "/api/applications/gmail/callback", "/api/channels/telegram/webhook");
+    }
+
+    @Test
+    void resolvesTheThirdPartyCallbacksBeforeTheirPrefixes() {
+        assertThat(RouteTable.resolve("/api/applications/gmail/callback")).map(ServiceRoute::id)
+                .contains("applications-gmail-callback");
+        assertThat(RouteTable.resolve("/api/applications/gmail")).map(ServiceRoute::id).contains("applications");
+        assertThat(RouteTable.resolve("/api/channels/telegram/webhook")).map(ServiceRoute::id)
+                .contains("telegram-webhook");
+        assertThat(RouteTable.resolve("/api/channels/telegram/bind")).map(ServiceRoute::id)
+                .contains("notification-channels");
     }
 
     @Test

@@ -27,8 +27,14 @@ public final class RouteTable {
             prefix("matching-search", Backend.MATCHING, "/api/search", "/search"),
             prefix("tailoring-cv", Backend.TAILORING, "/api/cv", "/cv-versions"),
             prefix("tailoring-ats", Backend.TAILORING, "/api/ats", "/ats"),
+            // Google's OAuth redirect carries no JWT; the service checks the state and PKCE verifier.
+            exact("applications-gmail-callback", Backend.APPLICATION, "/api/applications/gmail/callback",
+                    "/applications/gmail/callback").publicAccess(),
             prefix("applications", Backend.APPLICATION, "/api/applications", "/applications"),
             prefix("notifications", Backend.NOTIFICATION, "/api/notifications", "/notifications"),
+            // Telegram's webhook carries no JWT; the service checks the secret-token header.
+            exact("telegram-webhook", Backend.NOTIFICATION, "/api/channels/telegram/webhook",
+                    "/channels/telegram/webhook").publicAccess(),
             prefix("notification-channels", Backend.NOTIFICATION, "/api/channels", "/channels"),
             exact("agent-tools", Backend.AGENT, "/api/agent/tools", "/tools"),
             prefix("agent-conversations", Backend.AGENT, "/api/agent", "/conversations"),
