@@ -786,7 +786,7 @@ export const en = {
     followUpDue: 'Sent {days} days ago',
     markDone: 'Mark followed up',
     markGhosted: 'Mark no answer',
-    ghostHint: 'No answer for a long time: you can mark it as no answer.',
+    ghostHint: 'No reply in over three weeks. If you have stopped waiting, mark it as no answer.',
     followedUp: 'Marked as followed up.',
     perWeek: 'Applications per week',
     responseRate: 'Response rate',

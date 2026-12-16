@@ -4,6 +4,7 @@ import { qk } from '@/api/queryKeys';
 import { BarChart } from '@/components/ui/BarChart';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Panel } from '@/components/ui/Page';
+import { plainSourceName } from '@/features/settings/sources';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
@@ -21,7 +22,7 @@ export function Stats() {
   const s = stats.data;
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
           { label: t.sent, value: String(s.sent) },
           { label: t.responseRate, value: `${Math.round(s.responseRate * 100)}%` },
@@ -31,9 +32,9 @@ export function Stats() {
           },
           { label: t.approvalsToday, value: `${s.approvedToday} / ${s.dailyCap}` },
         ].map((item) => (
-          <Panel as="div" key={item.label} className="flex flex-col gap-1 p-5">
+          <Panel as="div" key={item.label} className="flex flex-col justify-between gap-1 p-4 sm:p-5">
             <dt className="text-sm text-ink-2">{item.label}</dt>
-            <dd className="font-display text-3xl font-semibold tabular">{item.value}</dd>
+            <dd className="font-display text-2xl font-semibold tabular sm:text-3xl">{item.value}</dd>
           </Panel>
         ))}
       </dl>
@@ -70,7 +71,7 @@ export function Stats() {
             <tbody className="tabular">
               {s.bySource.map((row) => (
                 <tr key={row.key} className="border-t border-line">
-                  <td className="py-1.5">{row.key}</td>
+                  <td className="py-1.5">{plainSourceName(row.key)}</td>
                   <td className="py-1.5 text-right">{row.sent}</td>
                   <td className="py-1.5 text-right">{Math.round(row.responseRate * 100)}%</td>
                 </tr>

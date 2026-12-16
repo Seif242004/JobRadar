@@ -17,6 +17,9 @@ const BRANDS: Record<string, string> = {
   'workable-board': 'Workable',
   smartrecruiters: 'SmartRecruiters',
   jsearch: 'Google for Jobs',
+  'gmail-alert': 'Job alert emails',
+  manual: 'Added by you',
+  share: 'Added by you',
 };
 
 /** ISO-8601 schedules (PT3H, P1D, PT30M) as "3 hours", "1 day". Anything else is shown as is. */

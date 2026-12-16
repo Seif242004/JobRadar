@@ -65,7 +65,7 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
   });
   const days = f.daysSinceSent ?? (f.sentAt ? daysBetween(f.sentAt, new Date()) : null);
   return (
-    <li className="flex flex-wrap items-start gap-3 px-4 py-3">
+    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-3">
       <div className="min-w-0 flex-1">
         {f.postingId ? (
           <Link to={`/postings/${f.postingId}`} className="font-medium text-ink hover:underline">
@@ -80,7 +80,7 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
         </p>
         {f.ghostSuggested && <p className="mt-1 text-sm text-ink-3">{t.ghostHint}</p>}
       </div>
-      <div className="flex shrink-0 gap-1">
+      <div className="flex shrink-0 flex-wrap gap-1">
         {f.ghostSuggested && (
           <Button size="sm" variant="ghost" loading={ghost.isPending} onClick={() => ghost.mutate()}>
             {t.markGhosted}

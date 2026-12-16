@@ -785,7 +785,8 @@ export function seedApplications(postings: MockPosting[]): Application[] {
   ];
   return statuses.map((status, i) => {
     const p = postings[(i * 3 + 1) % postings.length]!;
-    const created = (i + 1) * 9 * 60 * MIN;
+    // Waiting items are hours old; sent ones spread over the last six weeks so the stats have a history.
+    const created = i < 5 ? (i + 1) * 9 * 60 * MIN : ((i - 4) * 5 * 24 + 3) * 60 * MIN;
     // Alternate email and site applications so every path of the review queue shows up.
     const channel =
       i % 2 === 0 ? 'EMAIL' : p.applyChannel === 'EMAIL' || !p.applyChannel ? 'WEB' : p.applyChannel;
@@ -840,7 +841,8 @@ export function seedFollowUps(apps: Application[]): DueFollowUp[] {
   return apps
     .filter((a) => a.status === 'SENT' || a.status === 'APPLIED_MANUALLY')
     .map((a, i) => {
-      const days = 8 + i * 9;
+      const sent = a.sentAt ?? a.approvedAt ?? a.createdAt;
+      const days = Math.max(1, Math.round((Date.now() - new Date(sent).getTime()) / (24 * 60 * MIN)));
       return {
         id: mockId('fup', i + 1),
         applicationId: a.id,
@@ -848,7 +850,7 @@ export function seedFollowUps(apps: Application[]): DueFollowUp[] {
         postingTitle: a.postingTitle,
         companyName: a.companyName,
         status: a.status,
-        sentAt: iso(days * 24 * 60 * MIN),
+        sentAt: sent,
         dueAt: iso((days - 7) * 24 * 60 * MIN),
         daysSinceSent: days,
         ghostSuggested: days >= 21,

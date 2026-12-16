@@ -974,16 +974,61 @@ const TRANSITIONS: Partial<Record<ApplicationStatus, ApplicationStatus[]>> = {
   INTERVIEW: ['OFFER', 'REJECTED', 'WITHDRAWN'],
 };
 
-function weekly() {
-  const weeks = [4, 7, 5, 9, 6, 11, 8, 6];
-  const responses = [1, 1, 0, 2, 1, 3, 2, 1];
+const ANSWERED: readonly ApplicationStatus[] = ['REPLIED', 'INTERVIEW', 'OFFER', 'REJECTED'];
+const WEEKS = 8;
+
+/** Every figure on the Stats tab comes from the same applications, so the totals agree. */
+function applicationStats() {
+  const sentApps = db.applications.filter((a) => Boolean(a.sentAt) || a.status === 'APPLIED_MANUALLY');
+  const answered = (a: Application) => ANSWERED.includes(a.status);
   const start = new Date();
-  start.setUTCDate(start.getUTCDate() - start.getUTCDay() - 7 * 7);
-  return weeks.map((applications, i) => {
-    const d = new Date(start);
-    d.setUTCDate(start.getUTCDate() + i * 7);
-    return { weekStart: d.toISOString().slice(0, 10), applications, responses: responses[i] ?? 0 };
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - start.getUTCDay() - 7 * (WEEKS - 1));
+  const weeklyRows = Array.from({ length: WEEKS }, (_, i) => {
+    const from = new Date(start);
+    from.setUTCDate(start.getUTCDate() + i * 7);
+    const to = new Date(from);
+    to.setUTCDate(from.getUTCDate() + 7);
+    const inWeek = sentApps.filter((a) => {
+      const at = new Date(a.sentAt ?? a.createdAt).getTime();
+      return at >= from.getTime() && at < to.getTime();
+    });
+    return {
+      weekStart: from.toISOString().slice(0, 10),
+      applications: inWeek.length,
+      responses: inWeek.filter(answered).length,
+    };
   });
+  const bySourceMap = new Map<string, { sent: number; responses: number; interviews: number }>();
+  for (const a of sentApps) {
+    const key = a.source ?? 'manual';
+    const cur = bySourceMap.get(key) ?? { sent: 0, responses: 0, interviews: 0 };
+    bySourceMap.set(key, {
+      sent: cur.sent + 1,
+      responses: cur.responses + (answered(a) ? 1 : 0),
+      interviews: cur.interviews + (a.status === 'INTERVIEW' || a.status === 'OFFER' ? 1 : 0),
+    });
+  }
+  const responses = sentApps.filter(answered).length;
+  const interviews = sentApps.filter((a) => a.status === 'INTERVIEW' || a.status === 'OFFER').length;
+  const rate = (n: number, d: number) => (d === 0 ? 0 : Math.round((n / d) * 100) / 100);
+  return {
+    weekly: weeklyRows,
+    sent: sentApps.length,
+    responses,
+    responseRate: rate(responses, sentApps.length),
+    interviewsWithin21Days: interviews,
+    interviewRate: rate(interviews, sentApps.length),
+    bySource: [...bySourceMap.entries()]
+      .sort(([, a], [, b]) => b.sent - a.sent)
+      .map(([key, v]) => ({
+        key,
+        sent: v.sent,
+        responses: v.responses,
+        interviewsWithinWindow: v.interviews,
+        responseRate: rate(v.responses, v.sent),
+      })),
+  };
 }
 
 const approveKeys = new Map<string, BulkApprove>();
@@ -995,24 +1040,13 @@ const applications: HttpHandler[] = [
     authed(({ userId }) => {
       const byStatus: Partial<Record<ApplicationStatus, number>> = {};
       for (const a of db.applications) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
-      const sent = db.applications.filter((a) => Boolean(a.sentAt) || a.status === 'APPLIED_MANUALLY').length;
       return HttpResponse.json({
         dailyCap: dailyCap(userId),
         approvedToday: db.approvedToday,
         capResetsAt: capResetsAt(),
-        weekly: weekly(),
-        responseRate: 0.21,
-        interviewsWithin21Days: 3,
+        ...applicationStats(),
         byStatus,
-        sent,
-        responses: 4,
-        interviewRate: 0.12,
         interviewWindowDays: 21,
-        bySource: [
-          { key: 'greenhouse', sent: 9, responses: 2, interviewsWithinWindow: 1, responseRate: 0.22 },
-          { key: 'gmail-alert', sent: 6, responses: 1, interviewsWithinWindow: 1, responseRate: 0.17 },
-          { key: 'remotive', sent: 4, responses: 1, interviewsWithinWindow: 0, responseRate: 0.25 },
-        ],
         byCvVersion: [],
       });
     }),

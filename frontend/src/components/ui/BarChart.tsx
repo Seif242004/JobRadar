@@ -37,7 +37,8 @@ export function BarChart({
   const [showTable, setShowTable] = useState(false);
   const max = Math.max(1, ...data.map((d) => d.value));
   const hasPart = partLabel !== undefined;
-  const labelEvery = Math.ceil(data.length / 8);
+  // Six labels at most; each one may spill into the blank cells after it, so none needs cutting.
+  const labelEvery = Math.ceil(data.length / 6);
 
   return (
     <figure className={cn('flex flex-col gap-3', className)}>
@@ -109,7 +110,10 @@ export function BarChart({
       </div>
       <div aria-hidden className="flex gap-0.5 border-t border-line pt-1">
         {data.map((d, i) => (
-          <span key={d.key} className="min-w-0 flex-1 truncate text-center text-xs text-ink-3">
+          <span
+            key={d.key}
+            className="min-w-0 flex-1 overflow-visible text-left text-xs whitespace-nowrap text-ink-3"
+          >
             {i % labelEvery === 0 ? d.label : ''}
           </span>
         ))}
