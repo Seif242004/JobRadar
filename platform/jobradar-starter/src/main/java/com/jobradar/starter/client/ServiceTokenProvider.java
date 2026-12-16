@@ -29,7 +29,7 @@ public class ServiceTokenProvider {
 
     public ServiceTokenProvider(JobRadarProperties.Internal config, RestClient.Builder builder, Clock clock) {
         this.config = config;
-        // A plain builder: the propagation interceptor must not call back into this provider.
+        // A plain client: the propagation interceptor must never call back into this provider.
         this.http = builder.clone().requestInterceptors(list -> list.clear()).build();
         this.clock = clock;
     }

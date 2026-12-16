@@ -24,15 +24,19 @@ public class ServiceClientAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ServiceTokenProvider serviceTokenProvider(JobRadarProperties properties, RestClient.Builder builder,
-            ObjectProvider<Clock> clock) {
-        return new ServiceTokenProvider(properties.internal(), builder, clock.getIfAvailable(Clock::systemUTC));
+    ServiceTokenProvider serviceTokenProvider(JobRadarProperties properties, ObjectProvider<Clock> clock) {
+        // A fresh builder, not the shared one: the shared builder runs our customizer, which needs this
+        // bean, so taking it here would form a creation cycle and crash startup.
+        return new ServiceTokenProvider(properties.internal(), RestClient.builder(),
+                clock.getIfAvailable(Clock::systemUTC));
     }
 
     @Bean
     RestClientCustomizer bearerTokenRestClientCustomizer(JobRadarProperties properties,
             ObjectProvider<ServiceTokenProvider> provider) {
+        // The provider is looked up on the first outgoing call, never while a builder is being made.
         return builder -> builder.requestInterceptor(new BearerTokenInterceptor(
-                properties.internal().configured() ? Optional.ofNullable(provider.getIfAvailable()) : Optional.empty()));
+                () -> properties.internal().configured() ? Optional.ofNullable(provider.getIfAvailable())
+                        : Optional.empty()));
     }
 }
