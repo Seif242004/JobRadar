@@ -41,6 +41,9 @@ services:
     autoscaling: { enabled: false }
   matching-service:
     autoscaling: { enabled: false }
+  gateway:
+    env:
+      FRONTEND_ORIGIN: http://jobradar.localtest.me,http://localhost:5173
   llm-gateway:
     env:
       # Zero API keys: the deterministic MockProvider answers every route.

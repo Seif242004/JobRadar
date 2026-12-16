@@ -60,6 +60,7 @@ module "jobradar" {
         LLM_GATEWAY_URL   = "http://llm-gateway:8088"
         AGENT_URL         = "http://agent-service:8089"
         GATEWAY_USER_RATE = "20"
+        FRONTEND_ORIGIN   = "https://${var.domain}"
       }
     }
     identity-service = {

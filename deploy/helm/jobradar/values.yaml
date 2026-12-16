@@ -148,6 +148,8 @@ services:
       NOTIFICATION_URL: http://notification-service:8087
       LLM_GATEWAY_URL: http://llm-gateway:8088
       AGENT_URL: http://agent-service:8089
+      # Browsers send Origin on every POST, even to their own site: list the public URL.
+      FRONTEND_ORIGIN: https://jobradar.example.com
       GATEWAY_USER_RATE: "20"
       GATEWAY_USER_BURST: "40"
       GATEWAY_AUTH_BURST: "30"

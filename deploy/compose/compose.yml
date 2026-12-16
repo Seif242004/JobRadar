@@ -83,7 +83,9 @@ services:
       <<: [*java-env, *service-urls]
       PORT: 8080
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      # Browsers send Origin on every POST, even to their own site, so the web app's own URL must be
+      # allowed as well as the Vite dev server's.
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-${FRONTEND_URL:-http://localhost:3000},http://localhost:5173}
       GATEWAY_USER_RATE: ${GATEWAY_USER_RATE:-20}
       GATEWAY_USER_BURST: ${GATEWAY_USER_BURST:-40}
       GATEWAY_AUTH_BURST: ${GATEWAY_AUTH_BURST:-30}
