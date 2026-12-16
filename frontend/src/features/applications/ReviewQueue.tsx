@@ -249,7 +249,8 @@ function QueueRow({
   const title = a.postingTitle ?? a.postingId;
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    // On a phone the actions drop under the text, so the title and address get the full width.
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       <input
         type="checkbox"
         className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
@@ -311,7 +312,7 @@ function QueueRow({
         )}
       </div>
       {!editing && (
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+        <div className="col-start-2 -ml-2 flex flex-wrap gap-1 sm:col-start-3 sm:row-start-1 sm:ml-0 sm:justify-end">
           <Button size="sm" variant="ghost" icon="pen" onClick={() => setEditing(true)}>
             {a.coverNote ? t.editNote : t.addNote}
           </Button>

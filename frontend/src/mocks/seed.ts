@@ -812,7 +812,7 @@ export function seedApplications(postings: MockPosting[]): Application[] {
       status,
       coverNote:
         status === 'PROPOSED' && i === 1
-          ? 'Your Kafka project is the closest match; the role is hybrid in Cairo.'
+          ? 'Your image classifier project is the closest match, and the role is hybrid in Cairo.'
           : null,
       createdAt: iso(created),
       updatedAt: iso(created / 2),
@@ -827,7 +827,10 @@ export function seedApplications(postings: MockPosting[]): Application[] {
       fitScore: null,
       proposedBy: i === 1 ? 'AGENT' : i === 0 ? 'SYSTEM' : 'USER',
       sendState,
-      lastSendError: sendState === 'FAILED' ? 'Gmail answered 503; nothing was sent.' : null,
+      lastSendError:
+        sendState === 'FAILED'
+          ? 'Gmail was not reachable, so nothing was sent. Retry when you are ready.'
+          : null,
     };
   });
 }

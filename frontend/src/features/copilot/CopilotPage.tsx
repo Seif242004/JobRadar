@@ -30,6 +30,10 @@ export function CopilotPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const postingId = params.get('postingId') ?? undefined;
+  // This page has no Page frame, so it names the tab itself like the others do.
+  useEffect(() => {
+    document.title = `${t.title} · ${en.app.titleSuffix}`;
+  }, []);
   const requestedMode: AgentMode = params.get('mode') === 'cv-builder' ? 'CV_BUILDER' : 'GENERAL';
 
   const list = useQuery({ queryKey: qk.agent.list, queryFn: ({ signal }) => agentApi.list(signal) });
@@ -54,8 +58,19 @@ export function CopilotPage() {
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
-  // Switching conversations stops any answer still streaming into the old one.
-  useEffect(() => stop, [conversationId, stop]);
+  // Switching conversations stops any answer still streaming into the old one. Moving from a new
+  // chat to the address of the conversation it just created is not a switch: stopping there cut
+  // off every first answer.
+  const createdRef = useRef<string | null>(null);
+  const shown = useRef(conversationId);
+  useEffect(() => {
+    const from = shown.current;
+    shown.current = conversationId;
+    if (from === conversationId) return;
+    if (from === undefined && conversationId === createdRef.current) return;
+    stop();
+  }, [conversationId, stop]);
+  useEffect(() => stop, [stop]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [turns]);
@@ -90,6 +105,7 @@ export function CopilotPage() {
       try {
         const created = await agentApi.create({ title: content.slice(0, 60), mode: requestedMode });
         id = created.id;
+        createdRef.current = id;
         queryClient.setQueryData<Conversation>(qk.agent.detail(id), { ...created, messages: [] });
         void navigate(`/copilot/${id}${postingId ? `?postingId=${encodeURIComponent(postingId)}` : ''}`, {
           replace: true,
@@ -114,7 +130,7 @@ export function CopilotPage() {
   const suggestions = mode === 'CV_BUILDER' ? t.cvBuilderSuggestions : t.suggestions;
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem-4rem)] w-full max-w-7xl md:h-[calc(100dvh-3.5rem)]">
+    <div className="mx-auto flex h-[calc(100dvh-var(--chrome-h,3.5rem)-4.5rem-env(safe-area-inset-bottom))] w-full max-w-7xl md:h-[calc(100dvh-var(--chrome-h,3.5rem))]">
       <aside
         aria-label={t.conversations}
         className="hidden w-64 shrink-0 flex-col border-r border-line lg:flex"

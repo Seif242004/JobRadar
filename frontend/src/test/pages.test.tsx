@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { session } from '@/lib/http/session';
+import { mockConfig } from '@/mocks/config';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { renderRoute, signInDemo } from './render';
@@ -226,6 +227,29 @@ describe('copilot', () => {
     );
     expect(convo?.messages.at(-1)?.toolCalls[0]?.name).toBe('search_postings');
   });
+
+  it('keeps streaming the first answer of a new chat while the address changes', async () => {
+    // With a real delay between tokens the move to /copilot/:id used to stop the first answer.
+    const before = mockConfig.tokenDelayMs;
+    mockConfig.tokenDelayMs = 15;
+    try {
+      signInDemo();
+      const user = userEvent.setup();
+      const { router } = renderRoute('/copilot');
+      await user.type(await screen.findByLabelText('Message the copilot'), 'Which hot postings fit me?');
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(
+        () => {
+          expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
+          expect(screen.getByText(/Here are the three I would look at today/)).toBeInTheDocument();
+        },
+        { timeout: 8000 },
+      );
+      expect(screen.queryByText('Stopped.')).not.toBeInTheDocument();
+    } finally {
+      mockConfig.tokenDelayMs = before;
+    }
+  }, 15000);
 
   it('queues an application when asked, without applying', async () => {
     signInDemo();
