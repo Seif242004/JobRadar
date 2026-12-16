@@ -11,6 +11,12 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class HttpApplicationApi implements ApplicationApi {
 
+    /**
+     * application-service records who proposed an application ({@code proposedBy}: USER or AGENT) from
+     * this header; without it an agent's proposal would read as the user's own.
+     */
+    static final String PROPOSED_BY_HEADER = "X-JobRadar-Proposed-By";
+
     private final ServiceHttp http;
 
     public HttpApplicationApi(RestClient client, JsonMapper json) {
@@ -19,7 +25,7 @@ public final class HttpApplicationApi implements ApplicationApi {
 
     @Override
     public JsonNode propose(JsonNode body) {
-        return http.post(u -> u.path("/applications").build(), body);
+        return http.post(u -> u.path("/applications").build(), body, h -> h.set(PROPOSED_BY_HEADER, "agent"));
     }
 
     @Override

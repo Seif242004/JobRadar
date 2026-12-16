@@ -3,7 +3,9 @@ package com.jobradar.agent.infra.http;
 import com.jobradar.agent.application.port.DownstreamException;
 import java.io.IOException;
 import java.net.URI;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
@@ -37,8 +39,12 @@ final class ServiceHttp {
     }
 
     JsonNode post(Function<UriBuilder, URI> uri, JsonNode body) {
+        return post(uri, body, headers -> { });
+    }
+
+    JsonNode post(Function<UriBuilder, URI> uri, JsonNode body, Consumer<HttpHeaders> headers) {
         return call(() -> http.post().uri(uri).contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.APPLICATION_JSON).body(body).retrieve()
+                .accept(MediaType.APPLICATION_JSON).headers(headers).body(body).retrieve()
                 .onStatus(HttpStatusCode::isError, (req, res) -> fail(res))
                 .body(JsonNode.class));
     }

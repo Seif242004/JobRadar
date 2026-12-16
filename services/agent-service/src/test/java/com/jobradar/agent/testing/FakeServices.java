@@ -21,7 +21,8 @@ import java.util.function.Function;
 public final class FakeServices implements AutoCloseable {
 
     /** A recorded request. */
-    public record Request(String method, String path, String query, String body, String authorization) {}
+    public record Request(String method, String path, String query, String body, String authorization,
+            String proposedBy) {}
 
     /** A canned response. */
     public record Response(int status, String body) {
@@ -65,7 +66,8 @@ public final class FakeServices implements AutoCloseable {
     private void handle(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         Request request = new Request(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
-                exchange.getRequestURI().getRawQuery(), body, exchange.getRequestHeaders().getFirst("Authorization"));
+                exchange.getRequestURI().getRawQuery(), body, exchange.getRequestHeaders().getFirst("Authorization"),
+                exchange.getRequestHeaders().getFirst("X-JobRadar-Proposed-By"));
         requests.add(request);
         Function<Request, Response> handler = routes.get(request.method() + " " + request.path());
         Response response = handler == null

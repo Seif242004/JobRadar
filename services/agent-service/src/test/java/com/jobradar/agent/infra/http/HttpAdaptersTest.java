@@ -70,6 +70,9 @@ class HttpAdaptersTest {
         applications.stats();
 
         assertThat(proposed.path("status").asString()).isEqualTo("PROPOSED");
+        // application-service marks the proposal as the agent's only from this header.
+        assertThat(services.requestsTo("/applications")).extracting(FakeServices.Request::proposedBy)
+                .containsExactly("agent", null);
         assertThat(services.requests).extracting(r -> r.method() + " " + r.path()).containsExactly(
                 "GET /postings/" + POSTING, "POST /cv-versions", "POST /cv-versions", "GET /ats/" + POSTING,
                 "POST /applications", "GET /applications/stats");
