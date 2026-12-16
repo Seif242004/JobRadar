@@ -8,6 +8,11 @@ spring:
   kafka:
     consumer:
       group-id: ingestion-service
+    producer:
+      # Modulith's Kafka externalizer sends a Message whose payload its own converter has already
+      # turned into JSON bytes; the starter's JacksonJsonSerializer would wrap those bytes again as a
+      # base64 JSON string. Pass them through as they are.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
 server:
   port: ${PORT:8083}
@@ -21,3 +26,116 @@ jobradar:
     token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
     client-id: ${SERVICE_CLIENT_ID:ingestion-service}
     client-secret: ${SERVICE_CLIENT_SECRET:}
+  ingestion:
+    # The dispatcher polls real job boards; on only where an environment turns it on.
+    scheduling:
+      enabled: ${INGESTION_SCHEDULING_ENABLED:false}
+      tick: PT30S
+      deadline-sweep: PT15M
+    http:
+      connect-timeout: 5s
+      read-timeout: 20s
+      manual-rate-per-minute: 20
+      robots-ttl: 12h
+    rules:
+      dedupe-window: 14d
+      close-after-missed-runs: 2
+      max-description-chars: 20000
+      lease-duration: 30m
+    trust:
+      low-trust-below: 0.4
+      min-description-chars: 150
+      unrealistic-monthly-usd: 3000
+      # Score deducted per flag (1.0 is fully trusted).
+      weights:
+        PAY_TO_APPLY: 0.6
+        MLM: 0.5
+        CONTACT_ONLY_WHATSAPP_OR_TELEGRAM: 0.3
+        FREE_EMAIL_DOMAIN_FOR_COMPANY: 0.25
+        UNREALISTIC_PAY: 0.35
+        NO_COMPANY: 0.2
+        VAGUE_DESCRIPTION: 0.15
+        SUSPICIOUS_URL: 0.35
+    # One mailbox's job-alert label, read over the Gmail API with an OAuth refresh token.
+    # All three secrets come from the environment; without them the gmail source never runs.
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
+      label: ${GMAIL_LABEL:JobRadar}
+      lookback-days: 7
+      max-messages-per-run: 300
+    himalayas:
+      api-key: ${HIMALAYAS_API_KEY:}
+    seed-sources: true
+    # Default sources for Egypt/MENA and remote roles. Each environment can switch one off with
+    # e.g. JOBRADAR_INGESTION_SOURCES_0_ENABLED=false. Board tokens were checked against the live
+    # boards when the v1 fixtures were recorded (2026-11).
+    sources:
+      - key: remotive:all
+        type: remotive
+        schedule: PT6H
+        rate-limit-per-minute: 2
+        config:
+          maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
+      - key: himalayas:egypt
+        type: himalayas
+        schedule: PT1H
+        rate-limit-per-minute: 30
+        config:
+          country: Egypt
+          pages: 3
+      - key: workable:egypt
+        type: workable
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+      - key: workable:uae
+        type: workable
+        schedule: PT4H
+        rate-limit-per-minute: 6
+        config:
+          locations: United Arab Emirates
+      - key: greenhouse:gitlab
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: gitlab
+          companyName: GitLab
+      - key: greenhouse:canonical
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: canonical
+          companyName: Canonical
+      - key: lever:bosta
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: Bosta           # Lever tokens are case-sensitive
+          companyName: Bosta
+      - key: ashby:thndr
+        type: ashby
+        schedule: PT1H
+        config:
+          boardToken: thndr
+          companyName: Thndr
+      - key: workable-board:foodics
+        type: workable-board
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: foodics
+          companyName: Foodics
+      - key: workable-board:moneyfellows
+        type: workable-board
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: moneyfellows
+          companyName: MoneyFellows
+      - key: gmail:alerts
+        type: gmail
+        schedule: PT5M
+        rate-limit-per-minute: 60
