@@ -38,19 +38,25 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 14px;
+        gap: 16px;
       }
       #splash .word {
-        font-size: 22px;
+        font-size: 20px;
         font-weight: 600;
-        letter-spacing: 0.01em;
+        letter-spacing: -0.01em;
       }
       #splash .line {
-        font-size: 13px;
-        color: #a8abb3;
+        font-size: 14px;
+        color: #868992;
       }
       #splash .sweep {
-        transform-origin: 32px 32px;
+        transform-origin: 16px 16px;
+      }
+      #splash .text {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
       }
       @media (prefers-color-scheme: light) {
         #splash {
@@ -58,12 +64,15 @@
           color: #18191b;
         }
         #splash .line {
-          color: #4b4d52;
+          color: #66686e;
         }
       }
       @media (prefers-reduced-motion: no-preference) {
         #splash .sweep {
-          animation: splash-spin 1.4s linear infinite;
+          animation: splash-spin 2.4s linear infinite;
+        }
+        #splash .blip {
+          animation: splash-blip 2.4s linear infinite;
         }
         #splash .mark {
           animation: splash-in 360ms ease-out both;
@@ -74,6 +83,23 @@
           transform: rotate(360deg);
         }
       }
+      @keyframes splash-blip {
+        0% {
+          opacity: 0.8;
+        }
+        30% {
+          opacity: 0.45;
+        }
+        93.5% {
+          opacity: 0.22;
+        }
+        93.6% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0.8;
+        }
+      }
       @keyframes splash-in {
         from {
           opacity: 0;
@@ -81,26 +107,52 @@
         }
       }
     </style>
-    <script type="module" crossorigin src="/JobRadar/assets/index-Cd5JLJ0a.js"></script>
+    <script type="module" crossorigin src="/JobRadar/assets/index-CenZFOV3.js"></script>
     <link rel="modulepreload" crossorigin href="/JobRadar/assets/query-DHltkiIh.js">
     <link rel="modulepreload" crossorigin href="/JobRadar/assets/react-Bqnjdhlk.js">
-    <link rel="stylesheet" crossorigin href="/JobRadar/assets/index-B56jrYIP.css">
+    <link rel="stylesheet" crossorigin href="/JobRadar/assets/index-B0Kp50mD.css">
   </head>
   <body>
     <div id="splash" role="status" aria-label="Loading JobRadar">
       <div class="mark">
-        <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-          <circle cx="32" cy="32" r="30" fill="#0b0d0e" />
-          <circle cx="32" cy="32" r="20" fill="none" stroke="#23272b" stroke-width="2" />
-          <circle cx="32" cy="32" r="28.4" fill="none" stroke="#23272b" stroke-width="2" />
+        <svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7.5" fill="#0f1214" />
+          <circle
+            cx="16"
+            cy="16"
+            r="11.5"
+            fill="none"
+            stroke="#3fb27f"
+            stroke-opacity="0.5"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="16"
+            cy="16"
+            r="6.25"
+            fill="none"
+            stroke="#3fb27f"
+            stroke-opacity="0.3"
+            stroke-width="1.5"
+          />
           <g class="sweep">
-            <path d="M32 32 L32 3 A29 29 0 0 1 55 14.4 Z" fill="#3fb27f" opacity="0.35" />
-            <path d="M32 32 L55 14.4" stroke="#3fb27f" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M16 16L9.40 6.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.044" />
+            <path d="M16 16L11.14 5.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.053" />
+            <path d="M16 16L13.02 4.89A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.061" />
+            <path d="M16 16L15.00 4.54A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.07" />
+            <path d="M16 16L17.00 4.54A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.079" />
+            <path d="M16 16L18.98 4.89A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.088" />
+            <path d="M16 16L20.86 5.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.096" />
+            <path d="M16 16L22.60 6.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#3fb27f" opacity="0.105" />
+            <path d="M16 16L24.13 7.87" stroke="#5fd19c" stroke-width="1.5" stroke-linecap="round" />
           </g>
-          <circle cx="41" cy="23" r="4.5" fill="#f2555a" />
+          <circle cx="16" cy="16" r="1.6" fill="#5fd19c" />
+          <circle cx="19.22" cy="8.03" r="1.6" fill="#e9f7ef" class="blip" />
         </svg>
-        <span class="word">JobRadar</span>
-        <span class="line">Sweeping for fresh jobs…</span>
+        <div class="text">
+          <span class="word">JobRadar</span>
+          <span class="line">Sweeping for fresh jobs…</span>
+        </div>
       </div>
     </div>
     <div id="root"></div>
