@@ -105,4 +105,30 @@ class PastedTextTests {
         assertThat(PastedText.parse("Data Analyst - Giza\nThis role is not remote.", null, null, null)
                 .orElseThrow().remotePolicy()).isEqualTo(RemotePolicy.UNKNOWN);
     }
+
+    @Test
+    void readsTheCompanyFromACompanyAndPlaceLineUnderTheTitle() {
+        PastedText.Parsed parsed = PastedText.parse("""
+                Junior Backend Engineer (Hybrid)
+                Acme Fintech - Cairo, Egypt
+                We build payments in Java.""", null, null, null).orElseThrow();
+
+        assertThat(parsed.companyName()).isEqualTo("Acme Fintech");
+        assertThat(parsed.location()).isEqualTo("Cairo");
+    }
+
+    @Test
+    void doesNotTakeADashInASentenceForACompany() {
+        PastedText.Parsed parsed = PastedText.parse("""
+                Backend Engineer
+                Great team - lots of growth and learning""", null, null, null).orElseThrow();
+
+        assertThat(parsed.companyName()).isNull();
+    }
+
+    @Test
+    void aCompanyTypedIntoTheFormWins() {
+        assertThat(PastedText.parse("Backend Engineer\nAcme · Remote", "Globex", null, null).orElseThrow()
+                .companyName()).isEqualTo("Globex");
+    }
 }

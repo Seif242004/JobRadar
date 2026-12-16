@@ -25,6 +25,8 @@ public final class PastedText {
     private static final Pattern WORK_TYPE = labelled("work type|workplace|work model|work mode|job type|نوع العمل");
     private static final Pattern HIRING = Pattern.compile(
             "(?iu)^\\s*(?:we(?:'re| are)\\s+hiring|hiring|urgent(?:ly)?\\s+hiring|مطلوب)\\s*[:!\\-–]?\\s*(.{3,120})$");
+    /** "Acme Fintech - Cairo, Egypt" or "Acme · Cairo (Hybrid)": a company, a separator, then a place. */
+    private static final Pattern COMPANY_AND_PLACE = Pattern.compile("^(.{2,80}?)\\s+[-–|·•@]\\s+(.{2,80})$");
     private static final Pattern URL = Pattern.compile("(?i)https?://[^\\s<>\"')\\]]+");
     private static final Pattern ISO_DATE = Pattern.compile("\\b(\\d{4}-\\d{2}-\\d{2})\\b");
     private static final List<String> KNOWN_PLACES = List.of(
@@ -59,7 +61,8 @@ public final class PastedText {
                         + firstNonBlank(title, ""), location);
         Matcher url = URL.matcher(text);
         String link = firstNonBlank(applyUrl, url.find() ? url.group().replaceAll("[.,;:!?]+$", "") : null);
-        return Optional.of(new Parsed(resolvedTitle, firstNonBlank(companyName, group(COMPANY, text)), location, link,
+        String company = firstNonBlank(companyName, group(COMPANY, text), companyBesidePlace(text, resolvedTitle));
+        return Optional.of(new Parsed(resolvedTitle, company, location, link,
                 deadline, remotePolicy));
     }
 
@@ -104,6 +107,33 @@ public final class PastedText {
                 continue;
             }
             return cleaned;
+        }
+        return null;
+    }
+
+    /**
+     * The line under the title when it reads "Company - Place", as LinkedIn and most job boards print it.
+     * Only taken when the part after the separator names a known place or a work model, so a dash inside
+     * a sentence is not mistaken for one.
+     */
+    private static String companyBesidePlace(String text, String title) {
+        String[] lines = text.split("\\R");
+        for (int i = 0; i < lines.length - 1; i++) {
+            if (!title.equals(clean(lines[i]))) {
+                continue;
+            }
+            for (int j = i + 1; j < lines.length; j++) {
+                String next = clean(lines[j]);
+                if (next == null) {
+                    continue;
+                }
+                Matcher matcher = COMPANY_AND_PLACE.matcher(next);
+                if (matcher.matches() && (knownPlace(matcher.group(2)) != null
+                        || matcher.group(2).toLowerCase(Locale.ROOT).matches(".*\\b(hybrid|on-?site|remote)\\b.*"))) {
+                    return matcher.group(1).strip();
+                }
+                return null;
+            }
         }
         return null;
     }
