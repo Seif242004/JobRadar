@@ -85,3 +85,5 @@ jobradar:
         secret: ${LLM_GATEWAY_CLIENT_SECRET:}
       - id: agent-service
         secret: ${AGENT_SERVICE_CLIENT_SECRET:}
+      - id: ranker-service
+        secret: ${RANKER_SERVICE_CLIENT_SECRET:}
