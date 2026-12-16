@@ -273,7 +273,7 @@ public class Router {
                     usage.costUsd(), latencyMs, outcome.wire(), cached, clock.instant()));
         } catch (RuntimeException e) {
             // Losing a ledger row is better than failing a call the user already waited for.
-            log.error("Could not write the usage ledger row: provider={} model={}", ref.provider(), ref.model(), e);
+            log.error("Could not write the usage ledger row: provider={} model={}", forLog(ref.provider()), forLog(ref.model()), e);
         }
         budget.recorded(spec.userId(), usage.costUsd(), countsAsCall);
     }
@@ -289,5 +289,10 @@ public class Router {
 
     private static long elapsedMs(long startedNanos) {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+    }
+
+    /** A caller can name the model, so line breaks are taken out before it reaches a log line. */
+    private static String forLog(String value) {
+        return value == null ? null : value.replaceAll("[\\r\\n\\t]", "_");
     }
 }
