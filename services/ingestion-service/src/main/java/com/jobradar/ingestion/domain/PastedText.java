@@ -1,5 +1,6 @@
 package com.jobradar.ingestion.domain;
 
+import com.jobradar.contracts.events.RemotePolicy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +19,10 @@ public final class PastedText {
     private static final Pattern TITLE = labelled("job title|title|position|role|المسمى الوظيفي|الوظيفة");
     private static final Pattern LOCATION = labelled("location|city|work location|مكان العمل|الموقع|المكان");
     private static final Pattern DEADLINE = labelled("deadline|apply by|closing date|آخر موعد|اخر موعد");
+    /** The same labels anywhere in a line ("Apply by email: x. Deadline: 2027-01-31."). */
+    private static final Pattern DEADLINE_INLINE = Pattern.compile(
+            "(?iu)(?:deadline|apply by|apply before|closing date|آخر موعد|اخر موعد)\\s*[:：\\-–]?\\s*([^\\n]{2,200})");
+    private static final Pattern WORK_TYPE = labelled("work type|workplace|work model|work mode|job type|نوع العمل");
     private static final Pattern HIRING = Pattern.compile(
             "(?iu)^\\s*(?:we(?:'re| are)\\s+hiring|hiring|urgent(?:ly)?\\s+hiring|مطلوب)\\s*[:!\\-–]?\\s*(.{3,120})$");
     private static final Pattern URL = Pattern.compile("(?i)https?://[^\\s<>\"')\\]]+");
@@ -28,7 +33,8 @@ public final class PastedText {
             "Amman", "Remote", "القاهرة", "الجيزة", "الإسكندرية", "عن بعد");
 
     /** What was read; the title is never null. */
-    public record Parsed(String title, String companyName, String location, String applyUrl, Instant deadline) {}
+    public record Parsed(String title, String companyName, String location, String applyUrl, Instant deadline,
+            RemotePolicy remotePolicy) {}
 
     private PastedText() {}
 
@@ -41,15 +47,33 @@ public final class PastedText {
             return Optional.empty();
         }
         String location = firstNonBlank(group(LOCATION, text), knownPlace(text));
-        String deadlineText = group(DEADLINE, text);
-        Instant deadline = null;
-        if (deadlineText != null) {
-            Matcher iso = ISO_DATE.matcher(deadlineText);
-            deadline = iso.find() ? HtmlText.instant(iso.group(1)) : HtmlText.instant(deadlineText);
+        Instant deadline = date(group(DEADLINE, text));
+        Matcher inline = DEADLINE_INLINE.matcher(text);
+        while (deadline == null && inline.find()) {
+            deadline = date(inline.group(1));
         }
+        // The headline and an explicit work-type line say hybrid/remote/on-site; the body often says
+        // "not remote" or "remote-friendly team", so it is not read.
+        RemotePolicy remotePolicy = PostingNormalizer.remotePolicy(null,
+                firstNonBlank(group(WORK_TYPE, text), "") + " " + firstNonBlank(firstLine(text), "") + " "
+                        + firstNonBlank(title, ""), location);
         Matcher url = URL.matcher(text);
         String link = firstNonBlank(applyUrl, url.find() ? url.group().replaceAll("[.,;:!?]+$", "") : null);
-        return Optional.of(new Parsed(resolvedTitle, firstNonBlank(companyName, group(COMPANY, text)), location, link, deadline));
+        return Optional.of(new Parsed(resolvedTitle, firstNonBlank(companyName, group(COMPANY, text)), location, link,
+                deadline, remotePolicy));
+    }
+
+    /** A date in a deadline phrase: ISO first, then the formats HtmlText knows; null when none. */
+    private static Instant date(String value) {
+        if (value == null) {
+            return null;
+        }
+        Matcher iso = ISO_DATE.matcher(value);
+        if (iso.find()) {
+            return HtmlText.instant(iso.group(1));
+        }
+        String head = value.length() > 40 ? value.substring(0, 40) : value;
+        return HtmlText.instant(head.replaceAll("[.,;]+$", "").strip());
     }
 
     private static Pattern labelled(String labels) {

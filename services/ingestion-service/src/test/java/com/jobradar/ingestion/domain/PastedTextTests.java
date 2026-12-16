@@ -2,6 +2,7 @@ package com.jobradar.ingestion.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jobradar.contracts.events.RemotePolicy;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
@@ -79,5 +80,29 @@ class PastedTextTests {
     void nothingToReadIsEmpty() {
         assertThat(PastedText.parse("  ", null, null, null)).isEmpty();
         assertThat(PastedText.parse("https://only-a-link.com/x", null, null, null)).isEmpty();
+    }
+
+    @Test
+    void readsADeadlineInTheMiddleOfALine() {
+        PastedText.Parsed parsed = PastedText.parse("""
+                Junior Backend Engineer - Cairo, Egypt (Hybrid)
+                Apply by email: careers@example.test with your CV. Deadline: 2027-01-31.
+                """, null, null, null).orElseThrow();
+
+        assertThat(parsed.deadline()).isEqualTo(Instant.parse("2027-01-31T00:00:00Z"));
+    }
+
+    @Test
+    void readsTheWorkModelFromTheHeadlineOrAWorkTypeLine() {
+        assertThat(PastedText.parse("Junior Backend Engineer - Cairo (Hybrid)\nJava, Spring", null,
+                "Junior Backend Engineer", null).orElseThrow().remotePolicy()).isEqualTo(RemotePolicy.HYBRID);
+        assertThat(PastedText.parse("QA Engineer\nWork type: Remote\nWe value on-site pairing too", null, null, null)
+                .orElseThrow().remotePolicy()).isEqualTo(RemotePolicy.REMOTE);
+    }
+
+    @Test
+    void doesNotReadTheWorkModelFromTheBody() {
+        assertThat(PastedText.parse("Data Analyst - Giza\nThis role is not remote.", null, null, null)
+                .orElseThrow().remotePolicy()).isEqualTo(RemotePolicy.UNKNOWN);
     }
 }

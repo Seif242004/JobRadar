@@ -130,7 +130,7 @@ public class ManualPostingService {
                 .orElseThrow(() -> new PageReadException(PageReadException.Reason.UNREADABLE,
                         "no job title found in the text; pass a title"));
         return new RawPosting(ManualSource.SOURCE, ManualSource.textId(request.text()), parsed.companyName(),
-                parsed.title(), parsed.location(), null, request.text().strip(), null, parsed.applyUrl(),
+                parsed.title(), parsed.location(), parsed.remotePolicy(), request.text().strip(), null, parsed.applyUrl(),
                 parsed.deadline(), null, null);
     }
 
