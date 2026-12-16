@@ -22,6 +22,7 @@ options that lost.
 | 13 | [Testing strategy](13-testing-strategy.md) | Test pyramid, contract tests, LLM evals |
 | 14 | [Roadmap](14-roadmap.md) | Phases and what "done" means for each |
 | 15 | [Engineering guide](15-engineering-guide.md) | How code is laid out, tested and committed |
+| 16 | [Internal APIs](16-internal-apis.md) | Exact request and response shapes between services |
 
 ## Reading order for an interview
 
