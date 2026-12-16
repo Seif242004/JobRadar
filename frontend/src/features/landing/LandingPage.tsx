@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { identityApi } from '@/api/identity';
 import { Logo } from '@/components/domain/Logo';
+import { ScopeBackdrop } from '@/features/radar/ScopeBackdrop';
+import { afterglowStyle } from '@/features/radar/scopeMotion';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { DEMO_ACCOUNT, MOCK_MODE } from '@/features/auth/demo';
@@ -9,16 +11,23 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { session } from '@/lib/http/session';
+import { usePrefersReducedMotion } from '@/lib/useMediaQuery';
 
 const t = en.landing;
 const REPO = 'https://github.com/Seif242004/JobRadar';
 
-/** Where each blip sits on the hero scope, in viewBox units (0..200), and where its label goes. */
+/**
+ * Where each contact sits on the hero scope (unit disc, y down), its band colour and where its
+ * label goes. Bearings are derived so each contact flares as the sweep passes it.
+ */
 const BLIP_AT = [
-  { x: 122, y: 74, label: 'right-[2%] top-[18%]' },
-  { x: 78, y: 112, label: 'left-[0%] top-[54%]' },
-  { x: 132, y: 136, label: 'right-[0%] bottom-[10%]' },
+  { x: 0.24, y: -0.3, color: '#f2555a', label: 'right-[2%] top-[18%]' },
+  { x: -0.24, y: 0.14, color: '#f2555a', label: 'left-[0%] top-[54%]' },
+  { x: 0.36, y: 0.4, color: '#e0a33e', label: 'right-[0%] bottom-[10%]' },
 ] as const;
+
+/** Range rings on the hero, matching the radar's 1 h, 6 h, 1 d and 1 wk rings in spirit. */
+const HERO_RINGS = [0.25, 0.5, 0.75] as const;
 
 /**
  * Signs a visitor into the demo (mock mode) and opens `to`. With a real backend it sends them to
@@ -52,43 +61,22 @@ function useEnter() {
 }
 
 function HeroScope() {
+  const motion = !usePrefersReducedMotion();
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[26rem]">
-      <svg viewBox="0 0 200 200" role="img" aria-label={t.scopeLabel} className="size-full">
-        <defs>
-          <radialGradient id="landing-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="landing-sweep" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#3fb27f" stopOpacity="0" />
-            <stop offset="100%" stopColor="#3fb27f" stopOpacity="0.45" />
-          </linearGradient>
-        </defs>
-        <circle cx="100" cy="100" r="98" fill="var(--scope-bg)" />
-        <circle cx="100" cy="100" r="98" fill="url(#landing-glow)" />
-        {[30, 55, 80].map((r) => (
-          <circle key={r} cx="100" cy="100" r={r} fill="none" stroke="var(--scope-ring)" strokeWidth="1" />
-        ))}
-        <path d="M100 4V196M4 100H196" stroke="var(--scope-ring)" strokeWidth="0.75" />
-        <g className="scope-sweep">
-          <path d="M100 100 L100 4 A96 96 0 0 1 183 52 Z" fill="url(#landing-sweep)" />
-          <path d="M100 100 L183 52" stroke="#3fb27f" strokeWidth="1.5" strokeLinecap="round" />
-        </g>
-        {BLIP_AT.map((b, i) => (
-          <g key={b.x}>
-            <circle
-              cx={b.x}
-              cy={b.y}
-              r="9"
-              fill="#f2555a"
-              className="scope-ping"
-              style={{ animationDelay: `${i * 0.7}s` }}
-            />
-            <circle cx={b.x} cy={b.y} r="4.5" fill={i < 2 ? '#f2555a' : '#e0a33e'} />
+      <svg viewBox="-1 -1 2 2" role="img" aria-label={t.scopeLabel} className="size-full">
+        <ScopeBackdrop rings={HERO_RINGS} motion={motion} idPrefix="hero" />
+        {BLIP_AT.map((b) => (
+          <g
+            key={b.x}
+            transform={`translate(${b.x} ${b.y})`}
+            className={motion ? 'scope-afterglow' : undefined}
+            style={motion ? afterglowStyle(Math.atan2(b.x, -b.y)) : undefined}
+          >
+            <circle r="0.05" fill={b.color} opacity="0.14" />
+            <circle r="0.026" fill={b.color} />
           </g>
         ))}
-        <circle cx="100" cy="100" r="3" fill="#3fb27f" />
       </svg>
       {/* Labels are decoration for sighted users; the svg's label already says what they show. */}
       {t.blips.map((b, i) => (

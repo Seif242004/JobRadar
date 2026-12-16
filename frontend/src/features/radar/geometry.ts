@@ -163,7 +163,7 @@ export const RADAR_COLORS: Record<Band, [number, number, number]> = {
 };
 export const SCOPE_COLORS = {
   background: hex('#0b0d0e'),
-  ring: hex('#2a2e33'),
+  ring: hex('#2e3438'),
   sweep: hex('#3fb27f'),
 };
 

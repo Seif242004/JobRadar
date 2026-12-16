@@ -310,7 +310,6 @@ export const en = {
     legendAge: 'Rings: {labels}',
     blipLabel: '{title} at {company}, fit {fit}, {age}',
     canvasLabel: 'Radar of {n} matches. Use Tab to move between them.',
-    fallbackNote: 'Showing the simple radar because WebGL2 is not available.',
     openMatches: 'See all matches',
     emptyTitle: 'Nothing on the radar yet',
     emptyBody: 'Matches appear as soon as fresh postings fit your preferences.',

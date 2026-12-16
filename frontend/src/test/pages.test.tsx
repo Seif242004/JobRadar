@@ -61,7 +61,6 @@ describe('radar', () => {
     renderRoute('/');
     const scope = await screen.findByRole('group', { name: /^Radar of \d+ matches/ });
     expect(await screen.findByTestId('radar-svg')).toBeInTheDocument();
-    expect(screen.getByText('Showing the simple radar because WebGL2 is not available.')).toBeInTheDocument();
     const blips = await within(scope).findAllByRole('button');
     expect(blips.length).toBeGreaterThan(5);
     expect(blips[0]).toHaveAccessibleName(/ at .+, fit \d+, /);

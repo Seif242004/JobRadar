@@ -281,18 +281,21 @@
  * only runs when the visitor has not asked for reduced motion; without it the page is static.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .scope-sweep {
-    transform-origin: 100px 100px;
-    animation: scope-spin 4.8s linear infinite;
+  /* The SVG scopes turn about their centre (unit-disc viewBox, so the origin is 0 0). */
+  .scope-turn {
+    transform-origin: 0 0;
+    animation: scope-spin 6s linear infinite;
   }
-  .boot-sweep {
-    transform-origin: 32px 32px;
-    animation: scope-spin 1.4s linear infinite;
+  .scope-afterglow {
+    animation: scope-afterglow 6s linear infinite;
   }
-  .scope-ping {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: scope-ping 2.4s var(--ease-out) infinite;
+  /* The mark on the boot screen: one calm turn every 2.4s; the contact flares as the line passes. */
+  .mark-sweep {
+    transform-origin: 16px 16px;
+    animation: scope-spin 2.4s linear infinite;
+  }
+  .mark-blip {
+    animation: mark-blip 2.4s linear infinite;
   }
   .landing-rise {
     animation: rise 520ms var(--ease-out) both;
@@ -319,15 +322,34 @@
     transform: rotate(360deg);
   }
 }
-@keyframes scope-ping {
+/* The sweep starts at 45 degrees and reaches the contact at 22 degrees after 337/360 of a turn. */
+@keyframes mark-blip {
   0% {
-    opacity: 0.55;
-    transform: scale(0.4);
+    opacity: 0.8;
   }
-  80%,
+  30% {
+    opacity: 0.45;
+  }
+  93.5% {
+    opacity: 0.22;
+  }
+  93.6% {
+    opacity: 1;
+  }
   100% {
-    opacity: 0;
-    transform: scale(1.6);
+    opacity: 0.8;
+  }
+}
+/* A contact is brightest as the sweep passes and keeps a dim afterglow until the next pass. */
+@keyframes scope-afterglow {
+  0% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 0.45;
   }
 }
 @keyframes rise {

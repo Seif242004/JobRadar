@@ -38,31 +38,43 @@ void main() {
   float disc = 1.0 - smoothstep(1.0 - px, 1.0 + px, r);
   if (disc <= 0.0) { outColor = vec4(0.0); return; }
 
-  // Base: a faint radial lift towards the centre, like a lit CRT.
-  vec3 color = u_background * (1.0 + 0.35 * (1.0 - r));
+  // Base: a flat panel with a barely visible lift in the middle.
+  vec3 color = u_background + vec3(0.035) * (1.0 - r) * (1.0 - r);
 
-  // Age rings.
-  float rings = 0.0;
-  for (int i = 0; i < 6; i++) {
-    if (i >= u_ringCount) break;
-    rings = max(rings, 1.0 - smoothstep(0.0, 1.4 * px, abs(r - u_rings[i])));
-  }
-  // Rim.
-  rings = max(rings, 1.0 - smoothstep(0.0, 2.0 * px, abs(r - (1.0 - 1.5 * px))));
-  // Crosshair, fading out towards the rim.
-  float cross = (1.0 - smoothstep(0.0, px, min(abs(p.x), abs(p.y)))) * (1.0 - r) * 0.7;
-  color = mix(color, u_ring, clamp(rings * 0.9 + cross, 0.0, 1.0));
-
-  // Sweep: bearing of this fragment, then how far behind the sweep line it is.
   float bearing = atan(p.x, p.y);
   if (bearing < 0.0) bearing += TAU;
+
+  // Range rings: one-pixel hairlines.
+  float grid = 0.0;
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_ringCount) break;
+    grid = max(grid, 0.85 * (1.0 - smoothstep(0.35 * px, 1.1 * px, abs(r - u_rings[i]))));
+  }
+  // Bearing spokes every 30 degrees, stronger on the four axes; distance measured across the spoke.
+  float step30 = TAU / 12.0;
+  float a30 = abs(mod(bearing + 0.5 * step30, step30) - 0.5 * step30) * r;
+  float axis = abs(mod(bearing + 0.25 * TAU, 0.25 * TAU) - 0.125 * TAU);
+  float onAxis = 1.0 - step(0.01, abs(axis - 0.125 * TAU));
+  float spoke = (1.0 - smoothstep(0.3 * px, 1.0 * px, a30)) * mix(0.35, 0.7, onAxis) * step(0.03, r);
+  grid = max(grid, spoke);
+  // Rim scale: short ticks every 5 degrees, longer every 30.
+  float step5 = TAU / 72.0;
+  float a5 = abs(mod(bearing + 0.5 * step5, step5) - 0.5 * step5) * r;
+  float minor = (1.0 - smoothstep(0.3 * px, 1.0 * px, a5)) * step(0.965, r) * 0.6;
+  float major = (1.0 - smoothstep(0.3 * px, 1.0 * px, a30)) * step(0.935, r);
+  grid = max(grid, max(minor, major));
+  // Rim.
+  grid = max(grid, 1.0 - smoothstep(0.0, 1.5 * px, abs(r - (1.0 - 1.5 * px))));
+  color = mix(color, u_ring, clamp(grid, 0.0, 1.0));
+
+  // Sweep: how far behind the line this fragment is, then a thin line and a soft afterglow.
   float lag = mod(u_sweep - bearing, TAU);               // 0 at the line, grows behind it
-  float trail = exp(-lag * 4.2) * u_motion;               // phosphor afterglow
-  float line = (1.0 - smoothstep(0.0, 1.6 * px, lag * r)) * step(lag, 1.0) * u_motion;
-  color += u_sweepColor * (trail * 0.28 + line * 0.75) * smoothstep(0.0, 0.08, r);
+  float trail = exp(-lag * 3.2) * step(lag, 2.2) * u_motion;
+  float line = (1.0 - smoothstep(0.4 * px, 1.3 * px, lag * r)) * step(lag, 1.0) * u_motion;
+  color += u_sweepColor * (trail * 0.16 + line * 0.6) * smoothstep(0.0, 0.05, r);
 
   // Centre mark.
-  color = mix(color, u_sweepColor, 1.0 - smoothstep(0.012, 0.012 + 1.5 * px, r));
+  color = mix(color, u_sweepColor, 1.0 - smoothstep(0.008, 0.008 + 1.2 * px, r));
 
   outColor = vec4(color * disc, disc);
 }
@@ -89,14 +101,14 @@ const float TAU = 6.28318530718;
 
 void main() {
   float lag = mod(u_sweep - a_bearing, TAU) / TAU;   // 0 right after the sweep passes
-  float flare = mix(0.35, exp(-lag * 9.0), u_motion);
+  float flare = mix(0.6, 0.45 + 0.55 * exp(-lag * 7.0), u_motion);
   v_color = a_color;
   v_intensity = a_intensity;
   v_flare = flare;
   v_highlight = a_highlight;
   gl_Position = vec4(a_position, 0.0, 1.0);
   // The sprite is larger than the dot to leave room for the glow.
-  gl_PointSize = a_size * u_pixelRatio * (2.6 + 0.6 * flare + 1.2 * a_highlight);
+  gl_PointSize = a_size * u_pixelRatio * (2.0 + 0.3 * flare + 1.2 * a_highlight);
 }
 `;
 
@@ -113,13 +125,13 @@ out vec4 outColor;
 void main() {
   // Distance from the sprite centre, 0..1 at the sprite edge.
   float d = length(gl_PointCoord - 0.5) * 2.0;
-  float dotRadius = 0.38 / (1.0 + 0.45 * v_highlight);
-  float core = 1.0 - smoothstep(dotRadius - 0.06, dotRadius, d);
-  float glow = exp(-d * d * 5.0) * (0.25 + 0.75 * v_flare);
+  float dotRadius = 0.42 / (1.0 + 0.45 * v_highlight);
+  float core = (1.0 - smoothstep(dotRadius - 0.08, dotRadius, d)) * v_flare;
+  float glow = exp(-d * d * 9.0) * 0.5 * v_flare;
   float ring = v_highlight * (1.0 - smoothstep(0.02, 0.06, abs(d - 0.8)));
 
-  float alpha = clamp(core * (0.55 + 0.45 * v_intensity) + glow * v_intensity * 0.9 + ring, 0.0, 1.0);
-  vec3 color = mix(v_color, vec3(1.0), core * 0.18 * v_intensity + ring * 0.6);
+  float alpha = clamp(core * (0.55 + 0.45 * v_intensity) + glow * v_intensity * 0.5 + ring, 0.0, 1.0);
+  vec3 color = mix(v_color, vec3(1.0), core * 0.1 * v_intensity + ring * 0.6);
   outColor = vec4(color * alpha, alpha);   // premultiplied
 }
 `;
