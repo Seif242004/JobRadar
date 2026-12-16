@@ -1,0 +1,20 @@
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{"role":"assistant","content":"Let me "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{"content":"search."},"finish_reason":null}]}
+
+: keep-alive comment
+
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"search_postings","arguments":""}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"query\":"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"java\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_2","type":"function","function":{"name":"explain_match","arguments":"{}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-s1","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-s1","choices":[],"usage":{"prompt_tokens":120,"completion_tokens":31,"total_tokens":151}}
+
+data: [DONE]
+

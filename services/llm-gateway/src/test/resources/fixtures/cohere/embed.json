@@ -1,0 +1,1 @@
+{"id": "e-1", "embeddings": {"float": [[0.1, 0.2], [0.3, 0.4]]}, "texts": ["a", "b"], "meta": {"billed_units": {"input_tokens": 4}}}

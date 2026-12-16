@@ -1,0 +1,17 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {"text": "Searching.", "thought": true},
+          {"functionCall": {"name": "search_postings", "args": {"query": "java backend"}}}
+        ]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": {"promptTokenCount": 77, "candidatesTokenCount": 12, "totalTokenCount": 89},
+  "modelVersion": "gemini-2.5-flash",
+  "responseId": "resp-g1"
+}
