@@ -91,6 +91,10 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+      # A 429 from Maven Central leaves a *.lastUpdated marker that the cached ~/.m2 carries into
+      # later runs as "could not find artifact". Drop the markers so every run asks again.
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
       - name: Install Typst (tailoring renders real PDFs)
         if: matrix.module == 'services/tailoring-service'
         run: |
@@ -154,6 +158,10 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+      # A 429 from Maven Central leaves a *.lastUpdated marker that the cached ~/.m2 carries into
+      # later runs as "could not find artifact". Drop the markers so every run asks again.
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
       - name: Install Typst
         if: matrix.module == 'services/tailoring-service'
         run: |
