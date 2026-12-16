@@ -2,8 +2,8 @@
 
 JobRadar v2 rebuilds the v1 modular monolith as a set of Spring Boot microservices, a React web app
 and an AI agent that can run on many LLM providers. This folder is the design. Every decision that
-shaped it has an Architecture Decision Record (ADR) in [`adr/`](adr/) with the reasoning and the
-options that lost.
+shaped it has an Architecture Decision Record (ADR) in [`adr/`](adr/README.md) with the reasoning and
+the options that lost.
 
 | # | Document | What it answers |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ options that lost.
 | 14 | [Roadmap](14-roadmap.md) | Phases and what "done" means for each |
 | 15 | [Engineering guide](15-engineering-guide.md) | How code is laid out, tested and committed |
 | 16 | [Internal APIs](16-internal-apis.md) | Exact request and response shapes between services |
+| 17 | [Raya benchmark](17-raya-benchmark.md) | The closest competitor, what was adopted and what JobRadar does differently |
+| ADR | [Decision records](adr/README.md) | The 15 decisions behind the design, with the options that lost |
 
 ## Reading order for an interview
 
@@ -30,4 +32,6 @@ options that lost.
 2. [02](02-architecture.md) for the picture.
 3. [ADR 0001](adr/0001-microservices-over-modular-monolith.md), the most likely first question:
    "why microservices, when v1 was a modular monolith?"
-4. [08](08-ai-agent.md) for the AI part.
+4. [07](07-flows.md) for how a posting becomes a sent application.
+5. [08](08-ai-agent.md) for the AI part.
+6. [17](17-raya-benchmark.md) for "how is this different from products that already exist?"

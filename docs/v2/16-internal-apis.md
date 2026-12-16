@@ -48,7 +48,8 @@ JSON field names are camelCase; times are ISO-8601 UTC; IDs are UUID strings.
 ## matching-service (8084)
 
 **user** `GET /search/semantic?q=&limit=` → `{"items": [{"postingId", "title", "companyName", "similarity"}]}`
-**user** `GET /matches/{postingId}` → match with explanation (see 06).
+**user** `GET /matches/{postingId}` → the match with its explanation (score blend, reason, band, ineligible reason), `trackId` and the
+`features` object scored by the ranker.
 `GET /internal/matches/{userId}/{postingId}` → same as above for background callers.
 
 ## llm-gateway (8088)
@@ -109,11 +110,14 @@ Errors: `429 budget-exhausted`, `503 no-provider-available`, `400 invalid-reques
 
 → `{"model": "global-v3|user-…", "scores": [{"postingId": "…", "score": 0.0}]}` with `score` in [0, 1].
 `POST /train` `{"userId": null}` trains the global model (or one user's). `GET /healthz`.
-Feedback arrives from Kafka (`jobradar.feedback.v1`) together with the feature vector that was shown.
+Feedback arrives from Kafka (`jobradar.feedback.v1`); the event is thin, so the ranker fetches the
+feature vector that was shown from matching's `GET /internal/matches/{userId}/{postingId}` (the
+`features` object stored on the match) and keeps the pair in its own training table.
 
 ## tailoring-service (8085)
 
 **user** `POST /cv-versions` `{"postingId": "…", "baseCvId": null}` → `{"id", "postingId", "bulletIds", "atsScore", "pdfUrl", "status"}`.
+`GET /internal/cv-versions/{id}/pdf` → `application/pdf` (used by application-service to attach the CV).
 **user** `GET /ats/{postingId}` → `{"postingId", "results": [{"baseCvId", "name", "score", "missingKeywords": []}]}`.
 
 ## application-service (8086)

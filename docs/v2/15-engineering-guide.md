@@ -41,7 +41,7 @@ service uses JPA. Each service has an ArchUnit test (`ArchitectureTests`) that e
   applied migration.
 * Identity, profile, application, notification and agent use JPA (rich aggregates with
   lifecycle). Ingestion, matching, tailoring and llm-gateway use `JdbcClient` (bulk writes,
-  vectors, hand-tuned SQL). See ADR 0015.
+  vectors, hand-tuned SQL). See [ADR 0015](adr/0015-jpa-or-jdbc-per-service.md).
 * Primary keys are UUIDv7 generated in Java (`UuidV7.next()`), so IDs sort by creation time
   and can be produced before the insert.
 * Timestamps are `timestamptz`, mapped to `Instant`. All business time comes from an

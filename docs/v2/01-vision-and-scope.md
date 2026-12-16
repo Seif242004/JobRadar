@@ -38,6 +38,14 @@ postings fit my backend skills?", "why is this one a 62?", "prepare me for the I
 7. **Production habits on a student budget.** Infrastructure as code, CI/CD, tracing, dashboards,
    and a deployment that fits a free tier.
 
+## Benchmark
+
+The closest product is "Talk with Raya", an Egyptian agent that applies to jobs for its users.
+JobRadar adopts its best ideas (conversational CV builder, PDF import, suggestion diffs, scam
+filtering, job tracks, a review queue, sending from the user's own Gmail, outcome analytics) and
+keeps its own guardrails: no auto-apply, no scraping of job boards or social media. See
+[17-raya-benchmark.md](17-raya-benchmark.md).
+
 ## Non-goals
 
 - Public sign-up, billing, a mobile app.
@@ -46,8 +54,8 @@ postings fit my backend skills?", "why is this one a 62?", "prepare me for the I
 
 ## Guardrails (carried over from v1, enforced in code)
 
-1. **No scraping or automation of LinkedIn or Wuzzuf.** Their content only arrives through alert
-   emails the user receives in their own mailbox.
+1. **No scraping or automation of LinkedIn, Wuzzuf, Bayt, Indeed or social media.** Their content
+   only arrives through alert emails the user receives in their own mailbox.
 2. Official or public feeds only. Each source's terms, rate limits and `robots.txt` are respected.
 3. Nothing is submitted without an explicit approval event. The AI agent cannot apply. It can only
    propose an application that the user approves in the UI.
@@ -60,7 +68,7 @@ postings fit my backend skills?", "why is this one a 62?", "prepare me for the I
 
 | Area | v1 | v2 |
 | --- | --- | --- |
-| Shape | Modular monolith (Spring Modulith), 3 deployables | 10 Spring Boot services, a Python ranker, a gateway |
+| Shape | Modular monolith (Java 25, Spring Boot 4.1, Spring Modulith), 3 deployables | 9 Spring Boot services behind a Spring Cloud Gateway, a Python ranker ([ADR 0001](adr/0001-microservices-over-modular-monolith.md)) |
 | Messaging | SQS queues | Kafka topics with a transactional outbox |
 | Users | Single user, local dashboard | Invite-only multi-user with JWT auth |
 | AI | One OpenAI-compatible client, rerank and tailoring | LLM gateway with native adapters for many providers, routing, fallback, budgets, plus a tool-using agent |

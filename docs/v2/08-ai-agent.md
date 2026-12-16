@@ -1,8 +1,9 @@
 # 08. AI agent and LLM gateway
 
 Two services do AI: **llm-gateway** knows how to talk to models; **agent-service** knows what to ask
-them. Matching and tailoring call the gateway directly for their narrow tasks (embeddings, rerank,
-bullet selection). Nothing else in the system holds a provider key.
+them. Matching, tailoring and profile call the gateway directly for their narrow tasks (embeddings,
+rerank, bullet selection, structuring an uploaded PDF into draft bullets). Nothing else in the system
+holds a provider key.
 
 ## 1. LLM gateway
 
@@ -121,9 +122,21 @@ conversation can be replayed and debugged. The run is one trace in Tempo.
 | `application_stats()` | application `/applications/stats` | read |
 | `interview_prep(postingId)` | llm-gateway with posting and profile context | read |
 | `record_feedback(postingId, kind)` | matching feedback | changes ranking (reversible) |
+| `save_bullet_drafts(drafts[])` | profile `POST /profiles/me/drafts` | **draft only**; the user confirms each bullet |
+| `suggest_cv_improvements(bulletIds[])` | llm-gateway, then profile `POST /profiles/me/suggestions` | **suggestion only**; flags computed by profile-service; the user accepts or rejects each diff |
 
-There is deliberately no `approve_application` or `send_email` tool. Guardrail 3 is enforced by the
-absence of the capability, not by a prompt.
+There is deliberately no `approve_application`, `send_email`, `confirm_bullet` or `accept_suggestion`
+tool. Guardrail 3 and the no-invention rule are enforced by the absence of the capability, not by a
+prompt.
+
+### CV builder mode
+
+A conversation started from onboarding uses the `cv-builder` system prompt: about ten short questions
+(education, each role or project, what was built, with what, measurable results), one at a time.
+After each answer the agent calls `save_bullet_drafts` with bullets written only from that answer and
+the answer excerpt attached. The CV studio shows the drafts beside the chat; the user edits, confirms
+or rejects each one. A figure or skill the user did not say is exactly what the `NEW_NUMBER` and
+`NEW_SKILL` checks catch, so drafts get the same flags as suggestions.
 
 ### Prompts
 

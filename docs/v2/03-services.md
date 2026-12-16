@@ -15,7 +15,7 @@ Rules: `domain` depends on nothing else in the service; `api` and `infra` depend
 and `domain`; nothing depends on `api`. Each service owns one PostgreSQL database and is the only
 process that reads or writes it ([ADR 0004](adr/0004-database-per-service.md)).
 
-Common to all Java services: Spring Boot 4.1, virtual threads on, `/actuator/health/{liveness,readiness}`,
+Common to all Java services: Java 21, Spring Boot 4.2, virtual threads on, `/actuator/health/{liveness,readiness}`,
 `/actuator/prometheus`, OpenAPI at `/v3/api-docs`, RFC 9457 problem-detail errors, JWT resource
 server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 
@@ -43,12 +43,29 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 ## profile-service
 
 - **Responsibility:** the user's master profile. Search preferences (roles, cities, remote, levels,
-  max posting age), CV bullets with stable IDs and tags, CV headers (education, contact, languages),
-  base CVs (a named selection of bullets), company watchlist. Imports the v1 JSON seed format.
-- **Data:** `preferences`, `bullet`, `cv_header`, `base_cv`, `base_cv_bullet`, `watchlist_entry`.
-- **API:** CRUD under `/profiles/me/**`, `POST /profiles/me/import`.
-- **Events out:** `profile.changed` (preferences or bullets changed; matching re-embeds and re-scores).
+  max posting age), **job tracks** (several targets at once, such as Backend and AI, each with its own
+  roles, keywords and base CV), CV bullets with stable IDs and tags, CV headers (education, contact,
+  languages), base CVs (a named selection of bullets), company watchlist. Imports the v1 JSON seed
+  format.
+- **Draft bullets.** Nothing enters the master profile without the user confirming it. Three producers
+  create `bullet_draft` rows: the conversational CV builder (agent tool `save_bullet_drafts`), PDF
+  upload (PDFBox extracts the text, llm-gateway structures it into drafts with a JSON schema, the PDF
+  is discarded after parsing) and manual entry. Confirming a draft turns it into a `bullet`.
+- **CV improvement suggestions.** Per-bullet rewrites stored as `cv_suggestion` (before, after,
+  rationale). The service, not the model, computes the "no invention" flags by diffing the rewrite
+  against the user's own profile: `NEW_SKILL` (a skill that appears nowhere in the profile),
+  `NEW_NUMBER` (a figure absent from the original bullet), `NEW_ENTITY` (an employer, school or product
+  not in the profile). The user accepts or rejects each change; nothing is applied in bulk.
+- **Data:** `preferences`, `track`, `bullet`, `bullet_draft`, `cv_suggestion`, `cv_header`,
+  `base_cv`, `base_cv_bullet`, `watchlist_entry`.
+- **API:** CRUD under `/profiles/me/**`, `POST /profiles/me/import` (v1 seed JSON),
+  `POST /profiles/me/imports/pdf`, `GET|POST /profiles/me/drafts`, `POST /profiles/me/drafts/{id}/confirm`,
+  `GET|POST /profiles/me/suggestions`, `POST /profiles/me/suggestions/{id}/{accept|reject}`,
+  CRUD `/profiles/me/tracks`.
+- **Events out:** `profile.changed` (preferences, tracks, bullets, base CVs or header changed;
+  matching re-embeds and re-scores). Drafts and pending suggestions publish nothing.
 - **Events in:** `user.registered` (creates an empty profile), `user.deleted`.
+- **Calls:** llm-gateway (PDF structuring only).
 
 ## ingestion-service
 
@@ -57,7 +74,15 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   own schedule and rate limit, respecting `robots.txt`. Normalizes to one schema, deduplicates by apply
   URL and content hash, enriches the description, detects the apply channel, resolves companies' ATS.
   Accepts manual postings (link or pasted text).
-- **Data:** `company`, `source`, `source_run`, `posting`.
+- **Trust scoring.** Every posting gets a `trust` score in [0, 1] and readable flags from deterministic
+  rules (`TrustScorer`, English and Arabic patterns). The score starts at 1 and each flag subtracts
+  its configured weight: `PAY_TO_APPLY` (registration, training or interview fees, deposits),
+  `MLM` ("be your own boss"), `CONTACT_ONLY_WHATSAPP_OR_TELEGRAM`, `FREE_EMAIL_DOMAIN_FOR_COMPANY`,
+  `UNREALISTIC_PAY` (far above market for the level, or quoted per day), `NO_COMPANY` (none or
+  "Confidential"), `VAGUE_DESCRIPTION`, `SUSPICIOUS_URL` (shorteners, raw IPs, look-alike hosts).
+  Below 0.4 the posting also gets `LOW_TRUST`: it is stored and served but marked, and matching
+  treats it as ineligible with the flags as the reason.
+- **Data:** `company`, `source`, `source_run`, `posting` (with `trust_score`, `trust_flags`).
 - **API:** `GET /postings` (search, filters, cursor pagination), `GET /postings/{id}`,
   `POST /postings/manual`, `GET /sources`, `POST /sources/{key}/run` (admin).
 - **Events out:** `posting.ingested` (key = posting id; header `freshness=hot|backlog`),
@@ -66,7 +91,8 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 ## matching-service
 
 - **Responsibility:** decides what each user should look at. For each new posting and each user:
-  hard eligibility filters (location, level, age, job type), embedding similarity against the user's
+  hard eligibility filters (location, level, age, job type, trust score), the best-fitting job track,
+  embedding similarity against the user's
   bullets in pgvector, learned-ranker score, LLM rerank of the top candidates with a one-line reason,
   band (hot, warm, backlog, deadline) and priority (fit × freshness decay). Re-scores when a profile
   changes. Records feedback (applied, skipped, saved) for the ranker. Semantic search over postings for
@@ -95,12 +121,21 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 
 - **Responsibility:** the application lifecycle as a state machine:
   `PROPOSED → APPROVED → SENT → (REPLIED | INTERVIEW | OFFER | REJECTED | GHOSTED)`, plus
-  `APPLIED_MANUALLY` and `WITHDRAWN`. Enforces the daily cap and "approve before send". Sends email
-  applications from the user's Gmail. Schedules follow-ups. Weekly stats by source and CV version.
+  `APPLIED_MANUALLY` and `WITHDRAWN` (a skipped proposal is `WITHDRAWN` with note `skipped`).
+  Enforces the daily cap and "approve before send". Sends email applications from the user's own Gmail.
+  Schedules follow-ups.
+- **Review queue.** When a CV is tailored for an eligible match, the service creates a `PROPOSED`
+  application with the CV attached. The web app shows these as a queue the user clears with one tap
+  per item (approve, skip, later) or a bulk approve of the items they ticked. There is no auto-apply
+  mode: every send traces back to an approval by that user (guardrail 3).
+- **Outcome analytics.** Weekly stats by source, track and CV version, and the share of sent
+  applications that reached `INTERVIEW` within N days (default 20), computed from
+  `application_event` history, never estimated.
 - **Data:** `application`, `application_event` (append-only history), `follow_up`, `gmail_link`.
-- **API:** `GET /applications`, `POST /applications` (propose), `POST /applications/{id}/approve`,
-  `POST /applications/{id}/status`, `GET /applications/stats`.
-- **Events in:** `cv.tailored` (attaches the CV to a proposal), `user.deleted`.
+- **API:** `GET /applications` (filter by status; `?status=PROPOSED` is the review queue),
+  `POST /applications` (propose), `POST /applications/{id}/approve`, `POST /applications/approve-batch`,
+  `POST /applications/{id}/skip`, `POST /applications/{id}/status`, `GET /applications/stats`.
+- **Events in:** `cv.tailored` (creates or updates a proposal), `user.deleted`.
 - **Events out:** `application.proposed`, `application.approved`, `application.sent`,
   `application.status-changed`.
 
@@ -129,7 +164,9 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 
 - **Responsibility:** the JobRadar copilot. A tool-using agent loop over the LLM gateway, with tools
   that call the other services on the user's behalf (search postings, explain a match, compare base
-  CVs, tailor a CV, draft a cover email, propose an application, interview prep). Streams answers over
+  CVs, tailor a CV, draft a cover email, propose an application, interview prep), plus the
+  conversational CV builder: a short guided Q&A that turns the user's answers into draft bullets the
+  user confirms, and CV improvement suggestions. Streams answers over
   SSE. Keeps conversations and a trace of every agent step. Prompts are versioned files. Any tool that
   would act in the user's name is "propose only": it creates something the user approves in the UI.
 - **Data:** `conversation`, `message`, `agent_run`, `agent_step`.

@@ -57,7 +57,7 @@ One topic per aggregate (not per event type) keeps per-aggregate ordering; consu
 | --- | --- |
 | `user.registered` | `userId, email, displayName` |
 | `user.deleted` | `userId` |
-| `profile.changed` | `userId, changed: [PREFERENCES \| BULLETS \| BASE_CVS]` |
+| `profile.changed` | `userId, changed: [PREFERENCES \| BULLETS \| BASE_CVS \| HEADER]` (track changes report `PREFERENCES`) |
 | `posting.ingested` | `postingId, source, companyName, title, location, remotePolicy, postedAt?, firstSeenAt, freshness: HOT\|BACKLOG` |
 | `posting.updated` | `postingId, fields[]` |
 | `posting.closed` | `postingId, reason` |
@@ -74,8 +74,9 @@ One topic per aggregate (not per event type) keeps per-aggregate ordering; consu
 - Adding an optional field is compatible; consumers ignore unknown fields (`FAIL_ON_UNKNOWN_PROPERTIES=false`).
 - Removing or renaming a field, or changing its meaning, is a new `version`; the producer publishes
   both versions until every consumer has moved, then stops the old one.
-- `docs/v2/asyncapi.yaml` documents every channel and message; CI checks that each record in
-  `jobradar-contracts` has a matching AsyncAPI message.
+- `docs/v2/asyncapi.yaml` (planned for v2.5, see [14](14-roadmap.md#v25-production-hardening)) will
+  document every channel and message; CI will then check that each record in `jobradar-contracts` has
+  a matching AsyncAPI message. Until then the records and this catalog are the reference.
 
 ## Why not Avro and a schema registry?
 

@@ -20,6 +20,7 @@ refresh_token(id uuid pk, user_id uuid, family_id uuid, token_hash text unique,
 signing_key(kid text pk, private_pem text /* encrypted at rest */, public_jwk jsonb,
             active boolean, created_at, retired_at null)
 service_client(client_id text pk, secret_hash text, scopes text[])
+deletion_request(user_id uuid pk, requested_at, last_published_at, completed_at null)
 ```
 
 Refresh tokens rotate on every use; a reused (already replaced) token revokes the whole family.
@@ -33,13 +34,25 @@ bullet(id text, user_id uuid, section text, entry_slug text, text text, tags tex
        verify boolean, position int, primary key (user_id, id))
 cv_header(user_id uuid pk, full_name, headline, email, phone, links jsonb, education jsonb,
           languages jsonb, entries jsonb /* heading, dates, subheading per entry_slug */)
+track(id uuid pk, user_id uuid, name text, roles text[], keywords text[], base_cv_id uuid null,
+      active boolean, created_at)
+bullet_draft(id uuid pk, user_id uuid, origin text check (origin in ('INTERVIEW','PDF_IMPORT','MANUAL')),
+             section text, entry_slug text, text text, skills text[], metrics text[],
+             source_excerpt text /* the answer or PDF line it came from */, status text
+             check (status in ('PENDING','CONFIRMED','REJECTED')), bullet_id text null, created_at)
+cv_suggestion(id uuid pk, user_id uuid, bullet_id text, before_text text, after_text text,
+              rationale text, flags text[] /* NEW_SKILL, NEW_NUMBER, NEW_ENTITY */, status text
+              check (status in ('PENDING','ACCEPTED','REJECTED')), created_at, decided_at null)
 base_cv(id uuid pk, user_id uuid, name text, focus text, created_at)
 base_cv_bullet(base_cv_id uuid, bullet_id text, position int)
 watchlist_entry(user_id uuid, company_name text, careers_url text, primary key (user_id, company_name))
 ```
 
 Bullet IDs are stable strings from the seed file (`exp-e-and-api-1`), so a CV version stays traceable
-after re-imports.
+after re-imports. Bullets created from a confirmed draft get a generated ID with the same shape. An
+accepted suggestion rewrites the bullet's text in place under the same ID; the old text stays in
+`cv_suggestion.before_text`, so the change can be undone. An uploaded PDF is never stored: only the
+drafts parsed from it, each with the excerpt it came from.
 
 ## ingestion
 
@@ -52,7 +65,7 @@ source_run(id uuid pk, source_key text, started_at, finished_at, items_found int
 posting(id uuid pk, company_id uuid, source_key text, source_id text, title, location,
         remote_policy, level, job_type, language, description text, apply_channel, apply_target,
         source_url, deadline date null, posted_at null, first_seen_at, content_hash text,
-        status text, unique (source_key, source_id))
+        trust_score real, trust_flags text[], status text, unique (source_key, source_id))
 create index on posting (first_seen_at desc);
 create index on posting using gin (to_tsvector('simple', title || ' ' || description));
 ```
@@ -65,8 +78,9 @@ posting_embedding(posting_id uuid pk, model text, embedding vector(1024), postin
 bullet_embedding(user_id uuid, bullet_id text, model text, embedding vector(1024),
                  text_hash text, primary key (user_id, bullet_id))
 user_matching_profile(user_id uuid pk, preferences jsonb, updated_at)   -- projection of profile.changed
-match(user_id uuid, posting_id uuid, eligible boolean, ineligible_reason text, embedding_fit real,
+match(user_id uuid, posting_id uuid, track_id uuid null, eligible boolean, ineligible_reason text, embedding_fit real,
       ranker_score real, llm_fit real, fit_score real, reason text, band text, priority real,
+      features jsonb /* the ranker feature vector as scored, for training */,
       scored_at, notified boolean, primary key (user_id, posting_id))
 feedback(id uuid pk, user_id uuid, posting_id uuid, kind text, created_at)
 processed_event(event_id uuid pk, processed_at)
