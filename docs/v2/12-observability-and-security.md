@@ -176,3 +176,19 @@ Posting descriptions and alert emails are untrusted input that reaches the model
 | **D**enial of service | One slow provider stalls matching | Timeouts, circuit breakers, fallback, embedding-only degradation |
 | **E**levation of privilege | User calls an ADMIN or `/internal` endpoint | Role and scope checks in the starter; internal routes not exposed by the gateway |
 | **E**levation of privilege | Prompt injection makes the agent act | Propose-only tools, no send capability, schema-validated arguments |
+
+### Static analysis findings that are accepted
+
+CodeQL runs on every pull request. Findings are fixed, except the ones below, which are false
+positives for this design. Each should be dismissed in code scanning with the reason given here, so a
+new finding of the same kind still shows up for review.
+
+| Finding | Where | Why it does not apply |
+| --- | --- | --- |
+| Disabled Spring CSRF protection | gateway, the starter's resource server, llm-gateway | No cookies are used: the access token travels in the `Authorization` header, which a browser never attaches to a cross-site request on its own. CSRF needs an ambient credential, and there is none. If a cookie is ever introduced (for example for refresh), CSRF protection must come back for that route. |
+| User-controlled bypass of sensitive method | identity `ClientCredentialsGrant` | The flagged branch is the client-secret check itself: a token is issued only when authentication succeeds, which is the intended control. |
+| User-controlled bypass of sensitive method | notification `ChannelRequest` | A null check on the optional Web Push keys; nothing sensitive is skipped. |
+
+Fixed rather than accepted (December 2026): ciphertext sizes now use `Math.addExact`; the e-mail,
+slug and number regexes were rewritten so they run in linear time on hostile input (each has a
+timed test); model names are stripped of line breaks before they are logged.
