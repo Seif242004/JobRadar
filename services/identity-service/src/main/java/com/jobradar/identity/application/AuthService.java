@@ -1,0 +1,208 @@
+package com.jobradar.identity.application;
+
+import com.jobradar.contracts.UuidV7;
+import com.jobradar.contracts.events.UserRegistered;
+import com.jobradar.identity.application.port.InviteRepository;
+import com.jobradar.identity.application.port.RefreshTokenRepository;
+import com.jobradar.identity.application.port.UserRepository;
+import com.jobradar.identity.config.IdentityProperties;
+import com.jobradar.identity.domain.AppUser;
+import com.jobradar.identity.domain.EmailAddress;
+import com.jobradar.identity.domain.Invite;
+import com.jobradar.identity.domain.InviteCode;
+import com.jobradar.identity.domain.InviteNotRedeemableException;
+import com.jobradar.identity.domain.PasswordPolicy;
+import com.jobradar.identity.domain.RefreshToken;
+import com.jobradar.identity.domain.Role;
+import com.jobradar.identity.domain.TokenHash;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Optional;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Sign-up, login, refresh and logout. Access tokens are short-lived JWTs; refresh tokens are opaque
+ * random strings whose hashes live in {@code refresh_token}, grouped into families (one per login).
+ */
+@Service
+public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    private static final int REFRESH_TOKEN_BYTES = 32;
+
+    private final UserRepository users;
+    private final InviteRepository invites;
+    private final RefreshTokenRepository refreshTokens;
+    private final PasswordEncoder passwordEncoder;
+    private final AccessTokenIssuer accessTokens;
+    private final LoginAttemptGuard loginGuard;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+    private final boolean openRegistration;
+    private final Duration refreshTokenTtl;
+    private final SecureRandom random = new SecureRandom();
+    /** Compared against when the email is unknown, so both paths cost one BCrypt check (no timing oracle). */
+    private final String dummyPasswordHash;
+
+    public AuthService(UserRepository users, InviteRepository invites, RefreshTokenRepository refreshTokens,
+            PasswordEncoder passwordEncoder, AccessTokenIssuer accessTokens, LoginAttemptGuard loginGuard,
+            ApplicationEventPublisher events, Clock clock, IdentityProperties properties) {
+        this.users = users;
+        this.invites = invites;
+        this.refreshTokens = refreshTokens;
+        this.passwordEncoder = passwordEncoder;
+        this.accessTokens = accessTokens;
+        this.loginGuard = loginGuard;
+        this.events = events;
+        this.clock = clock;
+        this.openRegistration = properties.openRegistration();
+        this.refreshTokenTtl = properties.refreshTokenTtl();
+        this.dummyPasswordHash = passwordEncoder.encode("not-a-real-password-" + random.nextLong());
+    }
+
+    /**
+     * Creates an account from an invite (or without one when open registration is on), publishes
+     * {@code user.registered} through the outbox in the same transaction, and logs the user in.
+     */
+    @Transactional
+    public TokenPair register(RegisterCommand command) {
+        String email = EmailAddress.normalize(command.email());
+        PasswordPolicy.check(command.password(), email);
+        Instant now = clock.instant();
+
+        Optional<Invite> invite = findInvite(command.inviteCode());
+        if (invite.isEmpty() && !openRegistration) {
+            throw IdentityProblems.inviteRequired();
+        }
+        invite.ifPresent(i -> i.ensureRedeemableBy(email, now));
+        if (users.existsByEmail(email)) {
+            throw IdentityProblems.emailTaken();
+        }
+
+        AppUser user = users.save(AppUser.register(UuidV7.next(clock), email,
+                passwordEncoder.encode(command.password()), command.displayName(), Set.of(Role.USER), now));
+        invite.ifPresent(i -> {
+            i.redeem(user.id(), now);
+            invites.save(i);
+        });
+        events.publishEvent(new UserRegistered(user.id(), user.email(), user.displayName()));
+        log.info("user registered id={} email={} invite={}", user.id(), EmailAddress.mask(email), invite.isPresent());
+        return startSession(user, now);
+    }
+
+    /** Checks the password and starts a new session (a new refresh-token family). */
+    @Transactional
+    public TokenPair login(String rawEmail, String password, String clientIp) {
+        String email = EmailAddress.normalize(rawEmail);
+        loginGuard.ensureAllowed(email, clientIp);
+
+        Optional<AppUser> candidate = users.findByEmail(email).filter(AppUser::isActive);
+        boolean passwordMatches = candidate
+                .map(user -> passwordMatches(password, user.passwordHash()))
+                .orElseGet(() -> {
+                    passwordMatches(password, dummyPasswordHash);
+                    return false;
+                });
+        if (!passwordMatches) {
+            loginGuard.recordFailure(email, clientIp);
+            throw IdentityProblems.invalidCredentials();
+        }
+        loginGuard.recordSuccess(email);
+
+        AppUser user = candidate.orElseThrow();
+        Instant now = clock.instant();
+        user.recordLogin(now);
+        users.save(user);
+        return startSession(user, now);
+    }
+
+    /**
+     * Exchanges a refresh token for a new pair (rotation). Presenting a token that was already rotated
+     * revokes the whole family and fails with {@code refresh-token-reused}; that revocation must be
+     * committed even though the call fails, hence {@code noRollbackFor}.
+     */
+    @Transactional(noRollbackFor = IdentityProblems.RefreshTokenReusedException.class)
+    public TokenPair refresh(String rawRefreshToken) {
+        Instant now = clock.instant();
+        RefreshToken presented = refreshTokens.findByTokenHashForUpdate(hash(rawRefreshToken))
+                .orElseThrow(IdentityProblems::invalidRefreshToken);
+
+        if (presented.wasRotated()) {
+            int revoked = refreshTokens.revokeFamily(presented.familyId(), now);
+            log.warn("refresh token reuse detected user={} family={} revoked={}", presented.userId(),
+                    presented.familyId(), revoked);
+            throw new IdentityProblems.RefreshTokenReusedException();
+        }
+        if (presented.isRevoked() || presented.isExpired(now)) {
+            throw IdentityProblems.invalidRefreshToken();
+        }
+        AppUser user = users.findById(presented.userId()).filter(AppUser::isActive).orElse(null);
+        if (user == null) {
+            refreshTokens.revokeFamily(presented.familyId(), now);
+            throw IdentityProblems.invalidRefreshToken();
+        }
+
+        String secret = newRefreshSecret();
+        RefreshToken successor = RefreshToken.issue(UuidV7.next(clock), user.id(), presented.familyId(),
+                hash(secret), now, now.plus(refreshTokenTtl));
+        presented.rotateTo(successor.id(), now);
+        refreshTokens.save(presented);
+        refreshTokens.save(successor);
+        IssuedToken access = accessTokens.forUser(user);
+        return new TokenPair(access.value(), secret, access.expiresInSeconds());
+    }
+
+    /** Ends the session the token belongs to. Unknown tokens are ignored: logout is idempotent. */
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokens.findByTokenHash(hash(rawRefreshToken))
+                .ifPresent(token -> refreshTokens.revokeFamily(token.familyId(), clock.instant()));
+    }
+
+    private TokenPair startSession(AppUser user, Instant now) {
+        String secret = newRefreshSecret();
+        refreshTokens.save(RefreshToken.issue(UuidV7.next(clock), user.id(), UuidV7.next(clock), hash(secret), now,
+                now.plus(refreshTokenTtl)));
+        IssuedToken access = accessTokens.forUser(user);
+        return new TokenPair(access.value(), secret, access.expiresInSeconds());
+    }
+
+    private Optional<Invite> findInvite(String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(invites.findByCodeForUpdate(InviteCode.normalize(rawCode))
+                .orElseThrow(() -> new InviteNotRedeemableException(InviteNotRedeemableException.Reason.UNKNOWN)));
+    }
+
+    /** BCrypt reads only 72 bytes; longer input can never be a valid password here, so it simply fails. */
+    private boolean passwordMatches(String password, String hash) {
+        if (password == null || password.getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
+            return false;
+        }
+        return passwordEncoder.matches(password, hash);
+    }
+
+    private String newRefreshSecret() {
+        byte[] bytes = new byte[REFRESH_TOKEN_BYTES];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String hash(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw IdentityProblems.invalidRefreshToken();
+        }
+        return TokenHash.sha256(rawToken);
+    }
+}

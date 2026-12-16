@@ -1,0 +1,163 @@
+package com.jobradar.identity.application;
+
+import com.jobradar.identity.application.port.KeyCipher;
+import com.jobradar.identity.application.port.SigningKeyRepository;
+import com.jobradar.identity.config.IdentityProperties;
+import com.jobradar.identity.domain.SigningKey;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
+import java.security.KeyFactory;
+import java.security.NoSuchAlgorithmException;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.spec.InvalidKeySpecException;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.text.ParseException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
+
+/**
+ * Read side of the signing keys: the active private key (to sign) and the published public keys (the
+ * JWKS, and identity's own token verification). Keys are cached for a minute, because every login
+ * signs and every authenticated request verifies; after a rotation {@link #invalidate()} drops the
+ * cache, and other instances pick the new key up within the minute (the old one is still published,
+ * so nothing they sign or receive in the meantime is rejected).
+ */
+@Component
+public class SigningKeys {
+
+    static final Duration CACHE_TTL = Duration.ofMinutes(1);
+    /** An unknown kid forces a reload at most this often, so forged tokens cannot hammer the database. */
+    static final Duration FORCED_RELOAD_INTERVAL = Duration.ofSeconds(10);
+
+    private final SigningKeyRepository repository;
+    private final KeyCipher cipher;
+    private final Clock clock;
+    private final Duration retiredKeyGrace;
+
+    private volatile Snapshot snapshot;
+    private volatile Instant lastForcedReload = Instant.EPOCH;
+
+    public SigningKeys(SigningKeyRepository repository, KeyCipher cipher, IdentityProperties properties, Clock clock) {
+        this.repository = repository;
+        this.cipher = cipher;
+        this.clock = clock;
+        this.retiredKeyGrace = properties.keys().retiredKeyGrace();
+    }
+
+    /** The private key new tokens are signed with. */
+    public RSAKey activeKey() {
+        RSAKey active = current().active();
+        if (active == null) {
+            throw new IllegalStateException("no active signing key; SigningKeyInitializer should have created one");
+        }
+        return active;
+    }
+
+    /** Public halves of the active key and of recently retired keys: the JWKS document. */
+    public JWKSet publicKeys() {
+        return current().published();
+    }
+
+    /** A Nimbus key source for verifying our own tokens without an HTTP round trip to ourselves. */
+    public JWKSource<SecurityContext> jwkSource() {
+        return (selector, context) -> {
+            List<JWK> matches = selector.select(publicKeys());
+            if (matches.isEmpty() && reloadAllowed()) {
+                invalidate();
+                matches = selector.select(publicKeys());
+            }
+            return matches;
+        };
+    }
+
+    public void invalidate() {
+        snapshot = null;
+    }
+
+    /** True when the stored private half can be decrypted with the current secret. */
+    public boolean canDecrypt(SigningKey key) {
+        try {
+            toPrivateRsaKey(key);
+            return true;
+        } catch (KeyCipher.KeyDecryptionException e) {
+            return false;
+        }
+    }
+
+    private Snapshot current() {
+        Snapshot s = snapshot;
+        if (s == null || !clock.instant().isBefore(s.loadedAt().plus(CACHE_TTL))) {
+            s = load();
+        }
+        return s;
+    }
+
+    private synchronized Snapshot load() {
+        Instant now = clock.instant();
+        Snapshot s = snapshot;
+        if (s != null && now.isBefore(s.loadedAt().plus(CACHE_TTL))) {
+            return s; // another thread reloaded while we waited
+        }
+        List<SigningKey> keys = repository.findPublished(now.minus(retiredKeyGrace));
+        List<JWK> published = new ArrayList<>();
+        RSAKey active = null;
+        for (SigningKey key : keys) {
+            published.add(parsePublic(key));
+            if (key.isActive()) {
+                active = toPrivateRsaKey(key);
+            }
+        }
+        s = new Snapshot(active, new JWKSet(published), now);
+        snapshot = s;
+        return s;
+    }
+
+    private boolean reloadAllowed() {
+        Instant now = clock.instant();
+        if (now.isBefore(lastForcedReload.plus(FORCED_RELOAD_INTERVAL))) {
+            return false;
+        }
+        lastForcedReload = now;
+        return true;
+    }
+
+    private RSAKey toPrivateRsaKey(SigningKey key) {
+        byte[] pkcs8 = cipher.decrypt(key.privateKeyEncrypted(), key.kid());
+        try {
+            RSAPrivateKey privateKey = (RSAPrivateKey) KeyFactory.getInstance("RSA")
+                    .generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
+            return new RSAKey.Builder(parsePublic(key)).privateKey(privateKey).build();
+        } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
+            throw new IllegalStateException("stored private key of " + key.kid() + " is not an RSA PKCS#8 key", e);
+        }
+    }
+
+    static RSAKey parsePublic(SigningKey key) {
+        try {
+            return RSAKey.parse(key.publicJwk());
+        } catch (ParseException e) {
+            throw new IllegalStateException("stored public JWK of " + key.kid() + " is invalid", e);
+        }
+    }
+
+    /** Encodes a freshly generated key for storage: public JWK JSON and encrypted PKCS#8 private key. */
+    static SigningKey toStoredKey(RSAKey rsaKey, KeyCipher cipher, Instant now) {
+        try {
+            String kid = rsaKey.getKeyID();
+            byte[] pkcs8 = rsaKey.toRSAPrivateKey().getEncoded();
+            return SigningKey.activate(kid, rsaKey.toPublicJWK().toJSONString(), cipher.encrypt(pkcs8, kid), now);
+        } catch (JOSEException e) {
+            throw new IllegalStateException("cannot export the generated RSA key", e);
+        }
+    }
+
+    private record Snapshot(RSAKey active, JWKSet published, Instant loadedAt) {}
+}
