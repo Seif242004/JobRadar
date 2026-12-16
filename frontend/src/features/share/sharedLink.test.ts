@@ -31,7 +31,9 @@ describe('shared links', () => {
 
   it('builds a bookmarklet that reads only the address and the title', () => {
     const href = bookmarkletHref('https://seif242004.github.io/JobRadar/share');
-    expect(href.startsWith('javascript:')).toBe(true);
+    expect(new URL(href).protocol).toBe('javascript:');
+    expect(href).toContain(encodeURIComponent('https://seif242004.github.io/JobRadar/share'));
+    expect(() => bookmarkletHref("javascript:alert('x')")).toThrow();
     expect(href).toContain('location.href');
     expect(href).toContain('document.title');
     expect(href).not.toContain('document.body');

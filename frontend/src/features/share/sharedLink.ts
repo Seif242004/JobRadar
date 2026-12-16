@@ -65,6 +65,14 @@ export function isWebLink(value: string): boolean {
  * location.href and document.title, so it works on any site without touching the page.
  */
 export function bookmarkletHref(shareUrl: string): string {
-  const code = `(function(){window.open(${JSON.stringify(shareUrl)}+'?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title),'_blank','noopener')})()`;
+  if (!isWebLink(shareUrl)) throw new Error('The share address must be a web link');
+  // The address goes into the bookmarklet percent-encoded, with the few characters that
+  // encodeURIComponent keeps (! ' ( ) *) encoded too, so only [A-Za-z0-9-_.~%] reach the
+  // generated code and nothing in the address can break out of the string literal.
+  const safe = encodeURIComponent(shareUrl).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  const code = `(function(){window.open(decodeURIComponent('${safe}')+'?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title),'_blank','noopener')})()`;
   return `javascript:${code}`;
 }

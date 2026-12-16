@@ -1496,12 +1496,13 @@ const llm: HttpHandler[] = [
 
 /** The ATS boards the mock recognises, by the same link shapes as ingestion-service's AtsDetector. */
 const MOCK_BOARDS: [RegExp, string][] = [
-  [/(?:job-)?boards\.greenhouse\.io\/([A-Za-z0-9_-]+)/, 'greenhouse'],
-  [/jobs\.lever\.co\/([A-Za-z0-9_-]+)/, 'lever'],
-  [/jobs\.ashbyhq\.com\/([A-Za-z0-9_.-]+)/, 'ashby'],
-  [/apply\.workable\.com\/([A-Za-z0-9_-]+)/, 'workable-board'],
-  [/(?:jobs|careers)\.smartrecruiters\.com\/([A-Za-z0-9_-]+)/, 'smartrecruiters'],
-  [/([a-z0-9-]+)\.recruitee\.com/, 'recruitee'],
+  // Matched against "host/path" of the parsed URL, anchored at both ends of the host.
+  [/^(?:job-)?boards\.greenhouse\.io\/([A-Za-z0-9_-]+)/, 'greenhouse'],
+  [/^jobs\.lever\.co\/([A-Za-z0-9_-]+)/, 'lever'],
+  [/^jobs\.ashbyhq\.com\/([A-Za-z0-9_.-]+)/, 'ashby'],
+  [/^apply\.workable\.com\/([A-Za-z0-9_-]+)/, 'workable-board'],
+  [/^(?:jobs|careers)\.smartrecruiters\.com\/([A-Za-z0-9_-]+)/, 'smartrecruiters'],
+  [/^([a-z0-9-]+)\.recruitee\.com(?:\/|$)/, 'recruitee'],
 ];
 
 const ingestionSources: HttpHandler[] = [
@@ -1512,10 +1513,12 @@ const ingestionSources: HttpHandler[] = [
       const url = str(body.url).trim();
       if (!/^https?:\/\//i.test(url)) return problem(400, 'invalid-request', 'url must be an http(s) link');
       // The demo cannot fetch pages, so a company site is read as if it embedded a Greenhouse board.
-      const hit = MOCK_BOARDS.map(([re, type]) => [re.exec(url)?.[1], type] as const).find(
+      const parsed = new URL(url);
+      const host = parsed.hostname.replace(/^www\./, '');
+      const where = `${host}${parsed.pathname}`;
+      const hit = MOCK_BOARDS.map(([re, type]) => [re.exec(where)?.[1], type] as const).find(
         ([token]) => token,
       );
-      const host = new URL(url).hostname.replace(/^www\./, '');
       if (!hit && /example|test|localhost/.test(host)) {
         return problem(
           422,
