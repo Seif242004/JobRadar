@@ -8,6 +8,10 @@ spring:
   kafka:
     consumer:
       group-id: matching-service
+    producer:
+      # spring-modulith-events-kafka converts each envelope to JSON bytes before sending
+      # (ByteArrayJacksonJsonMessageConverter); a JSON serializer on top would base64-encode them.
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
 server:
   port: ${PORT:8084}
@@ -21,3 +25,39 @@ jobradar:
     token-uri: ${SERVICE_TOKEN_URI:http://localhost:8081/oauth2/token}
     client-id: ${SERVICE_CLIENT_ID:matching-service}
     client-secret: ${SERVICE_CLIENT_SECRET:}
+  matching:
+    # How similarity becomes fit, and which postings are worth an LLM call (v1 values).
+    fit:
+      similarity-floor: 0.30
+      similarity-ceiling: 0.70
+      top-bullets: 5
+      rerank-min-fit: 55
+    # Blend of the fit signals; renormalised over the signals present for each match.
+    weights:
+      embedding: ${MATCHING_WEIGHT_EMBEDDING:0.4}
+      ranker: ${MATCHING_WEIGHT_RANKER:0.2}
+      llm: ${MATCHING_WEIGHT_LLM:0.4}
+    rerank:
+      profile: ${MATCHING_RERANK_PROFILE:fast}
+      max-tokens: 200
+    # Ranker feature: how good each source's postings have been (0 to 1).
+    default-source-prior: 0.5
+    source-priors:
+      greenhouse: 0.7
+      lever: 0.7
+      ashby: 0.7
+      workable: 0.6
+      remotive: 0.5
+      himalayas: 0.5
+      gmail-alerts: 0.4
+      manual: 0.8
+    clients:
+      profile-service: ${PROFILE_SERVICE_URL:http://localhost:8082}
+      ingestion-service: ${INGESTION_SERVICE_URL:http://localhost:8083}
+      llm-gateway: ${LLM_GATEWAY_URL:http://localhost:8088}
+      ranker-service: ${RANKER_SERVICE_URL:http://localhost:8090}
+      connect-timeout: 1s
+      read-timeout: 5s
+      llm-read-timeout: 60s
+    listeners:
+      auto-startup: ${MATCHING_LISTENERS_ENABLED:true}
