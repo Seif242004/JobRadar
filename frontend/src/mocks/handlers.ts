@@ -532,7 +532,62 @@ const SUMMARY_KEYS = [
   'deadline',
   'trackId',
   'feedback',
+  'kind',
+  'seniority',
+  'field',
+  'forStudents',
+  'salary',
+  'country',
 ] as const;
+
+type MockMatch = ReturnType<typeof allMatches>[number];
+
+/** The same filters GET /matches applies on the server, read from the query string. */
+function matchesFilter(url: URL): (m: MockMatch) => boolean {
+  const sp = url.searchParams;
+  const list = (k: string) =>
+    (sp.get(k) ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+  const band = sp.get('band');
+  const trackId = sp.get('trackId');
+  const q = (sp.get('q') ?? '').trim().toLowerCase();
+  const company = (sp.get('company') ?? '').trim().toLowerCase();
+  const countries = list('country').map((c) => c.toLowerCase());
+  const remote = list('remote');
+  const anywhere = sp.get('remoteAnywhere') === 'true';
+  const kinds = list('kind');
+  const levels = list('seniority');
+  const fields = list('field');
+  const days = Number(sp.get('postedWithinDays') ?? 0);
+  const students = sp.get('students') === 'true';
+  const salary = sp.get('salary') === 'true';
+  return (m) =>
+    (!band || m.band === band) &&
+    (!trackId || m.trackId === trackId) &&
+    (!q || `${m.title} ${m.companyName ?? ''}`.toLowerCase().includes(q)) &&
+    (!company || (m.companyName ?? '').toLowerCase().includes(company)) &&
+    (!countries.length ||
+      countries.includes((m.country ?? '').toLowerCase()) ||
+      (anywhere && m.remotePolicy === 'REMOTE')) &&
+    (!remote.length || remote.includes(m.remotePolicy ?? 'UNKNOWN')) &&
+    (!kinds.length || kinds.includes(m.kind ?? '')) &&
+    (!levels.length || levels.includes(m.seniority ?? '')) &&
+    (!fields.length || fields.includes(m.field ?? '')) &&
+    (!days || m.ageMinutes <= days * 24 * 60) &&
+    (!students || m.forStudents) &&
+    (!salary || Boolean(m.salary));
+}
+
+function countBy(matches: MockMatch[], key: (m: MockMatch) => string | null | undefined) {
+  const out: Record<string, number> = {};
+  for (const m of matches) {
+    const k = key(m);
+    if (k) out[k] = (out[k] ?? 0) + 1;
+  }
+  return out;
+}
 
 const matching: HttpHandler[] = [
   http.get(
@@ -552,13 +607,28 @@ const matching: HttpHandler[] = [
     api('/matches'),
     authed(({ request }) => {
       const url = new URL(request.url);
-      const band = url.searchParams.get('band');
-      const trackId = url.searchParams.get('trackId');
       const items = allMatches()
-        .filter((m) => (!band || m.band === band) && (!trackId || m.trackId === trackId))
+        .filter(matchesFilter(url))
         .sort((a, b) => b.priority - a.priority)
         .map((m) => Object.fromEntries(SUMMARY_KEYS.map((k) => [k, m[k]])));
       return HttpResponse.json(page(items, url));
+    }),
+  ),
+  http.get(
+    api('/matches/facets'),
+    authed(() => {
+      const matches = allMatches();
+      return HttpResponse.json({
+        countries: countBy(matches, (m) => m.country),
+        kinds: countBy(matches, (m) => m.kind),
+        seniorities: countBy(matches, (m) => m.seniority),
+        fields: countBy(matches, (m) => m.field),
+        remote: countBy(matches, (m) => m.remotePolicy ?? 'UNKNOWN'),
+        companies: countBy(matches, (m) => m.companyName),
+        forStudents: matches.filter((m) => m.forStudents).length,
+        withSalary: matches.filter((m) => m.salary).length,
+        total: matches.length,
+      });
     }),
   ),
   http.get(

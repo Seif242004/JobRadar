@@ -1,49 +1,37 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router';
-import { BANDS, bandSchema, type Band } from '@/api/common';
-import { matchingApi, type MatchFilters } from '@/api/matching';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BANDS } from '@/api/common';
+import { matchingApi } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi } from '@/api/tailoring';
 import { bandColor } from '@/components/domain/bands';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { Field, Select } from '@/components/ui/Field';
 import { Page, Panel } from '@/components/ui/Page';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { cn } from '@/lib/cn';
+import { FilterPanel } from './FilterPanel';
+import { activeCount, useMatchFilters, type BandView } from './filters';
 import { MatchRow } from './MatchRow';
 import { useProfile } from './useProfile';
 
 const t = en.matches;
 
-/** Filters live in the URL so a filtered list can be bookmarked and the back button works. */
-function useFilters() {
-  const [params, setParams] = useSearchParams();
-  const chosen = bandSchema.safeParse(params.get('band')).data;
-  const band: Band = chosen ?? 'HOT';
-  const filters: MatchFilters = {
-    band,
-    trackId: params.get('track') ?? undefined,
-  };
-  const set = (patch: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    setParams(next, { replace: true });
-  };
-  return { filters, set, bandChosen: chosen !== undefined };
-}
-
 export function MatchesPage() {
-  const { filters, set, bandChosen } = useFilters();
+  const { filters, params, set, clear, view, bandChosen } = useMatchFilters();
   const profile = useProfile();
   const stats = useQuery({ queryKey: qk.matches.stats, queryFn: ({ signal }) => matchingApi.stats(signal) });
+  const facets = useQuery({
+    queryKey: qk.matches.facets,
+    queryFn: ({ signal }) => matchingApi.facets(signal),
+  });
+  const active = activeCount(params);
+  // On small screens the panel folds away behind a button so the list comes first.
+  const [panelOpen, setPanelOpen] = useState(false);
 
   // Opening the page with no band picked: start on the first band that has matches, not on an empty Hot.
   const perBand = stats.data?.perBand;
@@ -70,7 +58,7 @@ export function MatchesPage() {
     [versions.data],
   );
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
-  const filtered = Boolean(filters.trackId);
+  const filtered = active > 0;
 
   // Infinite scroll: fetch the next page when the sentinel scrolls into view.
   const sentinel = useRef<HTMLDivElement>(null);
@@ -95,55 +83,49 @@ export function MatchesPage() {
       <Tabs
         idPrefix="bands"
         label={t.title}
-        value={filters.band ?? 'HOT'}
-        onChange={(band) => {
+        value={view}
+        onChange={(band: BandView) => {
           set({ band });
         }}
-        tabs={BANDS.map((b) => ({
-          id: b,
-          label: en.bands[b],
-          count: stats.data?.perBand[b],
-          mark: bandColor[b],
-        }))}
+        tabs={[
+          ...BANDS.map((b) => ({
+            id: b,
+            label: en.bands[b],
+            count: stats.data?.perBand[b],
+            mark: bandColor[b],
+          })),
+          { id: 'ALL', label: t.allBands, count: stats.data?.total },
+        ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
-        <form aria-label={t.filters} className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
-          <Field label={t.track}>
-            <Select
-              value={filters.trackId ?? ''}
-              onChange={(e) => {
-                set({ track: e.target.value || undefined });
-              }}
-            >
-              <option value="">{t.anyTrack}</option>
-              {profile.data?.tracks.map((tr) => (
-                <option key={tr.id} value={tr.id}>
-                  {tr.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {filtered && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                set({ track: undefined });
-              }}
-            >
-              {t.clearFilters}
-            </Button>
-          )}
-        </form>
+      <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
+        <div>
+          <Button
+            className="w-full lg:hidden"
+            icon="filter"
+            aria-expanded={panelOpen}
+            aria-controls="match-filters"
+            onClick={() => {
+              setPanelOpen((o) => !o);
+            }}
+          >
+            {panelOpen ? t.hideFilters : active ? fmt(t.showFiltersCount, { n: active }) : t.showFilters}
+          </Button>
+          <div id="match-filters" className={cn('mt-4 lg:mt-0 lg:block', panelOpen ? 'block' : 'hidden')}>
+            <FilterPanel
+              filters={filters}
+              params={params}
+              facets={facets.data}
+              tracks={profile.data?.tracks}
+              set={set}
+              clear={clear}
+              active={active}
+            />
+          </div>
+        </div>
 
-        <div
-          id="bands-panel"
-          role="tabpanel"
-          aria-labelledby={`bands-tab-${filters.band ?? 'HOT'}`}
-          className="min-w-0"
-        >
-          <p className="mb-3 text-sm text-ink-3">{en.bandHints[filters.band ?? 'HOT']}</p>
+        <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${view}`} className="min-w-0">
+          <p className="mb-3 text-sm text-ink-3">{en.bandHints[view]}</p>
           {list.isPending ? (
             <SkeletonList />
           ) : list.isError ? (
@@ -154,18 +136,26 @@ export function MatchesPage() {
               body={
                 filtered
                   ? t.emptyFiltered
-                  : fmt(t.emptyBand, { band: en.bands[filters.band ?? 'HOT'].toLowerCase() })
+                  : fmt(t.emptyBand, { band: (view === 'ALL' ? '' : en.bands[view]).toLowerCase() })
               }
               action={
                 filtered ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      set({ track: undefined });
-                    }}
-                  >
-                    {t.clearFilters}
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {view !== 'ALL' && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          set({ band: 'ALL' });
+                        }}
+                      >
+                        {t.lookEverywhere}
+                      </Button>
+                    )}
+                    <Button size="sm" onClick={clear}>
+                      {t.clearFilters}
+                    </Button>
+                  </div>
                 ) : undefined
               }
             />
@@ -174,7 +164,7 @@ export function MatchesPage() {
               <ul className="divide-y divide-line">
                 {items.map((m) => (
                   <li key={m.postingId}>
-                    <MatchRow match={m} cvReady={ready.has(m.postingId)} />
+                    <MatchRow match={m} cvReady={ready.has(m.postingId)} showBand={view === 'ALL'} />
                   </li>
                 ))}
               </ul>

@@ -35,7 +35,7 @@ appearance, delete account), the app shell (rail, bottom bar, header) and error 
 | 10 | 7 Flexibility / first impression | Sign in in demo mode | Visitors from a CV link had to read a hint and type credentials | 3 | Fixed |
 | 11 | 4 Consistency and standards | Copilot list on phones | The delete button only appeared on hover, which phones do not have | 2 | Fixed |
 | 12 | 4 Consistency | Header | "Add a job" used `text-accent` for its active state while the rest of the app uses `text-accent-strong` | 1 | Fixed |
-| 13 | 6 Recognition over recall | Matches | The only filter is the track; place, remote, job type, level, date and salary must be remembered and scanned for | 4 | M5 |
+| 13 | 6 Recognition over recall | Matches | The only filter is the track; place, remote, job type, level, date and salary must be remembered and scanned for | 4 | Fixed (M5) |
 | 14 | 8 Aesthetic and minimalist design | First visit | A signed-out visitor lands on a bare sign-in form with no picture of what the app does | 3 | M6 |
 | 15 | 10 Help / 6 Recognition | First run after onboarding | No guided tour: new users have to discover Radar, Matches and Add a job alone | 3 | M6 |
 | 16 | 1 Visibility of system status | App start | The boot screen is a spinner with no brand or message | 1 | M6 |
@@ -92,6 +92,19 @@ signs in with one tap.
 **11 · Copilot delete on touch.** The bin is always visible on small screens and appears on hover
 or focus from tablet width up.
 
+### 13. Matches filters (M5)
+
+- **Before:** one "Track" dropdown. A student looking for internships and working-student jobs had
+  to open every posting to find them, and could not narrow by country, level or date.
+- **After:** a filter panel with quick picks ("Internships and working student", "Graduate
+  programs", "Remote only", "Posted this week"), search, job type, level, country with "Also show
+  remote jobs", work arrangement, field, date posted, company, "Open to students" and "Shows the
+  pay". Each option shows how many matches it has, options with none are hidden, filters live in
+  the URL, and an "All" tab lists every band. On phones the panel folds behind a "Filters (n)"
+  button. Each row carries tags for its job type, level and pay. An empty filtered band offers
+  "Search every band" and "Clear filters". Facets are worked out by matching-service
+  (`PostingFacets`) and tested on 37 sample postings.
+
 ## Regression checks for what broke overnight
 
 Each problem that came up while the app was built now has a test or a CI guard, so it cannot come
@@ -109,5 +122,5 @@ back unnoticed:
 
 ## Still to do
 
-Findings 13 to 16 are built in milestones M5 (filters) and M6 (landing page, hero, guided tour
+Finding 13 landed in M5. Findings 14 to 16 are built in milestone M6 (landing page, hero, guided tour
 and boot screen), and this table is updated when they land.

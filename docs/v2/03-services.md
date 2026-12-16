@@ -99,7 +99,8 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   changes. Records feedback (applied, skipped, saved) for the ranker. Semantic search over postings for
   the agent.
 - **Data:** `posting_embedding`, `bullet_embedding`, `match`, `feedback`, `user_matching_profile`.
-- **API:** `GET /matches` (by band, cursor), `GET /matches/{postingId}`, `POST /matches/{postingId}/feedback`,
+- **API:** `GET /matches` (by band, track, text, country, remote, job kind, level, field, company,
+  date posted, open to students and published pay; cursor), `GET /matches/facets` (counts per filter value), `GET /matches/{postingId}`, `POST /matches/{postingId}/feedback`,
   `GET /search/semantic?q=`, `GET /matches/stats`.
 - **Events in:** `posting.ingested`, `posting.closed`, `profile.changed`, `user.deleted`.
 - **Events out:** `match.scored` (key = user id), `feedback.recorded`.

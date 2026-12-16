@@ -12,7 +12,7 @@ production and a future `SameSite=Strict` refresh cookie will just work.
 | Auth | `/sign-in`, `/join?invite=` (invite code prefilled) | — |
 | Onboarding wizard | `/welcome` (steps: tracks, CV, review drafts, channels, Gmail) | `profile`, `drafts` |
 | Radar (home) | `/` | `matches({band:'HOT'})`, `matches/stats` |
-| Matches | `/matches?band=&track=` | `matches(filters)` (infinite, cursor) |
+| Matches | `/matches?band=&track=&q=&kind=&level=&country=&anywhere=&remote=&field=&company=&days=&students=&salary=` | `matches(filters)` (infinite, cursor) |
 | Posting | `/postings/:postingId` | `posting(id)`, `match(id)`, `ats(id)` |
 | CV studio | `/cv` (tabs: bullets, drafts, suggestions, base CVs, versions) | `profile`, `drafts`, `suggestions`, `cvVersion(id)` |
 | Applications | `/applications` (tabs: review queue, kanban, stats) | `applications({status:'PROPOSED'})`, `applications`, `applications/stats` |

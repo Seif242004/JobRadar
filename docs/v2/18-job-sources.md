@@ -75,6 +75,16 @@ Settings → Job sources lists every source with its health, worst first:
 An admin can pause and resume a source from the same list (`PUT /api/sources/{key}/paused`). A pause
 survives restarts; the `enabled` flag in `application.yml` still wins over it.
 
+## Filtering what the sources find
+
+Every posting, from any source, gets the same facets when matching-service indexes it
+(`PostingFacets`): job kind (internship, working student, graduate program, part-time, full-time,
+contract), level (student, entry, junior, mid, senior, lead), field, country, whether it is open to
+students, and the pay when the posting publishes it. The title decides first, then the source's
+own structured fields, then the text, so "Werkstudent", "Summer training" and "Graduate Programme"
+are read correctly even when a board labels them full-time. The Matches page filters on all of them;
+see [20-heuristic-evaluation.md](20-heuristic-evaluation.md#13-matches-filters-m5).
+
 ## Risk note
 
 Reading a public page that `robots.txt` allows is low risk, but it is not the same as permission.

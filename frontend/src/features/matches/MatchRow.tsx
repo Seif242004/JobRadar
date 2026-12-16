@@ -8,6 +8,25 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { formatAge, formatDate } from '@/lib/time';
 
+const STUDENT_KINDS = ['INTERNSHIP', 'WORKING_STUDENT', 'GRADUATE_PROGRAM'];
+
+/** Small labels for what the filters care about: the kind of job, the level and the pay. */
+function facetTags(m: MatchSummary): { label: string; student: boolean }[] {
+  const out: { label: string; student: boolean }[] = [];
+  if (m.kind && m.kind !== 'FULL_TIME') {
+    out.push({ label: en.kinds[m.kind] ?? m.kind, student: STUDENT_KINDS.includes(m.kind) });
+  }
+  const studentKind = m.kind === 'INTERNSHIP' || m.kind === 'WORKING_STUDENT';
+  if (m.seniority && m.seniority !== 'UNKNOWN' && !studentKind) {
+    out.push({ label: en.seniorities[m.seniority] ?? m.seniority, student: false });
+  }
+  if (m.forStudents && !studentKind && m.kind !== 'GRADUATE_PROGRAM') {
+    out.push({ label: en.matches.openToStudents, student: true });
+  }
+  if (m.salary) out.push({ label: fmt(en.matches.payShown, { salary: m.salary }), student: false });
+  return out;
+}
+
 /** One match in a list: fit, title, where, how fresh, and the one-line reason from the ranker. */
 export function MatchRow({
   match,
@@ -21,6 +40,7 @@ export function MatchRow({
 }) {
   const saved = match.feedback === 'SAVED';
   const remote = labelOf(en.remote, match.remotePolicy);
+  const tags = facetTags(match);
   return (
     <Link
       to={`/postings/${match.postingId}`}
@@ -43,6 +63,22 @@ export function MatchRow({
       </div>
       {match.reason && (
         <p className="col-start-2 line-clamp-2 text-sm text-ink-2 sm:col-span-2">{match.reason}</p>
+      )}
+      {tags.length > 0 && (
+        <ul className="col-start-2 flex flex-wrap gap-1.5 sm:col-span-2">
+          {tags.map((tag) => (
+            <li
+              key={tag.label}
+              className={
+                tag.student
+                  ? 'rounded-full bg-accent-soft px-2 py-0.5 text-xs text-ink'
+                  : 'rounded-full border border-line px-2 py-0.5 text-xs text-ink-2'
+              }
+            >
+              {tag.label}
+            </li>
+          ))}
+        </ul>
       )}
       {(saved || cvReady || match.deadline) && (
         <div className="col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-sm sm:col-span-2">

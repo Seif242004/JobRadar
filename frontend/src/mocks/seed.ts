@@ -7,6 +7,7 @@ import type { Channel, Notification, NotificationPrefs } from '@/api/notificatio
 import type { Bullet, Profile, Suggestion } from '@/api/profile';
 import type { CvVersion } from '@/api/tailoring';
 import type { AgentMessage, ConversationSummary } from '@/api/agent';
+import { facetsOf } from './facets';
 import { mockId, pick, rng } from './random';
 
 /**
@@ -202,7 +203,161 @@ export function seedPostings(): MockPosting[] {
       reason: pick(r, REASONS),
     });
   }
+  out.push(...studentPostings(out.length));
   return out;
+}
+
+/**
+ * Hand-written postings that cover the student filters (working student, internships, graduate
+ * programmes, part-time) and a few countries and levels the random ones never reach.
+ */
+function studentPostings(start: number): MockPosting[] {
+  const day = 24 * 60;
+  const rows: {
+    title: string;
+    company: string;
+    location: string;
+    remote: string;
+    age: number;
+    fit: number;
+    track: number;
+    body: string;
+    deadlineDays?: number;
+    email?: string;
+  }[] = [
+    {
+      title: 'Working Student, Backend (Java)',
+      company: 'Delta Cloudworks',
+      location: 'Berlin, Germany',
+      remote: 'HYBRID',
+      age: 45,
+      fit: 88,
+      track: 0,
+      body: 'Werkstudent role for 16 to 20 hours a week next to your studies. Java, Spring Boot and PostgreSQL. You must be enrolled at a university for the whole contract. Pay: €16 per hour.',
+    },
+    {
+      title: 'Software Engineering Intern, Summer 2027',
+      company: 'Nilewave Payments',
+      location: 'Cairo, Egypt',
+      remote: 'HYBRID',
+      age: 95,
+      fit: 85,
+      track: 0,
+      body: 'Ten-week paid internship for final-year students. Build payment APIs with Java and Kafka with a mentor. Stipend: EGP 9,000 per month.',
+      email: 'internships@nilewave-payments.example.com',
+    },
+    {
+      title: 'Part-time Frontend Developer (Students)',
+      company: 'Papyrus Learning',
+      location: 'Remote (EMEA)',
+      remote: 'REMOTE',
+      age: 210,
+      fit: 78,
+      track: 2,
+      body: 'Twenty hours a week, built for students. React and TypeScript on our course player. Flexible hours around exams.',
+    },
+    {
+      title: 'Graduate Programme, Software Engineering',
+      company: 'Corniche Commerce',
+      location: 'Dubai, United Arab Emirates',
+      remote: 'ONSITE',
+      age: 620,
+      fit: 73,
+      track: 0,
+      body: 'Two-year rotational programme. Open to final-year students graduating by summer 2027 and to graduates from the last year.',
+    },
+    {
+      title: 'Werkstudent Data Engineering',
+      company: 'Mokattam Data',
+      location: 'Munich, Germany',
+      remote: 'HYBRID',
+      age: 1500,
+      fit: 71,
+      track: 1,
+      body: 'Working student in our data platform team. Python, SQL and Airflow. Up to 20 hours a week during the semester.',
+    },
+    {
+      title: 'Machine Learning Intern',
+      company: 'Sahel AI Labs',
+      location: 'Amsterdam, Netherlands',
+      remote: 'HYBRID',
+      age: 2600,
+      fit: 67,
+      track: 1,
+      body: 'Six-month internship for master or senior bachelor students. PyTorch, model evaluation and a research paper reading group.',
+    },
+    {
+      title: 'Cloud Security Intern',
+      company: 'Obelisk Security',
+      location: 'Alexandria, Egypt',
+      remote: 'ONSITE',
+      age: 3200,
+      fit: 64,
+      track: 0,
+      body: 'Summer training for students in computer engineering. Linux, networking basics and cloud security tools.',
+      deadlineDays: 3,
+      email: 'careers@obelisk-security.example.com',
+    },
+    {
+      title: 'Senior Backend Engineer',
+      company: 'Lotus Fintech',
+      location: 'Riyadh, Saudi Arabia',
+      remote: 'ONSITE',
+      age: 3000,
+      fit: 52,
+      track: 0,
+      body: 'Six years of experience with Java microservices. Salary: SAR 28,000 per month plus housing.',
+    },
+    {
+      title: 'Mid-level QA Engineer',
+      company: 'Felucca Mobility',
+      location: 'Cairo, Egypt',
+      remote: 'ONSITE',
+      age: 5200,
+      fit: 47,
+      track: 0,
+      body: 'Three years of test automation with Selenium or Playwright. You will own the regression suite.',
+    },
+  ];
+  return rows.map((row, k): MockPosting => {
+    const i = start + k;
+    const slug = row.company.toLowerCase().replace(/[^a-z]+/g, '-');
+    const intern = /intern|student|werkstudent/i.test(row.title);
+    return {
+      id: mockId('post', i + 1),
+      source: row.email ? 'workable' : 'greenhouse',
+      externalId: `extra-${10000 + i}`,
+      companyName: row.company,
+      title: row.title,
+      location: row.location,
+      remotePolicy: row.remote,
+      level: intern ? 'INTERN' : /senior/i.test(row.title) ? 'SENIOR' : 'JUNIOR',
+      jobType: /intern/i.test(row.title)
+        ? 'INTERNSHIP'
+        : /part-time|student|werkstudent/i.test(row.title)
+          ? 'PART_TIME'
+          : 'FULL_TIME',
+      description: `${row.company} is hiring a ${row.title}.\n\n${row.body}`,
+      applyUrl: row.email ? null : `https://careers.example.com/${slug}/${10000 + i}`,
+      applyChannel: row.email ? 'EMAIL' : 'ATS',
+      applyEmail: row.email ?? null,
+      sourceUrl: `https://jobs.example.com/${slug}/${10000 + i}`,
+      postedAt: iso(row.age * MIN + 20 * MIN),
+      firstSeenAt: iso(row.age * MIN),
+      lastSeenAt: iso(Math.min(row.age, 60) * MIN),
+      closedAt: null,
+      deadline: row.deadlineDays
+        ? new Date(Date.now() + row.deadlineDays * day * MIN).toISOString().slice(0, 10)
+        : null,
+      trust: { score: 0.93, flags: [], lowTrust: false },
+      track: row.track,
+      fit: row.fit,
+      ageMinutes: row.age,
+      reason: intern
+        ? 'Open to students like you, and the stack matches your Spring Boot and React projects.'
+        : 'Asks for more experience than your CV shows, kept here in case you want it.',
+    };
+  });
 }
 
 /** A posting as matching-service would score it: signals 0-100 blended by weights. */
@@ -232,6 +387,7 @@ export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDet
     deadline: p.deadline,
     trackId: track?.id ?? null,
     feedback: (kind as MatchDetail['feedback']) ?? null,
+    ...facetsOf(p),
     level: p.level,
     jobType: p.jobType,
     postedAt: p.postedAt,

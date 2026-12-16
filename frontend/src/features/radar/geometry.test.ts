@@ -25,6 +25,7 @@ const match = (over: Partial<MatchSummary>): MatchSummary => ({
   fitScore: 80,
   priority: 1,
   ageMinutes: 30,
+  forStudents: false,
   ...over,
 });
 
