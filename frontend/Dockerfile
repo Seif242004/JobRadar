@@ -9,6 +9,11 @@ RUN npm run build && rm -f dist/mockServiceWorker.js
 # ---- serve ----
 # Unprivileged nginx: runs as a non-root user and listens on 8080.
 FROM nginxinc/nginx-unprivileged:1.29-alpine
+# Take Alpine's security fixes released since the base image was built (a fixed CRITICAL fails the
+# Trivy gate), then drop back to the image's unprivileged user.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 # Where /api is proxied. The default matches the compose service name; override per environment.
 ENV GATEWAY_URL=http://gateway:8080
 COPY deploy/default.conf.template /etc/nginx/templates/default.conf.template
