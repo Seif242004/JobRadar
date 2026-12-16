@@ -60,6 +60,8 @@ public class ResourceServerAutoConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(publicPaths.toArray(String[]::new)).permitAll()
+                        // Service-to-service endpoints accept only client-credentials tokens.
+                        .requestMatchers("/internal/**").hasAuthority("SCOPE_internal")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();

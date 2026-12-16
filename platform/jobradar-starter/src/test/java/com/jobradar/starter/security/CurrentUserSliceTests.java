@@ -49,6 +49,14 @@ class CurrentUserSliceTests {
                 .andExpect(jsonPath("$.type").value("https://jobradar.dev/problems/not-found"));
     }
 
+    @Test
+    void internalEndpointsNeedTheInternalScope() throws Exception {
+        mvc.perform(get("/internal/ping").with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/internal/ping").with(jwt().jwt(j -> j.subject("matching-service").claim("scope", "internal"))))
+                .andExpect(status().isOk());
+    }
+
     @SpringBootApplication
     static class TestApp {}
 
@@ -58,6 +66,11 @@ class CurrentUserSliceTests {
         @GetMapping("/me")
         Object me(CurrentUser user) {
             return java.util.Map.of("id", user.id(), "roles", user.roles());
+        }
+
+        @GetMapping("/internal/ping")
+        String ping() {
+            return "pong";
         }
 
         @GetMapping("/missing")

@@ -21,6 +21,7 @@ options that lost.
 | 12 | [Observability and security](12-observability-and-security.md) | Traces, metrics, logs, auth, secrets, threat model |
 | 13 | [Testing strategy](13-testing-strategy.md) | Test pyramid, contract tests, LLM evals |
 | 14 | [Roadmap](14-roadmap.md) | Phases and what "done" means for each |
+| 15 | [Engineering guide](15-engineering-guide.md) | How code is laid out, tested and committed |
 
 ## Reading order for an interview
 

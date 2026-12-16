@@ -111,8 +111,8 @@ Detail per service is in [03-services.md](03-services.md).
 
 ```
 JobRadar/
+├── pom.xml                   parent POM: every version is pinned here
 ├── platform/                 shared Java libraries (kept deliberately small)
-│   ├── jobradar-bom/         versions for every service
 │   ├── jobradar-contracts/   event records and topic names (the published language)
 │   └── jobradar-starter/     auto-configuration: security, errors, tracing, Kafka JSON
 ├── services/
