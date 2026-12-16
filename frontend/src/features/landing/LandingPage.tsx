@@ -61,8 +61,8 @@ function HeroScope() {
             <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="landing-sweep" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#2fc1b4" stopOpacity="0" />
-            <stop offset="100%" stopColor="#2fc1b4" stopOpacity="0.45" />
+            <stop offset="0%" stopColor="#3fb27f" stopOpacity="0" />
+            <stop offset="100%" stopColor="#3fb27f" stopOpacity="0.45" />
           </linearGradient>
         </defs>
         <circle cx="100" cy="100" r="98" fill="var(--scope-bg)" />
@@ -73,7 +73,7 @@ function HeroScope() {
         <path d="M100 4V196M4 100H196" stroke="var(--scope-ring)" strokeWidth="0.75" />
         <g className="scope-sweep">
           <path d="M100 100 L100 4 A96 96 0 0 1 183 52 Z" fill="url(#landing-sweep)" />
-          <path d="M100 100 L183 52" stroke="#2fc1b4" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M100 100 L183 52" stroke="#3fb27f" strokeWidth="1.5" strokeLinecap="round" />
         </g>
         {BLIP_AT.map((b, i) => (
           <g key={b.x}>
@@ -81,14 +81,14 @@ function HeroScope() {
               cx={b.x}
               cy={b.y}
               r="9"
-              fill="#ff6884"
+              fill="#f2555a"
               className="scope-ping"
               style={{ animationDelay: `${i * 0.7}s` }}
             />
-            <circle cx={b.x} cy={b.y} r="4.5" fill={i < 2 ? '#ff6884' : '#f2b04c'} />
+            <circle cx={b.x} cy={b.y} r="4.5" fill={i < 2 ? '#f2555a' : '#e0a33e'} />
           </g>
         ))}
-        <circle cx="100" cy="100" r="3" fill="#2fc1b4" />
+        <circle cx="100" cy="100" r="3" fill="#3fb27f" />
       </svg>
       {/* Labels are decoration for sighted users; the svg's label already says what they show. */}
       {t.blips.map((b, i) => (

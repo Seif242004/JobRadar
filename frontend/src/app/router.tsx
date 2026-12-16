@@ -15,12 +15,24 @@ import { AppShell } from './AppShell';
 import { BootScreen } from './BootScreen';
 import { NotFound, RouteError } from './RouteError';
 
+const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+/**
+ * The route path of a loader's request, without the deploy prefix (/JobRadar on GitHub Pages).
+ * Loaders see the full URL, but redirect() and ?next= take paths inside the app.
+ */
+export function appPath(url: URL): string {
+  const path =
+    BASENAME && url.pathname.startsWith(BASENAME) ? url.pathname.slice(BASENAME.length) : url.pathname;
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
 /** Restores the session from the refresh token after a reload; otherwise sends to the landing page or sign-in. */
 async function requireSession({ request }: LoaderFunctionArgs) {
   if (!session.isSignedIn && session.refreshToken) await refreshSession();
   if (!session.isSignedIn) {
     const url = new URL(request.url);
-    const next = url.pathname + url.search;
+    const next = appPath(url) + url.search;
     throw redirect(next === '/' ? '/start' : `/sign-in?next=${encodeURIComponent(next)}`);
   }
   return null;
@@ -34,7 +46,7 @@ function protectedLoader(queryClient: QueryClient) {
       queryFn: () => profileApi.get(),
       staleTime: 'static',
     });
-    const path = new URL(args.request.url).pathname;
+    const path = appPath(new URL(args.request.url));
     const onboarding = path.startsWith('/welcome');
     const copilot = path.startsWith('/copilot');
     // First run goes through the wizard; the copilot stays reachable for "build my CV in chat".
@@ -115,6 +127,10 @@ export function routes(queryClient: QueryClient): RouteObject[] {
             { path: 'share', ...page(() => import('@/features/share/SharePage'), 'SharePage') },
             { path: 'help', ...page(() => import('@/features/help/HelpPage'), 'HelpPage') },
             { path: 'settings', ...page(() => import('@/features/settings/SettingsPage'), 'SettingsPage') },
+            {
+              path: 'admin/sources',
+              ...page(() => import('@/features/settings/AdminSourcesPage'), 'AdminSourcesPage'),
+            },
             { path: '*', element: <NotFound /> },
           ],
         },
@@ -125,8 +141,7 @@ export function routes(queryClient: QueryClient): RouteObject[] {
 
 export function createAppRouter(queryClient: QueryClient) {
   // Under GitHub Pages the app lives below /<repo>/, so routes are matched past that prefix.
-  const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
-  return createBrowserRouter(routes(queryClient), { basename });
+  return createBrowserRouter(routes(queryClient), { basename: BASENAME || '/' });
 }
 
 export function createTestRouter(queryClient: QueryClient, initialEntries: string[]) {

@@ -53,7 +53,7 @@ export function Panel({
   unknown
 >) {
   return (
-    <As className={cn('rounded-lg border border-line bg-surface', className)} {...rest}>
+    <As className={cn('rounded-lg border border-line bg-surface shadow-[var(--edge)]', className)} {...rest}>
       {children}
     </As>
   );

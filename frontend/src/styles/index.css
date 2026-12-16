@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/bricolage-grotesque/index.css';
 @import '@fontsource-variable/figtree/index.css';
 
 /*
@@ -8,61 +7,68 @@
  * (bg-surface, text-ink-2, border-line, ...). Band colours are the only saturated hues
  * besides the accent: they carry meaning (hot, warm, backlog, deadline) everywhere.
  */
+/*
+ * Neutral graphite (dark) and warm paper (light), one accent (radar green) for anything you can
+ * act on. Surfaces step by lightness only; no tinted canvases. Band colours are the only other
+ * hues and always mean the same thing: hot, warm, later, deadline.
+ */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #0f1b2d;
-  --surface: #15243a;
-  --raised: #1b2d47;
-  --line: #26395a;
-  --line-strong: #3a5680;
-  --ink: #e6eef5;
-  --ink-2: #a9bacd;
-  --ink-3: #8499b1;
-  --accent: #2fc1b4;
-  --accent-strong: #5fd6cb;
-  --accent-ink: #052421;
-  --accent-soft: rgb(47 193 180 / 0.14);
-  --hot: #ff6884;
-  --warm: #f2b04c;
-  --backlog: #93a9cf;
-  --deadline: #b892f4;
-  --danger: #ff7a7a;
-  --danger-soft: rgb(255 122 122 / 0.12);
-  --success: #5fd39a;
-  --focus: #8fe3db;
-  --scope-bg: #0a1524;
-  --scope-ring: #1f3a52;
-  --scrim: rgb(5 10 20 / 0.6);
-  --shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.45);
+  --canvas: #0e0f11;
+  --surface: #16171a;
+  --raised: #1d1f23;
+  --line: #2a2c31;
+  --line-strong: #3b3e45;
+  --ink: #ececee;
+  --ink-2: #a8abb3;
+  --ink-3: #868992;
+  --accent: #3fb27f;
+  --accent-strong: #62c996;
+  --accent-ink: #04130c;
+  --accent-soft: rgb(63 178 127 / 0.13);
+  --hot: #f2555a;
+  --warm: #e0a33e;
+  --backlog: #8b93a7;
+  --deadline: #a596ea;
+  --danger: #f0686c;
+  --danger-soft: rgb(240 104 108 / 0.12);
+  --success: #4fbf87;
+  --focus: #6fd3a4;
+  --scope-bg: #0b0d0e;
+  --scope-ring: #23272b;
+  --scrim: rgb(0 0 0 / 0.6);
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --canvas: #eef3f1;
+  --canvas: #f6f6f4;
   --surface: #ffffff;
-  --raised: #f5f8f7;
-  --line: #d3ddda;
-  --line-strong: #a9bab5;
-  --ink: #13233a;
-  --ink-2: #3c4e66;
-  --ink-3: #56677d;
-  --accent: #0b7d74;
-  --accent-strong: #08665f;
+  --raised: #f1f1ee;
+  --line: #e4e4df;
+  --line-strong: #c9c9c2;
+  --ink: #18191b;
+  --ink-2: #4b4d52;
+  --ink-3: #66686e;
+  --accent: #17784f;
+  --accent-strong: #0f6140;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(11 125 116 / 0.1);
-  --hot: #c6244a;
-  --warm: #8f5a00;
-  --backlog: #45608f;
-  --deadline: #6e3fc2;
-  --danger: #b3261e;
-  --danger-soft: rgb(179 38 30 / 0.08);
-  --success: #1c7c4c;
-  --focus: #0b7d74;
-  --scope-bg: #10243a;
-  --scope-ring: #24425f;
-  --scrim: rgb(19 35 58 / 0.45);
-  --shadow-overlay: 0 18px 48px rgb(19 35 58 / 0.18);
+  --accent-soft: rgb(23 120 79 / 0.09);
+  --hot: #c62f3a;
+  --warm: #8a5a00;
+  --backlog: #566079;
+  --deadline: #6b4fc4;
+  --danger: #b42318;
+  --danger-soft: rgb(180 35 24 / 0.07);
+  --success: #1a7a4a;
+  --focus: #17784f;
+  --scope-bg: #111315;
+  --scope-ring: #2a2e33;
+  --scrim: rgb(20 20 22 / 0.4);
+  --edge: 0 1px 2px rgb(20 20 22 / 0.04);
+  --shadow-overlay: 0 12px 32px rgb(20 20 22 / 0.07), 0 1px 3px rgb(20 20 22 / 0.06);
 }
 
 @theme inline {
@@ -90,7 +96,7 @@
 }
 
 @theme {
-  --font-display: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
   --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
 
   /* Type scale (1.2 minor third from 15px body). */
@@ -131,6 +137,11 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
+  /* clip, not hidden: stops a wide child from scrolling the page sideways without breaking sticky. */
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     min-height: 100dvh;
     font-size: var(--text-base);
@@ -141,7 +152,8 @@
   h3 {
     font-family: var(--font-display);
     font-optical-sizing: auto;
-    letter-spacing: -0.01em;
+    font-weight: 650;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
   p {

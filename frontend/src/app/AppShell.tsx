@@ -3,17 +3,16 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-
 import { identityApi } from '@/api/identity';
 import { qk } from '@/api/queryKeys';
 import { Logo } from '@/components/domain/Logo';
-import { IconButton } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useShortcuts } from '@/features/help/shortcuts';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { useLiveNotifications } from '@/features/notifications/useLiveNotifications';
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
-import { setThemeChoice } from '@/lib/theme';
 import { useOnline } from '@/lib/useOnline';
 import { GuidedTour } from '@/features/tour/GuidedTour';
 import { useFirstRunTour } from '@/features/tour/tourStore';
+import { AccountMenu } from './AccountMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 
 interface NavItem {
@@ -50,9 +49,6 @@ export function AppShell() {
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
     void navigate('/start');
-  };
-  const toggleTheme = () => {
-    setThemeChoice(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
   };
 
   return (
@@ -95,23 +91,11 @@ export function AppShell() {
               </li>
             ))}
           </ul>
-          <div className="border-t border-line px-3 py-3">
-            <p className="hidden truncate px-3 pb-2 text-sm text-ink-3 lg:block">{me.data?.email}</p>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              title={en.nav.signOut}
-              className="flex h-10 w-full items-center gap-3 rounded-sm px-3 text-sm text-ink-2 hover:bg-raised hover:text-ink"
-            >
-              <Icon name="logout" />
-              <span className="sr-only lg:not-sr-only">{en.nav.signOut}</span>
-            </button>
-          </div>
         </nav>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-canvas/95 px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
           <div className="flex items-center gap-2 md:hidden">
             <Logo size={24} />
             <span className="font-display font-semibold">{en.app.name}</span>
@@ -119,7 +103,6 @@ export function AppShell() {
           {navigation.state === 'loading' && (
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 animate-pulse bg-accent" />
           )}
-          {MOCK && <p className="hidden truncate text-sm text-ink-3 sm:block">{en.app.mockBanner}</p>}
           <div className="ml-auto flex items-center gap-1">
             {!onboarding && (
               <NavLink
@@ -133,45 +116,23 @@ export function AppShell() {
               </NavLink>
             )}
             {!onboarding && <NotificationBell />}
-            {!onboarding && (
-              <NavLink
-                to="/help"
-                data-tour="help"
-                aria-label={en.nav.help}
-                title={en.nav.help}
-                className="inline-flex size-10 items-center justify-center rounded-sm text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:text-accent-strong"
-              >
-                <Icon name="help" />
-              </NavLink>
-            )}
-            <IconButton
-              icon="sun"
-              label={en.nav.themeToLight}
-              className="hidden [[data-theme=dark]_&]:inline-flex"
-              onClick={toggleTheme}
-            />
-            <IconButton
-              icon="moon"
-              label={en.nav.themeToDark}
-              className="hidden [[data-theme=light]_&]:inline-flex"
-              onClick={toggleTheme}
-            />
-            {!onboarding && (
-              <NavLink
-                to="/settings"
-                aria-label={en.nav.settings}
-                title={en.nav.settings}
-                className="inline-flex size-10 items-center justify-center rounded-sm text-ink-2 hover:bg-raised hover:text-ink md:hidden"
-              >
-                <Icon name="gear" />
-              </NavLink>
-            )}
+            <AccountMenu email={me.data?.email} demo={MOCK} onSignOut={() => void signOut()} />
           </div>
         </header>
         {MOCK && (
-          <p className="border-b border-line bg-raised px-4 py-1.5 text-center text-xs text-ink-2 sm:hidden">
-            {en.app.mockBannerShort}
-          </p>
+          <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-sm md:px-6">
+            <p className="min-w-0 text-ink-2">
+              <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
+              <span className="hidden sm:inline">{en.account.demoBody}</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="shrink-0 rounded-sm px-2 py-1 font-medium text-accent-strong underline-offset-2 hover:underline"
+            >
+              {en.account.exitDemo}
+            </button>
+          </div>
         )}
         {!online && (
           <p
@@ -183,7 +144,11 @@ export function AppShell() {
           </p>
         )}
 
-        <main id="main" tabIndex={-1} className="flex-1 pb-20 outline-none md:pb-0">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
+        >
           <ErrorBoundary resetKey={location.pathname}>
             <Outlet />
           </ErrorBoundary>
@@ -193,7 +158,7 @@ export function AppShell() {
       {!onboarding && (
         <nav
           aria-label={en.nav.primary}
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           <ul className="grid grid-cols-5">
             {NAV.filter((n) => n.mobile).map((item) => (

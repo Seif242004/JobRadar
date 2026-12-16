@@ -280,7 +280,7 @@ describe('job sources', () => {
   it('lists sources worst first and lets an admin pause one', async () => {
     signInDemo();
     const user = userEvent.setup();
-    renderRoute('/settings');
+    renderRoute('/admin/sources');
     const section = await screen.findByRole('region', { name: 'Job sources' });
     const bayt = await within(section).findByText('Bayt · egypt-uae-tech');
     expect(within(section).getByText('Site said no')).toBeInTheDocument();
@@ -298,13 +298,20 @@ describe('job sources', () => {
     expect(await screen.findByText('Wuzzuf · egypt-tech is paused.')).toBeInTheDocument();
   });
 
-  it('shows the switches disabled to someone who is not an admin', async () => {
+  it('keeps source status away from someone who is not an admin', async () => {
     signInDemo();
     for (const u of db.users.values()) u.roles = ['USER'];
-    renderRoute('/settings');
-    const section = await screen.findByRole('region', { name: 'Job sources' });
-    expect(await within(section).findByText(/Only an admin/)).toBeInTheDocument();
-    expect(within(section).getByRole('switch', { name: 'Read Wuzzuf · egypt-tech' })).toBeDisabled();
+    renderRoute('/admin/sources');
+    expect(await screen.findByText(/Only an admin/)).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('shows where jobs come from in plain words in Settings', async () => {
+    signInDemo();
+    renderRoute('/settings?tab=search');
+    const section = await screen.findByRole('region', { name: 'Companies you follow' });
+    expect(await within(section).findByText('Wuzzuf · egypt-tech')).toBeInTheDocument();
+    expect(within(section).queryByRole('switch')).not.toBeInTheDocument();
   });
 });
 
@@ -358,8 +365,8 @@ describe('track a company', () => {
   it('adds a careers page as a source and lists it', async () => {
     signInDemo();
     const user = userEvent.setup();
-    renderRoute('/settings');
-    const section = await screen.findByRole('region', { name: 'Job sources' });
+    renderRoute('/settings?tab=search');
+    const section = await screen.findByRole('region', { name: 'Companies you follow' });
     await user.type(within(section).getByLabelText('Careers page link'), 'https://jobs.lever.co/swvl');
     await user.type(within(section).getByLabelText('Company name (optional)'), 'Swvl');
     await user.click(within(section).getByRole('button', { name: 'Track company' }));
@@ -372,8 +379,8 @@ describe('track a company', () => {
   it('explains a page with no job board it can read', async () => {
     signInDemo();
     const user = userEvent.setup();
-    renderRoute('/settings');
-    const section = await screen.findByRole('region', { name: 'Job sources' });
+    renderRoute('/settings?tab=search');
+    const section = await screen.findByRole('region', { name: 'Companies you follow' });
     await user.type(within(section).getByLabelText('Careers page link'), 'https://acme.example/careers');
     await user.click(within(section).getByRole('button', { name: 'Track company' }));
     expect(
@@ -391,7 +398,7 @@ describe('usability', () => {
   it('removes a channel only after the undo window, and Undo keeps it', async () => {
     const user = userEvent.setup();
     signInDemo();
-    renderRoute('/settings');
+    renderRoute('/settings?tab=notifications');
     const before = db.channels.length;
     const remove = await screen.findByRole('button', { name: 'Remove: Email' });
     await user.click(remove);

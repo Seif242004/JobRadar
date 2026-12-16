@@ -36,7 +36,8 @@ describe('landing page', () => {
     signInDemo();
     const { router } = renderRoute('/');
     await screen.findByRole('heading', { name: 'Radar' });
-    await user.click(screen.getAllByRole('button', { name: 'Sign out' })[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Account and settings' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/start');
     });

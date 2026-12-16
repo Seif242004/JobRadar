@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { applicationsApi } from '@/api/applications';
 import { labelOf } from '@/api/common';
 import { identityApi } from '@/api/identity';
@@ -23,6 +23,7 @@ import { Field, Input, Select, Switch } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
 import { emailsIn, formatSchedule, sourceName } from '@/features/settings/sources';
@@ -60,67 +61,113 @@ function Section({
   );
 }
 
-const SECTION_IDS = [
-  'account',
-  'preferences',
-  'gmail',
-  'channels',
-  'alerts',
-  'usage',
-  'sources',
-  'appearance',
-  'danger',
-] as const;
+type SettingsTab = 'profile' | 'search' | 'notifications' | 'connections' | 'privacy';
+const TABS: SettingsTab[] = ['profile', 'search', 'notifications', 'connections', 'privacy'];
 
+/**
+ * Settings a person needs, one group at a time: profile, what to look for, how to be told,
+ * connected accounts, and privacy. Operator controls (source health, pause switches) live on
+ * the admin-only Source status page instead.
+ */
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('tab');
+  const tab: SettingsTab = TABS.includes(raw as SettingsTab) ? (raw as SettingsTab) : 'profile';
+  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
   return (
-    <Page title={t.title}>
-      <div className="grid gap-8 lg:grid-cols-[12rem_1fr]">
-        <nav aria-label={t.title} className="hidden lg:block">
-          <ul className="sticky top-20 flex flex-col gap-0.5">
-            {SECTION_IDS.map((id) => (
-              <li key={id}>
-                <a
-                  href={`#${id}`}
-                  className="block rounded-sm px-3 py-1.5 text-sm text-ink-2 hover:bg-raised hover:text-ink"
-                >
-                  {t.sections[id]}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        {/* Phones and tablets: the same jump list as a scrolling row, so the long page is never a blind scroll. */}
-        <nav
-          aria-label={t.jumpTo}
-          className="sticky top-14 z-20 -mx-4 -mt-2 bg-canvas/95 px-4 py-2 lg:hidden"
-        >
-          <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
-            {SECTION_IDS.map((id) => (
-              <li key={id} className="shrink-0">
-                <a
-                  href={`#${id}`}
-                  className="block rounded-full border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-raised hover:text-ink"
-                >
-                  {t.sections[id]}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="flex min-w-0 flex-col gap-6">
-          <AccountSection />
-          <PreferencesSection />
-          <GmailSection />
-          <ChannelsSection />
-          <AlertsSection />
-          <UsageSection />
-          <SourcesSection />
-          <AppearanceSection />
-          <DeleteSection />
-        </div>
+    <Page title={t.title} lede={t.lede}>
+      <Tabs
+        tabs={TABS.map((id) => ({ id, label: t.tabs[id] }))}
+        value={tab}
+        onChange={(id) => setParams(id === 'profile' ? {} : { tab: id }, { replace: true })}
+        label={t.title}
+        idPrefix="settings"
+      />
+      <div
+        id="settings-panel"
+        role="tabpanel"
+        aria-labelledby={`settings-tab-${tab}`}
+        className="flex flex-col gap-6"
+      >
+        {tab === 'profile' && (
+          <>
+            <AccountSection />
+            <AppearanceSection />
+          </>
+        )}
+        {tab === 'search' && (
+          <>
+            <PreferencesSection />
+            <FollowCompaniesSection />
+          </>
+        )}
+        {tab === 'notifications' && (
+          <>
+            <ChannelsSection />
+            <AlertsSection />
+          </>
+        )}
+        {tab === 'connections' && <GmailSection />}
+        {tab === 'privacy' && (
+          <>
+            <UsageSection />
+            <DeleteSection />
+          </>
+        )}
       </div>
+      {isAdmin && (
+        <p className="text-sm text-ink-3">
+          {t.adminHint}{' '}
+          <Link to="/admin/sources" className="font-medium text-accent-strong hover:underline">
+            {t.adminLink}
+          </Link>
+        </p>
+      )}
     </Page>
+  );
+}
+
+/** Where the user's jobs come from, in plain words, and a form to follow another company. */
+function FollowCompaniesSection() {
+  const sources = useQuery({ queryKey: qk.sources, queryFn: ({ signal }) => ingestionApi.sources(signal) });
+  const list = useMemo(
+    () =>
+      [...(sources.data ?? [])]
+        .filter((s) => s.enabled)
+        .sort((a, b) => sourceName(a.key, a.companyName).localeCompare(sourceName(b.key, b.companyName))),
+    [sources.data],
+  );
+  return (
+    <Section id="sources" title={t.sections.follow} lede={t.followLede}>
+      <TrackCompanyForm />
+      <h3 className="mt-6 mb-2 text-base font-semibold">{t.followingTitle}</h3>
+      {sources.isPending ? (
+        <Skeleton className="h-24" />
+      ) : sources.isError ? (
+        <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
+      ) : list.length === 0 ? (
+        <EmptyState body={t.sourcesEmpty} />
+      ) : (
+        <ul className="grid gap-x-6 sm:grid-cols-2">
+          {list.map((s) => (
+            <li
+              key={s.key}
+              className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm"
+            >
+              <span className="min-w-0 truncate">{sourceName(s.key, s.companyName)}</span>
+              <span className="shrink-0 text-ink-3">
+                {s.paused || s.health === 'PAUSED'
+                  ? t.plainStatus.paused
+                  : s.health === 'NEEDS_SETUP'
+                    ? t.plainStatus.setup
+                    : t.plainStatus.on}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 
@@ -155,7 +202,8 @@ const HEALTH_ORDER = [
   'OFF',
 ];
 
-function SourcesSection() {
+/** Every source's health with pause switches: the admin-only Source status page. */
+export function SourceStatusSection() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
@@ -196,7 +244,6 @@ function SourcesSection() {
   );
   return (
     <Section id="sources" title={t.sections.sources} lede={t.sourcesLede}>
-      <TrackCompanyForm />
       {sources.isPending ? (
         <div className="flex flex-col gap-2">
           <Skeleton className="h-14" />

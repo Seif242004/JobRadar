@@ -81,7 +81,7 @@ export function Radar({
           <span
             key={r.ageMinutes}
             aria-hidden
-            className="pointer-events-none absolute text-xs text-[#8aa3bd] tabular"
+            className="pointer-events-none absolute text-xs text-[#8a8f98] tabular"
             style={{ left: '50%', top: `${(1 - r.radius) * 50}%`, transform: 'translate(4px, -100%)' }}
           >
             {r.label}
@@ -104,7 +104,7 @@ export function Radar({
                 age: formatAge(b.match.ageMinutes),
               })}
               data-band={b.band}
-              className="absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#8fe3db]"
+              className="absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#6fd3a4]"
               style={{ left: `${pos.left}%`, top: `${pos.top}%` }}
               onMouseEnter={() => {
                 setActive(b.id);
