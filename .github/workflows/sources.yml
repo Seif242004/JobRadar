@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
+    inputs:
+      candidates:
+        description: Also try candidate company boards
+        type: boolean
+        default: false
   push:
     branches: [v2]
     paths:
@@ -29,6 +34,9 @@ jobs:
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
         run: python3 .github/scripts/check_sources.py
+      - name: Try candidate company boards
+        if: inputs.candidates
+        run: python3 .github/scripts/check_sources.py --candidates
       - uses: actions/upload-artifact@v4
         if: always()
         with:

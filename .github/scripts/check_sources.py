@@ -92,7 +92,51 @@ SOURCES = [
 ]
 
 
+# Company boards worth adding: Egypt, Gulf and student-friendly employers on public ATS APIs.
+# `--candidates` tries each token on each ATS and lists the ones that answer with jobs.
+CANDIDATES = [
+    "instabug", "swvl", "vezeeta", "paymob", "breadfast", "halan", "valu", "rabbit", "elmenus",
+    "careem", "talabat", "noon", "tabby", "tamara", "sary", "nana", "trella", "khazna", "milestone",
+    "valeo", "siemens", "dell", "ibm", "microsoft", "deliveryhero", "zalando", "n26", "celonis",
+    "personio", "trade-republic", "getyourguide", "hellofresh", "gitlab", "datadog", "cloudflare",
+    "stripe", "figma", "anyvision", "robusta", "andela", "toptal", "brightskies", "sumerge",
+]
+ATS = {
+    "greenhouse": ("https://boards-api.greenhouse.io/v1/boards/{t}/jobs", count_greenhouse),
+    "lever": ("https://api.lever.co/v0/postings/{t}?mode=json", count_json("")),
+    "ashby": ("https://api.ashbyhq.com/posting-api/job-board/{t}", count_json("jobs")),
+    "workable-board": ("https://apply.workable.com/api/v1/widget/accounts/{t}", count_json("jobs")),
+}
+STUDENT = re.compile(r"intern|werkstudent|working student|graduate|trainee|student", re.I)
+
+
+def candidates():
+    lines = ["| ATS | Token | Jobs | Student-type jobs |", "|---|---|---|---|"]
+    for token in CANDIDATES:
+        for ats, (pattern, check) in ATS.items():
+            status, body = get(pattern.format(t=token))
+            if status != 200:
+                continue
+            try:
+                n = check(body)
+            except Exception:
+                continue
+            if n:
+                students = len(STUDENT.findall(body))
+                lines.append(f"| {ats} | {token} | {n} | {students} |")
+            time.sleep(0.5)
+    table = "\n".join(lines)
+    print(table)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as f:
+            f.write("## Candidate company boards\n\n" + table + "\n")
+    return 0
+
+
 def main():
+    if "--candidates" in sys.argv:
+        return candidates()
     results = []
     for key, url, check, public_board in SOURCES:
         row = {"source": key, "url": url}
