@@ -34,8 +34,8 @@ jobs:
       terraform: ${{ steps.filter.outputs.terraform }}
       compose: ${{ steps.filter.outputs.compose }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -86,8 +86,8 @@ jobs:
       matrix:
         module: ${{ fromJSON(needs.changes.outputs.java-modules) }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -125,7 +125,7 @@ jobs:
           { echo "| Module | Line coverage | Branch coverage |"; echo "| --- | --- | --- |"; cat /tmp/coverage.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Test report
         if: always()
-        uses: mikepenz/action-junit-report@v5
+        uses: mikepenz/action-junit-report@v6
         with:
           report_paths: ${{ matrix.module }}/target/surefire-reports/TEST-*.xml
           check_name: Tests ${{ matrix.module }}
@@ -133,7 +133,7 @@ jobs:
           require_tests: false
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-${{ strategy.job-index }}-unit
           path: |
@@ -153,8 +153,8 @@ jobs:
       matrix:
         module: ${{ fromJSON(needs.changes.outputs.java-modules) }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -177,7 +177,7 @@ jobs:
         run: ./mvnw -pl ${{ matrix.module }} -am verify -Dtest=NoUnitTests -Dsurefire.failIfNoSpecifiedTests=false
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-${{ strategy.job-index }}-it
           path: ${{ matrix.module }}/target/failsafe-reports/
@@ -194,8 +194,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -211,7 +211,7 @@ jobs:
         run: npx vitest run
       - name: Build
         run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: frontend/dist/
@@ -227,8 +227,8 @@ jobs:
       run:
         working-directory: services/ranker-service
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -247,7 +247,7 @@ jobs:
         run: mypy
       - name: Pytest
         run: pytest --junitxml=pytest-report.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ranker-pytest
@@ -261,8 +261,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - name: Install kubeconform
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
@@ -283,8 +283,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
       - name: Format
         run: terraform fmt -recursive -check deploy/terraform
       # -backend=false: providers only, no state and no cloud credentials. Never plan or apply here.
@@ -302,7 +302,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Generate a throwaway .env
         run: ENV_FILE="$RUNNER_TEMP/ci.env" deploy/scripts/init-env.sh
       - name: docker compose config

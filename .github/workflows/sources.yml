@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check every source
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
@@ -37,7 +37,7 @@ jobs:
       - name: Try candidate company boards
         if: inputs.candidates
         run: python3 .github/scripts/check_sources.py --candidates
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: source-check
