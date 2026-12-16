@@ -167,7 +167,6 @@ jobradar:
           keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
           maxJobsPerRun: 25
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
-      # Three queries a day stay inside the free 200 requests a month.
       - key: jsearch:egypt-software
         type: jsearch
         schedule: P1D
@@ -192,6 +191,26 @@ jobradar:
           query: remote backend developer Middle East
           country: ae
           datePosted: week
+      # Student searches: internships and working-student (part-time) roles. With the three above this is
+      # five requests a day, about 150 a month, still inside the free 200.
+      - key: jsearch:egypt-internships
+        type: jsearch
+        schedule: P1D
+        rate-limit-per-minute: 10
+        config:
+          query: software OR data OR AI intern in Egypt
+          country: eg
+          datePosted: week
+          employmentTypes: INTERN, PARTTIME
+      - key: jsearch:working-student-de
+        type: jsearch
+        schedule: P1D
+        rate-limit-per-minute: 10
+        config:
+          query: Werkstudent OR working student software developer
+          country: de
+          datePosted: week
+          employmentTypes: INTERN, PARTTIME
       - key: gmail:alerts
         type: gmail
         schedule: PT5M

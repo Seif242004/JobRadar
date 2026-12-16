@@ -39,6 +39,19 @@ class JSearchConnectorTests {
     }
 
     @Test
+    void aStudentSearchAsksOnlyForInternshipsAndPartTimeRoles() {
+        String url = "https://jsearch.p.rapidapi.com/search?query=software+intern+in+Egypt&page=1"
+                + "&num_pages=1&country=eg&date_posted=week&employment_types=INTERN%2CPARTTIME";
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture(url, "jsearch/search.json");
+        var connector = new JSearchConnector(Fixtures.jsonFetch(http), "test-key", null);
+
+        List<RawPosting> postings = connector.fetch(Sources.of("jsearch:egypt-internships", "jsearch",
+                Map.of("query", "software intern in Egypt", "employmentTypes", "INTERN, PARTTIME")));
+
+        assertThat(postings).hasSize(2);
+    }
+
+    @Test
     void withoutAKeyTheSourceIsSkipped() {
         var connector = new JSearchConnector(Fixtures.jsonFetch(new Fixtures.FakeHttp()), " ", null);
 

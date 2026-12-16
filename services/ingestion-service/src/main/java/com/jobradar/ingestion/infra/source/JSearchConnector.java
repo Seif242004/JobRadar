@@ -23,7 +23,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>{@code GET https://jsearch.p.rapidapi.com/search?query=...&country=eg&date_posted=week} with the
  * free key ({@code JSEARCH_API_KEY}; the free plan is 200 requests a month, no card). Each source is
- * one query (config {@code query}, {@code country}, {@code datePosted}, {@code pages}); a run costs one
+ * one query (config {@code query}, {@code country}, {@code datePosted}, {@code pages}, optional
+ * {@code employmentTypes}); a run costs one
  * request per page. Without a key the source reports itself as not configured and does not run.
  *
  * <p>The apply link is the employer's own when JSearch marks one as direct, so applying skips the
@@ -65,9 +66,12 @@ public class JSearchConnector implements SourceConnector {
         String country = source.config().string("country", "eg");
         String datePosted = source.config().string("datePosted", "week");
         int pages = Math.max(1, Math.min(3, source.config().integer("pages", 1)));
+        // Optional: INTERN, PARTTIME, FULLTIME or CONTRACTOR, comma-separated (student searches use INTERN,PARTTIME).
+        String types = source.config().string("employmentTypes", "").replace(" ", "");
         for (int page = 1; page <= pages; page++) {
             URI uri = URI.create(baseUrl + "/search?query=" + encode(query) + "&page=" + page + "&num_pages=1&country="
-                    + encode(country) + "&date_posted=" + encode(datePosted));
+                    + encode(country) + "&date_posted=" + encode(datePosted)
+                    + (types.isEmpty() ? "" : "&employment_types=" + encode(types)));
             JsonNode data = json.get(TYPE, uri, Map.of("X-RapidAPI-Key", apiKey, "X-RapidAPI-Host", host),
                     source.rateLimitPerMinute()).path("data");
             for (JsonNode job : data) {
