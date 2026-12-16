@@ -17,6 +17,7 @@
     <meta name="apple-mobile-web-app-title" content="JobRadar" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>JobRadar</title>
+    <script src="/theme-boot.js"></script>
     <style>
       /* Splash: painted before any script loads, removed by main.tsx once the app has rendered. */
       #splash {
@@ -58,12 +59,20 @@
         align-items: center;
         gap: 4px;
       }
+      /* Follows the theme theme-boot.js set from the saved choice; the media query is the fallback. */
+      html[data-theme='light'] #splash {
+        background: #f6f6f4;
+        color: #18191b;
+      }
+      html[data-theme='light'] #splash .line {
+        color: #66686e;
+      }
       @media (prefers-color-scheme: light) {
-        #splash {
+        html:not([data-theme]) #splash {
           background: #f6f6f4;
           color: #18191b;
         }
-        #splash .line {
+        html:not([data-theme]) #splash .line {
           color: #66686e;
         }
       }
