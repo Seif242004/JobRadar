@@ -199,10 +199,21 @@ public class MockProvider implements ChatProvider, EmbeddingProvider {
     }
 
     /** Hashed bag of words (weight 1) plus character trigrams (weight 0.5), signed, L2-normalised. */
+    /**
+     * Share of every mock vector that points in one fixed direction. A bare lexical hash gives related
+     * texts a cosine of about 0.2 to 0.4 and unrelated ones about 0, far below what real embedding
+     * models return (roughly 0.3 for unrelated, 0.6 and up for related), so the fit scale downstream
+     * would read every mock match as 0. Mixing in a shared component lifts cosine to about
+     * {@code 0.4 + 0.6 * lexical}, the range of a real model, while keeping the lexical ranking.
+     */
+    static final double SHARED_SHARE = 0.4;
+
     static float[] embed(String text, int dimensions) {
         float[] vector = new float[dimensions];
         Matcher words = WORD.matcher(text.toLowerCase(Locale.ROOT));
+        boolean any = false;
         while (words.find()) {
+            any = true;
             String word = words.group();
             add(vector, "w:" + word, 1.0f);
             String padded = "#" + word + "#";
@@ -210,7 +221,26 @@ public class MockProvider implements ChatProvider, EmbeddingProvider {
                 add(vector, "t:" + padded.substring(i, i + 3), 0.5f);
             }
         }
-        return VectorFitter.normalize(vector);
+        if (!any) {
+            return vector;
+        }
+        float[] lexical = VectorFitter.normalize(vector);
+        float[] shared = sharedDirection(dimensions);
+        double lexicalWeight = Math.sqrt(1 - SHARED_SHARE);
+        double sharedWeight = Math.sqrt(SHARED_SHARE);
+        for (int i = 0; i < dimensions; i++) {
+            lexical[i] = (float) (lexicalWeight * lexical[i] + sharedWeight * shared[i]);
+        }
+        return VectorFitter.normalize(lexical);
+    }
+
+    /** A fixed unit vector, the same for every text and every JVM. */
+    private static float[] sharedDirection(int dimensions) {
+        float[] direction = new float[dimensions];
+        for (int i = 0; i < dimensions; i++) {
+            direction[i] = (fnv1a64("shared:" + i) & 1L) == 0 ? 1f : -1f;
+        }
+        return VectorFitter.normalize(direction);
     }
 
     private static void add(float[] vector, String feature, float weight) {

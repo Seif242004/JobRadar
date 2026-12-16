@@ -106,7 +106,19 @@ class MockProviderTest {
         assertThat(vectors.get(0)).hasSize(256);
         assertThat(norm(vectors.get(0))).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-5));
         assertThat(vectors.get(0)).containsExactly(MockProvider.embed("Senior Java backend developer, Spring Boot, Kafka", 256));
-        assertThat(cosine(vectors.get(0), vectors.get(1))).isGreaterThan(cosine(vectors.get(0), vectors.get(2)) + 0.3);
+        assertThat(cosine(vectors.get(0), vectors.get(1))).isGreaterThan(cosine(vectors.get(0), vectors.get(2)) + 0.2);
+    }
+
+    @Test
+    void similaritiesFallInTheRangeOfARealEmbeddingModel() {
+        int dims = 1024;
+        float[] posting = MockProvider.embed("Junior backend engineer: Java, Spring Boot, PostgreSQL, Kafka, Docker", dims);
+        float[] related = MockProvider.embed("Built REST services with Spring Boot and PostgreSQL", dims);
+        float[] unrelated = MockProvider.embed("Baked croissants every morning for a French bakery", dims);
+
+        // Matching maps cosine 0.30 to fit 0 and 0.70 to fit 100 (real models' range).
+        assertThat(cosine(posting, unrelated)).isBetween(0.30, 0.50);
+        assertThat(cosine(posting, related)).isBetween(0.50, 0.80);
     }
 
     private static double norm(float[] v) {
