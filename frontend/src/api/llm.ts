@@ -2,24 +2,38 @@ import { z } from 'zod';
 import { request } from '@/lib/http/client';
 import { qs } from './common';
 
-/** llm-gateway via /api/llm/usage (only the caller's own usage). */
+/** llm-gateway via /api/llm/usage (→ /v1/usage; only the caller's own usage). */
 export const usageSchema = z.object({
-  days: z.array(
-    z.object({
-      date: z.string(),
-      calls: z.number(),
-      inputTokens: z.number(),
-      outputTokens: z.number(),
-      costUsd: z.number(),
-    }),
-  ),
-  byPurpose: z.array(z.object({ purpose: z.string(), calls: z.number(), costUsd: z.number() })).default([]),
-  budget: z
+  from: z.string().nullish(),
+  to: z.string().nullish(),
+  /** One row per day, provider and purpose. */
+  rows: z
+    .array(
+      z.object({
+        day: z.string(),
+        provider: z.string().nullish(),
+        purpose: z.string().nullish(),
+        calls: z.number(),
+        inputTokens: z.number().default(0),
+        outputTokens: z.number().default(0),
+        costUsd: z.number().default(0),
+      }),
+    )
+    .default([]),
+  totalCostUsd: z.number().default(0),
+  totalCalls: z.number().default(0),
+  today: z
     .object({
-      dailyUsd: z.number(),
-      dailyCalls: z.number(),
-      usedTodayUsd: z.number(),
-      usedTodayCalls: z.number(),
+      globalUsd: z.number().nullish(),
+      userUsd: z.number().nullish(),
+      userCalls: z.number().nullish(),
+    })
+    .nullish(),
+  limits: z
+    .object({
+      globalDailyUsd: z.number().nullish(),
+      userDailyUsd: z.number().nullish(),
+      userDailyCalls: z.number().nullish(),
     })
     .nullish(),
 });

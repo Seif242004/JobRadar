@@ -8,6 +8,7 @@ import type { MatchFilters } from './matching';
 export const qk = {
   me: ['me'] as const,
   profile: ['profile'] as const,
+  onboarding: ['profile', 'onboarding'] as const,
   drafts: ['profile', 'drafts'] as const,
   suggestions: ['profile', 'suggestions'] as const,
   matches: {
@@ -28,7 +29,9 @@ export const qk = {
     all: ['applications'] as const,
     list: (status?: ApplicationStatus) => ['applications', 'list', status ?? 'all'] as const,
     stats: ['applications', 'stats'] as const,
+    followUps: ['applications', 'follow-ups'] as const,
   },
+  gmail: ['gmail'] as const,
   notifications: {
     all: ['notifications'] as const,
     list: ['notifications', 'list'] as const,

@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { request } from '@/lib/http/client';
-import { jobTypeSchema, levelSchema, remotePolicySchema } from './common';
+import { REMOTE_POLICIES, jobTypeSchema, levelSchema, qs, type RemotePolicy } from './common';
 
-/** profile-service via /api/profile/** (gateway strips to /profiles/**). */
-export const SECTIONS = ['EXPERIENCE', 'PROJECTS', 'EDUCATION', 'SKILLS', 'ACTIVITIES'] as const;
+/** profile-service via /api/profile/** (the gateway rewrites to /profiles/**). */
+export const SECTIONS = ['EXPERIENCE', 'PROJECT', 'EDUCATION', 'SKILL', 'AWARD', 'OTHER'] as const;
 export const sectionSchema = z.enum(SECTIONS);
 export type Section = z.infer<typeof sectionSchema>;
 
+export const BULLET_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
+export type BulletStatus = (typeof BULLET_STATUSES)[number];
+
+/** BulletView. The profile lists every status; drafts are the ones still waiting for the user. */
 export const bulletSchema = z.object({
   id: z.string(),
   section: sectionSchema,
@@ -15,23 +19,20 @@ export const bulletSchema = z.object({
   tags: z.array(z.string()).default([]),
   skills: z.array(z.string()).default([]),
   metrics: z.array(z.string()).default([]),
-  priority: z.number().default(0),
-  archived: z.boolean().default(false),
+  priority: z.number().default(3),
+  position: z.number().default(0),
+  status: z.enum(BULLET_STATUSES).default('ACTIVE'),
+  source: z.enum(['MANUAL', 'SEED_IMPORT', 'PDF_IMPORT', 'AGENT']).default('MANUAL'),
+  updatedAt: z.string().nullish(),
 });
 export type Bullet = z.infer<typeof bulletSchema>;
 
-export const draftBulletSchema = z.object({
-  id: z.string(),
-  section: sectionSchema,
-  group: z.string().nullish(),
-  text: z.string(),
-  source: z.enum(['CV_PDF', 'COPILOT', 'V1_IMPORT']).default('CV_PDF'),
-  confidence: z.number().nullish(),
-});
-export type DraftBullet = z.infer<typeof draftBulletSchema>;
+export const isActive = (b: Pick<Bullet, 'status'>) => b.status === 'ACTIVE';
+export const isDraft = (b: Pick<Bullet, 'status'>) => b.status === 'DRAFT';
+export const isArchived = (b: Pick<Bullet, 'status'>) => b.status === 'ARCHIVED';
 
 export const headerSchema = z.object({
-  fullName: z.string().default(''),
+  fullName: z.string().nullish(),
   headline: z.string().nullish(),
   email: z.string().nullish(),
   phone: z.string().nullish(),
@@ -40,7 +41,7 @@ export const headerSchema = z.object({
   education: z
     .array(
       z.object({
-        school: z.string(),
+        school: z.string().nullish(),
         degree: z.string().nullish(),
         start: z.string().nullish(),
         end: z.string().nullish(),
@@ -49,25 +50,37 @@ export const headerSchema = z.object({
     )
     .default([]),
   languages: z.array(z.string()).default([]),
+  groups: z
+    .array(z.object({ name: z.string(), dates: z.string().nullish(), subtitle: z.string().nullish() }))
+    .default([]),
 });
 export type CvHeader = z.infer<typeof headerSchema>;
+
+const knownRemote = z
+  .array(z.string())
+  .default([])
+  .transform((xs) => xs.filter((x): x is RemotePolicy => (REMOTE_POLICIES as readonly string[]).includes(x)));
 
 export const preferencesSchema = z.object({
   roles: z.array(z.string()).default([]),
   levels: z.array(levelSchema).default([]),
   cities: z.array(z.string()).default([]),
-  remote: z.array(remotePolicySchema).default([]),
+  remote: knownRemote,
   jobTypes: z.array(jobTypeSchema).default([]),
   maxPostingAgeDays: z.number().default(21),
   excludeKeywords: z.array(z.string()).default([]),
-  timezone: z.string().default('Africa/Cairo'),
+  timezone: z.string().nullish(),
   dailyApplicationCap: z.number().default(10),
+  /** Set once onboarding completed; the router gates the wizard on it. */
+  onboardingCompletedAt: z.string().nullish(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
+export type PreferencesInput = Omit<Preferences, 'onboardingCompletedAt'>;
 
 export const baseCvSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** Derived by the server from the track that points at this base CV. */
   trackId: z.string().nullish(),
   bulletIds: z.array(z.string()).default([]),
 });
@@ -79,66 +92,150 @@ export const trackSchema = z.object({
   roles: z.array(z.string()).default([]),
   keywords: z.array(z.string()).default([]),
   baseCvId: z.string().nullish(),
+  active: z.boolean().default(true),
 });
 export type Track = z.infer<typeof trackSchema>;
+export type TrackInput = Omit<Track, 'id'>;
 
+export const watchItemSchema = z.object({
+  id: z.string(),
+  companyName: z.string(),
+  careersUrl: z.string().nullish(),
+  notes: z.string().nullish(),
+});
+
+/** ProfileView: header and preferences are never null (empty values on a fresh account). */
 export const profileSchema = z.object({
   userId: z.string(),
-  header: headerSchema.nullish(),
-  preferences: preferencesSchema.nullish(),
+  header: headerSchema,
+  preferences: preferencesSchema,
   bullets: z.array(bulletSchema).default([]),
   baseCvs: z.array(baseCvSchema).default([]),
   tracks: z.array(trackSchema).default([]),
-  watchlist: z.array(z.object({ companyName: z.string(), careersUrl: z.string().nullish() })).default([]),
-  /** Set once the onboarding wizard finished; absent on older profiles. */
-  onboardedAt: z.string().nullish(),
+  watchlist: z.array(watchItemSchema).default([]),
+  updatedAt: z.string().nullish(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
-export const FLAG_KINDS = ['NEW_SKILL', 'NEW_NUMBER'] as const;
+export const onboardingSchema = z.object({
+  steps: z.object({
+    header: z.boolean(),
+    bullets: z.boolean(),
+    preferences: z.boolean(),
+    trackOrBaseCv: z.boolean(),
+  }),
+  activeBullets: z.number(),
+  requiredBullets: z.number(),
+  missing: z.array(z.string()).default([]),
+  ready: z.boolean(),
+  completed: z.boolean(),
+  completedAt: z.string().nullish(),
+});
+export type OnboardingStatus = z.infer<typeof onboardingSchema>;
+
+export const FLAG_KINDS = ['NEW_SKILL', 'NEW_NUMBER', 'LONGER_THAN_LIMIT'] as const;
+export type FlagKind = (typeof FLAG_KINDS)[number];
+
+/** SuggestionView. bulletId null means the suggestion adds a new bullet. */
 export const suggestionSchema = z.object({
   id: z.string(),
-  bulletId: z.string(),
-  before: z.string(),
-  after: z.string(),
+  bulletId: z.string().nullish(),
+  section: sectionSchema.nullish(),
+  group: z.string().nullish(),
+  originalText: z.string().nullish(),
+  proposedText: z.string(),
   rationale: z.string().nullish(),
-  flags: z.array(z.object({ kind: z.enum(FLAG_KINDS), value: z.string() })).default([]),
+  flags: z.array(z.enum(FLAG_KINDS)).default([]),
+  /** e.g. "NEW_SKILL: Kubernetes, Redis". */
+  flagDetails: z.array(z.string()).default([]),
+  status: z.enum(['PENDING', 'ACCEPTED', 'REJECTED', 'STALE']).or(z.string()).default('PENDING'),
+  createdBy: z.string().nullish(),
+  createdAt: z.string().nullish(),
+  decidedAt: z.string().nullish(),
 });
 export type Suggestion = z.infer<typeof suggestionSchema>;
 
+/** Splits flagDetails into the values each flag names ("NEW_SKILL: Kubernetes, Redis" -> Kubernetes, Redis). */
+export function flagValues(s: Pick<Suggestion, 'flagDetails'>, kind: FlagKind): string[] {
+  const prefix = `${kind}:`;
+  const line = s.flagDetails.find((d) => d.startsWith(prefix));
+  if (!line) return [];
+  if (kind === 'LONGER_THAN_LIMIT') return [line.slice(prefix.length).trim()];
+  return line
+    .slice(prefix.length)
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+export const acceptedSchema = z.object({ suggestion: suggestionSchema, bullet: bulletSchema });
+
 export const cvImportSchema = z.object({
-  drafts: z.array(draftBulletSchema),
-  header: headerSchema.partial().nullish(),
+  drafts: z.array(bulletSchema),
+  duplicatesSkipped: z.number().default(0),
+  detectedHeader: headerSchema.nullish(),
+  headerUpdated: z.boolean().default(false),
+  truncated: z.boolean().default(false),
+});
+export type CvImport = z.infer<typeof cvImportSchema>;
+
+export const seedImportSchema = z.object({
+  applied: z.boolean().default(true),
+  bulletsCreated: z.number().default(0),
+  draftsCreated: z.number().default(0),
+  bulletsSkipped: z.number().default(0),
+  headerUpdated: z.boolean().default(false),
+  preferencesUpdated: z.boolean().default(false),
 });
 
-export type BulletInput = Pick<Bullet, 'section' | 'text'> & Partial<Pick<Bullet, 'group' | 'tags'>>;
+/** BulletRequest. Leave tags/skills/metrics out to let the server derive them from the text. */
+export interface BulletInput {
+  section: Section;
+  group?: string | null;
+  text: string;
+  tags?: string[];
+  skills?: string[];
+  metrics?: string[];
+  priority?: number;
+}
 
 const P = '/profile/me';
+const enc = encodeURIComponent;
 
 export const profileApi = {
   get: (signal?: AbortSignal) => request(P, { schema: profileSchema, signal }),
-  savePreferences: (prefs: Preferences) =>
+  savePreferences: (prefs: PreferencesInput) =>
     request(`${P}/preferences`, { method: 'PUT', body: prefs, schema: preferencesSchema }),
   saveHeader: (header: CvHeader) =>
     request(`${P}/header`, { method: 'PUT', body: header, schema: headerSchema }),
-  completeOnboarding: () => request(`${P}/onboarding/complete`, { method: 'POST' }),
+  onboarding: (signal?: AbortSignal) => request(`${P}/onboarding`, { schema: onboardingSchema, signal }),
+  /** 409 onboarding-incomplete names the missing steps; GET onboarding gives the checklist. */
+  completeOnboarding: () => request(`${P}/onboarding/complete`, { method: 'POST', schema: onboardingSchema }),
 
+  bullets: (filter: { status?: BulletStatus; section?: Section } = {}, signal?: AbortSignal) =>
+    request(`${P}/bullets${qs(filter)}`, { schema: z.array(bulletSchema), signal }),
   addBullet: (input: BulletInput) =>
     request(`${P}/bullets`, { method: 'POST', body: input, schema: bulletSchema }),
-  updateBullet: (id: string, patch: Partial<BulletInput> & { archived?: boolean }) =>
-    request(`${P}/bullets/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch, schema: bulletSchema }),
-  reorderBullets: (section: string, ids: string[]) =>
-    request(`${P}/bullets/order`, { method: 'PUT', body: { section, ids } }),
+  /** Full replace (PUT). Works on drafts and active bullets, not archived ones. */
+  updateBullet: (id: string, input: BulletInput) =>
+    request(`${P}/bullets/${enc(id)}`, { method: 'PUT', body: input, schema: bulletSchema }),
+  deleteBullet: (id: string) => request(`${P}/bullets/${enc(id)}`, { method: 'DELETE' }),
+  archiveBullet: (id: string) =>
+    request(`${P}/bullets/${enc(id)}/archive`, { method: 'POST', schema: bulletSchema }),
+  restoreBullet: (id: string) =>
+    request(`${P}/bullets/${enc(id)}/restore`, { method: 'POST', schema: bulletSchema }),
+  reorderBullets: (ids: string[]) =>
+    request(`${P}/bullets/order`, { method: 'PUT', body: { ids }, schema: z.array(bulletSchema) }),
 
-  drafts: (signal?: AbortSignal) =>
-    request(`${P}/drafts`, { schema: z.object({ items: z.array(draftBulletSchema) }), signal }),
-  confirmDraft: (id: string, edit: { text: string; section: string; group?: string | null }) =>
-    request(`${P}/drafts/${encodeURIComponent(id)}/confirm`, {
-      method: 'POST',
-      body: edit,
-      schema: bulletSchema,
+  /** Drafts are bullets with status DRAFT (PDF import or the copilot). */
+  drafts: (signal?: AbortSignal) => profileApi.bullets({ status: 'DRAFT' }, signal),
+  confirmDrafts: (ids: string[]) =>
+    request(`${P}/bullets/confirm`, { method: 'POST', body: { ids }, schema: z.array(bulletSchema) }),
+  discardDrafts: (ids: string[]) =>
+    request(`${P}/bullets/drafts${qs({ ids })}`, {
+      method: 'DELETE',
+      schema: z.object({ discarded: z.number() }),
     }),
-  discardDraft: (id: string) => request(`${P}/drafts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   importCvPdf: (file: File) => {
     const form = new FormData();
@@ -146,28 +243,30 @@ export const profileApi = {
     return request(`${P}/import/cv-pdf`, { method: 'POST', body: form, schema: cvImportSchema });
   },
   importV1Json: (json: unknown) =>
-    request(`${P}/import`, { method: 'POST', body: json, schema: profileSchema }),
+    request(`${P}/import`, { method: 'POST', body: json, schema: seedImportSchema }),
 
   suggestions: (signal?: AbortSignal) =>
-    request(`${P}/suggestions`, { schema: z.object({ items: z.array(suggestionSchema) }), signal }),
-  acceptSuggestion: (id: string, acknowledgedFlags: boolean) =>
-    request(`${P}/suggestions/${encodeURIComponent(id)}/accept`, {
+    request(`${P}/suggestions${qs({ status: 'PENDING' })}`, { schema: z.array(suggestionSchema), signal }),
+  acceptSuggestion: (id: string, acknowledgeFlags: boolean) =>
+    request(`${P}/suggestions/${enc(id)}/accept`, {
       method: 'POST',
-      body: { acknowledgedFlags },
-      schema: bulletSchema,
+      body: { acknowledgeFlags },
+      schema: acceptedSchema,
     }),
   rejectSuggestion: (id: string) =>
-    request(`${P}/suggestions/${encodeURIComponent(id)}/reject`, { method: 'POST' }),
+    request(`${P}/suggestions/${enc(id)}/reject`, { method: 'POST', schema: suggestionSchema }),
 
-  createBaseCv: (input: Omit<BaseCv, 'id'>) =>
+  createBaseCv: (input: { name: string; bulletIds: string[] }) =>
     request(`${P}/base-cvs`, { method: 'POST', body: input, schema: baseCvSchema }),
-  updateBaseCv: (cv: BaseCv) =>
-    request(`${P}/base-cvs/${cv.id}`, { method: 'PUT', body: cv, schema: baseCvSchema }),
-  deleteBaseCv: (id: string) => request(`${P}/base-cvs/${id}`, { method: 'DELETE' }),
+  renameBaseCv: (id: string, name: string) =>
+    request(`${P}/base-cvs/${enc(id)}`, { method: 'PUT', body: { name }, schema: baseCvSchema }),
+  setBaseCvBullets: (id: string, bulletIds: string[]) =>
+    request(`${P}/base-cvs/${enc(id)}/bullets`, { method: 'PUT', body: { bulletIds }, schema: baseCvSchema }),
+  deleteBaseCv: (id: string) => request(`${P}/base-cvs/${enc(id)}`, { method: 'DELETE' }),
 
-  createTrack: (input: Omit<Track, 'id'>) =>
+  createTrack: (input: TrackInput) =>
     request(`${P}/tracks`, { method: 'POST', body: input, schema: trackSchema }),
-  updateTrack: (track: Track) =>
-    request(`${P}/tracks/${track.id}`, { method: 'PUT', body: track, schema: trackSchema }),
-  deleteTrack: (id: string) => request(`${P}/tracks/${id}`, { method: 'DELETE' }),
+  updateTrack: ({ id, ...input }: Track) =>
+    request(`${P}/tracks/${enc(id)}`, { method: 'PUT', body: input, schema: trackSchema }),
+  deleteTrack: (id: string) => request(`${P}/tracks/${enc(id)}`, { method: 'DELETE' }),
 };

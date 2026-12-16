@@ -1,29 +1,33 @@
 import { z } from 'zod';
 import { request } from '@/lib/http/client';
-import { jobTypeSchema, levelSchema, remotePolicySchema, trustSchema } from './common';
+import { trustSchema } from './common';
 
 /** ingestion-service via /api/postings/**. */
-export const APPLY_CHANNELS = ['ATS', 'EMAIL', 'LINK', 'LINKEDIN_ALERT', 'WUZZUF_ALERT'] as const;
+export const APPLY_CHANNELS = ['EMAIL', 'WEB', 'GOOGLE_FORM', 'ATS', 'UNKNOWN'] as const;
+export type ApplyChannel = (typeof APPLY_CHANNELS)[number];
 
+/** PostingResponse. Enum fields stay strings: the service may answer UNKNOWN or a newer value. */
 export const postingSchema = z.object({
   id: z.string(),
   source: z.string(),
   externalId: z.string().nullish(),
-  companyName: z.string(),
+  companyName: z.string().nullish(),
   title: z.string(),
   location: z.string().nullish(),
-  remotePolicy: remotePolicySchema.nullish(),
-  level: levelSchema.nullish(),
-  jobType: jobTypeSchema.nullish(),
-  description: z.string().default(''),
+  remotePolicy: z.string().nullish(),
+  level: z.string().nullish(),
+  jobType: z.string().nullish(),
+  description: z.string().nullish(),
   applyUrl: z.string().nullish(),
   applyChannel: z.string().nullish(),
   applyEmail: z.string().nullish(),
+  sourceUrl: z.string().nullish(),
   postedAt: z.string().nullish(),
-  firstSeenAt: z.string(),
+  firstSeenAt: z.string().nullish(),
+  lastSeenAt: z.string().nullish(),
   closedAt: z.string().nullish(),
   deadline: z.string().nullish(),
-  trust: trustSchema.default({ score: 1, flags: [] }),
+  trust: trustSchema.default({ score: 1, flags: [], lowTrust: false }),
 });
 export type Posting = z.infer<typeof postingSchema>;
 

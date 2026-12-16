@@ -1,19 +1,32 @@
 import { z } from 'zod';
 import { newIdempotencyKey, request, requestBlob } from '@/lib/http/client';
-import { qs } from './common';
+import { cursorPage, qs } from './common';
 
-/** tailoring-service via /api/cv/** (→ /cv-versions/**) and /api/ats/**. */
+/** tailoring-service via /api/cv/** (the gateway rewrites to /cv-versions/**) and /api/ats/**. */
+export const CV_STATUSES = ['PENDING', 'READY', 'FAILED'] as const;
+
+/** CvVersionResponse. */
 export const cvVersionSchema = z.object({
   id: z.string(),
   postingId: z.string(),
   baseCvId: z.string().nullish(),
   bulletIds: z.array(z.string()).default([]),
+  headline: z.string().nullish(),
+  /** 0-100. */
   atsScore: z.number().nullish(),
+  matchedKeywords: z.array(z.string()).default([]),
+  missingKeywords: z.array(z.string()).default([]),
+  /** "/api/cv/{id}/pdf" once READY; fetched with the access token. */
   pdfUrl: z.string().nullish(),
-  status: z.enum(['PENDING', 'READY', 'FAILED']).default('READY'),
-  createdAt: z.string().nullish(),
+  pageCount: z.number().nullish(),
+  status: z.enum(CV_STATUSES),
+  error: z.string().nullish(),
+  selectionMethod: z.string().nullish(),
+  trigger: z.string().nullish(),
   postingTitle: z.string().nullish(),
   companyName: z.string().nullish(),
+  createdAt: z.string().nullish(),
+  updatedAt: z.string().nullish(),
 });
 export type CvVersion = z.infer<typeof cvVersionSchema>;
 
@@ -31,18 +44,52 @@ export const atsComparisonSchema = z.object({
 });
 export type AtsComparison = z.infer<typeof atsComparisonSchema>;
 
+export const cvVersionsPage = cursorPage(cvVersionSchema);
+
+const POLL_MS = 1500;
+const POLL_LIMIT_MS = 120_000;
+
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(t);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
+
 export const tailoringApi = {
-  tailor: (postingId: string, baseCvId?: string | null) =>
+  /** 201 READY, 202 PENDING (poll), or 200 replaying an earlier request with the same key. */
+  tailor: (postingId: string, baseCvId?: string | null, idempotencyKey = newIdempotencyKey()) =>
     request('/cv', {
       method: 'POST',
-      body: { postingId, baseCvId: baseCvId ?? null },
+      body: baseCvId ? { postingId, baseCvId } : { postingId },
       schema: cvVersionSchema,
-      idempotencyKey: newIdempotencyKey(),
+      idempotencyKey,
     }),
-  list: (postingId?: string, signal?: AbortSignal) =>
-    request(`/cv${qs({ postingId })}`, { schema: z.object({ items: z.array(cvVersionSchema) }), signal }),
-  get: (id: string, signal?: AbortSignal) => request(`/cv/${id}`, { schema: cvVersionSchema, signal }),
-  pdf: (id: string) => requestBlob(`/cv/${id}/pdf`),
+  /** Tailors and, if the service answered PENDING, polls until READY or FAILED. */
+  async tailorAndWait(postingId: string, baseCvId?: string | null, signal?: AbortSignal) {
+    let version = await tailoringApi.tailor(postingId, baseCvId);
+    const started = Date.now();
+    while (version.status === 'PENDING' && Date.now() - started < POLL_LIMIT_MS) {
+      await wait(POLL_MS, signal);
+      version = await tailoringApi.get(version.id, signal);
+    }
+    return version;
+  },
+  list: (params: { postingId?: string; limit?: number; cursor?: string | null } = {}, signal?: AbortSignal) =>
+    request(`/cv${qs({ postingId: params.postingId, limit: params.limit ?? 50, cursor: params.cursor })}`, {
+      schema: cvVersionsPage,
+      signal,
+    }),
+  get: (id: string, signal?: AbortSignal) =>
+    request(`/cv/${encodeURIComponent(id)}`, { schema: cvVersionSchema, signal }),
+  pdf: (id: string) => requestBlob(`/cv/${encodeURIComponent(id)}/pdf`),
   ats: (postingId: string, signal?: AbortSignal) =>
     request(`/ats/${encodeURIComponent(postingId)}`, { schema: atsComparisonSchema, signal }),
 };

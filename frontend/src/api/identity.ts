@@ -10,12 +10,14 @@ export const tokensSchema = z.object({
   tokenType: z.string().optional(),
 });
 
+/** UserResponse. */
 export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
   displayName: z.string().nullish(),
-  role: z.enum(['USER', 'ADMIN']).default('USER'),
-  createdAt: z.string().optional(),
+  roles: z.array(z.string()).default([]),
+  createdAt: z.string().nullish(),
+  lastLoginAt: z.string().nullish(),
 });
 export type User = z.infer<typeof userSchema>;
 

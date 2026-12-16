@@ -38,7 +38,7 @@ function protectedLoader(queryClient: QueryClient) {
     const onboarding = path.startsWith('/welcome');
     const copilot = path.startsWith('/copilot');
     // First run goes through the wizard; the copilot stays reachable for "build my CV in chat".
-    if (!profile.onboardedAt && !onboarding && !copilot) throw redirect('/welcome');
+    if (!profile.preferences.onboardingCompletedAt && !onboarding && !copilot) throw redirect('/welcome');
     return null;
   };
 }
