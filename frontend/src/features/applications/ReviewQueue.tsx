@@ -1,20 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { applicationsApi } from '@/api/applications';
+import { applicationsApi, type Application, type ApproveResult, type BulkApprove } from '@/api/applications';
+import { labelOf, type CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
-import { FitScore } from '@/components/domain/FitScore';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { Textarea } from '@/components/ui/Field';
+import { Icon } from '@/components/ui/Icon';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { cn } from '@/lib/cn';
+import { messageOf } from '@/lib/http/errors';
 import { formatAgeSince } from '@/lib/time';
-import { useBulkApprove } from './useBulkApprove';
+import { problemCode, useBulkApprove } from './useBulkApprove';
 
 const t = en.applications;
+const isEmail = (a: Pick<Application, 'channel'>) => a.channel === 'EMAIL';
 
 export function ReviewQueue() {
   const toast = useToast();
@@ -26,35 +32,52 @@ export function ReviewQueue() {
     queryKey: qk.applications.stats,
     queryFn: ({ signal }) => applicationsApi.stats(signal),
   });
-  const { run, progress } = useBulkApprove();
+  const gmail = useQuery({ queryKey: qk.gmail, queryFn: ({ signal }) => applicationsApi.gmail(signal) });
+  const approve = useBulkApprove();
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [lastResult, setLastResult] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<{ data: BulkApprove; apps: Map<string, Application> } | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   const items = useMemo(() => queue.data?.items ?? [], [queue.data]);
-  // Drop selections that left the queue (approved elsewhere, or by the bulk run).
+  // Drop selections that left the queue (approved elsewhere, or by the last run).
   const live = useMemo(
     () => new Set([...selected].filter((id) => items.some((a) => a.id === id))),
     [selected, items],
   );
+  const chosen = items.filter((a) => live.has(a.id));
+  const emails = chosen.filter(isEmail);
+  // The daily cap counts emails sent; applying on a company site is not capped.
   const remaining = stats.data ? Math.max(0, stats.data.dailyCap - stats.data.approvedToday) : Infinity;
   const allSelected = items.length > 0 && live.size === items.length;
-  const overCap = live.size > remaining;
+  const overCap = emails.length > remaining;
+  const gmailMissing = emails.length > 0 && gmail.data !== undefined && !gmail.data.linked;
 
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = live.size > 0 && !allSelected;
   }, [live.size, allSelected]);
 
-  const approve = async () => {
-    const ids = items.filter((a) => live.has(a.id)).map((a) => a.id);
-    setLastResult(null);
-    const result = await run(ids);
-    setSelected(new Set(result.failed.map((f) => f.id)));
-    const parts = [fmt(t.approvedResult, { n: result.approved.length })];
-    if (result.failed[0])
-      parts.push(fmt(t.failedResult, { n: result.failed.length, reason: result.failed[0].reason }));
-    setLastResult(parts.join(' '));
-    toast.show(parts[0] ?? '', result.failed.length ? 'error' : 'success');
+  const run = () => {
+    setConfirming(false);
+    setResult(null);
+    const apps = new Map(chosen.map((a) => [a.id, a]));
+    approve.mutate(
+      chosen.map((a) => a.id),
+      {
+        onSuccess: (data) => {
+          setResult({ data, apps });
+          // What did not go through stays selected, ready for another try.
+          setSelected(new Set(data.results.filter((r) => r.status === 'PROPOSED').map((r) => r.id)));
+          const done = data.results.filter((r) => r.outcome === 'SENT' || r.outcome === 'APPROVED').length;
+          const problems = data.results.length - done;
+          toast.show(
+            problems ? fmt(t.resultMixed, { done, problems }) : fmt(t.approvedResult, { n: done }),
+            problems ? 'error' : 'success',
+          );
+        },
+        onError: (e) => toast.show(messageOf(e), 'error'),
+      },
+    );
   };
 
   if (queue.isPending) return <SkeletonList rows={3} />;
@@ -63,7 +86,7 @@ export function ReviewQueue() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-ink-2">{t.queueLede}</p>
+        <p className="max-w-prose text-ink-2">{t.queueLede}</p>
         {stats.data && (
           <p className={remaining === 0 ? 'text-sm font-medium text-warm' : 'text-sm text-ink-2'}>
             {remaining === 0
@@ -72,6 +95,8 @@ export function ReviewQueue() {
           </p>
         )}
       </div>
+
+      {result && <ApproveResults result={result.data} apps={result.apps} onDismiss={() => setResult(null)} />}
 
       {items.length === 0 ? (
         <EmptyState
@@ -99,18 +124,24 @@ export function ReviewQueue() {
               {t.selectAll}
             </label>
             <span className="text-sm text-ink-3" aria-live="polite">
-              {progress ? fmt(t.approving, progress) : fmt(t.selectedCount, { n: live.size })}
+              {approve.isPending
+                ? fmt(t.approving, { n: chosen.length })
+                : fmt(t.selectedCount, { n: live.size })}
             </span>
             <Button
               className="ml-auto"
               size="sm"
               variant="primary"
               icon="check"
-              disabled={live.size === 0 || overCap || progress !== null}
-              loading={progress !== null}
-              onClick={() => void approve()}
+              disabled={live.size === 0 || overCap || approve.isPending}
+              loading={approve.isPending}
+              onClick={() => {
+                // Emails go out the moment they are approved: confirm the exact list first.
+                if (emails.length > 0) setConfirming(true);
+                else run();
+              }}
             >
-              {t.approveSelected}
+              {emails.length > 0 ? fmt(t.approveAndSend, { n: live.size }) : t.approveSelected}
             </Button>
           </div>
           {overCap && (
@@ -118,40 +149,265 @@ export function ReviewQueue() {
               {fmt(t.overCap, { n: remaining })}
             </p>
           )}
-          {lastResult && <p className="border-b border-line px-4 py-2 text-sm text-ink-2">{lastResult}</p>}
+          {gmailMissing && (
+            <p role="alert" className="border-b border-line px-4 py-2 text-sm text-warm">
+              {t.gmailMissing}{' '}
+              <Link
+                to="/settings#gmail"
+                className="font-medium text-accent-strong underline underline-offset-2"
+              >
+                {t.connectGmail}
+              </Link>
+            </p>
+          )}
           <ul className="divide-y divide-line">
             {items.map((a) => (
-              <li key={a.id} className="flex items-start gap-3 px-4 py-3">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
-                  aria-label={`${a.postingTitle ?? a.postingId}, ${a.companyName ?? ''}`}
-                  checked={live.has(a.id)}
-                  onChange={(e) => {
-                    const next = new Set(live);
-                    if (e.target.checked) next.add(a.id);
-                    else next.delete(a.id);
-                    setSelected(next);
-                  }}
-                />
-                <FitScore fit={a.fitScore} />
-                <div className="min-w-0 flex-1">
-                  <Link to={`/postings/${a.postingId}`} className="font-medium text-ink hover:underline">
-                    {a.postingTitle ?? a.postingId}
-                  </Link>
-                  <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
-                    {a.companyName && <span>{a.companyName}</span>}
-                    {a.channel && <span>{fmt(t.viaChannel, { channel: a.channel.toLowerCase() })}</span>}
-                    <span className="text-ink-3">{formatAgeSince(a.createdAt)}</span>
-                    {a.proposedBy && <span className="text-ink-3">{t.proposedBy[a.proposedBy]}</span>}
-                  </p>
-                  {a.coverNote && <p className="mt-1 line-clamp-2 text-sm text-ink-3">{a.coverNote}</p>}
-                </div>
-              </li>
+              <QueueRow
+                key={a.id}
+                app={a}
+                checked={live.has(a.id)}
+                onCheck={(on) => {
+                  const next = new Set(live);
+                  if (on) next.add(a.id);
+                  else next.delete(a.id);
+                  setSelected(next);
+                }}
+              />
             ))}
           </ul>
         </div>
       )}
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title={fmt(t.confirmSendTitle, { n: emails.length })}
+        footer={
+          <>
+            <Button onClick={() => setConfirming(false)}>{en.app.cancel}</Button>
+            <Button variant="primary" icon="send" onClick={run}>
+              {fmt(t.confirmSend, { n: emails.length })}
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3">{t.confirmSendBody}</p>
+        <ul className="flex flex-col gap-1 text-sm">
+          {emails.map((a) => (
+            <li key={a.id}>
+              <span className="font-medium text-ink">{a.postingTitle ?? a.postingId}</span>
+              {a.target && <span className="text-ink-3"> → {a.target}</span>}
+            </li>
+          ))}
+        </ul>
+        {chosen.length > emails.length && (
+          <p className="mt-3 text-sm text-ink-2">
+            {fmt(t.confirmSendOthers, { n: chosen.length - emails.length })}
+          </p>
+        )}
+      </Dialog>
     </div>
+  );
+}
+
+function QueueRow({
+  app: a,
+  checked,
+  onCheck,
+}: {
+  app: Application;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState(a.coverNote ?? '');
+  const dropFromQueue = () =>
+    queryClient.setQueryData<CursorPage<Application>>(qk.applications.list('PROPOSED'), (old) =>
+      old ? { ...old, items: old.items.filter((x) => x.id !== a.id) } : old,
+    );
+  const skip = useMutation({
+    mutationFn: () => applicationsApi.skip(a.id),
+    onSuccess: () => {
+      dropFromQueue();
+      void queryClient.invalidateQueries({ queryKey: qk.applications.all });
+      toast.show(t.skipped, 'success');
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  const saveNote = useMutation({
+    mutationFn: () => applicationsApi.updateCoverNote(a.id, note.trim()),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<CursorPage<Application>>(qk.applications.list('PROPOSED'), (old) =>
+        old ? { ...old, items: old.items.map((x) => (x.id === updated.id ? updated : x)) } : old,
+      );
+      setEditing(false);
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  const title = a.postingTitle ?? a.postingId;
+
+  return (
+    <li className="flex items-start gap-3 px-4 py-3">
+      <input
+        type="checkbox"
+        className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
+        aria-label={`${title}, ${a.companyName ?? ''}`}
+        checked={checked}
+        onChange={(e) => onCheck(e.target.checked)}
+      />
+      <div className="min-w-0 flex-1">
+        <Link to={`/postings/${a.postingId}`} className="font-medium text-ink hover:underline">
+          {title}
+        </Link>
+        <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
+          {a.companyName && <span>{a.companyName}</span>}
+          <span>{fmt(t.viaChannel, { channel: labelOf(t.channels, a.channel ?? 'UNKNOWN') ?? '' })}</span>
+          {isEmail(a) && a.target && <span className="text-ink-3">{a.target}</span>}
+          <span className="text-ink-3">{formatAgeSince(a.createdAt)}</span>
+          {a.proposedBy && <span className="text-ink-3">{t.proposedBy[a.proposedBy]}</span>}
+        </p>
+        {isEmail(a) && !a.cvVersionId && <p className="mt-1 text-sm text-warm">{t.needsCv}</p>}
+        {editing ? (
+          <form
+            className="mt-2 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveNote.mutate();
+            }}
+          >
+            <Textarea
+              aria-label={fmt(t.coverNoteFor, { title })}
+              rows={3}
+              value={note}
+              autoFocus
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setNote(a.coverNote ?? '');
+                  setEditing(false);
+                }
+              }}
+            />
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" variant="primary" loading={saveNote.isPending}>
+                {t.saveNote}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setNote(a.coverNote ?? '');
+                  setEditing(false);
+                }}
+              >
+                {en.app.cancel}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          a.coverNote && <p className="mt-1 line-clamp-2 text-sm text-ink-3">{a.coverNote}</p>
+        )}
+      </div>
+      {!editing && (
+        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+          <Button size="sm" variant="ghost" icon="pen" onClick={() => setEditing(true)}>
+            {a.coverNote ? t.editNote : t.addNote}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="skip"
+            loading={skip.isPending}
+            onClick={() => skip.mutate()}
+          >
+            {t.skip}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** One line per application from the last approval run, with the next step where there is one. */
+function ApproveResults({
+  result,
+  apps,
+  onDismiss,
+}: {
+  result: BulkApprove;
+  apps: Map<string, Application>;
+  onDismiss: () => void;
+}) {
+  return (
+    <section
+      aria-label={t.resultsTitle}
+      className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
+      aria-live="polite"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-sans text-base font-semibold tracking-normal">{t.resultsTitle}</h2>
+        <Button size="sm" variant="ghost" onClick={onDismiss}>
+          {en.app.close}
+        </Button>
+      </div>
+      <ul className="flex flex-col gap-2 text-sm">
+        {result.results.map((r) => (
+          <ResultLine key={r.id} r={r} app={r.application ?? apps.get(r.id)} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ResultLine({ r, app }: { r: ApproveResult; app: Application | undefined }) {
+  const title = app?.postingTitle ?? r.id;
+  const good = r.outcome === 'SENT' || r.outcome === 'APPROVED' || r.outcome === 'UNCHANGED';
+  const code = problemCode(r.type);
+  const applyUrl = app?.applyUrl ?? (app && !isEmail(app) ? app.target : null);
+  return (
+    <li className="flex items-start gap-2">
+      <Icon
+        name={good ? 'check' : 'info'}
+        size={16}
+        className={cn('mt-0.5 shrink-0', good ? 'text-success' : 'text-warm')}
+      />
+      <span className="min-w-0">
+        <span className="font-medium text-ink">{title}</span>
+        <span className="text-ink-2">
+          {' '}
+          {r.outcome === 'SENT'
+            ? fmt(t.outcomes.SENT ?? '{target}', { target: app?.target ?? '' })
+            : ((t.outcomes as Record<string, string | undefined>)[r.outcome] ?? r.detail ?? r.outcome)}
+        </span>
+        {r.outcome === 'APPROVED' && applyUrl && (
+          <>
+            {' '}
+            <a
+              href={applyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-accent-strong hover:underline"
+            >
+              {t.applyNow}
+              <Icon name="external" size={12} />
+            </a>
+          </>
+        )}
+        {r.outcome === 'BLOCKED' && r.detail && <span className="text-ink-3"> {r.detail}</span>}
+        {r.outcome === 'BLOCKED' && code === 'gmail-not-linked' && (
+          <>
+            {' '}
+            <Link
+              to="/settings#gmail"
+              className="font-medium text-accent-strong underline underline-offset-2"
+            >
+              {t.connectGmail}
+            </Link>
+          </>
+        )}
+      </span>
+    </li>
   );
 }

@@ -5,11 +5,12 @@ import { qk } from '@/api/queryKeys';
 import { Page } from '@/components/ui/Page';
 import { Tabs } from '@/components/ui/Tabs';
 import { en } from '@/i18n/en';
+import { FollowUps } from './FollowUps';
 import { ReviewQueue } from './ReviewQueue';
 import { Stats } from './Stats';
 import { Tracker } from './Tracker';
 
-const TABS = ['queue', 'tracker', 'stats'] as const;
+const TABS = ['queue', 'tracker', 'followUps', 'stats'] as const;
 type Tab = (typeof TABS)[number];
 
 export function ApplicationsPage() {
@@ -20,6 +21,14 @@ export function ApplicationsPage() {
     queryKey: qk.applications.list('PROPOSED'),
     queryFn: ({ signal }) => applicationsApi.list({ status: 'PROPOSED' }, signal),
   });
+  const followUps = useQuery({
+    queryKey: qk.applications.followUps,
+    queryFn: ({ signal }) => applicationsApi.followUpsDue(signal),
+  });
+  const counts: Partial<Record<Tab, number | undefined>> = {
+    queue: queue.data?.items.length,
+    followUps: followUps.data?.length,
+  };
   return (
     <Page title={en.applications.title} wide={tab === 'tracker'}>
       <Tabs
@@ -32,11 +41,19 @@ export function ApplicationsPage() {
         tabs={TABS.map((id) => ({
           id,
           label: en.applications.tabs[id],
-          count: id === 'queue' ? queue.data?.items.length : undefined,
+          count: counts[id],
         }))}
       />
       <div id="apps-panel" role="tabpanel" aria-labelledby={`apps-tab-${tab}`}>
-        {tab === 'queue' ? <ReviewQueue /> : tab === 'tracker' ? <Tracker /> : <Stats />}
+        {tab === 'queue' ? (
+          <ReviewQueue />
+        ) : tab === 'tracker' ? (
+          <Tracker />
+        ) : tab === 'followUps' ? (
+          <FollowUps />
+        ) : (
+          <Stats />
+        )}
       </div>
     </Page>
   );

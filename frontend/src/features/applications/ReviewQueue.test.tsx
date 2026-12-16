@@ -1,41 +1,79 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
-import { renderWithProviders, signInDemo, testQueryClient } from '@/test/render';
+import { renderWithProviders, signInDemo } from '@/test/render';
 import { ReviewQueue } from './ReviewQueue';
-import { useBulkApprove } from './useBulkApprove';
 
-const proposedIds = () => db.applications.filter((a) => a.status === 'PROPOSED').map((a) => a.id);
+const proposed = () => db.applications.filter((a) => a.status === 'PROPOSED');
+
+/** Records every approve call the queue makes. */
+function recordApprovals() {
+  const calls: { path: string; ids: unknown; key: string | null }[] = [];
+  server.events.on('request:start', ({ request }) => {
+    const path = new URL(request.url).pathname;
+    if (!path.endsWith('/approve')) return;
+    void request
+      .clone()
+      .json()
+      .catch(() => null)
+      .then((body: { ids?: unknown } | null) => {
+        calls.push({ path, ids: body?.ids, key: request.headers.get('Idempotency-Key') });
+      });
+  });
+  return calls;
+}
 
 describe('ReviewQueue', () => {
-  it('approves every selected application and empties the queue', async () => {
+  it('approves the whole selection in one request after confirming the emails', async () => {
     signInDemo();
     const user = userEvent.setup();
-    const approved: string[] = [];
-    server.events.on('request:start', ({ request }) => {
-      const m = /\/api\/applications\/([^/]+)\/approve$/.exec(new URL(request.url).pathname);
-      if (m?.[1]) approved.push(m[1]);
-    });
-    const ids = proposedIds();
+    const calls = recordApprovals();
+    const queue = proposed();
+    const emails = queue.filter((a) => a.channel === 'EMAIL');
     renderWithProviders(<ReviewQueue />);
 
-    expect(await screen.findByText('2 of 10 approvals used today')).toBeInTheDocument();
-    const list = screen.getByRole('list');
-    expect(within(list).getAllByRole('checkbox')).toHaveLength(ids.length);
-
+    expect(await screen.findByText('2 of 10 application emails sent today')).toBeInTheDocument();
+    expect(within(screen.getByRole('list')).getAllByRole('checkbox')).toHaveLength(queue.length);
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
-    expect(screen.getByText(`${String(ids.length)} selected`)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    await user.click(screen.getByRole('button', { name: `Approve ${String(queue.length)}` }));
 
-    expect(await screen.findByText(`Approved ${String(ids.length)}.`)).toBeInTheDocument();
-    expect(approved).toEqual(ids);
-    expect(proposedIds()).toEqual([]);
+    // Nothing goes out until the user confirms the exact list of emails.
+    const dialog = await screen.findByRole('dialog', {
+      name: `Send ${String(emails.length)} application emails now?`,
+    });
+    for (const a of emails)
+      expect(within(dialog).getByText(`→ ${a.target ?? ''}`, { exact: false })).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: `Send ${String(emails.length)} emails` }));
+
+    expect(await screen.findByText(`Approved ${String(queue.length)}.`)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]?.path).toBe('/api/applications/approve');
+    expect(calls[0]?.ids).toEqual(queue.map((a) => a.id));
+    expect(calls[0]?.key).toBeTruthy();
+    expect(proposed()).toEqual([]);
+    for (const a of emails) expect(db.applications.find((x) => x.id === a.id)?.status).toBe('SENT');
+    const results = screen.getByRole('region', { name: 'Last approval' });
+    expect(within(results).getAllByRole('link', { name: /Apply on the site/ })).not.toHaveLength(0);
     server.events.removeAllListeners();
+  });
+
+  it('approves site applications without the email confirmation', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const site = proposed().find((a) => a.channel !== 'EMAIL')!;
+    renderWithProviders(<ReviewQueue />);
+    await user.click(
+      await screen.findByRole('checkbox', { name: `${site.postingTitle ?? ''}, ${site.companyName ?? ''}` }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
   });
 
   it('marks select-all as indeterminate for a partial selection', async () => {
@@ -49,57 +87,39 @@ describe('ReviewQueue', () => {
     expect(all.checked).toBe(false);
   });
 
-  it('blocks a selection larger than what is left of the daily cap', async () => {
-    db.approvedToday = 8; // cap 10: two approvals left, four proposed
+  it('blocks more emails than the daily cap has left', async () => {
+    db.approvedToday = 9; // cap 10: one email left, two email applications proposed
     signInDemo();
     const user = userEvent.setup();
     renderWithProviders(<ReviewQueue />);
-    await screen.findByText('8 of 10 approvals used today');
+    await screen.findByText('9 of 10 application emails sent today');
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Only 2 approvals left today');
-    expect(screen.getByRole('button', { name: 'Approve selected' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Only 1 more emails can go out today');
+    expect(screen.getByRole('button', { name: /^Approve/ })).toBeDisabled();
   });
-});
 
-describe('useBulkApprove', () => {
-  it('approves one at a time and stops at the first daily-cap-reached answer', async () => {
+  it('keeps email applications in the queue when Gmail is not connected', async () => {
+    db.gmailLinked = false;
     signInDemo();
-    let calls = 0;
-    server.use(
-      http.post('/api/applications/:id/approve', ({ params }) => {
-        calls += 1;
-        if (calls === 1)
-          return HttpResponse.json({
-            ...db.applications.find((a) => a.id === params.id),
-            status: 'APPROVED',
-          });
-        return HttpResponse.json(
-          {
-            type: 'https://jobradar.dev/problems/daily-cap-reached',
-            title: 'Cap',
-            status: 409,
-            detail: 'Daily cap reached.',
-          },
-          { status: 409 },
-        );
+    const user = userEvent.setup();
+    const email = proposed().find((a) => a.channel === 'EMAIL')!;
+    renderWithProviders(<ReviewQueue />);
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: `${email.postingTitle ?? ''}, ${email.companyName ?? ''}`,
       }),
     );
-    const queryClient = testQueryClient();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gmail is not connected');
+    await user.click(screen.getByRole('button', { name: 'Approve 1' }));
+    await user.click(await screen.findByRole('button', { name: 'Send 1 emails' }));
+
+    expect(await screen.findByText('0 went through, 1 need a look.')).toBeInTheDocument();
+    const results = screen.getByRole('region', { name: 'Last approval' });
+    expect(within(results).getByText(/was not sent/)).toBeInTheDocument();
+    expect(within(results).getByRole('link', { name: 'Connect Gmail' })).toHaveAttribute(
+      'href',
+      '/settings#gmail',
     );
-    const { result } = renderHook(() => useBulkApprove(), { wrapper });
-    const ids = proposedIds();
-    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
-    await act(async () => {
-      outcome = await result.current.run(ids);
-    });
-    expect(calls).toBe(2);
-    expect(outcome?.approved).toEqual([ids[0]]);
-    expect(outcome?.failed.map((f) => f.id)).toEqual(ids.slice(1));
-    expect(outcome?.failed[0]?.reason).toBe('Daily cap reached.');
-    await waitFor(() => {
-      expect(result.current.progress).toBeNull();
-    });
+    expect(db.applications.find((a) => a.id === email.id)?.status).toBe('PROPOSED');
   });
 });

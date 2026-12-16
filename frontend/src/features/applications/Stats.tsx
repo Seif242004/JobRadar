@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { en } from '@/i18n/en';
+import { fmt } from '@/i18n/fmt';
 import { formatDate } from '@/lib/time';
 
 const t = en.applications;
@@ -20,10 +21,14 @@ export function Stats() {
   const s = stats.data;
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
+          { label: t.sent, value: String(s.sent) },
           { label: t.responseRate, value: `${Math.round(s.responseRate * 100)}%` },
-          { label: t.interviews, value: String(s.interviewsWithin21Days) },
+          {
+            label: fmt(t.interviews, { days: s.interviewWindowDays }),
+            value: String(s.interviewsWithin21Days),
+          },
           { label: t.approvalsToday, value: `${s.approvedToday} / ${s.dailyCap}` },
         ].map((item) => (
           <Panel as="div" key={item.label} className="flex flex-col gap-1 p-5">
@@ -50,6 +55,30 @@ export function Stats() {
           />
         )}
       </Panel>
+
+      {s.bySource.length > 0 && (
+        <Panel className="p-5">
+          <h2 className="mb-4 text-lg font-semibold">{t.bySource}</h2>
+          <table className="w-full text-sm">
+            <thead className="text-left text-ink-2">
+              <tr>
+                <th className="py-1 font-medium">{en.applications.title}</th>
+                <th className="py-1 text-right font-medium">{t.sent}</th>
+                <th className="py-1 text-right font-medium">{t.responseRate}</th>
+              </tr>
+            </thead>
+            <tbody className="tabular">
+              {s.bySource.map((row) => (
+                <tr key={row.key} className="border-t border-line">
+                  <td className="py-1.5">{row.key}</td>
+                  <td className="py-1.5 text-right">{row.sent}</td>
+                  <td className="py-1.5 text-right">{Math.round(row.responseRate * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
     </div>
   );
 }
