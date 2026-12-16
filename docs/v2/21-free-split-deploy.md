@@ -57,8 +57,9 @@ answers and shows one line, "Starting the server", instead of errors (`frontend/
 3. In GitHub: **Settings > Secrets and variables > Actions > New repository secret**, name
    `SUPABASE_DB_URL`, value the URI.
 4. In Supabase: **Database > Settings > Connection pooling**, set **Pool size** to **30**.
-   The API holds up to 2 connections per service (18) and a refresh run 1 per service (9); the
-   default of 15 is too small for both at once.
+   Each service keeps at most 2 connections (Flyway needs both while it migrates) and lets them
+   go after 20 idle seconds, so the API and a refresh run rarely hold more than a few each. The
+   default of 15 is too small while both start at once.
 
 ### 2. Render
 
@@ -101,7 +102,7 @@ the API. Without them the app uses its built-in fallbacks.
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | none | The same as a JDBC URL and separate credentials, instead of a URI |
 | `PORT` | 8080 | The public port (the gateway) |
 | `JOBRADAR_MODE` | `serve` | `refresh` runs one ingestion pass and exits |
-| `LITE_DB_POOL_SIZE` | 2 | Database connections per service |
+| `LITE_DB_POOL_SIZE` | 2 | Database connections per service (2 at least) |
 | `LITE_REFRESH_BUDGET` | `PT12M` | The longest a refresh run waits for the pipeline to go quiet |
 | `LITE_HEAP` | `180m` | Maximum heap (`run.sh`) |
 | `JOBRADAR_OPEN_REGISTRATION` | `true` here | Anyone can create an account. Set `false` to require invite codes. |

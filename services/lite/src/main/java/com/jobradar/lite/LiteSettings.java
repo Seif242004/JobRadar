@@ -47,7 +47,8 @@ record LiteSettings(String jdbcUrl, String dbUser, String dbPassword, String sec
         }
         String secret = firstNonBlank(env.get("JOBRADAR_SECRET"), hmac(password, "jobradar-lite-root"));
         int port = Integer.parseInt(firstNonBlank(env.get("PORT"), "8080"));
-        int pool = Integer.parseInt(firstNonBlank(env.get("LITE_DB_POOL_SIZE"), "2"));
+        // Flyway holds one connection for its lock and needs a second to migrate, so 1 would deadlock.
+        int pool = Math.max(2, Integer.parseInt(firstNonBlank(env.get("LITE_DB_POOL_SIZE"), "2")));
         Mode mode = "refresh".equalsIgnoreCase(env.get("JOBRADAR_MODE")) ? Mode.REFRESH : Mode.SERVE;
         Duration budget = Duration.parse(firstNonBlank(env.get("LITE_REFRESH_BUDGET"), "PT12M"));
         return new LiteSettings(jdbcUrl, user, password, secret, port, pool, mode, budget);

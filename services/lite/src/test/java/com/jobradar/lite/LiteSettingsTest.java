@@ -42,6 +42,14 @@ class LiteSettingsTest {
     }
 
     @Test
+    void neverGoesBelowTwoConnectionsPerService() {
+        var url = "postgresql://u:pw@host:5432/postgres";
+        assertThat(LiteSettings.from(Map.of("DATABASE_URL", url)).poolSize()).isEqualTo(2);
+        assertThat(LiteSettings.from(Map.of("DATABASE_URL", url, "LITE_DB_POOL_SIZE", "1")).poolSize()).isEqualTo(2);
+        assertThat(LiteSettings.from(Map.of("DATABASE_URL", url, "LITE_DB_POOL_SIZE", "4")).poolSize()).isEqualTo(4);
+    }
+
+    @Test
     void derivesTheSameSecretsFromTheSamePassword() {
         var render = LiteSettings.from(Map.of("DATABASE_URL", "postgresql://u:pw@host:5432/postgres"));
         var actions = LiteSettings.from(Map.of("SUPABASE_DB_URL", "postgresql://u:pw@host:5432/postgres",

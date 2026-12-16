@@ -4,7 +4,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import org.slf4j.Logger;
@@ -54,36 +54,59 @@ final class RefreshPass {
         return 0;
     }
 
+
     record Counts(long running, long undelivered, long recentPostings) {
     }
 
+    /**
+     * Undelivered recent events across every service's outbox, in one parameterised query: the schema names
+     * go in as an array and PostgreSQL quotes them itself ({@code format('%I')}), so no SQL is built in Java.
+     */
+    static final String UNDELIVERED = """
+            select coalesce(sum((xpath('/row/c/text()', query_to_xml(format(
+                       'select count(*) as c from %I.event_publication where completion_date is null'
+                       || ' and publication_date > now() - interval ''30 minutes''', schema_name),
+                     false, true, '')))[1]::text::bigint), 0)
+              from unnest(?::text[]) as schema_name
+             where to_regclass(format('%I.event_publication', schema_name)) is not null
+            """;
+
     Counts counts() throws SQLException {
-        try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), settings.dbUser(), settings.dbPassword());
-                Statement s = c.createStatement()) {
-            long running = single(s, "select count(*) from ingestion.source_run where status = 'RUNNING'");
-            long undelivered = 0;
-            for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
-                if (exists(s, service.schema(), "event_publication")) {
-                    undelivered += single(s, "select count(*) from " + service.schema()
-                            + ".event_publication where completion_date is null"
-                            + " and publication_date > now() - interval '30 minutes'");
-                }
+        try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), settings.dbUser(), settings.dbPassword())) {
+            long running = exists(c, "ingestion.source_run")
+                    ? single(c, "select count(*) from ingestion.source_run where status = 'RUNNING'")
+                    : 0;
+            long undelivered;
+            try (PreparedStatement ps = c.prepareStatement(UNDELIVERED)) {
+                String[] schemas = LiteLauncher.SERVICES.stream().map(LiteLauncher.Service::schema)
+                        .toArray(String[]::new);
+                ps.setArray(1, c.createArrayOf("text", schemas));
+                undelivered = single(ps);
             }
-            long recent = exists(s, "ingestion", "posting")
-                    ? single(s, "select count(*) from ingestion.posting where last_seen_at > now() - interval '1 hour'")
+            long recent = exists(c, "ingestion.posting")
+                    ? single(c, "select count(*) from ingestion.posting where last_seen_at > now() - interval '1 hour'")
                     : 0;
             return new Counts(running, undelivered, recent);
         }
     }
 
-    private static boolean exists(Statement s, String schema, String table) throws SQLException {
-        try (ResultSet rs = s.executeQuery("select to_regclass('" + schema + "." + table + "') is not null")) {
-            return rs.next() && rs.getBoolean(1);
+    private static boolean exists(Connection c, String qualifiedTable) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("select to_regclass(?) is not null")) {
+            ps.setString(1, qualifiedTable);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
         }
     }
 
-    private static long single(Statement s, String sql) throws SQLException {
-        try (ResultSet rs = s.executeQuery(sql)) {
+    private static long single(Connection c, String constantSql) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(constantSql)) {
+            return single(ps);
+        }
+    }
+
+    private static long single(PreparedStatement ps) throws SQLException {
+        try (ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getLong(1) : 0;
         }
     }
