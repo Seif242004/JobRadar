@@ -134,8 +134,10 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   applications that reached `INTERVIEW` within N days (default 20), computed from
   `application_event` history, never estimated.
 - **Data:** `application`, `application_event` (append-only history), `follow_up`, `gmail_link`.
-- **API:** `GET /applications` (filter by status; `?status=PROPOSED` is the review queue),
-  `POST /applications` (propose), `POST /applications/{id}/approve`, `POST /applications/approve-batch`,
+- **API:** `GET /applications` (filter by status; `?status=PROPOSED` is the review queue;
+  `?postingId=` returns the one for a posting), `POST /applications` (propose),
+  `POST /applications/applied` ("I applied on the site": creates or moves the application to
+  `APPLIED_MANUALLY` and schedules the follow-up, safe to repeat), `POST /applications/{id}/approve`, `POST /applications/approve-batch`,
   `POST /applications/{id}/skip`, `POST /applications/{id}/status`, `GET /applications/stats`.
 - **Events in:** `cv.tailored` (creates or updates a proposal), `user.deleted`.
 - **Events out:** `application.proposed`, `application.approved`, `application.sent`,
