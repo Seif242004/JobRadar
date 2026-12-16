@@ -57,6 +57,13 @@ class CurrentUserSliceTests {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void accessDeniedInsideAControllerIsA403Problem() throws Exception {
+        mvc.perform(get("/admin-only").with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("https://jobradar.dev/problems/forbidden"));
+    }
+
     @SpringBootApplication
     static class TestApp {}
 
@@ -66,6 +73,12 @@ class CurrentUserSliceTests {
         @GetMapping("/me")
         Object me(CurrentUser user) {
             return java.util.Map.of("id", user.id(), "roles", user.roles());
+        }
+
+        @GetMapping("/admin-only")
+        @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+        String adminOnly() {
+            return "secret";
         }
 
         @GetMapping("/internal/ping")

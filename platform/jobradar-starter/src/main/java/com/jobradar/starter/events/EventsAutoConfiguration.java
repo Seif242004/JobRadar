@@ -33,4 +33,14 @@ public class EventsAutoConfiguration {
             return new IdempotentConsumer(jdbcClient);
         }
     }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.kafka.config.AbstractKafkaListenerContainerFactory")
+    static class KafkaListeners {
+
+        @Bean
+        static StringFriendlyListenerConverter stringFriendlyListenerConverter() {
+            return new StringFriendlyListenerConverter();
+        }
+    }
 }
