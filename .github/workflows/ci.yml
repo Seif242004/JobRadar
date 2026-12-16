@@ -100,6 +100,15 @@ jobs:
       # Unit (*Test), slice (*Tests) and ArchUnit tests; -Pfast skips the Docker-based *IT.
       - name: Unit and slice tests
         run: ./mvnw -pl ${{ matrix.module }} -am verify -Pfast
+      # Maven Central answers bursts with 429. The retry settings in .mvn/maven.config only help if
+      # they use the names this Maven's resolver reads (3.9 reads aether.connector.http.*, Maven 4
+      # aether.transport.http.*); a wrong name is silently ignored, which is how 429s once failed CI.
+      - name: Maven retry settings are read by this Maven
+        run: |
+          jar=$(find ~/.m2/wrapper -name 'maven-resolver-transport-http-*.jar' | head -1)
+          for key in $(grep -o 'aether\.[A-Za-z.]*' .mvn/maven.config); do
+            unzip -p "$jar" | strings | grep -qF "$key" || { echo "::error::$key is not read by $(basename "$jar")"; exit 1; }
+          done
       - name: JaCoCo summary
         if: always()
         run: |
