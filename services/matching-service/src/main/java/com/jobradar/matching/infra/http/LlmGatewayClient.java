@@ -29,7 +29,7 @@ public class LlmGatewayClient implements EmbeddingGateway, ChatGateway {
     public Embeddings embed(List<String> inputs, UUID userId) {
         EmbeddingResponse body = Downstream.call(SERVICE, () -> http.post()
                 .uri("/v1/embeddings")
-                .body(new EmbeddingRequest("embedding", userId, inputs, DIMENSIONS))
+                .body(new EmbeddingRequest("embedding", userId, "embed", inputs, DIMENSIONS))
                 .retrieve()
                 .body(EmbeddingResponse.class));
         if (body == null || body.vectors() == null || body.vectors().size() != inputs.size()) {
@@ -60,7 +60,7 @@ public class LlmGatewayClient implements EmbeddingGateway, ChatGateway {
         return new Reply(body.message().content(), body.model(), body.provider());
     }
 
-    record EmbeddingRequest(String profile, UUID userId, List<String> inputs, int dimensions) {}
+    record EmbeddingRequest(String profile, UUID userId, String purpose, List<String> inputs, int dimensions) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record EmbeddingResponse(String provider, String model, Integer dimensions, List<float[]> vectors) {}

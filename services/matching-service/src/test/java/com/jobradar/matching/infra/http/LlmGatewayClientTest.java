@@ -35,6 +35,7 @@ class LlmGatewayClientTest {
         server.expect(requestTo("http://llm-gateway/v1/embeddings"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.profile").value("embedding"))
+                .andExpect(jsonPath("$.purpose").value("embed"))
                 .andExpect(jsonPath("$.dimensions").value(1024))
                 .andExpect(jsonPath("$.inputs[0]").value("Backend Intern"))
                 .andRespond(withSuccess("{\"provider\":\"local\",\"model\":\"bge-m3\",\"dimensions\":1024,\"vectors\":["
@@ -73,7 +74,7 @@ class LlmGatewayClientTest {
                 .andExpect(jsonPath("$.responseFormat.type").value("json_schema"))
                 .andExpect(jsonPath("$.responseFormat.name").value("match_fit"))
                 .andExpect(jsonPath("$.messages[1].role").value("user"))
-                .andRespond(withSuccess("{\"model\":\"llama\",\"message\":{\"role\":\"assistant\","
+                .andRespond(withSuccess("{\"provider\":\"groq\",\"model\":\"llama\",\"message\":{\"role\":\"assistant\","
                         + "\"content\":\"{\\\"fit\\\":80,\\\"reason\\\":\\\"ok\\\"}\"}}", MediaType.APPLICATION_JSON));
 
         var reply = client.complete(new Prompt(userId, "match-rerank",
@@ -82,6 +83,8 @@ class LlmGatewayClientTest {
 
         assertThat(reply.content()).isEqualTo("{\"fit\":80,\"reason\":\"ok\"}");
         assertThat(reply.model()).isEqualTo("llama");
+        assertThat(reply.provider()).isEqualTo("groq");
+        assertThat(reply.fromMock()).isFalse();
     }
 
     @Test
