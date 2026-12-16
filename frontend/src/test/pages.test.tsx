@@ -1,0 +1,166 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { session } from '@/lib/http/session';
+import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
+import { renderRoute, signInDemo } from './render';
+
+describe('sign in', () => {
+  it('sends a guest to sign-in and lands on the radar after signing in', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches');
+    expect(await screen.findByRole('heading', { name: 'Sign in to JobRadar' })).toBeInTheDocument();
+    expect(router.state.location.search).toContain('next=%2Fmatches');
+
+    await user.type(screen.getByLabelText('Email'), 'demo@example.com');
+    await user.type(screen.getByLabelText('Password'), 'radar-demo-2027');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/matches');
+    });
+    expect(session.isSignedIn).toBe(true);
+    expect(localStorage.getItem('jobradar.refreshToken')).toMatch(/^mock-refresh\./);
+  });
+
+  it('explains a rejected sign-in', async () => {
+    const user = userEvent.setup();
+    renderRoute('/sign-in');
+    await user.type(await screen.findByLabelText('Email'), 'demo@example.com');
+    await user.type(screen.getByLabelText('Password'), 'not-the-password');
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          {
+            type: 'https://jobradar.dev/problems/bad-credentials',
+            title: 'Wrong email or password.',
+            status: 401,
+          },
+          { status: 401 },
+        ),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('That email and password do not match an account.')).toBeInTheDocument();
+    expect(session.isSignedIn).toBe(false);
+  });
+
+  it('restores the session from the refresh token after a reload', async () => {
+    localStorage.setItem('jobradar.refreshToken', 'mock-refresh.unknown.token');
+    renderRoute('/');
+    expect(await screen.findByRole('heading', { name: 'Radar' })).toBeInTheDocument();
+    expect(session.isSignedIn).toBe(true);
+  });
+});
+
+describe('radar', () => {
+  it('falls back to the SVG scope without WebGL2 and lists every blip as a button', async () => {
+    signInDemo();
+    renderRoute('/');
+    const scope = await screen.findByRole('group', { name: /^Radar of \d+ matches/ });
+    expect(await screen.findByTestId('radar-svg')).toBeInTheDocument();
+    expect(screen.getByText('Showing the simple radar because WebGL2 is not available.')).toBeInTheDocument();
+    const blips = await within(scope).findAllByRole('button');
+    expect(blips.length).toBeGreaterThan(5);
+    expect(blips[0]).toHaveAccessibleName(/ at .+, fit \d+, /);
+    expect(screen.getByRole('heading', { name: 'Apply now' })).toBeInTheDocument();
+  });
+
+  it('sends a new account to the onboarding wizard', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/join');
+    await user.type(await screen.findByLabelText('Invite code'), 'RADAR-2027');
+    await user.type(screen.getByLabelText('Your name'), 'New Student');
+    await user.type(screen.getByLabelText('Email'), 'new@example.com');
+    await user.type(screen.getByLabelText('Password'), 'a-long-password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('heading', { name: 'Start from your CV' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/welcome');
+  });
+});
+
+describe('matches', () => {
+  it('pages through a band and switches bands with the tabs', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/matches');
+    const tabs = await screen.findByRole('tablist');
+    const hot = within(tabs).getByRole('tab', { name: /Hot/ });
+    expect(hot).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(within(tabs).getByRole('tab', { name: /Warm/ }));
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('band=WARM');
+    });
+    expect(within(tabs).getByRole('tab', { name: /Warm/ })).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel');
+    expect(await within(panel).findAllByRole('link')).not.toHaveLength(0);
+  });
+});
+
+describe('copilot', () => {
+  it('streams a reply with a tool-call card and ends with the answer', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/copilot');
+    const input = await screen.findByLabelText('Message the copilot');
+    await user.type(input, 'Which hot postings fit me?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Searched postings')).toBeInTheDocument();
+    expect(await screen.findByText(/Here are the three I would look at today/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
+    });
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    const convo = [...db.conversations.values()].find((c) =>
+      c.messages.some((m) => m.content === 'Which hot postings fit me?'),
+    );
+    expect(convo?.messages.at(-1)?.toolCalls[0]?.name).toBe('search_postings');
+  });
+
+  it('queues an application when asked, without applying', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const before = db.applications.filter((a) => a.status === 'PROPOSED').length;
+    renderRoute('/copilot');
+    await user.type(
+      await screen.findByLabelText('Message the copilot'),
+      'Propose an application for my best match',
+    );
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('link', { name: 'Review it in the queue' })).toBeInTheDocument();
+    expect(db.applications.filter((a) => a.status === 'PROPOSED')).toHaveLength(before + 1);
+  });
+});
+
+describe('posting detail', () => {
+  it('explains the score and tailors a CV on request', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const posting = db.postings[3]!;
+    const versionsBefore = db.cvVersions.length;
+    renderRoute(`/postings/${posting.id}`);
+    expect(await screen.findByRole('heading', { name: posting.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Why this score' })).toBeInTheDocument();
+    expect(screen.getByText('CV similarity')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tailor CV' }));
+    await waitFor(() => {
+      expect(db.cvVersions).toHaveLength(versionsBefore + 1);
+    });
+  });
+});
+
+describe('notifications', () => {
+  it('shows the unread count on the bell and clears it with mark all read', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderRoute('/notifications');
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(db.notifications.every((n) => n.readAt)).toBe(true);
+  });
+});
