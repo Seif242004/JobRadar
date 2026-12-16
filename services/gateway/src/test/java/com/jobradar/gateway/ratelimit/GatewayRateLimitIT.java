@@ -16,11 +16,18 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** The real Redis token buckets behind the routes. */
+/**
+ * The real Redis token buckets behind the routes.
+ *
+ * <p>Each user call costs 10 tokens and the bucket refills 1 token a second, so a slow CI runner
+ * would need 10 seconds between calls before a refill could hide the limit. (With 1 token per
+ * call it flaked whenever the four calls took longer than a second.)
+ */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "jobradar.gateway.rate-limit.user.replenish-rate=1",
-    "jobradar.gateway.rate-limit.user.burst-capacity=3",
+    "jobradar.gateway.rate-limit.user.burst-capacity=30",
+    "jobradar.gateway.rate-limit.user.requested-tokens=10",
     "jobradar.gateway.rate-limit.auth.burst-capacity=6",
     "jobradar.gateway.rate-limit-timeout=PT2S",
     "management.tracing.export.enabled=false"
@@ -42,6 +49,8 @@ class GatewayRateLimitIT {
 
     @Test
     void limitsEachUserWithTheirOwnBucket() {
+        // The first call through a fresh context is slow; spend it on someone else's bucket.
+        get(TestTokens.user("warm-up-user")).expectStatus().isOk();
         String token = TestTokens.user("bucket-user");
         for (int i = 0; i < 3; i++) {
             get(token).expectStatus().isOk().expectHeader().exists("X-RateLimit-Remaining");
