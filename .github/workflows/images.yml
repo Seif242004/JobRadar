@@ -163,8 +163,10 @@ jobs:
       TRIVY_USERNAME: ${{ github.actor }}
       TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      # Pinned to a commit, not a tag: in March 2026 the action's tags 0.0.1 to 0.34.2 were force-pushed
+      # to credential-stealing code (GHSA-69fq-xp46-6x23). v0.36.0 was released after the clean-up.
       - name: Scan to SARIF (all severities, for code scanning)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}
           format: sarif
@@ -177,7 +179,7 @@ jobs:
           category: trivy-${{ matrix.service }}
       # The gate: a CRITICAL vulnerability that already has a fixed version fails the run.
       - name: Fail on fixable CRITICAL
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}
           format: table
