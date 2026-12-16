@@ -412,7 +412,7 @@ const DEFAULT_PREFS: PreferencesInput = {
   levels: ['INTERN', 'JUNIOR'],
   cities: ['Cairo', 'Alexandria'],
   remote: ['REMOTE', 'HYBRID', 'ONSITE'],
-  jobTypes: ['FULL_TIME', 'INTERNSHIP'],
+  jobTypes: ['FULL_TIME', 'INTERNSHIP', 'WORKING_STUDENT'],
   maxPostingAgeDays: 21,
   excludeKeywords: ['senior', 'lead'],
   timezone: 'Africa/Cairo',

@@ -340,7 +340,7 @@ describe('job sources', () => {
     signInDemo();
     renderRoute('/settings?tab=search');
     const section = await screen.findByRole('region', { name: 'Companies you follow' });
-    expect(await within(section).findByText('Wuzzuf · egypt-tech')).toBeInTheDocument();
+    expect(await within(section).findByText('Wuzzuf')).toBeInTheDocument();
     expect(within(section).queryByRole('switch')).not.toBeInTheDocument();
   });
 });
@@ -403,7 +403,7 @@ describe('track a company', () => {
     expect(
       await screen.findByText('Now tracking Swvl · Lever. Its jobs arrive within a few minutes.'),
     ).toBeInTheDocument();
-    expect(await within(section).findByText('Swvl · Lever')).toBeInTheDocument();
+    expect(await within(section).findByText('Swvl')).toBeInTheDocument();
   });
 
   it('explains a page with no job board it can read', async () => {

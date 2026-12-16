@@ -32,7 +32,14 @@ export const LEVELS = ['INTERN', 'JUNIOR', 'MID', 'SENIOR', 'LEAD'] as const;
 export const levelSchema = z.enum(LEVELS);
 export type Level = z.infer<typeof levelSchema>;
 
-export const JOB_TYPES = ['FULL_TIME', 'PART_TIME', 'INTERNSHIP', 'CONTRACT', 'FREELANCE'] as const;
+export const JOB_TYPES = [
+  'FULL_TIME',
+  'PART_TIME',
+  'INTERNSHIP',
+  'WORKING_STUDENT',
+  'CONTRACT',
+  'FREELANCE',
+] as const;
 export const jobTypeSchema = z.enum(JOB_TYPES);
 export type JobType = z.infer<typeof jobTypeSchema>;
 

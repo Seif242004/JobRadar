@@ -8,6 +8,8 @@ public enum JobType {
     FULL_TIME,
     PART_TIME,
     INTERNSHIP,
+    /** Part-time work alongside a degree, often called Werkstudent in Germany. */
+    WORKING_STUDENT,
     CONTRACT,
     FREELANCE;
 
@@ -19,6 +21,9 @@ public enum JobType {
         String key = label.strip().toUpperCase(Locale.ROOT).replaceAll("[\\s-]+", "_");
         if (key.equals("INTERN")) {
             return Optional.of(INTERNSHIP);
+        }
+        if (key.equals("WERKSTUDENT") || key.equals("STUDENT_JOB")) {
+            return Optional.of(WORKING_STUDENT);
         }
         for (JobType type : values()) {
             if (type.name().equals(key)) {

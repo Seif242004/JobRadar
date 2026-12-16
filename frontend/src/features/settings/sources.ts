@@ -6,6 +6,13 @@ export function sourceName(key: string, companyName?: string | null): string {
   return rest ? `${brand} · ${rest}` : brand;
 }
 
+/** The name a student knows a source by: the company, or the job site, without the internal feed name. */
+export function plainSourceName(key: string, companyName?: string | null): string {
+  if (companyName) return companyName;
+  const [type = key] = key.split(':', 1);
+  return BRANDS[type] ?? type.charAt(0).toUpperCase() + type.slice(1);
+}
+
 const BRANDS: Record<string, string> = {
   'workable-board': 'Workable',
   smartrecruiters: 'SmartRecruiters',

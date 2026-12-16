@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
-import { emailsIn, formatSchedule, sourceName } from '@/features/settings/sources';
+import { emailsIn, formatSchedule, plainSourceName, sourceName } from '@/features/settings/sources';
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
@@ -111,7 +111,7 @@ export function SettingsPage() {
         {tab === 'connections' && <GmailSection />}
         {tab === 'privacy' && (
           <>
-            <UsageSection />
+            <UsageSection isAdmin={isAdmin} />
             <DeleteSection />
           </>
         )}
@@ -135,7 +135,9 @@ function FollowCompaniesSection() {
     () =>
       [...(sources.data ?? [])]
         .filter((s) => s.enabled)
-        .sort((a, b) => sourceName(a.key, a.companyName).localeCompare(sourceName(b.key, b.companyName))),
+        .sort((a, b) =>
+          plainSourceName(a.key, a.companyName).localeCompare(plainSourceName(b.key, b.companyName)),
+        ),
     [sources.data],
   );
   return (
@@ -155,13 +157,15 @@ function FollowCompaniesSection() {
               key={s.key}
               className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm"
             >
-              <span className="min-w-0 truncate">{sourceName(s.key, s.companyName)}</span>
+              <span className="min-w-0 truncate">{plainSourceName(s.key, s.companyName)}</span>
               <span className="shrink-0 text-ink-3">
                 {s.paused || s.health === 'PAUSED'
                   ? t.plainStatus.paused
-                  : s.health === 'NEEDS_SETUP'
+                  : s.health === 'NEEDS_SETUP' || !s.configured
                     ? t.plainStatus.setup
-                    : t.plainStatus.on}
+                    : s.lastRunAt
+                      ? fmt(t.plainStatus.checked, { ago: formatAgeSince(s.lastRunAt) })
+                      : t.plainStatus.on}
               </span>
             </li>
           ))}
@@ -499,7 +503,7 @@ function PreferencesSection() {
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
   return (
-    <Section id="preferences" title={t.sections.preferences} lede={en.onboarding.prefsLede}>
+    <Section id="preferences" title={t.sections.preferences} lede={en.onboarding.prefsSettingsLede}>
       {!current ? (
         <Skeleton className="h-64" />
       ) : (
@@ -579,15 +583,17 @@ function GmailSection() {
         <p className="text-ink-2">{t.gmailNotConfigured}</p>
       ) : gmail.data.linked ? (
         <div className="flex flex-wrap items-center gap-4">
-          <p className="min-w-0 flex-1 text-ink">
-            {fmt(t.gmailSendingAs, { sender: gmail.data.sender ?? t.gmailYourAccount })}
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-ink">
+              {fmt(t.gmailSendingAs, { sender: gmail.data.sender ?? t.gmailYourAccount })}
+            </p>
             {gmail.data.linkedAt && (
-              <span className="ml-2 text-sm text-ink-3">
+              <p className="text-sm text-ink-3">
                 {fmt(t.gmailSince, { date: formatDate(gmail.data.linkedAt) })}
-              </span>
+              </p>
             )}
-          </p>
-          <Button variant="ghost" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+          </div>
+          <Button variant="secondary" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
             {t.gmailDisconnect}
           </Button>
         </div>
@@ -701,6 +707,8 @@ function ChannelsSection() {
         </ul>
       )}
       <div className="flex flex-col gap-6">
+        <WebPushConnect />
+        <TelegramConnect />
         <form
           className="grid gap-4 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
           onSubmit={(e) => {
@@ -720,7 +728,7 @@ function ChannelsSection() {
               ))}
             </Select>
           </Field>
-          <Field label={t.channelKinds[kind]} hint={t.channelHints[kind]}>
+          <Field label={t.channelTargets[kind]} hint={t.channelHints[kind]}>
             <Input
               value={target}
               onChange={(e) => setTarget(e.target.value)}
@@ -737,8 +745,6 @@ function ChannelsSection() {
             {t.addChannel}
           </Button>
         </form>
-        <TelegramConnect />
-        <WebPushConnect />
       </div>
     </Section>
   );
@@ -859,6 +865,12 @@ function AlertsSection() {
     queryKey: qk.notificationPrefs,
     queryFn: ({ signal }) => notificationsApi.preferences(signal),
   });
+  const channels = useQuery({
+    queryKey: qk.channels,
+    queryFn: ({ signal }) => notificationsApi.channels(signal),
+  });
+  // Only offer the ways the user has actually set up; a switch for Telegram before it is connected does nothing.
+  const setUp = CHANNEL_KINDS.filter((k) => channels.data?.some((c) => c.kind === k));
   const [edit, setEdit] = useState<NotificationPrefs | null>(null);
   const value = edit ?? prefs.data;
   const save = useMutation({
@@ -944,8 +956,8 @@ function AlertsSection() {
               />
             </Field>
           </div>
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="flex items-center gap-3 pb-2">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
               <Switch
                 checked={value.digestEnabled}
                 label={t.digestOn}
@@ -954,7 +966,7 @@ function AlertsSection() {
               <span className="text-ink">{t.digestOn}</span>
             </div>
             {value.digestEnabled && (
-              <Field label={t.digestTime} className="w-40">
+              <Field label={t.digestTime} className="w-44">
                 <Input
                   type="time"
                   value={value.digestTime}
@@ -964,19 +976,21 @@ function AlertsSection() {
             )}
           </div>
           {value.email && <p className="text-sm text-ink-3">{fmt(t.digestTo, { email: value.email })}</p>}
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium text-ink">{t.useChannels}</legend>
-            {CHANNEL_KINDS.map((k) => (
-              <div key={k} className="flex items-center gap-3">
-                <Switch
-                  checked={value.channels[k] ?? true}
-                  label={t.channelKinds[k]}
-                  onChange={(on) => setEdit({ ...value, channels: { ...value.channels, [k]: on } })}
-                />
-                <span className="text-ink-2">{t.channelKinds[k]}</span>
-              </div>
-            ))}
-          </fieldset>
+          {setUp.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium text-ink">{t.useChannels}</legend>
+              {setUp.map((k) => (
+                <div key={k} className="flex items-center gap-3">
+                  <Switch
+                    checked={value.channels[k] ?? true}
+                    label={t.channelKinds[k]}
+                    onChange={(on) => setEdit({ ...value, channels: { ...value.channels, [k]: on } })}
+                  />
+                  <span className="text-ink-2">{t.channelKinds[k]}</span>
+                </div>
+              ))}
+            </fieldset>
+          )}
           <div>
             <Button type="submit" variant="primary" disabled={!edit} loading={save.isPending}>
               {en.app.save}
@@ -990,7 +1004,11 @@ function AlertsSection() {
 
 const USAGE_DAYS = 30;
 
-function UsageSection() {
+/**
+ * How much AI help the student used. Students see requests in plain names; the cost, the daily chart
+ * and the raw purpose keys are for whoever runs the server.
+ */
+function UsageSection({ isAdmin }: { isAdmin: boolean }) {
   const usage = useQuery({
     queryKey: qk.llmUsage(USAGE_DAYS),
     queryFn: ({ signal }) => llmApi.usage(USAGE_DAYS, signal),
@@ -1000,23 +1018,24 @@ function UsageSection() {
   // Rows come per day, provider and purpose; the chart wants one bar per day.
   const perDay = useMemo(() => {
     const map = new Map<string, number>();
-    for (const r of data?.rows ?? []) map.set(r.day, (map.get(r.day) ?? 0) + r.calls);
+    for (const row of data?.rows ?? []) map.set(row.day, (map.get(row.day) ?? 0) + row.calls);
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [data]);
   const perPurpose = useMemo(() => {
     const map = new Map<string, { calls: number; costUsd: number }>();
-    for (const r of data?.rows ?? []) {
-      const key = r.purpose ?? '—';
+    for (const row of data?.rows ?? []) {
+      const key = isAdmin ? (row.purpose ?? '—') : purposeName(row.purpose);
       const cur = map.get(key) ?? { calls: 0, costUsd: 0 };
-      map.set(key, { calls: cur.calls + r.calls, costUsd: cur.costUsd + r.costUsd });
+      map.set(key, { calls: cur.calls + row.calls, costUsd: cur.costUsd + row.costUsd });
     }
     return [...map.entries()].sort(([, a], [, b]) => b.calls - a.calls);
-  }, [data]);
+  }, [data, isAdmin]);
   const todayCalls = data?.today?.userCalls ?? null;
   const capCalls = data?.limits?.userDailyCalls ?? null;
+  const count = (n: number) => n.toLocaleString('en-GB');
 
   return (
-    <Section id="usage" title={t.sections.usage} lede={fmt(t.usageLede, { days: USAGE_DAYS })}>
+    <Section id="usage" title={t.sections.usage} lede={t.usageLede}>
       {usage.isPending ? (
         <Skeleton className="h-48" />
       ) : usage.isError ? (
@@ -1025,41 +1044,43 @@ function UsageSection() {
         <p className="text-ink-2">{t.usageEmpty}</p>
       ) : (
         <div className="flex flex-col gap-6">
-          <dl className="grid gap-4 sm:grid-cols-3">
+          {todayCalls !== null && capCalls !== null && capCalls > 0 && (
             <div>
-              <dt className="text-sm text-ink-2">{t.usageCalls}</dt>
-              <dd className="font-display text-2xl font-semibold tabular">{usage.data.totalCalls}</dd>
+              <p className="text-sm text-ink-2">
+                {fmt(t.usageToday, { calls: count(todayCalls), cap: count(capCalls) })}
+              </p>
+              <div
+                className="mt-2 h-2 rounded-full bg-raised"
+                role="meter"
+                aria-label={t.usageTodayLabel}
+                aria-valuemin={0}
+                aria-valuemax={capCalls}
+                aria-valuenow={todayCalls}
+              >
+                <div
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${Math.min(100, (todayCalls / capCalls) * 100)}%` }}
+                />
+              </div>
             </div>
+          )}
+          <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
             <div>
-              <dt className="text-sm text-ink-2">{t.usageCost}</dt>
-              <dd className="font-display text-2xl font-semibold tabular">{usd(usage.data.totalCostUsd)}</dd>
+              <dt className="text-sm text-ink-2">{fmt(t.usageCalls, { days: USAGE_DAYS })}</dt>
+              <dd className="font-display text-2xl font-semibold tabular">{count(usage.data.totalCalls)}</dd>
             </div>
-            {todayCalls !== null && capCalls !== null && capCalls > 0 && (
+            {isAdmin && (
               <div>
-                <dt className="text-sm text-ink-2">
-                  {fmt(t.usageToday, { calls: todayCalls, cap: capCalls })}
-                </dt>
-                <dd className="mt-2">
-                  <div
-                    className="h-2 rounded-full bg-raised"
-                    role="meter"
-                    aria-label={t.usageCalls}
-                    aria-valuemin={0}
-                    aria-valuemax={capCalls}
-                    aria-valuenow={todayCalls}
-                  >
-                    <div
-                      className="h-full rounded-full bg-accent"
-                      style={{ width: `${Math.min(100, (todayCalls / capCalls) * 100)}%` }}
-                    />
-                  </div>
+                <dt className="text-sm text-ink-2">{t.usageCost}</dt>
+                <dd className="font-display text-2xl font-semibold tabular">
+                  {usd(usage.data.totalCostUsd)}
                 </dd>
               </div>
             )}
           </dl>
-          {perDay.length > 0 && (
+          {isAdmin && perDay.length > 0 && (
             <BarChart
-              valueLabel={t.usageCalls}
+              valueLabel={t.usageRequests}
               data={perDay.map(([day, calls]) => ({ key: day, label: formatDate(day), value: calls }))}
             />
           )}
@@ -1073,10 +1094,8 @@ function UsageSection() {
                       <th scope="row" className="py-1.5 text-left font-normal text-ink-2">
                         {purpose}
                       </th>
-                      <td className="py-1.5 text-right tabular">
-                        {p.calls} {t.usageCalls}
-                      </td>
-                      <td className="py-1.5 text-right text-ink-3 tabular">{usd(p.costUsd)}</td>
+                      <td className="py-1.5 text-right tabular">{count(p.calls)}</td>
+                      {isAdmin && <td className="py-1.5 text-right text-ink-3 tabular">{usd(p.costUsd)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -1087,6 +1106,16 @@ function UsageSection() {
       )}
     </Section>
   );
+}
+
+/** Purpose keys from the AI gateway, in the words of the feature the student used. */
+function purposeName(purpose: string | null | undefined): string {
+  const key = (purpose ?? '').toLowerCase();
+  if (key.startsWith('agent') || key.startsWith('copilot')) return t.usagePurposes.copilot;
+  if (key.startsWith('tailor') || key.startsWith('cover') || key.includes('ats')) return t.usagePurposes.cv;
+  if (key.startsWith('embed') || key.startsWith('rerank') || key.includes('match'))
+    return t.usagePurposes.matching;
+  return t.usagePurposes.other;
 }
 
 function AppearanceSection() {

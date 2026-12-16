@@ -637,7 +637,7 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
       levels: ['INTERN', 'JUNIOR'],
       cities: ['Cairo', 'Giza', 'Alexandria'],
       remote: ['REMOTE', 'HYBRID', 'ONSITE'],
-      jobTypes: ['FULL_TIME', 'INTERNSHIP'],
+      jobTypes: ['FULL_TIME', 'INTERNSHIP', 'WORKING_STUDENT'],
       maxPostingAgeDays: 21,
       excludeKeywords: ['senior', 'lead', 'sales'],
       timezone: 'Africa/Cairo',
