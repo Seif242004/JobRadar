@@ -37,7 +37,7 @@
         <springdoc.version>3.3.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
-        <aws-sdk.version>2.57.12</aws-sdk.version>
+        <aws-sdk.version>2.60.4</aws-sdk.version>
         <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!-- Images are published to GitHub Container Registry by CI; override for another registry. -->
