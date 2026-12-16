@@ -1,7 +1,7 @@
-import type { Application } from '@/api/applications';
+import type { Application, DueFollowUp } from '@/api/applications';
 import type { AgentMessage, ConversationSummary } from '@/api/agent';
 import type { Channel, Notification, NotificationPrefs } from '@/api/notifications';
-import type { DraftBullet, Profile, Suggestion } from '@/api/profile';
+import type { Profile, Suggestion } from '@/api/profile';
 import type { CvVersion } from '@/api/tailoring';
 import type { User } from '@/api/identity';
 import { mockId } from './random';
@@ -10,6 +10,7 @@ import {
   SEED_NOTIFICATION_PREFS,
   SEED_SUGGESTIONS,
   seedApplications,
+  seedFollowUps,
   seedConversations,
   seedCvVersions,
   seedNotifications,
@@ -30,13 +31,18 @@ interface Db {
   accessTokens: Map<string, string>;
   refreshTokens: Map<string, string>;
   postings: MockPosting[];
-  hidden: Set<string>;
-  saved: Set<string>;
-  drafts: DraftBullet[];
+  /** Latest feedback kind per posting (matching-service keeps the newest). */
+  feedback: Map<string, string>;
   suggestions: Suggestion[];
   cvVersions: CvVersion[];
+  /** CV versions still PENDING, with the time they turn READY. */
+  pendingCv: Map<string, number>;
   applications: Application[];
+  /** Application emails sent today; the daily cap counts these only. */
   approvedToday: number;
+  gmailLinked: boolean;
+  followUps: DueFollowUp[];
+  telegramBinds: Map<string, { polls: number; createdAt: number }>;
   notifications: Notification[];
   channels: Channel[];
   notificationPrefs: NotificationPrefs;
@@ -46,12 +52,14 @@ interface Db {
 
 function build(): Db {
   const postings = seedPostings();
+  const applications = seedApplications(postings);
   const demo = {
     id: DEMO_USER_ID,
     email: 'demo@example.com',
     displayName: 'Demo Student',
-    role: 'USER' as const,
+    roles: ['USER'],
     createdAt: new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
   };
   return {
     users: new Map([[demo.email, demo]]),
@@ -59,13 +67,19 @@ function build(): Db {
     accessTokens: new Map(),
     refreshTokens: new Map(),
     postings,
-    hidden: new Set(),
-    saved: new Set([postings[2]!.id]),
-    drafts: [],
-    suggestions: SEED_SUGGESTIONS.map((s) => ({ ...s, flags: [...s.flags] })),
+    feedback: new Map([[postings[2]!.id, 'SAVED']]),
+    suggestions: SEED_SUGGESTIONS.map((s) => ({
+      ...s,
+      flags: [...s.flags],
+      flagDetails: [...s.flagDetails],
+    })),
     cvVersions: seedCvVersions(postings),
-    applications: seedApplications(postings),
+    pendingCv: new Map(),
+    applications,
     approvedToday: 2,
+    gmailLinked: true,
+    followUps: seedFollowUps(applications),
+    telegramBinds: new Map(),
     notifications: seedNotifications(postings),
     channels: SEED_CHANNELS.map((c) => ({ ...c })),
     notificationPrefs: { ...SEED_NOTIFICATION_PREFS },
@@ -109,6 +123,12 @@ export function userIdForRefresh(token: string): string | null {
   if (match && !db.refreshTokens.size) return db.profiles.has(match[1]!) ? match[1]! : DEMO_USER_ID;
   return null;
 }
+
+/** Matches whose posting the user has not hidden or skipped. */
+export const isHidden = (postingId: string) => {
+  const kind = db.feedback.get(postingId);
+  return kind === 'HIDDEN' || kind === 'SKIPPED';
+};
 
 export function profileFor(userId: string): Profile {
   let p = db.profiles.get(userId);

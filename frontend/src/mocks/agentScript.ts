@@ -1,6 +1,8 @@
 import type { AgentMessage } from '@/api/agent';
 import { mockConfig } from './config';
-import { db, nextId } from './db';
+import type { Application } from '@/api/applications';
+import type { Bullet } from '@/api/profile';
+import { db, isHidden, nextId, profileFor } from './db';
 import { PDF_DRAFTS, toMatch } from './seed';
 import { sleep, sseFrame } from './util';
 
@@ -19,13 +21,13 @@ interface Step {
 
 function topMatches(n: number) {
   return db.postings
-    .filter((p) => !db.hidden.has(p.id))
-    .map((p) => toMatch(p, db.saved, new Set()))
+    .filter((p) => !isHidden(p.id))
+    .map((p) => toMatch(p, db.feedback))
     .sort((a, b) => b.priority - a.priority)
     .slice(0, n);
 }
 
-function script(content: string, mode: string): Step[] {
+function script(content: string, mode: string, userId: string): Step[] {
   const lower = content.toLowerCase();
   if (mode === 'CV_BUILDER') {
     return [
@@ -36,16 +38,27 @@ function script(content: string, mode: string): Step[] {
       {
         kind: 'tool',
         name: 'draft_bullets',
-        args: { section: 'PROJECTS', source: 'conversation' },
+        args: {
+          items: PDF_DRAFTS.slice(0, 3).map((d) => ({ section: d.section, group: d.group, text: d.text })),
+        },
         run: () => {
-          const drafts = PDF_DRAFTS.slice(0, 3).map((d) => ({
+          // draft_bullets saves DRAFT bullets on the profile; the user confirms them in the CV studio.
+          const profile = profileFor(userId);
+          let position = profile.bullets.reduce((m, b) => Math.max(m, b.position), -1) + 1;
+          const drafts: Bullet[] = PDF_DRAFTS.slice(0, 3).map((d) => ({
             ...d,
-            id: nextId('drf'),
-            source: 'COPILOT' as const,
+            id: nextId('blt'),
+            position: position++,
+            source: 'AGENT',
+            updatedAt: new Date().toISOString(),
           }));
-          db.drafts.push(...drafts);
+          profile.bullets.push(...drafts);
           return {
-            result: { count: drafts.length, items: drafts },
+            result: {
+              count: drafts.length,
+              items: drafts.map((d) => ({ id: d.id, section: d.section, group: d.group, text: d.text })),
+              note: 'Drafts only: the user confirms each one in the CV studio.',
+            },
             summary: `${String(drafts.length)} draft bullets`,
           };
         },
@@ -69,13 +82,17 @@ function script(content: string, mode: string): Step[] {
         args: { postingId: best?.postingId ?? '' },
         run: () => {
           if (!best) return { result: { error: 'no match' }, summary: 'No match to propose' };
-          const app = {
+          const posting = db.postings.find((p) => p.id === best.postingId);
+          const channel = posting?.applyChannel ?? 'UNKNOWN';
+          const app: Application = {
             id: nextId('app'),
             postingId: best.postingId,
-            cvVersionId: null,
-            channel: best.applyChannel ?? null,
-            target: null,
-            status: 'PROPOSED' as const,
+            cvVersionId:
+              db.cvVersions.find((v) => v.postingId === best.postingId && v.status === 'READY')?.id ?? null,
+            channel,
+            target: channel === 'EMAIL' ? (posting?.applyEmail ?? null) : (posting?.applyUrl ?? null),
+            applyUrl: channel === 'EMAIL' ? null : (posting?.applyUrl ?? null),
+            status: 'PROPOSED',
             coverNote: best.reason ?? null,
             createdAt: new Date().toISOString(),
             updatedAt: null,
@@ -83,12 +100,22 @@ function script(content: string, mode: string): Step[] {
             sentAt: null,
             postingTitle: best.title,
             companyName: best.companyName,
-            fitScore: best.fitScore ?? null,
-            proposedBy: 'AGENT' as const,
+            source: posting?.source ?? null,
+            fitScore: null,
+            proposedBy: 'AGENT',
+            sendState: null,
+            lastSendError: null,
           };
           db.applications.unshift(app);
           return {
-            result: { applicationId: app.id, postingTitle: `${best.title} at ${best.companyName}` },
+            result: {
+              applicationId: app.id,
+              postingId: app.postingId,
+              status: app.status,
+              postingTitle: `${best.title} at ${best.companyName ?? ''}`,
+              reviewPath: '/applications',
+              note: 'Proposed only: nothing is sent until the user approves it in the review queue.',
+            },
             summary: 'Proposed 1 application',
           };
         },
@@ -111,15 +138,15 @@ function script(content: string, mode: string): Step[] {
     {
       kind: 'tool',
       name: 'search_postings',
-      args: { query: content.slice(0, 60), band: 'HOT', limit: 3 },
+      args: { query: content.slice(0, 60), limit: 3 },
       run: () => ({
         result: {
+          query: content.slice(0, 60),
           items: items.map((m) => ({
             postingId: m.postingId,
             title: m.title,
             companyName: m.companyName,
-            fitScore: m.fitScore,
-            ageMinutes: Math.round(m.ageMinutes),
+            similarity: Number(((m.fitScore ?? 50) / 100).toFixed(3)),
           })),
         },
         summary: `${String(items.length)} results`,
@@ -140,12 +167,14 @@ function chunks(text: string): string[] {
 export function agentReply(
   conversationId: string,
   content: string,
+  userId: string,
   signal: AbortSignal,
 ): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();
   const convo = db.conversations.get(conversationId);
-  const mode = convo?.summary.mode ?? 'DEFAULT';
-  const steps = script(content, mode);
+  const mode = convo?.summary.mode ?? 'GENERAL';
+  const steps = script(content, mode, userId);
+  const runId = nextId('run');
   const now = new Date().toISOString();
   convo?.messages.push({
     id: nextId('msg'),
@@ -163,6 +192,7 @@ export function agentReply(
     content: '',
     toolCalls: [],
     toolResults: [],
+    runId,
     createdAt: now,
   };
 
@@ -196,7 +226,16 @@ export function agentReply(
         }
         convo?.messages.push(reply);
         if (convo) convo.summary.updatedAt = new Date().toISOString();
-        send('done', { messageId: reply.id });
+        send('done', {
+          messageId: reply.id,
+          runId,
+          status: 'COMPLETED',
+          usage: {
+            inputTokens: 1200 + reply.content.length,
+            outputTokens: reply.content.length,
+            costUsd: 0.0004,
+          },
+        });
         controller.close();
       } catch {
         // Aborted by the client: keep what was streamed so a reload shows the partial answer.

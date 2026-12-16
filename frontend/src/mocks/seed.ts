@@ -1,9 +1,9 @@
-import type { Application } from '@/api/applications';
-import type { Band } from '@/api/common';
+import type { Application, DueFollowUp } from '@/api/applications';
+import type { MatchBand } from '@/api/common';
 import type { Posting } from '@/api/ingestion';
 import type { MatchDetail } from '@/api/matching';
 import type { Channel, Notification, NotificationPrefs } from '@/api/notifications';
-import type { Bullet, DraftBullet, Profile, Suggestion } from '@/api/profile';
+import type { Bullet, Profile, Suggestion } from '@/api/profile';
 import type { CvVersion } from '@/api/tailoring';
 import type { AgentMessage, ConversationSummary } from '@/api/agent';
 import { mockId, pick, rng } from './random';
@@ -95,8 +95,8 @@ const CHANNEL_BY_SOURCE: Record<string, string> = {
   lever: 'ATS',
   workable: 'ATS',
   ashby: 'ATS',
-  remotive: 'LINK',
-  'gmail-alert': 'LINKEDIN_ALERT',
+  remotive: 'WEB',
+  'gmail-alert': 'EMAIL',
 };
 
 const REASONS = [
@@ -139,7 +139,7 @@ export interface MockPosting extends Posting {
   reason: string;
 }
 
-function bandOf(fit: number, ageMinutes: number, deadline: string | null): Band {
+function bandOf(fit: number, ageMinutes: number, deadline: string | null): MatchBand {
   if (deadline && new Date(deadline).getTime() - Date.now() < 5 * 24 * 60 * MIN) return 'DEADLINE';
   if (fit >= 75 && ageMinutes <= 240) return 'HOT';
   if (fit >= 60 && ageMinutes <= 4 * 24 * 60) return 'WARM';
@@ -167,11 +167,13 @@ export function seedPostings(): MockPosting[] {
     const loc = pick(r, LOCATIONS);
     const source = pick(r, SOURCES);
     const flags: string[] = [];
-    if (r() < 0.08) flags.push('RELOCATION_REQUIRED');
+    if (r() < 0.08) flags.push('UNREALISTIC_PAY');
     if (r() < 0.06) flags.push('VAGUE_DESCRIPTION');
-    if (r() < 0.04) flags.push('PERSONAL_EMAIL');
+    if (r() < 0.04) flags.push('FREE_EMAIL_DOMAIN_FOR_COMPANY');
     const deadline =
       i % 11 === 5 ? new Date(Date.now() + (2 + (i % 3)) * 24 * 60 * MIN).toISOString().slice(0, 10) : null;
+    const applyChannel = CHANNEL_BY_SOURCE[source] ?? 'WEB';
+    const slug = company.toLowerCase().replace(/[^a-z]+/g, '-');
     out.push({
       id: mockId('post', i + 1),
       source,
@@ -183,14 +185,16 @@ export function seedPostings(): MockPosting[] {
       level: title.includes('Intern') ? 'INTERN' : 'JUNIOR',
       jobType: title.includes('Intern') ? 'INTERNSHIP' : 'FULL_TIME',
       description: description(title, company, track),
-      applyUrl: `https://careers.example.com/${company.toLowerCase().replace(/[^a-z]+/g, '-')}/${10000 + i}`,
-      applyChannel: CHANNEL_BY_SOURCE[source] ?? 'LINK',
-      applyEmail: null,
+      applyUrl: applyChannel === 'EMAIL' ? null : `https://careers.example.com/${slug}/${10000 + i}`,
+      applyChannel,
+      applyEmail: applyChannel === 'EMAIL' ? `careers@${slug}.example.com` : null,
+      sourceUrl: `https://jobs.example.com/${source}/${10000 + i}`,
       postedAt: iso(ageMinutes * MIN + 20 * MIN),
       firstSeenAt: iso(ageMinutes * MIN),
+      lastSeenAt: iso(Math.min(ageMinutes, 60) * MIN),
       closedAt: null,
       deadline,
-      trust: { score: flags.length ? 0.55 : 0.9 + r() * 0.1, flags },
+      trust: { score: flags.length ? 0.55 : 0.9 + r() * 0.1, flags, lowTrust: flags.length > 1 },
       track,
       fit,
       ageMinutes,
@@ -200,25 +204,19 @@ export function seedPostings(): MockPosting[] {
   return out;
 }
 
-export function toMatch(p: MockPosting, saved: Set<string>, cvReady: Set<string>): MatchDetail {
-  const ageMinutes = (Date.now() - new Date(p.firstSeenAt).getTime()) / MIN;
+/** A posting as matching-service would score it: signals 0-100 blended by weights. */
+export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDetail {
+  const ageMinutes = (Date.now() - new Date(p.firstSeenAt ?? Date.now()).getTime()) / MIN;
   const band = bandOf(p.fit, ageMinutes, p.deadline ?? null);
-  const f = p.fit / 100;
-  const jitter = (k: number) => Math.max(0.05, Math.min(1, f + Math.sin(k * 7.3 + p.fit) * 0.12));
-  const signals = [
-    { key: 'embedding', label: 'CV similarity', value: jitter(1), weight: 0.35 },
-    { key: 'ranker', label: 'Learned ranker', value: jitter(2), weight: 0.25 },
-    { key: 'llm', label: 'AI rerank', value: jitter(3), weight: 0.2 },
-    { key: 'title', label: 'Title matches a role', value: p.track === 2 ? 0.6 : 0.9, weight: 0.1 },
-    {
-      key: 'location',
-      label: 'Location fits',
-      value: p.remotePolicy === 'REMOTE' || p.location?.includes('Cairo') ? 1 : 0.5,
-      weight: 0.1,
-    },
-  ];
-  const fitScore = Math.round(signals.reduce((s, x) => s + x.value * x.weight, 0) * 100);
+  const jitter = (k: number) =>
+    Math.round(Math.max(5, Math.min(100, p.fit + Math.sin(k * 7.3 + p.fit) * 12)));
+  const signals = { embedding: jitter(1), ranker: jitter(2), llm: jitter(3) };
+  const weights = { embedding: 0.45, ranker: 0.3, llm: 0.25 };
+  const fitScore = Math.round(
+    signals.embedding * weights.embedding + signals.ranker * weights.ranker + signals.llm * weights.llm,
+  );
   const track = TRACKS[p.track];
+  const kind = feedback.get(p.id);
   return {
     postingId: p.id,
     title: p.title,
@@ -229,156 +227,169 @@ export function toMatch(p: MockPosting, saved: Set<string>, cvReady: Set<string>
     fitScore,
     priority: fitScore * Math.exp(-ageMinutes / (60 * 24 * 3)),
     reason: p.reason,
-    ageMinutes,
+    ageMinutes: Math.round(ageMinutes),
+    deadline: p.deadline,
     trackId: track?.id ?? null,
-    applyChannel: p.applyChannel,
-    trust: p.trust,
-    saved: saved.has(p.id),
-    cvReady: cvReady.has(p.id),
+    feedback: (kind as MatchDetail['feedback']) ?? null,
+    level: p.level,
+    jobType: p.jobType,
+    postedAt: p.postedAt,
+    firstSeenAt: p.firstSeenAt,
+    closed: false,
     eligible: true,
     ineligibleReason: null,
-    embeddingFit: signals[0]?.value ?? null,
-    rankerScore: signals[1]?.value ?? null,
-    llmFit: signals[2]?.value ?? null,
+    scoredAt: iso(Math.min(ageMinutes, 30) * MIN),
+    modelVersion: 'ranker-v3',
     explanation: {
       signals,
-      bestBullets: SEED_BULLETS.filter((b) => b.section === 'EXPERIENCE' || b.section === 'PROJECTS')
+      weights,
+      configuredWeights: weights,
+      bestBullets: SEED_BULLETS.filter((b) => b.section === 'EXPERIENCE' || b.section === 'PROJECT')
         .slice(p.track * 2, p.track * 2 + 3)
-        .map((b, i) => ({ bulletId: b.id, text: b.text, similarity: Math.max(0.4, f - i * 0.07) })),
-      matchedKeywords: [...(track?.keywords ?? [])].slice(0, 3),
-      missingKeywords:
-        p.track === 0
-          ? ['kubernetes', 'grpc']
-          : p.track === 1
-            ? ['mlops', 'airflow']
-            : ['next.js', 'graphql'],
+        .map((b, i) => ({ bulletId: b.id, text: b.text, similarity: Math.max(0.4, p.fit / 100 - i * 0.07) })),
+      reason: p.reason,
+      trust: { score: p.trust.score },
+      degraded: [],
     },
   };
 }
 
-export const SEED_BULLETS: Bullet[] = [
-  {
-    id: 'exp-telco-api-1',
-    section: 'EXPERIENCE',
-    group: 'Telecom operator, Backend intern',
-    text: 'Built REST endpoints in Spring Boot for a train-ticket booking feature, with integration tests on PostgreSQL in Testcontainers.',
-    tags: ['java', 'spring'],
-    skills: ['Java', 'Spring Boot', 'PostgreSQL'],
-    metrics: [],
-    priority: 5,
-    archived: false,
-  },
-  {
-    id: 'exp-telco-api-2',
-    section: 'EXPERIENCE',
-    group: 'Telecom operator, Backend intern',
-    text: 'Cut a slow seat-availability query from 1.2 s to 180 ms by adding a composite index and rewriting a join.',
-    tags: ['sql'],
-    skills: ['PostgreSQL'],
-    metrics: ['1.2 s', '180 ms'],
-    priority: 4,
-    archived: false,
-  },
-  {
-    id: 'proj-jobradar-1',
-    section: 'PROJECTS',
-    group: 'JobRadar, job-search copilot',
-    text: 'Designed an event-driven system of Spring Boot services on Kafka with a transactional outbox and per-service PostgreSQL.',
-    tags: ['kafka', 'java'],
-    skills: ['Kafka', 'Spring Boot'],
-    metrics: [],
-    priority: 5,
-    archived: false,
-  },
-  {
-    id: 'proj-jobradar-2',
-    section: 'PROJECTS',
-    group: 'JobRadar, job-search copilot',
-    text: 'Wrote an LLM gateway with provider fallback, per-user budgets and a usage ledger.',
-    tags: ['llm'],
-    skills: ['Java', 'LLMs'],
-    metrics: [],
-    priority: 4,
-    archived: false,
-  },
-  {
-    id: 'proj-video-1',
-    section: 'PROJECTS',
-    group: 'Deep video summarisation, course project',
-    text: 'Trained a CNN-LSTM model in PyTorch to pick keyframes, using transfer learning from an ImageNet backbone.',
-    tags: ['pytorch'],
-    skills: ['PyTorch', 'Python'],
-    metrics: [],
-    priority: 4,
-    archived: false,
-  },
-  {
-    id: 'proj-f1-1',
-    section: 'PROJECTS',
-    group: 'F1 podium prediction, course project',
-    text: 'Built a podium classifier on historic race data with pandas and scikit-learn, reaching 0.81 F1 on held-out seasons.',
-    tags: ['python', 'ml'],
-    skills: ['Python', 'scikit-learn'],
-    metrics: ['0.81'],
-    priority: 3,
-    archived: false,
-  },
-  {
-    id: 'proj-synapse-1',
-    section: 'PROJECTS',
-    group: 'Exam assessment web app, team project',
-    text: 'Built student, teacher and parent views in Next.js and Tailwind, with role-based routing.',
-    tags: ['react'],
-    skills: ['Next.js', 'TypeScript'],
-    metrics: [],
-    priority: 3,
-    archived: false,
-  },
-  {
-    id: 'proj-fitness-1',
-    section: 'PROJECTS',
-    group: 'Diet and workout tracker',
-    text: 'Shipped a MERN app for logging meals and workouts, with weekly progress charts.',
-    tags: ['react', 'node'],
-    skills: ['React', 'Node.js', 'MongoDB'],
-    metrics: [],
-    priority: 2,
-    archived: false,
-  },
-  {
-    id: 'edu-1',
-    section: 'EDUCATION',
-    group: 'Computer Engineering, Digital Media',
-    text: 'Relevant courses: Computer Vision, Machine Learning, Advanced Video Processing, Human-Computer Interaction.',
-    tags: [],
-    skills: [],
-    metrics: [],
-    priority: 2,
-    archived: false,
-  },
-  {
-    id: 'skills-1',
-    section: 'SKILLS',
-    group: null,
-    text: 'Java, Python, TypeScript, C/C++; Spring Boot, React, PyTorch; PostgreSQL, Kafka, Docker.',
-    tags: [],
-    skills: [],
-    metrics: [],
-    priority: 1,
-    archived: false,
-  },
-  {
-    id: 'act-1',
-    section: 'ACTIVITIES',
-    group: 'Student society',
-    text: 'Ran two hands-on Git and GitHub workshops for first-year students.',
-    tags: [],
-    skills: [],
-    metrics: [],
-    priority: 1,
-    archived: false,
-  },
-];
+export const SEED_BULLETS: Bullet[] = (
+  [
+    {
+      id: 'exp-telco-api-1',
+      section: 'EXPERIENCE',
+      group: 'Telecom operator, Backend intern',
+      text: 'Built REST endpoints in Spring Boot for a train-ticket booking feature, with integration tests on PostgreSQL in Testcontainers.',
+      tags: ['java', 'spring'],
+      skills: ['Java', 'Spring Boot', 'PostgreSQL'],
+      metrics: [],
+      priority: 5,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'exp-telco-api-2',
+      section: 'EXPERIENCE',
+      group: 'Telecom operator, Backend intern',
+      text: 'Cut a slow seat-availability query from 1.2 s to 180 ms by adding a composite index and rewriting a join.',
+      tags: ['sql'],
+      skills: ['PostgreSQL'],
+      metrics: ['1.2 s', '180 ms'],
+      priority: 4,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'proj-jobradar-1',
+      section: 'PROJECT',
+      group: 'JobRadar, job-search copilot',
+      text: 'Designed an event-driven system of Spring Boot services on Kafka with a transactional outbox and per-service PostgreSQL.',
+      tags: ['kafka', 'java'],
+      skills: ['Kafka', 'Spring Boot'],
+      metrics: [],
+      priority: 5,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'proj-jobradar-2',
+      section: 'PROJECT',
+      group: 'JobRadar, job-search copilot',
+      text: 'Wrote an LLM gateway with provider fallback, per-user budgets and a usage ledger.',
+      tags: ['llm'],
+      skills: ['Java', 'LLMs'],
+      metrics: [],
+      priority: 4,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'proj-video-1',
+      section: 'PROJECT',
+      group: 'Deep video summarisation, course project',
+      text: 'Trained a CNN-LSTM model in PyTorch to pick keyframes, using transfer learning from an ImageNet backbone.',
+      tags: ['pytorch'],
+      skills: ['PyTorch', 'Python'],
+      metrics: [],
+      priority: 4,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'proj-f1-1',
+      section: 'PROJECT',
+      group: 'F1 podium prediction, course project',
+      text: 'Built a podium classifier on historic race data with pandas and scikit-learn, reaching 0.81 F1 on held-out seasons.',
+      tags: ['python', 'ml'],
+      skills: ['Python', 'scikit-learn'],
+      metrics: ['0.81'],
+      priority: 3,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'proj-synapse-1',
+      section: 'PROJECT',
+      group: 'Exam assessment web app, team project',
+      text: 'Built student, teacher and parent views in Next.js and Tailwind, with role-based routing.',
+      tags: ['react'],
+      skills: ['Next.js', 'TypeScript'],
+      metrics: [],
+      priority: 3,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'proj-fitness-1',
+      section: 'PROJECT',
+      group: 'Diet and workout tracker',
+      text: 'Shipped a MERN app for logging meals and workouts, with weekly progress charts.',
+      tags: ['react', 'node'],
+      skills: ['React', 'Node.js', 'MongoDB'],
+      metrics: [],
+      priority: 2,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'edu-1',
+      section: 'EDUCATION',
+      group: 'Computer Engineering, Digital Media',
+      text: 'Relevant courses: Computer Vision, Machine Learning, Advanced Video Processing, Human-Computer Interaction.',
+      tags: [],
+      skills: [],
+      metrics: [],
+      priority: 2,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'skills-1',
+      section: 'SKILL',
+      group: null,
+      text: 'Java, Python, TypeScript, C/C++; Spring Boot, React, PyTorch; PostgreSQL, Kafka, Docker.',
+      tags: [],
+      skills: [],
+      metrics: [],
+      priority: 1,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+    {
+      id: 'act-1',
+      section: 'OTHER',
+      group: 'Student society',
+      text: 'Ran two hands-on Git and GitHub workshops for first-year students.',
+      tags: [],
+      skills: [],
+      metrics: [],
+      priority: 1,
+      status: 'ACTIVE',
+      source: 'SEED_IMPORT',
+    },
+  ] as Omit<Bullet, 'position'>[]
+).map((b, i) => ({ ...b, position: i }));
 
 export function seedProfile(userId: string, onboarded: boolean): Profile {
   const backendCv = {
@@ -400,15 +411,26 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
     bulletIds: SEED_BULLETS.map((b) => b.id),
   };
   if (!onboarded) {
+    // profile-service never returns a null header or preferences: a new user gets empty ones.
     return {
       userId,
-      header: null,
-      preferences: null,
+      header: { links: [], education: [], languages: [], groups: [] },
+      preferences: {
+        roles: [],
+        levels: [],
+        cities: [],
+        remote: [],
+        jobTypes: [],
+        maxPostingAgeDays: 21,
+        excludeKeywords: [],
+        timezone: null,
+        dailyApplicationCap: 10,
+        onboardingCompletedAt: null,
+      },
       bullets: [],
       baseCvs: [],
       tracks: [],
       watchlist: [],
-      onboardedAt: null,
     };
   }
   return {
@@ -430,6 +452,9 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
         },
       ],
       languages: ['Arabic (native)', 'English (fluent)', 'German (basic)'],
+      groups: [
+        { name: 'Telecom operator, Backend intern', dates: 'Jul 2025 to Sep 2025', subtitle: 'Cairo' },
+      ],
     },
     preferences: {
       roles: ['Backend Engineer', 'AI Engineer', 'Full-stack Developer'],
@@ -441,6 +466,7 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
       excludeKeywords: ['senior', 'lead', 'sales'],
       timezone: 'Africa/Cairo',
       dailyApplicationCap: 10,
+      onboardingCompletedAt: iso(7 * 24 * 60 * MIN),
     },
     bullets: SEED_BULLETS.map((b) => ({ ...b })),
     baseCvs: [backendCv, aiCv, webCv],
@@ -450,47 +476,73 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
         roles: [...TRACKS[0].roles],
         keywords: [...TRACKS[0].keywords],
         baseCvId: backendCv.id,
+        active: true,
       },
-      { ...TRACKS[1], roles: [...TRACKS[1].roles], keywords: [...TRACKS[1].keywords], baseCvId: aiCv.id },
-      { ...TRACKS[2], roles: [...TRACKS[2].roles], keywords: [...TRACKS[2].keywords], baseCvId: webCv.id },
+      {
+        ...TRACKS[1],
+        roles: [...TRACKS[1].roles],
+        keywords: [...TRACKS[1].keywords],
+        baseCvId: aiCv.id,
+        active: true,
+      },
+      {
+        ...TRACKS[2],
+        roles: [...TRACKS[2].roles],
+        keywords: [...TRACKS[2].keywords],
+        baseCvId: webCv.id,
+        active: true,
+      },
     ],
-    watchlist: [{ companyName: 'Sahel AI Labs', careersUrl: null }],
-    onboardedAt: iso(7 * 24 * 60 * MIN),
+    watchlist: [{ id: mockId('wch', 1), companyName: 'Sahel AI Labs', careersUrl: null, notes: null }],
+    updatedAt: iso(60 * MIN),
   };
 }
 
-export const PDF_DRAFTS: DraftBullet[] = [
+/** What a CV PDF import adds: DRAFT bullets the user confirms or discards. */
+export const PDF_DRAFTS: Omit<Bullet, 'id' | 'position'>[] = [
   {
-    id: 'draft-1',
     section: 'EXPERIENCE',
     group: 'Telecom operator, Backend intern',
     text: 'Built REST endpoints in Spring Boot for a train ticket booking feature.',
-    source: 'CV_PDF',
-    confidence: 0.92,
+    tags: [],
+    skills: ['Spring Boot'],
+    metrics: [],
+    priority: 3,
+    status: 'DRAFT',
+    source: 'PDF_IMPORT',
   },
   {
-    id: 'draft-2',
     section: 'EXPERIENCE',
     group: 'Telecom operator, Backend intern',
     text: 'Improved a seat availability query from 1.2s to 180ms with a composite index.',
-    source: 'CV_PDF',
-    confidence: 0.88,
+    tags: [],
+    skills: ['PostgreSQL'],
+    metrics: ['1.2s', '180ms'],
+    priority: 3,
+    status: 'DRAFT',
+    source: 'PDF_IMPORT',
   },
   {
-    id: 'draft-3',
-    section: 'PROJECTS',
+    section: 'PROJECT',
     group: 'Deep video summarisation',
     text: 'Trained a CNN-LSTM keyframe model in PyTorch with transfer learning.',
-    source: 'CV_PDF',
-    confidence: 0.9,
+    tags: [],
+    skills: ['PyTorch'],
+    metrics: [],
+    priority: 3,
+    status: 'DRAFT',
+    source: 'PDF_IMPORT',
   },
   {
-    id: 'draft-4',
-    section: 'SKILLS',
+    section: 'SKILL',
     group: null,
     text: 'Java, Python, TypeScript, Spring Boot, React, PyTorch, PostgreSQL, Docker',
-    source: 'CV_PDF',
-    confidence: 0.97,
+    tags: [],
+    skills: [],
+    metrics: [],
+    priority: 3,
+    status: 'DRAFT',
+    source: 'PDF_IMPORT',
   },
 ];
 
@@ -498,35 +550,44 @@ export const SEED_SUGGESTIONS: Suggestion[] = [
   {
     id: 'sug-1',
     bulletId: 'exp-telco-api-1',
-    before:
+    originalText:
       'Built REST endpoints in Spring Boot for a train-ticket booking feature, with integration tests on PostgreSQL in Testcontainers.',
-    after:
+    proposedText:
       'Built and tested REST endpoints in Spring Boot for train-ticket booking, with PostgreSQL integration tests in Testcontainers.',
     rationale: 'Shorter, and leads with the verb pair recruiters scan for.',
     flags: [],
+    flagDetails: [],
+    status: 'PENDING',
+    createdBy: 'AGENT',
+    createdAt: iso(3 * 60 * MIN),
   },
   {
     id: 'sug-2',
     bulletId: 'proj-jobradar-1',
-    before:
+    originalText:
       'Designed an event-driven system of Spring Boot services on Kafka with a transactional outbox and per-service PostgreSQL.',
-    after:
+    proposedText:
       'Designed an event-driven system of 10 Spring Boot services on Kafka and Kubernetes, with a transactional outbox and per-service PostgreSQL.',
     rationale: 'Adds scale and deployment context, which backend postings ask for.',
-    flags: [
-      { kind: 'NEW_NUMBER', value: '10' },
-      { kind: 'NEW_SKILL', value: 'Kubernetes' },
-    ],
+    flags: ['NEW_SKILL', 'NEW_NUMBER'],
+    flagDetails: ['NEW_SKILL: Kubernetes', 'NEW_NUMBER: 10'],
+    status: 'PENDING',
+    createdBy: 'AGENT',
+    createdAt: iso(3 * 60 * MIN),
   },
   {
     id: 'sug-3',
     bulletId: 'proj-video-1',
-    before:
+    originalText:
       'Trained a CNN-LSTM model in PyTorch to pick keyframes, using transfer learning from an ImageNet backbone.',
-    after:
+    proposedText:
       'Trained a CNN-LSTM keyframe model in PyTorch with transfer learning from an ImageNet backbone, improving F-score by 12%.',
     rationale: 'A measured result makes the project concrete.',
-    flags: [{ kind: 'NEW_NUMBER', value: '12%' }],
+    flags: ['NEW_NUMBER'],
+    flagDetails: ['NEW_NUMBER: 12%'],
+    status: 'PENDING',
+    createdBy: 'AGENT',
+    createdAt: iso(3 * 60 * MIN),
   },
 ];
 
@@ -549,12 +610,29 @@ export function seedApplications(postings: MockPosting[]): Application[] {
   return statuses.map((status, i) => {
     const p = postings[(i * 3 + 1) % postings.length]!;
     const created = (i + 1) * 9 * 60 * MIN;
+    // Alternate email and site applications so every path of the review queue shows up.
+    const channel =
+      i % 2 === 0 ? 'EMAIL' : p.applyChannel === 'EMAIL' || !p.applyChannel ? 'WEB' : p.applyChannel;
+    const slug = (p.companyName ?? 'company').toLowerCase().replace(/[^a-z]+/g, '-');
+    p.applyChannel = channel;
+    p.applyEmail = channel === 'EMAIL' ? `careers@${slug}.example.com` : null;
+    p.applyUrl =
+      channel === 'EMAIL'
+        ? null
+        : (p.applyUrl ?? `https://careers.example.com/${slug}/${p.externalId ?? p.id}`);
+    const sendState: Application['sendState'] =
+      channel === 'EMAIL' && status === 'APPROVED'
+        ? 'FAILED'
+        : channel === 'EMAIL' && status !== 'PROPOSED'
+          ? 'SENT'
+          : null;
     return {
       id: mockId('app', i + 1),
       postingId: p.id,
       cvVersionId: i < 3 ? mockId('cv', i + 1) : null,
-      channel: p.applyChannel,
-      target: p.applyUrl,
+      channel,
+      target: channel === 'EMAIL' ? p.applyEmail : p.applyUrl,
+      applyUrl: channel === 'EMAIL' ? null : p.applyUrl,
       status,
       coverNote:
         status === 'PROPOSED' && i === 1
@@ -568,10 +646,36 @@ export function seedApplications(postings: MockPosting[]): Application[] {
         : null,
       postingTitle: p.title,
       companyName: p.companyName,
-      fitScore: p.fit,
+      source: p.source,
+      // application-service stores no fit score.
+      fitScore: null,
       proposedBy: i === 1 ? 'AGENT' : i === 0 ? 'SYSTEM' : 'USER',
+      sendState,
+      lastSendError: sendState === 'FAILED' ? 'Gmail answered 503; nothing was sent.' : null,
     };
   });
+}
+
+/** Sent applications with no answer for a while get a follow-up reminder. */
+export function seedFollowUps(apps: Application[]): DueFollowUp[] {
+  return apps
+    .filter((a) => a.status === 'SENT' || a.status === 'APPLIED_MANUALLY')
+    .map((a, i) => {
+      const days = 8 + i * 9;
+      return {
+        id: mockId('fup', i + 1),
+        applicationId: a.id,
+        postingId: a.postingId,
+        postingTitle: a.postingTitle,
+        companyName: a.companyName,
+        status: a.status,
+        sentAt: iso(days * 24 * 60 * MIN),
+        dueAt: iso((days - 7) * 24 * 60 * MIN),
+        daysSinceSent: days,
+        ghostSuggested: days >= 21,
+        suggestedStatus: days >= 21 ? 'GHOSTED' : null,
+      };
+    });
 }
 
 export function seedCvVersions(postings: MockPosting[]): CvVersion[] {
@@ -582,10 +686,18 @@ export function seedCvVersions(postings: MockPosting[]): CvVersion[] {
       postingId: p.id,
       baseCvId: mockId('bcv', (p.track % 3) + 1),
       bulletIds: SEED_BULLETS.slice(0, 7).map((b) => b.id),
+      headline: 'Backend and AI engineering student',
       atsScore: 72 + i * 6,
-      pdfUrl: null,
+      matchedKeywords: [...(TRACKS[p.track]?.keywords ?? [])].slice(0, 3),
+      missingKeywords: p.track === 0 ? ['kubernetes', 'grpc'] : p.track === 1 ? ['mlops'] : ['graphql'],
+      pdfUrl: `/api/cv/${mockId('cv', i + 1)}/pdf`,
+      pageCount: 1,
       status: 'READY',
+      error: null,
+      selectionMethod: 'EMBEDDING',
+      trigger: 'USER',
       createdAt: iso((i + 1) * 25 * MIN),
+      updatedAt: iso((i + 1) * 25 * MIN),
       postingTitle: p.title,
       companyName: p.companyName,
     };
@@ -638,14 +750,33 @@ export function seedNotifications(postings: MockPosting[]): Notification[] {
 }
 
 export const SEED_CHANNELS: Channel[] = [
-  { id: mockId('chn', 1), kind: 'NTFY', target: 'jobradar-demo-7f3a', enabled: true },
-  { id: mockId('chn', 2), kind: 'EMAIL', target: 'demo@example.com', enabled: false },
+  {
+    id: mockId('chn', 1),
+    kind: 'NTFY',
+    target: 'jobradar-demo-7f3a',
+    enabled: true,
+    disabledReason: null,
+    createdAt: iso(7 * 24 * 60 * MIN),
+  },
+  {
+    id: mockId('chn', 2),
+    kind: 'EMAIL',
+    target: 'demo@example.com',
+    enabled: false,
+    disabledReason: 'Turned off by you',
+    createdAt: iso(7 * 24 * 60 * MIN),
+  },
 ];
 
 export const SEED_NOTIFICATION_PREFS: NotificationPrefs = {
   quietHours: { start: '23:00', end: '07:30' },
   timezone: 'Africa/Cairo',
   applyNowMinFit: 85,
+  dailyPushCap: 10,
+  digestEnabled: true,
+  digestTime: '08:00',
+  channels: { NTFY: true, EMAIL: true },
+  email: 'demo@example.com',
 };
 
 export function seedConversations(
@@ -657,7 +788,7 @@ export function seedConversations(
       summary: {
         id: mockId('cnv', 1),
         title: 'Which hot postings fit my backend track?',
-        mode: 'DEFAULT',
+        mode: 'GENERAL',
         createdAt: iso(2 * 24 * 60 * MIN),
         updatedAt: iso(2 * 24 * 60 * MIN),
       },
@@ -701,29 +832,40 @@ export function seedConversations(
   ];
 }
 
+/** llm-gateway's GET /v1/usage: one row per day, provider and purpose. */
 export function seedUsage() {
   const r = rng(99);
-  const days = Array.from({ length: 30 }, (_, i) => {
-    const date = new Date(Date.now() - (29 - i) * 24 * 60 * MIN).toISOString().slice(0, 10);
+  const purposes = [
+    { purpose: 'rerank', provider: 'groq', share: 0.5 },
+    { purpose: 'agent', provider: 'gemini', share: 0.25 },
+    { purpose: 'tailor', provider: 'gemini', share: 0.15 },
+    { purpose: 'embedding', provider: 'local', share: 0.1 },
+  ];
+  const rows = Array.from({ length: 30 }, (_, i) => {
+    const day = new Date(Date.now() - (29 - i) * 24 * 60 * MIN).toISOString().slice(0, 10);
     const calls = Math.round(20 + r() * 60 + (i > 22 ? 40 : 0));
-    const inputTokens = calls * Math.round(900 + r() * 600);
-    const outputTokens = calls * Math.round(150 + r() * 120);
-    return {
-      date,
-      calls,
-      inputTokens,
-      outputTokens,
-      costUsd: Number((inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(4)),
-    };
-  });
+    return purposes.map(({ purpose, provider, share }) => {
+      const c = Math.max(1, Math.round(calls * share));
+      const inputTokens = c * Math.round(900 + r() * 600);
+      const outputTokens = purpose === 'embedding' ? 0 : c * Math.round(150 + r() * 120);
+      const costUsd =
+        provider === 'local' ? 0 : Number((inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(4));
+      return { day, provider, purpose, calls: c, inputTokens, outputTokens, costUsd };
+    });
+  }).flat();
+  const today = rows.filter((x) => x.day === rows[rows.length - 1]?.day);
+  const sum = (xs: typeof rows, k: 'costUsd' | 'calls') => xs.reduce((s, x) => s + x[k], 0);
   return {
-    days,
-    byPurpose: [
-      { purpose: 'rerank', calls: 1120, costUsd: 0.21 },
-      { purpose: 'agent', calls: 310, costUsd: 0.38 },
-      { purpose: 'tailor', calls: 95, costUsd: 0.06 },
-      { purpose: 'embedding', calls: 640, costUsd: 0.0 },
-    ],
-    budget: { dailyUsd: 0.5, dailyCalls: 400, usedTodayUsd: 0.07, usedTodayCalls: days[29]?.calls ?? 0 },
+    from: rows[0]?.day ?? '',
+    to: rows[rows.length - 1]?.day ?? '',
+    rows,
+    totalCostUsd: Number(sum(rows, 'costUsd').toFixed(4)),
+    totalCalls: sum(rows, 'calls'),
+    today: {
+      globalUsd: Number((sum(today, 'costUsd') * 1.4).toFixed(4)),
+      userUsd: Number(sum(today, 'costUsd').toFixed(4)),
+      userCalls: sum(today, 'calls'),
+    },
+    limits: { globalDailyUsd: 2, userDailyUsd: 0.5, userDailyCalls: 400 },
   };
 }

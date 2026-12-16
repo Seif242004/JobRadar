@@ -1,16 +1,33 @@
 import { http, HttpResponse, type HttpHandler, type PathParams } from 'msw';
-import type { ApplicationStatus } from '@/api/applications';
-import type { Band } from '@/api/common';
-import type { BaseCv, Bullet, CvHeader, Preferences, Track } from '@/api/profile';
-import type { Channel, Notification, NotificationPrefs } from '@/api/notifications';
+import type { Application, ApplicationStatus, ApproveResult, BulkApprove } from '@/api/applications';
+import type { MatchBand } from '@/api/common';
+import type { Bullet, CvHeader, PreferencesInput, Profile, TrackInput } from '@/api/profile';
+import type { Channel, ChannelKind, Notification, NotificationPrefs } from '@/api/notifications';
+import type { CvVersion } from '@/api/tailoring';
 import { agentReply } from './agentScript';
 import { mockConfig } from './config';
-import { DEMO_USER_ID, INVITE_CODE, db, issueTokens, nextId, profileFor, userIdForRefresh } from './db';
-import { PDF_DRAFTS, SEED_BULLETS, seedProfile, seedUsage, toMatch } from './seed';
+import {
+  DEMO_USER_ID,
+  INVITE_CODE,
+  db,
+  isHidden,
+  issueTokens,
+  nextId,
+  profileFor,
+  userIdForRefresh,
+} from './db';
+import { PDF_DRAFTS, SEED_BULLETS, TRACKS, seedProfile, seedUsage, toMatch } from './seed';
 import { SSE_HEADERS, api, currentUser, latency, page, problem, sleep, sseFrame, unauthorized } from './util';
+
+/**
+ * The mock backend: the same paths, bodies and answers as the gateway's public API (/api/**), so
+ * `npm run dev:mock` exercises the real client code end to end.
+ */
 
 type Json = Record<string, unknown>;
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+const strs = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 const readJson = async (request: Request): Promise<Json> => {
   try {
     return (await request.json()) as Json;
@@ -35,8 +52,7 @@ function authed<P extends Record<string, string> = Record<string, string>>(
 const now = () => new Date().toISOString();
 
 function allMatches() {
-  const cvReady = new Set(db.cvVersions.map((v) => v.postingId));
-  return db.postings.filter((p) => !db.hidden.has(p.id)).map((p) => toMatch(p, db.saved, cvReady));
+  return db.postings.filter((p) => !isHidden(p.id)).map((p) => toMatch(p, db.feedback));
 }
 
 const identity: HttpHandler[] = [
@@ -54,12 +70,14 @@ const identity: HttpHandler[] = [
         id: nextId('usr'),
         email,
         displayName: email.split('@')[0] ?? null,
-        role: 'USER',
+        roles: ['USER'],
         createdAt: now(),
+        lastLoginAt: now(),
       };
       db.users.set(email, user);
       db.profiles.set(user.id, seedProfile(user.id, true));
     }
+    user.lastLoginAt = now();
     return HttpResponse.json(issueTokens(user.id));
   }),
   http.post(api('/auth/register'), async ({ request }) => {
@@ -79,8 +97,9 @@ const identity: HttpHandler[] = [
       id: nextId('usr'),
       email,
       displayName: str(body.displayName) || null,
-      role: 'USER' as const,
+      roles: ['USER'],
       createdAt: now(),
+      lastLoginAt: now(),
     };
     db.users.set(email, user);
     db.profiles.set(user.id, seedProfile(user.id, false));
@@ -129,6 +148,51 @@ const identity: HttpHandler[] = [
 ];
 
 const P = '/profile/me';
+const REQUIRED_BULLETS = 5;
+
+function onboardingStatus(p: Profile) {
+  const activeBullets = p.bullets.filter((b) => b.status === 'ACTIVE').length;
+  const steps = {
+    header: Boolean(p.header.fullName?.trim() && p.header.email?.trim()),
+    bullets: activeBullets >= REQUIRED_BULLETS,
+    preferences: p.preferences.roles.length > 0,
+    trackOrBaseCv: p.tracks.length > 0 || p.baseCvs.length > 0,
+  };
+  const missing = Object.entries(steps)
+    .filter(([, ok]) => !ok)
+    .map(([k]) => k);
+  return {
+    steps,
+    activeBullets,
+    requiredBullets: REQUIRED_BULLETS,
+    missing,
+    ready: missing.length === 0,
+    completed: Boolean(p.preferences.onboardingCompletedAt),
+    completedAt: p.preferences.onboardingCompletedAt ?? null,
+  };
+}
+
+function bulletFrom(body: Json, base: Partial<Bullet> = {}): Bullet {
+  return {
+    id: base.id ?? nextId('blt'),
+    section: (body.section as Bullet['section'] | undefined) ?? base.section ?? 'OTHER',
+    group: (body.group as string | null | undefined) ?? null,
+    text: str(body.text, base.text ?? '').trim(),
+    tags: strs(body.tags),
+    skills: strs(body.skills),
+    metrics: strs(body.metrics),
+    priority: typeof body.priority === 'number' ? body.priority : (base.priority ?? 3),
+    position: base.position ?? 0,
+    status: base.status ?? 'ACTIVE',
+    source: base.source ?? 'MANUAL',
+    updatedAt: now(),
+  };
+}
+
+const nextPosition = (p: Profile) => p.bullets.reduce((m, b) => Math.max(m, b.position), -1) + 1;
+const findBullet = (userId: string, id: string) => profileFor(userId).bullets.find((b) => b.id === id);
+const bulletNotFound = () => problem(404, 'not-found', 'Bullet not found.');
+
 const profile: HttpHandler[] = [
   http.get(
     api(P),
@@ -137,9 +201,11 @@ const profile: HttpHandler[] = [
   http.put(
     api(`${P}/preferences`),
     authed(async ({ request, userId }) => {
-      const prefs = (await request.json()) as Preferences;
-      profileFor(userId).preferences = prefs;
-      return HttpResponse.json(prefs);
+      const p = profileFor(userId);
+      const prefs = (await request.json()) as PreferencesInput;
+      // onboardingCompletedAt is the server's: a client cannot set or clear it.
+      p.preferences = { ...prefs, onboardingCompletedAt: p.preferences.onboardingCompletedAt ?? null };
+      return HttpResponse.json(p.preferences);
     }),
   ),
   http.put(
@@ -150,108 +216,164 @@ const profile: HttpHandler[] = [
       return HttpResponse.json(header);
     }),
   ),
+  http.get(
+    api(`${P}/onboarding`),
+    authed(({ userId }) => HttpResponse.json(onboardingStatus(profileFor(userId)))),
+  ),
   http.post(
     api(`${P}/onboarding/complete`),
     authed(({ userId }) => {
-      profileFor(userId).onboardedAt = now();
-      return new HttpResponse(null, { status: 204 });
+      const p = profileFor(userId);
+      const status = onboardingStatus(p);
+      if (!status.ready && !status.completed) {
+        return problem(
+          409,
+          'onboarding-incomplete',
+          'Onboarding is not finished',
+          `Missing: ${status.missing.join(', ')}`,
+        );
+      }
+      p.preferences.onboardingCompletedAt ??= now();
+      return HttpResponse.json(onboardingStatus(p));
+    }),
+  ),
+  http.get(
+    api(`${P}/bullets`),
+    authed(({ request, userId }) => {
+      const url = new URL(request.url);
+      const status = url.searchParams.get('status');
+      const section = url.searchParams.get('section');
+      return HttpResponse.json(
+        profileFor(userId)
+          .bullets.filter((b) => (!status || b.status === status) && (!section || b.section === section))
+          .sort((x, y) => x.position - y.position),
+      );
     }),
   ),
   http.post(
     api(`${P}/bullets`),
     authed(async ({ request, userId }) => {
       const body = await readJson(request);
-      const bullet: Bullet = {
-        id: nextId('blt'),
-        section: body.section as Bullet['section'],
-        group: (body.group as string | null | undefined) ?? null,
-        text: str(body.text),
-        tags: [],
-        skills: [],
-        metrics: [],
-        priority: 0,
-        archived: false,
-      };
-      profileFor(userId).bullets.push(bullet);
+      if (!str(body.text).trim()) return problem(400, 'validation', 'Write the bullet text.');
+      const p = profileFor(userId);
+      const bullet = bulletFrom(body, { position: nextPosition(p) });
+      p.bullets.push(bullet);
       return HttpResponse.json(bullet, { status: 201 });
     }),
   ),
   http.put(
     api(`${P}/bullets/order`),
     authed(async ({ request, userId }) => {
-      const body = await readJson(request);
-      const ids = (body.ids as string[] | undefined) ?? [];
+      const ids = strs((await readJson(request)).ids);
       const p = profileFor(userId);
-      const others = p.bullets.filter((b) => !ids.includes(b.id));
-      const ordered = ids.map((id) => p.bullets.find((b) => b.id === id)).filter((b): b is Bullet => !!b);
-      p.bullets = [...others, ...ordered];
-      return new HttpResponse(null, { status: 204 });
+      ids.forEach((id, i) => {
+        const b = p.bullets.find((x) => x.id === id);
+        if (b) b.position = i;
+      });
+      return HttpResponse.json(
+        p.bullets.filter((b) => ids.includes(b.id)).sort((x, y) => x.position - y.position),
+      );
     }),
-  ),
-  http.patch(
-    api(`${P}/bullets/:id`),
-    authed<{ id: string }>(async ({ request, params, userId }) => {
-      const body = await readJson(request);
-      const bullet = profileFor(userId).bullets.find((b) => b.id === params.id);
-      if (!bullet) return problem(404, 'not-found', 'Bullet not found.');
-      if (typeof body.text === 'string') bullet.text = body.text;
-      if (typeof body.archived === 'boolean') bullet.archived = body.archived;
-      if (typeof body.section === 'string') bullet.section = body.section as Bullet['section'];
-      return HttpResponse.json(bullet);
-    }),
-  ),
-  http.get(
-    api(`${P}/drafts`),
-    authed(() => HttpResponse.json({ items: db.drafts })),
   ),
   http.post(
-    api(`${P}/drafts/:id/confirm`),
-    authed<{ id: string }>(async ({ request, params, userId }) => {
-      const body = await readJson(request);
-      const draft = db.drafts.find((d) => d.id === params.id);
-      if (!draft) return problem(404, 'not-found', 'Draft not found.');
-      db.drafts = db.drafts.filter((d) => d.id !== params.id);
-      const bullet: Bullet = {
-        id: nextId('blt'),
-        section: (body.section as Bullet['section'] | undefined) ?? draft.section,
-        group: (body.group as string | null | undefined) ?? draft.group ?? null,
-        text: str(body.text, draft.text),
-        tags: [],
-        skills: [],
-        metrics: [],
-        priority: 0,
-        archived: false,
-      };
-      profileFor(userId).bullets.push(bullet);
-      return HttpResponse.json(bullet);
+    api(`${P}/bullets/confirm`),
+    authed(async ({ request, userId }) => {
+      const ids = strs((await readJson(request)).ids);
+      const confirmed = profileFor(userId).bullets.filter((b) => ids.includes(b.id) && b.status === 'DRAFT');
+      for (const b of confirmed) {
+        b.status = 'ACTIVE';
+        b.updatedAt = now();
+      }
+      return HttpResponse.json(confirmed);
     }),
   ),
   http.delete(
-    api(`${P}/drafts/:id`),
-    authed<{ id: string }>(({ params }) => {
-      db.drafts = db.drafts.filter((d) => d.id !== params.id);
+    api(`${P}/bullets/drafts`),
+    authed(({ request, userId }) => {
+      const ids = new URL(request.url).searchParams.getAll('ids');
+      const p = profileFor(userId);
+      const before = p.bullets.length;
+      p.bullets = p.bullets.filter(
+        (b) => !(b.status === 'DRAFT' && (ids.length === 0 || ids.includes(b.id))),
+      );
+      return HttpResponse.json({ discarded: before - p.bullets.length });
+    }),
+  ),
+  http.put(
+    api(`${P}/bullets/:id`),
+    authed<{ id: string }>(async ({ request, params, userId }) => {
+      const current = findBullet(userId, params.id);
+      if (!current) return bulletNotFound();
+      Object.assign(current, bulletFrom(await readJson(request), current));
+      return HttpResponse.json(current);
+    }),
+  ),
+  http.delete(
+    api(`${P}/bullets/:id`),
+    authed<{ id: string }>(({ params, userId }) => {
+      const p = profileFor(userId);
+      if (!p.bullets.some((b) => b.id === params.id)) return bulletNotFound();
+      p.bullets = p.bullets.filter((b) => b.id !== params.id);
+      for (const cv of p.baseCvs) cv.bulletIds = cv.bulletIds.filter((id) => id !== params.id);
       return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.post(
+    api(`${P}/bullets/:id/archive`),
+    authed<{ id: string }>(({ params, userId }) => {
+      const b = findBullet(userId, params.id);
+      if (!b) return bulletNotFound();
+      b.status = 'ARCHIVED';
+      return HttpResponse.json(b);
+    }),
+  ),
+  http.post(
+    api(`${P}/bullets/:id/restore`),
+    authed<{ id: string }>(({ params, userId }) => {
+      const b = findBullet(userId, params.id);
+      if (!b) return bulletNotFound();
+      b.status = 'ACTIVE';
+      return HttpResponse.json(b);
     }),
   ),
   http.post(
     api(`${P}/import/cv-pdf`),
-    authed(async ({ request }) => {
+    authed(async ({ request, userId }) => {
       const form = await request.formData();
       const file = form.get('file');
       if (!(file instanceof File) || !file.name.toLowerCase().endsWith('.pdf')) {
         return problem(415, 'unsupported-file', 'Upload a PDF file.');
       }
       await sleep(mockConfig.latencyMs * 4, request.signal).catch(() => undefined);
-      const drafts = PDF_DRAFTS.map((d) => ({ ...d, id: nextId('drf') }));
-      db.drafts.push(...drafts);
+      const p = profileFor(userId);
+      const existing = new Set(p.bullets.map((b) => b.text.toLowerCase()));
+      const fresh = PDF_DRAFTS.filter((d) => !existing.has(d.text.toLowerCase()));
+      let position = nextPosition(p);
+      const drafts: Bullet[] = fresh.map((d) => ({
+        ...d,
+        id: nextId('blt'),
+        position: position++,
+        updatedAt: now(),
+      }));
+      p.bullets.push(...drafts);
+      const detectedHeader = {
+        fullName: 'Demo Student',
+        email: 'demo@example.com',
+        location: 'Cairo, Egypt',
+        headline: 'Computer engineering student',
+        links: [],
+        education: [],
+        languages: [],
+        groups: [],
+      };
+      const headerUpdated = !p.header.fullName;
+      if (headerUpdated) p.header = { ...p.header, ...detectedHeader };
       return HttpResponse.json({
         drafts,
-        header: {
-          fullName: 'Demo Student',
-          email: 'demo@example.com',
-          location: 'Cairo, Egypt',
-          headline: 'Computer engineering student',
-        },
+        duplicatesSkipped: PDF_DRAFTS.length - fresh.length,
+        detectedHeader,
+        headerUpdated,
+        truncated: false,
       });
     }),
   ),
@@ -262,20 +384,29 @@ const profile: HttpHandler[] = [
       if (!body.header && !body.bullets && !body.profile) {
         return problem(400, 'invalid-import', 'This file is not a JobRadar v1 export.');
       }
-      const seeded = seedProfile(userId, true);
-      const current = profileFor(userId);
-      const next = {
-        ...seeded,
-        onboardedAt: current.onboardedAt ?? null,
-        bullets: SEED_BULLETS.map((b) => ({ ...b })),
-      };
-      db.profiles.set(userId, next);
-      return HttpResponse.json(next);
+      const p = profileFor(userId);
+      const existing = new Set(p.bullets.map((b) => b.text));
+      const added = SEED_BULLETS.filter((b) => !existing.has(b.text));
+      let position = nextPosition(p);
+      p.bullets.push(...added.map((b) => ({ ...b, id: nextId('blt'), position: position++ })));
+      const headerUpdated = !p.header.fullName;
+      if (headerUpdated) p.header = { ...seedProfile(userId, true).header };
+      return HttpResponse.json({
+        applied: true,
+        bulletsCreated: added.length,
+        draftsCreated: 0,
+        bulletsSkipped: SEED_BULLETS.length - added.length,
+        headerUpdated,
+        preferencesUpdated: false,
+      });
     }),
   ),
   http.get(
     api(`${P}/suggestions`),
-    authed(() => HttpResponse.json({ items: db.suggestions })),
+    authed(({ request }) => {
+      const status = new URL(request.url).searchParams.get('status');
+      return HttpResponse.json(db.suggestions.filter((x) => !status || x.status === status));
+    }),
   ),
   http.post(
     api(`${P}/suggestions/:id/accept`),
@@ -283,41 +414,67 @@ const profile: HttpHandler[] = [
       const body = await readJson(request);
       const s = db.suggestions.find((x) => x.id === params.id);
       if (!s) return problem(404, 'not-found', 'Suggestion not found.');
-      if (s.flags.length && body.acknowledgedFlags !== true) {
-        return problem(
-          422,
-          'flags-not-acknowledged',
-          'Confirm the new skills or numbers are true before accepting.',
-        );
+      if (s.status !== 'PENDING')
+        return problem(409, 'suggestion-decided', 'This suggestion was already decided.');
+      if (s.flags.length && body.acknowledgeFlags !== true) {
+        return problem(409, 'flags-not-acknowledged', 'Suggestion has warnings', s.flagDetails.join('; '));
       }
-      db.suggestions = db.suggestions.filter((x) => x.id !== s.id);
-      const bullet = profileFor(userId).bullets.find((b) => b.id === s.bulletId);
-      if (bullet) bullet.text = s.after;
-      return HttpResponse.json(bullet ?? { id: s.bulletId, section: 'PROJECTS', text: s.after });
+      const p = profileFor(userId);
+      let bullet = s.bulletId ? p.bullets.find((b) => b.id === s.bulletId) : undefined;
+      if (bullet) {
+        bullet.text = s.proposedText;
+        bullet.updatedAt = now();
+      } else {
+        bullet = bulletFrom(
+          { section: s.section ?? 'PROJECT', group: s.group ?? null, text: s.proposedText },
+          { position: nextPosition(p), source: 'AGENT' },
+        );
+        p.bullets.push(bullet);
+      }
+      s.status = 'ACCEPTED';
+      s.decidedAt = now();
+      return HttpResponse.json({ suggestion: s, bullet });
     }),
   ),
   http.post(
     api(`${P}/suggestions/:id/reject`),
     authed<{ id: string }>(({ params }) => {
-      db.suggestions = db.suggestions.filter((x) => x.id !== params.id);
-      return new HttpResponse(null, { status: 204 });
+      const s = db.suggestions.find((x) => x.id === params.id);
+      if (!s) return problem(404, 'not-found', 'Suggestion not found.');
+      s.status = 'REJECTED';
+      s.decidedAt = now();
+      return HttpResponse.json(s);
     }),
   ),
   http.post(
     api(`${P}/base-cvs`),
     authed(async ({ request, userId }) => {
-      const body = (await request.json()) as Omit<BaseCv, 'id'>;
-      const cv = { ...body, id: nextId('bcv') };
+      const body = await readJson(request);
+      const cv = {
+        id: nextId('bcv'),
+        name: str(body.name, 'Base CV'),
+        trackId: null,
+        bulletIds: strs(body.bulletIds),
+      };
       profileFor(userId).baseCvs.push(cv);
       return HttpResponse.json(cv, { status: 201 });
     }),
   ),
   http.put(
+    api(`${P}/base-cvs/:id/bullets`),
+    authed<{ id: string }>(async ({ request, params, userId }) => {
+      const cv = profileFor(userId).baseCvs.find((c) => c.id === params.id);
+      if (!cv) return problem(404, 'not-found', 'Base CV not found.');
+      cv.bulletIds = strs((await readJson(request)).bulletIds);
+      return HttpResponse.json(cv);
+    }),
+  ),
+  http.put(
     api(`${P}/base-cvs/:id`),
     authed<{ id: string }>(async ({ request, params, userId }) => {
-      const cv = (await request.json()) as BaseCv;
-      const p = profileFor(userId);
-      p.baseCvs = p.baseCvs.map((c) => (c.id === params.id ? cv : c));
+      const cv = profileFor(userId).baseCvs.find((c) => c.id === params.id);
+      if (!cv) return problem(404, 'not-found', 'Base CV not found.');
+      cv.name = str((await readJson(request)).name, cv.name);
       return HttpResponse.json(cv);
     }),
   ),
@@ -326,14 +483,15 @@ const profile: HttpHandler[] = [
     authed<{ id: string }>(({ params, userId }) => {
       const p = profileFor(userId);
       p.baseCvs = p.baseCvs.filter((c) => c.id !== params.id);
+      for (const t of p.tracks) if (t.baseCvId === params.id) t.baseCvId = null;
       return new HttpResponse(null, { status: 204 });
     }),
   ),
   http.post(
     api(`${P}/tracks`),
     authed(async ({ request, userId }) => {
-      const body = (await request.json()) as Omit<Track, 'id'>;
-      const track = { ...body, id: nextId('trk') };
+      const body = (await request.json()) as TrackInput;
+      const track = { ...body, active: body.active, id: nextId('trk') };
       profileFor(userId).tracks.push(track);
       return HttpResponse.json(track, { status: 201 });
     }),
@@ -341,9 +499,11 @@ const profile: HttpHandler[] = [
   http.put(
     api(`${P}/tracks/:id`),
     authed<{ id: string }>(async ({ request, params, userId }) => {
-      const track = (await request.json()) as Track;
+      const body = (await request.json()) as TrackInput;
       const p = profileFor(userId);
-      p.tracks = p.tracks.map((t) => (t.id === params.id ? track : t));
+      const track = p.tracks.find((t) => t.id === params.id);
+      if (!track) return problem(404, 'not-found', 'Track not found.');
+      Object.assign(track, body);
       return HttpResponse.json(track);
     }),
   ),
@@ -357,21 +517,34 @@ const profile: HttpHandler[] = [
   ),
 ];
 
+const SUMMARY_KEYS = [
+  'postingId',
+  'title',
+  'companyName',
+  'location',
+  'remotePolicy',
+  'band',
+  'priority',
+  'fitScore',
+  'reason',
+  'ageMinutes',
+  'deadline',
+  'trackId',
+  'feedback',
+] as const;
+
 const matching: HttpHandler[] = [
   http.get(
     api('/matches/stats'),
     authed(() => {
-      const today: Partial<Record<Band, number>> = {};
-      const total: Partial<Record<Band, number>> = {};
-      for (const m of allMatches()) {
-        total[m.band] = (total[m.band] ?? 0) + 1;
-        if (m.ageMinutes < 24 * 60) today[m.band] = (today[m.band] ?? 0) + 1;
+      const perBand: Partial<Record<MatchBand, number>> = {};
+      let newHotToday = 0;
+      const matches = allMatches();
+      for (const m of matches) {
+        perBand[m.band] = (perBand[m.band] ?? 0) + 1;
+        if (m.band === 'HOT' && m.ageMinutes < 24 * 60) newHotToday += 1;
       }
-      return HttpResponse.json({
-        today,
-        total,
-        lastScoredAt: new Date(Date.now() - 4 * 60_000).toISOString(),
-      });
+      return HttpResponse.json({ perBand, newHotToday, total: matches.length });
     }),
   ),
   http.get(
@@ -380,42 +553,57 @@ const matching: HttpHandler[] = [
       const url = new URL(request.url);
       const band = url.searchParams.get('band');
       const trackId = url.searchParams.get('trackId');
-      const remote = url.searchParams.get('remote');
-      const minFit = Number(url.searchParams.get('minFit') ?? 0);
       const items = allMatches()
         .filter((m) => (!band || m.band === band) && (!trackId || m.trackId === trackId))
-        .filter((m) => (!remote || m.remotePolicy === remote) && (m.fitScore ?? 0) >= minFit)
         .sort((a, b) => b.priority - a.priority)
-        .map(
-          ({
-            explanation: _e,
-            eligible: _el,
-            ineligibleReason: _ir,
-            embeddingFit: _ef,
-            rankerScore: _rs,
-            llmFit: _lf,
-            ...summary
-          }) => summary,
-        );
+        .map((m) => Object.fromEntries(SUMMARY_KEYS.map((k) => [k, m[k]])));
       return HttpResponse.json(page(items, url));
     }),
   ),
   http.get(
     api('/matches/:id'),
     authed<{ id: string }>(({ params }) => {
-      const m = allMatches().find((x) => x.postingId === params.id);
-      return m
-        ? HttpResponse.json(m)
+      const p = db.postings.find((x) => x.id === params.id);
+      return p
+        ? HttpResponse.json(toMatch(p, db.feedback))
         : problem(404, 'not-found', 'This posting is no longer in your matches.');
     }),
   ),
   http.post(
     api('/matches/:id/feedback'),
     authed<{ id: string }>(async ({ request, params }) => {
-      const body = await readJson(request);
-      if (body.kind === 'SAVED') db.saved.add(params.id);
-      if (body.kind === 'HIDDEN' || body.kind === 'SKIPPED') db.hidden.add(params.id);
-      return new HttpResponse(null, { status: 204 });
+      const kind = str((await readJson(request)).kind);
+      if (!['APPLIED', 'SKIPPED', 'SAVED', 'HIDDEN'].includes(kind)) {
+        return problem(400, 'validation', 'Unknown feedback kind.');
+      }
+      db.feedback.set(params.id, kind);
+      return HttpResponse.json(
+        { id: nextId('fbk'), postingId: params.id, kind, createdAt: now() },
+        { status: 201 },
+      );
+    }),
+  ),
+  http.get(
+    api('/search/semantic'),
+    authed(({ request }) => {
+      const url = new URL(request.url);
+      const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const limit = Number(url.searchParams.get('limit') ?? 10);
+      const items = db.postings
+        .map((p) => {
+          const hay = `${p.title} ${p.description ?? ''}`.toLowerCase();
+          const hits = words.filter((w) => hay.includes(w)).length;
+          return { p, similarity: words.length ? 0.4 + (0.55 * hits) / words.length : 0.5 };
+        })
+        .sort((a, b) => b.similarity - a.similarity)
+        .slice(0, limit)
+        .map(({ p, similarity }) => ({
+          postingId: p.id,
+          title: p.title,
+          companyName: p.companyName,
+          similarity: Number(similarity.toFixed(3)),
+        }));
+      return HttpResponse.json({ items });
     }),
   ),
   http.get(
@@ -440,50 +628,89 @@ endstream endobj
 trailer<</Root 1 0 R>>
 %%EOF`;
 
+/** Turns a PENDING version READY once its time has come (the tailoring worker finishing). */
+function settle(v: CvVersion): CvVersion {
+  const readyAt = db.pendingCv.get(v.id);
+  if (v.status === 'PENDING' && readyAt !== undefined && Date.now() >= readyAt) {
+    v.status = 'READY';
+    v.pdfUrl = `/api/cv/${v.id}/pdf`;
+    v.pageCount = 1;
+    v.updatedAt = now();
+    db.pendingCv.delete(v.id);
+  }
+  return v;
+}
+
+const tailorKeys = new Map<string, string>();
+
 const tailoring: HttpHandler[] = [
   http.post(
     api('/cv'),
     authed(async ({ request, userId }) => {
+      const key = request.headers.get('Idempotency-Key');
+      const replay = key ? db.cvVersions.find((v) => v.id === tailorKeys.get(key)) : undefined;
+      if (replay) return HttpResponse.json(settle(replay), { status: 200 });
       const body = await readJson(request);
       const postingId = str(body.postingId);
       const p = db.postings.find((x) => x.id === postingId);
       if (!p) return problem(404, 'not-found', 'Posting not found.');
-      await sleep(mockConfig.latencyMs * 3, request.signal).catch(() => undefined);
       const prof = profileFor(userId);
-      const version = {
-        id: nextId('cv'),
+      const active = prof.bullets.filter((b) => b.status === 'ACTIVE');
+      if (active.length === 0)
+        return problem(409, 'no-bullets', 'Add bullets to your profile before tailoring.');
+      const track = TRACKS[p.track];
+      const id = nextId('cv');
+      // With latency the service answers 202 and finishes in the background; tests get 201 READY.
+      const pending = mockConfig.latencyMs > 0;
+      const version: CvVersion = {
+        id,
         postingId,
-        baseCvId: (body.baseCvId as string | null | undefined) ?? prof.tracks[p.track]?.baseCvId ?? null,
-        bulletIds: prof.bullets.slice(0, 7).map((b) => b.id),
+        baseCvId: str(body.baseCvId) || (prof.tracks[p.track]?.baseCvId ?? null),
+        bulletIds: active.slice(0, 7).map((b) => b.id),
+        headline: prof.header.headline ?? null,
         atsScore: Math.min(96, p.fit + 6),
-        pdfUrl: null,
-        status: 'READY' as const,
-        createdAt: now(),
+        matchedKeywords: [...(track?.keywords ?? [])].slice(0, 3),
+        missingKeywords: p.track === 0 ? ['kubernetes'] : p.track === 1 ? ['mlops'] : ['graphql'],
+        pdfUrl: pending ? null : `/api/cv/${id}/pdf`,
+        pageCount: pending ? null : 1,
+        status: pending ? 'PENDING' : 'READY',
+        error: null,
+        selectionMethod: 'EMBEDDING',
+        trigger: 'USER',
         postingTitle: p.title,
         companyName: p.companyName,
+        createdAt: now(),
+        updatedAt: now(),
       };
       db.cvVersions.unshift(version);
-      return HttpResponse.json(version, { status: 201 });
+      if (pending) db.pendingCv.set(id, Date.now() + mockConfig.latencyMs * 12);
+      if (key) tailorKeys.set(key, id);
+      return HttpResponse.json(version, { status: pending ? 202 : 201 });
     }),
   ),
   http.get(
     api('/cv'),
     authed(({ request }) => {
-      const postingId = new URL(request.url).searchParams.get('postingId');
-      return HttpResponse.json({
-        items: db.cvVersions.filter((v) => !postingId || v.postingId === postingId),
-      });
+      const url = new URL(request.url);
+      const postingId = url.searchParams.get('postingId');
+      const items = db.cvVersions.filter((v) => !postingId || v.postingId === postingId).map(settle);
+      return HttpResponse.json(page(items, url, 50));
     }),
   ),
   http.get(
     api('/cv/:id/pdf'),
-    authed(() => new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } })),
+    authed<{ id: string }>(({ params }) => {
+      const v = db.cvVersions.find((x) => x.id === params.id);
+      if (!v) return problem(404, 'not-found', 'CV version not found.');
+      if (settle(v).status !== 'READY') return problem(409, 'cv-not-ready', 'This CV is still being made.');
+      return new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } });
+    }),
   ),
   http.get(
     api('/cv/:id'),
     authed<{ id: string }>(({ params }) => {
       const v = db.cvVersions.find((x) => x.id === params.id);
-      return v ? HttpResponse.json(v) : problem(404, 'not-found', 'CV version not found.');
+      return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
   http.get(
@@ -504,6 +731,95 @@ const tailoring: HttpHandler[] = [
   ),
 ];
 
+const PROBLEMS = 'https://jobradar.dev/problems/';
+
+function capResetsAt() {
+  const reset = new Date();
+  reset.setHours(24, 0, 0, 0);
+  return reset.toISOString();
+}
+
+const dailyCap = (userId: string) => profileFor(userId).preferences.dailyApplicationCap;
+
+/**
+ * One approval, as application-service decides it: an email application is sent from Gmail now
+ * (within the daily cap); any other channel is approved for the user to apply on the site.
+ */
+function approveOne(id: string, userId: string): ApproveResult {
+  const app = db.applications.find((a) => a.id === id);
+  if (!app) return { id, outcome: 'NOT_FOUND', status: null, detail: 'Application not found.' };
+  const retry = app.status === 'APPROVED' && app.sendState === 'FAILED';
+  if (app.status !== 'PROPOSED' && !retry) {
+    return app.status === 'APPROVED' || app.status === 'SENT'
+      ? { id, outcome: 'UNCHANGED', status: app.status, application: app }
+      : {
+          id,
+          outcome: 'NOT_APPROVABLE',
+          status: app.status,
+          detail: 'It is no longer waiting for approval.',
+        };
+  }
+  const blocked = (code: string, detail: string): ApproveResult => ({
+    id,
+    outcome: 'BLOCKED',
+    status: app.status,
+    type: PROBLEMS + code,
+    detail,
+    application: app,
+  });
+  if (app.channel === 'EMAIL') {
+    if (!db.gmailLinked)
+      return blocked('gmail-not-linked', 'Connect Gmail in Settings to send email applications.');
+    if (!app.cvVersionId) return blocked('cv-required', 'Tailor a CV first; it goes out as the attachment.');
+    if (db.approvedToday >= dailyCap(userId)) {
+      return {
+        id,
+        outcome: 'CAP_REACHED',
+        status: app.status,
+        type: `${PROBLEMS}daily-cap-reached`,
+        detail: 'Today’s email cap is reached.',
+        application: app,
+      };
+    }
+    db.approvedToday += 1;
+    app.status = 'SENT';
+    app.sendState = 'SENT';
+    app.lastSendError = null;
+    app.approvedAt ??= now();
+    app.sentAt = now();
+    app.updatedAt = now();
+    db.followUps.push({
+      id: nextId('fup'),
+      applicationId: app.id,
+      postingId: app.postingId,
+      postingTitle: app.postingTitle,
+      companyName: app.companyName,
+      status: 'SENT',
+      sentAt: app.sentAt,
+      dueAt: new Date(Date.now() + 7 * 24 * 3_600_000).toISOString(),
+      daysSinceSent: 0,
+      ghostSuggested: false,
+      suggestedStatus: null,
+    });
+    return { id, outcome: 'SENT', status: 'SENT', application: app };
+  }
+  app.status = 'APPROVED';
+  app.approvedAt = now();
+  app.updatedAt = now();
+  return { id, outcome: 'APPROVED', status: 'APPROVED', application: app };
+}
+
+/** The tracker's moves (application-service's state machine). */
+const TRANSITIONS: Partial<Record<ApplicationStatus, ApplicationStatus[]>> = {
+  PROPOSED: ['APPLIED_MANUALLY', 'WITHDRAWN'],
+  APPROVED: ['SENT', 'APPLIED_MANUALLY', 'WITHDRAWN'],
+  SENT: ['REPLIED', 'INTERVIEW', 'OFFER', 'REJECTED', 'GHOSTED', 'WITHDRAWN'],
+  APPLIED_MANUALLY: ['REPLIED', 'INTERVIEW', 'OFFER', 'REJECTED', 'GHOSTED', 'WITHDRAWN'],
+  REPLIED: ['INTERVIEW', 'OFFER', 'REJECTED', 'WITHDRAWN'],
+  GHOSTED: ['REPLIED', 'INTERVIEW', 'OFFER', 'REJECTED', 'WITHDRAWN'],
+  INTERVIEW: ['OFFER', 'REJECTED', 'WITHDRAWN'],
+};
+
 function weekly() {
   const weeks = [4, 7, 5, 9, 6, 11, 8, 6];
   const responses = [1, 1, 0, 2, 1, 3, 2, 1];
@@ -516,23 +832,99 @@ function weekly() {
   });
 }
 
+const approveKeys = new Map<string, BulkApprove>();
+const appNotFound = () => problem(404, 'not-found', 'Application not found.');
+
 const applications: HttpHandler[] = [
   http.get(
     api('/applications/stats'),
     authed(({ userId }) => {
       const byStatus: Partial<Record<ApplicationStatus, number>> = {};
       for (const a of db.applications) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
-      const reset = new Date();
-      reset.setHours(24, 0, 0, 0);
+      const sent = db.applications.filter((a) => Boolean(a.sentAt) || a.status === 'APPLIED_MANUALLY').length;
       return HttpResponse.json({
-        dailyCap: profileFor(userId).preferences?.dailyApplicationCap ?? 10,
+        dailyCap: dailyCap(userId),
         approvedToday: db.approvedToday,
-        capResetsAt: reset.toISOString(),
+        capResetsAt: capResetsAt(),
         weekly: weekly(),
         responseRate: 0.21,
         interviewsWithin21Days: 3,
         byStatus,
+        sent,
+        responses: 4,
+        interviewRate: 0.12,
+        interviewWindowDays: 21,
+        bySource: [
+          { key: 'greenhouse', sent: 9, responses: 2, interviewsWithinWindow: 1, responseRate: 0.22 },
+          { key: 'gmail-alert', sent: 6, responses: 1, interviewsWithinWindow: 1, responseRate: 0.17 },
+          { key: 'remotive', sent: 4, responses: 1, interviewsWithinWindow: 0, responseRate: 0.25 },
+        ],
+        byCvVersion: [],
       });
+    }),
+  ),
+  http.get(
+    api('/applications/follow-ups/due'),
+    authed(() =>
+      HttpResponse.json(
+        db.followUps.filter((f) => new Date(f.dueAt).getTime() <= Date.now() && f.status !== 'DONE'),
+      ),
+    ),
+  ),
+  http.post(
+    api('/applications/follow-ups/:id/done'),
+    authed<{ id: string }>(({ params }) => {
+      const f = db.followUps.find((x) => x.id === params.id);
+      if (!f) return problem(404, 'not-found', 'Follow-up not found.');
+      db.followUps = db.followUps.filter((x) => x.id !== params.id);
+      return HttpResponse.json({ id: f.id, applicationId: f.applicationId, dueAt: f.dueAt, status: 'DONE' });
+    }),
+  ),
+  http.get(
+    api('/applications/gmail'),
+    authed(() =>
+      HttpResponse.json({
+        linked: db.gmailLinked,
+        linkedAt: db.gmailLinked ? new Date(Date.now() - 3 * 86_400_000).toISOString() : null,
+        scope: db.gmailLinked ? 'https://www.googleapis.com/auth/gmail.send' : null,
+        configured: true,
+        sender: db.gmailLinked ? 'demo@example.com' : null,
+      }),
+    ),
+  ),
+  http.get(
+    api('/applications/gmail/connect'),
+    authed(() => {
+      // The real answer is Google's consent page; the mock links straight away and comes back.
+      db.gmailLinked = true;
+      return HttpResponse.json({ url: '/settings?gmail=linked#gmail' });
+    }),
+  ),
+  http.delete(
+    api('/applications/gmail'),
+    authed(() => {
+      db.gmailLinked = false;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.post(
+    api('/applications/approve'),
+    authed(async ({ request, userId }) => {
+      const key = request.headers.get('Idempotency-Key');
+      if (key && approveKeys.has(key)) return HttpResponse.json(approveKeys.get(key));
+      const ids = strs((await readJson(request)).ids);
+      if (ids.length === 0) return problem(400, 'validation', 'Choose at least one application.');
+      const results = [...new Set(ids)].map((id) => approveOne(id, userId));
+      const answer: BulkApprove = {
+        results,
+        approved: results.filter((r) => r.outcome === 'APPROVED' || r.outcome === 'SENT').map((r) => r.id),
+        capReached: results.some((r) => r.outcome === 'CAP_REACHED'),
+        dailyCap: dailyCap(userId),
+        approvedToday: db.approvedToday,
+        capResetsAt: capResetsAt(),
+      };
+      if (key) approveKeys.set(key, answer);
+      return HttpResponse.json(answer);
     }),
   ),
   http.get(
@@ -553,45 +945,86 @@ const applications: HttpHandler[] = [
       if (db.applications.some((a) => a.postingId === p.id && a.status === 'PROPOSED')) {
         return problem(409, 'already-proposed', 'This posting is already in your review queue.');
       }
-      const app = {
+      const channel = p.applyChannel ?? 'UNKNOWN';
+      const latestCv = db.cvVersions.find((v) => v.postingId === p.id && v.status === 'READY');
+      const app: Application = {
         id: nextId('app'),
         postingId: p.id,
-        cvVersionId: (body.cvVersionId as string | null | undefined) ?? null,
-        channel: p.applyChannel ?? null,
-        target: p.applyUrl ?? null,
-        status: 'PROPOSED' as const,
-        coverNote: (body.coverNote as string | undefined) ?? null,
+        cvVersionId: str(body.cvVersionId) || (latestCv?.id ?? null),
+        channel,
+        target: channel === 'EMAIL' ? (p.applyEmail ?? null) : (p.applyUrl ?? null),
+        applyUrl: channel === 'EMAIL' ? null : (p.applyUrl ?? null),
+        status: 'PROPOSED',
+        coverNote: str(body.coverNote) || null,
         createdAt: now(),
         updatedAt: null,
         approvedAt: null,
         sentAt: null,
         postingTitle: p.title,
         companyName: p.companyName,
-        fitScore: p.fit,
-        proposedBy: 'USER' as const,
+        source: p.source,
+        fitScore: null,
+        proposedBy: 'USER',
+        sendState: null,
+        lastSendError: null,
       };
       db.applications.unshift(app);
       return HttpResponse.json(app, { status: 201 });
     }),
   ),
+  http.get(
+    api('/applications/:id'),
+    authed<{ id: string }>(({ params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      return HttpResponse.json({
+        ...app,
+        history: [
+          { from: null, to: 'PROPOSED', actor: app.proposedBy, note: null, occurredAt: app.createdAt },
+        ],
+        followUps: db.followUps
+          .filter((f) => f.applicationId === app.id)
+          .map((f) => ({ id: f.id, applicationId: f.applicationId, dueAt: f.dueAt, status: 'DUE' })),
+        ghostSuggested: db.followUps.some((f) => f.applicationId === app.id && f.ghostSuggested),
+      });
+    }),
+  ),
+  http.patch(
+    api('/applications/:id'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      if (app.status !== 'PROPOSED') {
+        return problem(409, 'not-proposed', 'Only an application waiting for review can be edited.');
+      }
+      const note = str((await readJson(request)).coverNote).trim();
+      app.coverNote = note || null;
+      app.updatedAt = now();
+      return HttpResponse.json(app);
+    }),
+  ),
   http.post(
     api('/applications/:id/approve'),
     authed<{ id: string }>(({ params, userId }) => {
-      const app = db.applications.find((a) => a.id === params.id);
-      if (!app) return problem(404, 'not-found', 'Application not found.');
-      if (app.status !== 'PROPOSED') return HttpResponse.json(app);
-      const cap = profileFor(userId).preferences?.dailyApplicationCap ?? 10;
-      if (db.approvedToday >= cap) {
-        return problem(
-          409,
-          'daily-cap-reached',
-          'You reached today’s approval limit.',
-          `Your daily cap is ${String(cap)}. It resets at midnight.`,
-        );
+      const r = approveOne(params.id, userId);
+      if (r.outcome === 'NOT_FOUND') return appNotFound();
+      if (r.outcome === 'NOT_APPROVABLE')
+        return problem(409, 'not-approvable', r.detail ?? 'Not approvable.');
+      if (r.outcome === 'CAP_REACHED') return problem(409, 'daily-cap-reached', r.detail ?? 'Cap reached.');
+      if (r.outcome === 'BLOCKED') {
+        return problem(409, r.type?.split('/').pop() ?? 'blocked', r.detail ?? 'Blocked.');
       }
-      db.approvedToday += 1;
-      app.status = 'APPROVED';
-      app.approvedAt = now();
+      return HttpResponse.json({ ...r.application, outcome: r.outcome, detail: r.detail ?? null });
+    }),
+  ),
+  http.post(
+    api('/applications/:id/skip'),
+    authed<{ id: string }>(({ params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      if (app.status !== 'PROPOSED')
+        return problem(409, 'not-proposed', 'Only a proposed application can be skipped.');
+      app.status = 'WITHDRAWN';
       app.updatedAt = now();
       return HttpResponse.json(app);
     }),
@@ -599,11 +1032,24 @@ const applications: HttpHandler[] = [
   http.post(
     api('/applications/:id/status'),
     authed<{ id: string }>(async ({ request, params }) => {
-      const body = await readJson(request);
+      const to = str((await readJson(request)).status) as ApplicationStatus;
       const app = db.applications.find((a) => a.id === params.id);
-      if (!app) return problem(404, 'not-found', 'Application not found.');
-      app.status = body.status as ApplicationStatus;
+      if (!app) return appNotFound();
+      if (to === 'APPROVED' || to === 'PROPOSED') {
+        return problem(409, 'use-approve', 'Approve it from the review queue.');
+      }
+      if (to === 'SENT' && !(app.status === 'APPROVED' && app.sendState === 'UNCERTAIN')) {
+        return problem(409, 'invalid-transition', 'Applications are marked sent when the email goes out.');
+      }
+      if (!TRANSITIONS[app.status]?.includes(to)) {
+        return problem(409, 'invalid-transition', `It cannot move from ${app.status} to ${to}.`);
+      }
+      app.status = to;
+      if (to === 'SENT') app.sendState = 'SENT';
       app.updatedAt = now();
+      if (!['SENT', 'APPLIED_MANUALLY'].includes(to)) {
+        db.followUps = db.followUps.filter((f) => f.applicationId !== app.id);
+      }
       return HttpResponse.json(app);
     }),
   ),
@@ -657,13 +1103,24 @@ const notifications: HttpHandler[] = [
     }),
   ),
   http.get(
+    api('/notifications/unread-count'),
+    authed(() => HttpResponse.json({ count: db.notifications.filter((x) => !x.readAt).length })),
+  ),
+  http.get(
     api('/notifications/preferences'),
     authed(() => HttpResponse.json(db.notificationPrefs)),
   ),
   http.put(
     api('/notifications/preferences'),
     authed(async ({ request }) => {
-      db.notificationPrefs = (await request.json()) as NotificationPrefs;
+      const body = (await request.json()) as Omit<NotificationPrefs, 'email'>;
+      if (body.applyNowMinFit < 50 || body.applyNowMinFit > 100) {
+        return problem(400, 'validation', 'The apply-now threshold must be between 50 and 100.');
+      }
+      if (!/^\d{2}:\d{2}$/.test(body.digestTime))
+        return problem(400, 'validation', 'Use HH:mm for the digest time.');
+      // The digest address is the account email; the client cannot change it here.
+      db.notificationPrefs = { ...body, email: db.notificationPrefs.email ?? null };
       return HttpResponse.json(db.notificationPrefs);
     }),
   ),
@@ -693,15 +1150,94 @@ const notifications: HttpHandler[] = [
     }),
   ),
   http.get(
+    api('/channels/web-push/key'),
+    authed(() =>
+      // A well-formed but made-up VAPID public key: the mock never pushes.
+      HttpResponse.json({
+        publicKey: 'BNbxGYNMhEIi9zrneh7mqV4oUanjLUK3m-mYZBc62frMKrEoMk88r3Lk596T0ck9xlT-lpY3MZfX0CZ8ip4Zbw0',
+      }),
+    ),
+  ),
+  http.post(
+    api('/channels/telegram/bind'),
+    authed(() => {
+      const code = nextId('tg').slice(-8).toUpperCase();
+      db.telegramBinds.set(code, { polls: 0, createdAt: Date.now() });
+      return HttpResponse.json(
+        {
+          code,
+          link: `https://t.me/JobRadarBot?start=${code}`,
+          status: 'PENDING',
+          expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+          channelId: null,
+        },
+        { status: 201 },
+      );
+    }),
+  ),
+  http.get(
+    api('/channels/telegram/bind/:code'),
+    authed<{ code: string }>(({ params }) => {
+      const bind = db.telegramBinds.get(params.code);
+      if (!bind) return problem(404, 'not-found', 'That link code is unknown or expired.');
+      bind.polls += 1;
+      // The mock pretends the user pressed Start in the bot after a couple of polls.
+      let channelId: string | null = null;
+      if (bind.polls >= 2) {
+        let channel = db.channels.find((c) => c.kind === 'TELEGRAM');
+        if (!channel) {
+          channel = {
+            id: nextId('chn'),
+            kind: 'TELEGRAM',
+            target: 'Telegram chat',
+            enabled: true,
+            disabledReason: null,
+            createdAt: now(),
+          };
+          db.channels.push(channel);
+        }
+        channelId = channel.id;
+      }
+      return HttpResponse.json({
+        code: params.code,
+        link: `https://t.me/JobRadarBot?start=${params.code}`,
+        status: channelId ? 'BOUND' : 'PENDING',
+        expiresAt: new Date(bind.createdAt + 10 * 60_000).toISOString(),
+        channelId,
+      });
+    }),
+  ),
+  http.get(
     api('/channels'),
     authed(() => HttpResponse.json(db.channels)),
   ),
   http.post(
     api('/channels'),
     authed(async ({ request }) => {
-      const body = (await request.json()) as Omit<Channel, 'id'>;
-      if (!body.target.trim()) return problem(400, 'validation', 'Enter where to send notifications.');
-      const channel = { ...body, id: nextId('chn') };
+      const body = await readJson(request);
+      const kind = str(body.kind) as ChannelKind;
+      const target = str(body.target).trim();
+      if (kind === 'TELEGRAM') {
+        return problem(
+          400,
+          'use-telegram-bind',
+          'Link Telegram through the bot instead of typing a chat id.',
+        );
+      }
+      if (kind === 'WEB_PUSH') {
+        const keys = body.keys as { p256dh?: string; auth?: string } | undefined;
+        if (!keys?.p256dh || !keys.auth)
+          return problem(400, 'validation', 'Web Push needs the subscription keys.');
+      }
+      if (!target) return problem(400, 'validation', 'Enter where to send notifications.');
+      const channel: Channel = {
+        id: nextId('chn'),
+        kind,
+        target: kind === 'WEB_PUSH' ? new URL(target).host : target,
+        enabled: body.enabled !== false,
+        disabledReason: null,
+        createdAt: now(),
+      };
       db.channels.push(channel);
       return HttpResponse.json(channel, { status: 201 });
     }),
@@ -709,8 +1245,16 @@ const notifications: HttpHandler[] = [
   http.put(
     api('/channels/:id'),
     authed<{ id: string }>(async ({ request, params }) => {
-      const channel = (await request.json()) as Channel;
-      db.channels = db.channels.map((c) => (c.id === params.id ? channel : c));
+      const body = await readJson(request);
+      const channel = db.channels.find((c) => c.id === params.id);
+      if (!channel) return problem(404, 'not-found', 'Channel not found.');
+      if (typeof body.target === 'string' && channel.kind !== 'TELEGRAM' && channel.kind !== 'WEB_PUSH') {
+        channel.target = body.target;
+      }
+      if (typeof body.enabled === 'boolean') {
+        channel.enabled = body.enabled;
+        channel.disabledReason = body.enabled ? null : 'Turned off by you';
+      }
       return HttpResponse.json(channel);
     }),
   ),
@@ -723,19 +1267,28 @@ const notifications: HttpHandler[] = [
   ),
   http.post(
     api('/channels/:id/test'),
-    authed(() => new HttpResponse(null, { status: 202 })),
+    authed<{ id: string }>(({ params }) => {
+      const channel = db.channels.find((c) => c.id === params.id);
+      if (!channel) return problem(404, 'not-found', 'Channel not found.');
+      if (!channel.enabled) return problem(409, 'channel-disabled', 'Turn the channel on before testing it.');
+      return new HttpResponse(null, { status: 202 });
+    }),
   ),
 ];
 
 const agent: HttpHandler[] = [
   http.get(
     api('/agent'),
-    authed(() =>
-      HttpResponse.json({
-        items: [...db.conversations.values()]
-          .map((c) => c.summary)
-          .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt)),
-      }),
+    authed(({ request }) =>
+      HttpResponse.json(
+        page(
+          [...db.conversations.values()]
+            .map((c) => c.summary)
+            .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt)),
+          new URL(request.url),
+          50,
+        ),
+      ),
     ),
   ),
   http.post(
@@ -745,7 +1298,8 @@ const agent: HttpHandler[] = [
       const summary = {
         id: nextId('cnv'),
         title: str(body.title) || 'New conversation',
-        mode: body.mode === 'CV_BUILDER' ? ('CV_BUILDER' as const) : ('DEFAULT' as const),
+        // DEFAULT is accepted as an alias and stored as GENERAL.
+        mode: body.mode === 'CV_BUILDER' ? ('CV_BUILDER' as const) : ('GENERAL' as const),
         createdAt: now(),
         updatedAt: now(),
       };
@@ -771,10 +1325,11 @@ const agent: HttpHandler[] = [
   ),
   http.post(
     api('/agent/:id/messages'),
-    authed<{ id: string }>(async ({ request, params }) => {
+    authed<{ id: string }>(async ({ request, params, userId }) => {
       if (!db.conversations.has(params.id)) return problem(404, 'not-found', 'Conversation not found.');
       const body = await readJson(request);
-      const stream = agentReply(params.id, str(body.content), request.signal);
+      if (!str(body.content).trim()) return problem(400, 'validation', 'Write a message first.');
+      const stream = agentReply(params.id, str(body.content), userId, request.signal);
       return new HttpResponse(stream, { headers: SSE_HEADERS });
     }),
   ),
@@ -784,9 +1339,17 @@ const llm: HttpHandler[] = [
   http.get(
     api('/llm/usage'),
     authed(({ request }) => {
-      const days = Number(new URL(request.url).searchParams.get('days') ?? 30);
+      const days = Math.max(1, Math.min(30, Number(new URL(request.url).searchParams.get('days') ?? 30)));
       const usage = seedUsage();
-      return HttpResponse.json({ ...usage, days: usage.days.slice(-Math.max(1, Math.min(30, days))) });
+      const from = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+      const rows = usage.rows.filter((r) => r.day >= from);
+      return HttpResponse.json({
+        ...usage,
+        from,
+        rows,
+        totalCostUsd: Number(rows.reduce((t, r) => t + r.costUsd, 0).toFixed(4)),
+        totalCalls: rows.reduce((t, r) => t + r.calls, 0),
+      });
     }),
   ),
 ];
