@@ -1,0 +1,5 @@
+com.jobradar.starter.security.ResourceServerAutoConfiguration
+com.jobradar.starter.web.WebAutoConfiguration
+com.jobradar.starter.events.OutboxAutoConfiguration
+com.jobradar.starter.events.EventsAutoConfiguration
+com.jobradar.starter.client.ServiceClientAutoConfiguration
