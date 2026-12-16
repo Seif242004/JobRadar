@@ -45,6 +45,8 @@ jobradar:
       close-after-missed-runs: 2
       max-description-chars: 20000
       lease-duration: 30m
+      # A posting no source has listed for this long is closed as stale (search sources never list everything).
+      stale-after: 30d
     trust:
       low-trust-below: 0.4
       min-description-chars: 150

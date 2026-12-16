@@ -4,6 +4,7 @@ import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.ingestion.application.port.PostingStore;
 import com.jobradar.ingestion.domain.SourceDefinition;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -16,12 +17,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Closes postings that are gone: missing from their board for consecutive successful runs (two by
- * default, so one flaky response never closes anything), or past their stated deadline.
+ * default, so one flaky response never closes anything), past their stated deadline, or not seen by
+ * any source for {@link IngestionRules#staleAfter()} (30 days by default).
  */
 @Service
 public class PostingCloser {
 
     static final String DISAPPEARED = "disappeared";
+    static final String STALE = "stale";
     private static final int DEADLINE_BATCH = 500;
     private static final Logger log = LoggerFactory.getLogger(PostingCloser.class);
 
@@ -30,6 +33,7 @@ public class PostingCloser {
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final int closeAfterMissedRuns;
+    private final Duration staleAfter;
 
     public PostingCloser(PostingStore postings, ApplicationEventPublisher events, TransactionTemplate transaction,
             Clock clock, IngestionRules rules) {
@@ -38,6 +42,7 @@ public class PostingCloser {
         this.transaction = transaction;
         this.clock = clock;
         this.closeAfterMissedRuns = rules.closeAfterMissedRuns();
+        this.staleAfter = rules.staleAfter();
     }
 
     /** After a successful complete run of {@code source}: counts misses and closes what missed too often. */
@@ -64,6 +69,25 @@ public class PostingCloser {
         }
         if (closed > 0) {
             log.info("Closed {} postings past their deadline", closed);
+        }
+        return closed;
+    }
+
+    /**
+     * Closes open postings that no source has seen for {@code staleAfter}. A job board read a page at
+     * a time, a search API or an alert email never shows a job disappearing, so without this its
+     * postings would stay open for ever. Postings a user added by hand are left alone.
+     */
+    public int closeStale() {
+        Instant now = clock.instant();
+        List<UUID> stale = postings.findOpenNotSeenSince(now.minus(staleAfter), DEADLINE_BATCH);
+        int closed = 0;
+        for (UUID id : stale) {
+            Boolean done = transaction.execute(status -> close(id, now, STALE));
+            closed += Boolean.TRUE.equals(done) ? 1 : 0;
+        }
+        if (closed > 0) {
+            log.info("Closed {} postings no source has seen for {}", closed, staleAfter);
         }
         return closed;
     }

@@ -64,4 +64,28 @@ class PostingCloserTests {
         assertThat(p.events.of(PostingClosed.class)).singleElement()
                 .satisfies(e -> assertThat(e.reason()).isEqualTo(IngestionService.DEADLINE_PASSED));
     }
+
+    @Test
+    void aPostingNoSourceHasSeenForThirtyDaysIsClosedAsStale() {
+        p.ingestion.ingest(board, List.of(raw("lever", "bosta:1", "Bosta", "Engineer", "https://jobs.lever.co/bosta/1")));
+
+        p.clock.advance(Duration.ofDays(29));
+        assertThat(p.closer.closeStale()).isZero();
+        p.clock.advance(Duration.ofDays(2));
+        assertThat(p.closer.closeStale()).isEqualTo(1);
+        assertThat(p.closer.closeStale()).isZero();
+
+        assertThat(p.events.of(PostingClosed.class)).singleElement()
+                .satisfies(e -> assertThat(e.reason()).isEqualTo(PostingCloser.STALE));
+    }
+
+    @Test
+    void aPostingSeenAgainIsNotStale() {
+        p.ingestion.ingest(board, List.of(raw("lever", "bosta:1", "Bosta", "Engineer", "https://jobs.lever.co/bosta/1")));
+        p.clock.advance(Duration.ofDays(20));
+        p.ingestion.ingest(board, List.of(raw("lever", "bosta:1", "Bosta", "Engineer", "https://jobs.lever.co/bosta/1")));
+        p.clock.advance(Duration.ofDays(20));
+
+        assertThat(p.closer.closeStale()).isZero();
+    }
 }

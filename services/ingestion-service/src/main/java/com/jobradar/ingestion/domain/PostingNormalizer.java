@@ -36,6 +36,30 @@ public final class PostingNormalizer {
     private static final Pattern HYBRID = Pattern.compile("(?iu)\\bhybrid\\b|هجين");
     private static final Pattern ONSITE = Pattern.compile("(?iu)\\b(on[- ]?site|in[- ]office)\\b");
 
+    /**
+     * Query parameters that only say where a click came from. Two links to the same job differ only in
+     * these when LinkedIn, an alert email and the company's own board all point at one Greenhouse page.
+     */
+    private static final java.util.Set<String> TRACKING_PARAMS = java.util.Set.of(
+            "gh_src", "lever-source", "lever-origin", "trk", "trkinfo", "trackingid", "refid", "fbclid", "gclid",
+            "li_fat_id", "mc_cid", "mc_eid", "_hsenc", "_hsmi", "mkt_tok", "src_campaign");
+
+    /** Parts of a location that never tell two cities apart: countries, regions, work modes, filler. */
+    private static final Pattern LOCATION_NOISE = Pattern.compile(
+            "\\b(arab republic of egypt|egypt|united arab emirates|uae|saudi arabia|ksa|qatar|germany|deutschland"
+                    + "|governorate|gouvernorat|greater|metropolitan area|metro area|area|region|city|hybrid|remote"
+                    + "|on site|onsite|in office|full time|part time)\\b|مصر|محافظة|جمهورية مصر العربية");
+
+    /** Arabic and short spellings of the cities most postings name, mapped to one form. */
+    private static final java.util.Map<String, String> CITY_ALIASES = java.util.Map.ofEntries(
+            java.util.Map.entry("القاهرة", "cairo"), java.util.Map.entry("الجيزة", "giza"),
+            java.util.Map.entry("الإسكندرية", "alexandria"), java.util.Map.entry("الاسكندرية", "alexandria"),
+            java.util.Map.entry("alex", "alexandria"), java.util.Map.entry("al qahirah", "cairo"),
+            java.util.Map.entry("el giza", "giza"), java.util.Map.entry("al jizah", "giza"),
+            java.util.Map.entry("6 october", "6th of october"), java.util.Map.entry("6th october", "6th of october"),
+            java.util.Map.entry("october", "6th of october"), java.util.Map.entry("dubai uae", "dubai"),
+            java.util.Map.entry("دبي", "dubai"), java.util.Map.entry("الرياض", "riyadh"));
+
     private PostingNormalizer() {}
 
     /**
@@ -65,11 +89,31 @@ public final class PostingNormalizer {
 
     /**
      * SHA-256 of company, title and location in canonical form, so the same job from two sources
-     * hashes identically despite differences in case, punctuation, spacing or legal suffix.
+     * hashes identically despite differences in case, punctuation, spacing, legal suffix or how much
+     * of the location each source spells out ("Cairo" and "Cairo, Cairo Governorate, Egypt").
      */
     public static String contentHash(String company, String title, String location) {
-        String canonical = companyKey(company) + "|" + canonicalText(title) + "|" + canonicalText(location);
+        String canonical = companyKey(company) + "|" + canonicalText(title) + "|" + locationKey(location);
         return sha256(canonical);
+    }
+
+    /**
+     * The city a location names, in one spelling: the first part of the location that is not a
+     * country, region or work mode, with Arabic and short spellings mapped ("القاهرة" and "Cairo,
+     * Egypt" are both {@code cairo}). A location that names only a country or a work mode keeps
+     * that ("Egypt", "Remote"), so it never matches a city.
+     */
+    public static String locationKey(String location) {
+        if (location == null || location.isBlank()) {
+            return "";
+        }
+        for (String part : location.split("[,،;|/()\\[\\]·•]| - ")) {
+            String city = LOCATION_NOISE.matcher(canonicalText(part)).replaceAll(" ").replaceAll("\\s+", " ").strip();
+            if (!city.isEmpty()) {
+                return CITY_ALIASES.getOrDefault(city, city);
+            }
+        }
+        return canonicalText(location);
     }
 
     public static String sha256(String value) {
@@ -99,7 +143,7 @@ public final class PostingNormalizer {
             String query = uri.getRawQuery() == null
                     ? null
                     : Arrays.stream(uri.getRawQuery().split("&"))
-                            .filter(param -> !param.toLowerCase(Locale.ROOT).startsWith("utm_"))
+                            .filter(param -> !isTrackingParam(param))
                             .collect(Collectors.joining("&"));
             String path = uri.getRawPath() == null ? "" : uri.getRawPath().replaceAll("/+$", "");
             StringBuilder out = new StringBuilder()
@@ -115,6 +159,11 @@ public final class PostingNormalizer {
             // Not parseable: keep it as given, so the posting is still stored.
             return trimmed;
         }
+    }
+
+    private static boolean isTrackingParam(String param) {
+        String name = param.split("=", 2)[0].toLowerCase(Locale.ROOT);
+        return name.isEmpty() || name.startsWith("utm_") || TRACKING_PARAMS.contains(name);
     }
 
     /** Only URLs identify one job; an HR mailbox is shared by many postings. */

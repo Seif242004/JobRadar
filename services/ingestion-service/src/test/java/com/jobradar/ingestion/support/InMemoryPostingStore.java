@@ -109,6 +109,16 @@ public class InMemoryPostingStore implements PostingStore {
     }
 
     @Override
+    public List<UUID> findOpenNotSeenSince(Instant cutoff, int limit) {
+        return rows.values().stream()
+                .filter(p -> p.open() && p.submittedBy() == null && p.lastSeenAt().isBefore(cutoff))
+                .sorted(java.util.Comparator.comparing(Posting::lastSeenAt))
+                .map(Posting::id)
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
     public List<Posting> search(PostingSearch search) {
         return rows.values().stream()
                 .filter(p -> search.includeClosed() || p.open())

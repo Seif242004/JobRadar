@@ -77,6 +77,7 @@ public class SourceScheduler {
     public void sweepDeadlines() {
         try {
             closer.closePastDeadline();
+            closer.closeStale();
         } catch (RuntimeException e) {
             log.warn("Deadline sweep failed", e);
         }

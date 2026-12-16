@@ -171,6 +171,19 @@ class JdbcPostingStore implements PostingStore {
     }
 
     @Override
+    public List<UUID> findOpenNotSeenSince(Instant cutoff, int limit) {
+        return jdbc.sql("""
+                select id from posting
+                where closed_at is null and submitted_by is null and last_seen_at < :cutoff
+                order by last_seen_at limit :limit
+                """)
+                .param("cutoff", ts(cutoff))
+                .param("limit", limit)
+                .query((rs, n) -> rs.getObject("id", UUID.class))
+                .list();
+    }
+
+    @Override
     public List<Posting> search(PostingSearch s) {
         StringBuilder sql = new StringBuilder("select " + COLUMNS + " from posting where true");
         Map<String, Object> params = new LinkedHashMap<>();
