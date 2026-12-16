@@ -1,56 +1,54 @@
-# Weekly dependency updates, one grouped PR per ecosystem (docs/v2/11-ci-cd.md#dependabot).
-# Spring Boot and Spring Cloud majors are upgraded by hand (ADR 0014): they need coordinated changes.
+# Quiet dependency updates (docs/v2/11-ci-cd.md#dependabot):
+# - one grouped pull request per ecosystem, at most two open at a time;
+# - libraries weekly, CI actions and container images monthly;
+# - minor and patch versions only: major versions change APIs and are upgraded by hand (ADR 0014);
+# - no custom labels, so Dependabot uses its own default labels and never comments about missing ones.
 version: 2
 
 updates:
   - package-ecosystem: maven
     directory: /
     schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
-    open-pull-requests-limit: 5
-    labels: [dependencies, platform]
+    open-pull-requests-limit: 2
     commit-message: { prefix: "build(deps)" }
     groups:
-      spring:
-        patterns: ["org.springframework*"]
-        update-types: [minor, patch]
-      maven-libraries:
+      maven:
         patterns: ["*"]
-        exclude-patterns: ["org.springframework*"]
         update-types: [minor, patch]
     ignore:
-      - dependency-name: "org.springframework.boot:*"
-        update-types: [version-update:semver-major]
-      - dependency-name: "org.springframework.cloud:*"
+      - dependency-name: "*"
         update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
-    open-pull-requests-limit: 5
-    labels: [dependencies, frontend]
+    open-pull-requests-limit: 2
     commit-message: { prefix: "build(deps)" }
     groups:
-      npm-dev:
-        dependency-type: development
+      npm:
+        patterns: ["*"]
         update-types: [minor, patch]
-      npm-prod:
-        dependency-type: production
-        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: pip
     directory: /services/ranker-service
     schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
-    labels: [dependencies, ranker]
+    open-pull-requests-limit: 1
     commit-message: { prefix: "build(deps)" }
     groups:
       python:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
-    labels: [dependencies, ci]
+    schedule: { interval: monthly, time: "05:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 1
     commit-message: { prefix: "ci(deps)" }
     groups:
       actions:
@@ -58,18 +56,24 @@ updates:
 
   - package-ecosystem: docker
     directories: [/frontend, /services/ranker-service]
-    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
-    labels: [dependencies, deploy]
+    schedule: { interval: monthly, time: "05:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 1
     commit-message: { prefix: "build(deps)" }
     groups:
       base-images:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker-compose
     directory: /deploy/compose
-    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Cairo }
-    labels: [dependencies, deploy]
+    schedule: { interval: monthly, time: "05:00", timezone: Africa/Cairo }
+    open-pull-requests-limit: 1
     commit-message: { prefix: "build(deps)" }
     groups:
       compose-images:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]

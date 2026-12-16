@@ -31,7 +31,7 @@ flowchart LR
 | `codeql.yml` | push, PR, weekly | CodeQL for Java, TypeScript, Python |
 | `release.yml` | tags `v2.*` | release notes, chart package, image promotion |
 | `deploy.yml` | `workflow_dispatch`, environment `prod` | SSH deploy of a tag to the free VM |
-| `dependabot.yml` | weekly | Maven, npm, pip, GitHub Actions, Docker base images |
+| `dependabot.yml` | weekly / monthly | Maven, npm, pip, GitHub Actions, Docker base images |
 
 Every workflow sets `permissions: contents: read` at the top and widens per job
 (`packages: write` for GHCR, `security-events: write` for SARIF). PR runs use
@@ -120,9 +120,12 @@ ordering, and FastAPI tests with `TestClient`).
 
 ## Dependabot
 
-Weekly, grouped per ecosystem (`maven`, `npm`, `pip`, `github-actions`, `docker`) so one PR updates
-related libraries together; Spring Boot and Spring Cloud majors are ignored and upgraded by hand,
-because they need the coordinated changes described in [ADR 0014](adr/0014-java-21-baseline.md).
+One grouped PR per ecosystem (`maven`, `npm`, `pip`, `github-actions`, `docker`, `docker-compose`),
+at most one or two open at a time: libraries weekly, CI actions and container images monthly. Only
+minor and patch versions come in; majors change APIs and are upgraded by hand, like Spring Boot and
+Spring Cloud in [ADR 0014](adr/0014-java-21-baseline.md). The config sets no custom labels, so
+Dependabot never comments about missing ones, and there is no CODEOWNERS file, so update PRs do not
+ask the owner for a review.
 
 ## Branch protection (recommended, not applied)
 
