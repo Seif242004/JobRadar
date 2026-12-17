@@ -30,6 +30,7 @@ import { emailsIn, formatSchedule, plainSourceName, sourceName } from '@/feature
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
+import { cn } from '@/lib/cn';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
@@ -515,10 +516,24 @@ function PreferencesSection() {
           }}
         >
           <PreferencesForm value={current} onChange={setForm} />
-          <div>
+          {/* Unsaved changes keep Save in reach at the bottom of the screen, above the phone's tab bar. */}
+          <div
+            className={cn(
+              form &&
+                'sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:mx-0 md:px-0',
+            )}
+          >
             <Button type="submit" variant="primary" disabled={!form} loading={save.isPending}>
               {en.app.save}
             </Button>
+            {form && (
+              <>
+                <Button variant="ghost" onClick={() => setForm(null)}>
+                  {t.discard}
+                </Button>
+                <span className="text-sm text-ink-3">{t.unsaved}</span>
+              </>
+            )}
           </div>
         </form>
       )}
