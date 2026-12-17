@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -72,7 +73,15 @@ final class RefreshPass {
             """;
 
     Counts counts() throws SQLException {
-        try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), settings.dbUser(), settings.dbPassword())) {
+        // Timeouts so a full connection pool can't hold the pass past its budget: a progress read that can't
+        // get a connection fails, is logged, and the loop goes on to its deadline.
+        Properties props = new Properties();
+        props.setProperty("user", settings.dbUser());
+        props.setProperty("password", settings.dbPassword());
+        props.setProperty("connectTimeout", "10");
+        props.setProperty("loginTimeout", "15");
+        props.setProperty("socketTimeout", "30");
+        try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), props)) {
             long running = exists(c, "ingestion.source_run")
                     ? single(c, "select count(*) from ingestion.source_run where status = 'RUNNING'")
                     : 0;
