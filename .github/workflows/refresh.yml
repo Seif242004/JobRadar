@@ -150,6 +150,11 @@ jobs:
         if: always() && github.event_name != 'pull_request'
         with:
           sparse-checkout: deploy/free
+      - name: Show what the database holds
+        # Counts only (deploy/free/status.sql): postings, matches and the events still waiting, so the
+        # log shows whether matching kept up. Read-only, so it also runs on pull requests.
+        if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/status.sql
       - name: Clear out old data
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
         run: |
