@@ -17,6 +17,7 @@ import com.jobradar.matching.domain.Eligibility;
 import com.jobradar.matching.domain.EligibilityFilter;
 import com.jobradar.matching.domain.FeatureCalculator;
 import com.jobradar.matching.domain.Features;
+import com.jobradar.matching.domain.HeuristicRanker;
 import com.jobradar.matching.domain.NearBullet;
 import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.Track;
@@ -37,7 +38,8 @@ import org.springframework.stereotype.Service;
  * <ol>
  *   <li>hard eligibility filters; an ineligible posting costs no model call</li>
  *   <li>embedding fit: mean similarity of the 5 nearest bullets, mapped onto 0 to 100</li>
- *   <li>the ranker's feature vector and score</li>
+ *   <li>the ranker's feature vector and score; when ranker-service cannot answer, its heuristic-v1 run
+ *       here ({@link HeuristicRanker}), still listed as degraded</li>
  *   <li>LLM rerank, only when the embedding fit is at least 55</li>
  *   <li>blend of the available signals with the configured weights, renormalised</li>
  *   <li>best track, then the match row and {@code match.scored} in one transaction</li>
@@ -92,6 +94,12 @@ public class MatchScorer {
             rankerModel = score.model();
         } catch (DownstreamException e) {
             degraded.add("ranker:" + e.reason());
+            // The ranker's own untrained heuristic stands in, so titles, levels and places still count.
+            // Without an embedding fit there is nothing to rank on yet, as in v1.
+            if (embeddingFit != null) {
+                rankerScore = HeuristicRanker.score(features.toMap()) * 100.0;
+                rankerModel = HeuristicRanker.VERSION;
+            }
         }
 
         // LLM rerank of the postings that already look relevant.

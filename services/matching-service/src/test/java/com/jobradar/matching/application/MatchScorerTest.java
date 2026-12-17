@@ -20,6 +20,7 @@ import com.jobradar.matching.application.port.ChatGateway;
 import com.jobradar.matching.application.port.DownstreamException;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.RankerGateway;
+import com.jobradar.matching.domain.HeuristicRanker;
 import com.jobradar.matching.domain.NearBullet;
 import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.Track;
@@ -127,18 +128,18 @@ class MatchScorerTest {
     }
 
     @Test
-    void withoutTheRankerTheEmbeddingAndLlmAreRenormalised() {
+    void withoutTheRankerItsHeuristicStandsInAndTheExplanationSaysSo() {
         nearestWithMean(0.62);
         when(ranker.score(any(), any(), any())).thenThrow(new DownstreamException("ranker-service", "unavailable", "down"));
         llmAnswers("{\"fit\": 90, \"reason\": \"ok\"}");
 
         MatchRecord m = scorer.score(user, posting, ScoreOptions.FRESH).record();
 
-        assertThat(m.rankerScore()).isNull();
-        assertThat(m.fitScore()).isCloseTo(85.0, within(1e-6)); // (0.4*80 + 0.4*90) / 0.8
-        assertThat(m.explanation().weights().embedding()).isCloseTo(0.5, within(1e-9));
-        assertThat(m.explanation().weights().ranker()).isZero();
+        assertThat(m.rankerScore()).isNotNull().isBetween(0.0, 100.0);
+        assertThat(m.fitScore()).isCloseTo(0.4 * 80 + 0.2 * m.rankerScore() + 0.4 * 90, within(1e-6));
+        assertThat(m.explanation().weights().ranker()).isCloseTo(0.2, within(1e-9));
         assertThat(m.explanation().degraded()).containsExactly("ranker:unavailable");
+        assertThat(m.modelVersion()).startsWith("ranker=" + HeuristicRanker.VERSION);
     }
 
     @Test
@@ -157,14 +158,14 @@ class MatchScorerTest {
     }
 
     @Test
-    void withNeitherRankerNorLlmTheEmbeddingFitIsTheFitAsInV1() {
+    void withNeitherRankerNorLlmTheEmbeddingAndTheHeuristicMakeTheFit() {
         nearestWithMean(0.62);
         when(ranker.score(any(), any(), any())).thenThrow(new DownstreamException("ranker-service", "unavailable", "down"));
         when(chat.complete(any())).thenThrow(new DownstreamException("llm-gateway", "unavailable", "503"));
 
         MatchRecord m = scorer.score(user, posting, ScoreOptions.FRESH).record();
 
-        assertThat(m.fitScore()).isCloseTo(80.0, within(1e-6));
+        assertThat(m.fitScore()).isCloseTo((0.4 * 80 + 0.2 * m.rankerScore()) / 0.6, within(1e-6));
         assertThat(m.explanation().degraded()).containsExactly("ranker:unavailable", "llm:unavailable");
     }
 
