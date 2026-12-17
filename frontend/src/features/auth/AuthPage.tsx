@@ -170,7 +170,8 @@ export function CreateAccountPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fields: (keyof Errors)[] = ['inviteCode', 'displayName', 'email', 'password'];
+  // The invite code is optional: the server says so when this deployment requires one.
+  const fields: (keyof Errors)[] = ['displayName', 'email', 'password'];
 
   const onSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -181,7 +182,7 @@ export function CreateAccountPage() {
     setFormError(null);
     try {
       await identityApi.register({
-        inviteCode: values.inviteCode.trim(),
+        inviteCode: values.inviteCode.trim() || undefined,
         displayName: values.displayName.trim(),
         email: values.email.trim(),
         password: values.password,
