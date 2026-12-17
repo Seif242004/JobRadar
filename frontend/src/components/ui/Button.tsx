@@ -15,9 +15,10 @@ const variants: Record<Variant, string> = {
   ghost: 'text-ink-2 hover:text-ink hover:bg-raised',
   danger: 'bg-danger text-canvas hover:opacity-90',
 };
+// On touch screens every button is at least 44px tall (Fitts's law); mouse users keep the denser size.
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-sm',
-  md: 'h-10 px-4 text-base',
+  sm: 'h-8 px-3 text-sm pointer-coarse:h-11',
+  md: 'h-10 px-4 text-base pointer-coarse:h-11',
 };
 
 function buttonClass(variant: Variant = 'secondary', size: Size = 'md', className?: string) {
@@ -29,24 +30,41 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
   icon?: IconName;
   loading?: boolean;
+  /** Button to progress: 0 to 1 fills the button from the left while the work runs. */
+  progress?: number | undefined;
   children?: ReactNode;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', icon, loading = false, className, children, disabled, type, ...rest },
+  {
+    variant = 'secondary',
+    size = 'md',
+    icon,
+    loading = false,
+    progress,
+    className,
+    children,
+    disabled,
+    type,
+    ...rest
+  },
   ref,
 ) {
+  const filling = progress !== undefined;
   return (
     <button
       ref={ref}
       type={type ?? 'button'}
-      className={buttonClass(variant, size, className)}
+      className={buttonClass(variant, size, cn(filling && 'relative overflow-hidden', className))}
       disabled={disabled ?? loading}
       aria-busy={loading || undefined}
       {...rest}
     >
+      {filling && (
+        <span aria-hidden className="btn-progress" style={{ ['--p' as string]: String(progress) }} />
+      )}
       {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : icon ? <Icon name={icon} size={16} /> : null}
-      {children}
+      {filling ? <span className="relative">{children}</span> : children}
     </button>
   );
 });
@@ -69,7 +87,12 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type ?? 'button'}
       aria-label={label}
       title={label}
-      className={cn(base, variants[variant], size === 'sm' ? 'size-8' : 'size-10', className)}
+      className={cn(
+        base,
+        variants[variant],
+        size === 'sm' ? 'size-8 pointer-coarse:size-11' : 'size-10 pointer-coarse:size-11',
+        className,
+      )}
       {...rest}
     >
       <Icon name={icon} size={size === 'sm' ? 16 : 18} />

@@ -8,6 +8,7 @@ import { BandMark } from '@/components/domain/BandMark';
 import { bandColor } from '@/components/domain/bands';
 import { FitScore } from '@/components/domain/FitScore';
 import { ButtonLink } from '@/components/ui/Button';
+import { GlidePills } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Page, Panel } from '@/components/ui/Page';
@@ -15,8 +16,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
-import { cn } from '@/lib/cn';
-import { formatAge } from '@/lib/time';
+import { useLastVisit } from '@/lib/motion';
+import { formatAge, formatAgeSince } from '@/lib/time';
 import { DEFAULT_MAX_AGE_MINUTES } from './geometry';
 import { Radar } from './Radar';
 
@@ -51,37 +52,38 @@ export function RadarPage() {
         .slice(0, 6),
     [items],
   );
+  // "3 new since you last looked": counts matches first seen after the previous visit to the radar.
+  const lastVisit = useLastVisit('radar');
+  const lede = useMemo(() => {
+    if (lastVisit === null) return t.sinceFirst;
+    if (!radar.data) return t.lede;
+    const now = Date.now();
+    const fresh = items.filter((m) => now - m.ageMinutes * 60_000 > lastVisit).length;
+    const ago = formatAgeSince(new Date(lastVisit).toISOString());
+    if (fresh === 0) return t.sinceLastNone;
+    return fmt(fresh === 1 ? t.sinceLastOne : t.sinceLast, { n: fresh, ago });
+  }, [lastVisit, items, radar.data]);
   const maxBand = Math.max(1, ...BANDS.map((b) => stats.data?.perBand[b] ?? 0));
 
   return (
-    <Page title={t.title} lede={t.lede} wide>
+    <Page
+      title={t.title}
+      kicker={t.kicker}
+      lede={<span className="mask-reveal inline-block">{lede}</span>}
+      wide
+    >
       {tracks.length > 1 && (
-        <div role="group" aria-label={t.trackFilter} className="flex flex-wrap gap-2">
-          {[{ id: '', name: t.allTracks }, ...tracks].map((tr) => {
-            const on = (trackId ?? '') === tr.id;
-            return (
-              <button
-                key={tr.id || 'all'}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  const next = new URLSearchParams(params);
-                  if (tr.id) next.set('track', tr.id);
-                  else next.delete('track');
-                  setParams(next, { replace: true });
-                }}
-                className={cn(
-                  'h-9 rounded-sm border px-3 text-sm',
-                  on
-                    ? 'border-accent bg-accent-soft text-ink'
-                    : 'border-line-strong text-ink-2 hover:text-ink',
-                )}
-              >
-                {tr.name}
-              </button>
-            );
-          })}
-        </div>
+        <GlidePills
+          label={t.trackFilter}
+          value={trackId ?? ''}
+          options={[{ id: '', name: t.allTracks }, ...tracks.map((tr) => ({ id: tr.id, name: tr.name }))]}
+          onChange={(id) => {
+            const next = new URLSearchParams(params);
+            if (id) next.set('track', id);
+            else next.delete('track');
+            setParams(next, { replace: true });
+          }}
+        />
       )}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -128,7 +130,7 @@ export function RadarPage() {
             <div className="mb-4 flex items-baseline justify-between">
               <h2 className="text-lg font-semibold">{t.byBand}</h2>
               {stats.data && (
-                <span className="text-sm text-ink-3">
+                <span className="figure text-xs text-ink-3">
                   {fmt(t.newHotToday, { n: stats.data.newHotToday })}
                 </span>
               )}
@@ -160,7 +162,9 @@ export function RadarPage() {
                           style={{ width: `${(n / maxBand) * 100}%`, background: bandColor[b] }}
                         />
                       </div>
-                      <dd className="text-right font-display text-lg font-semibold tabular">{n}</dd>
+                      <dd className="mask-reveal mask-reveal-late figure text-right text-lg font-semibold">
+                        {n}
+                      </dd>
                     </div>
                   );
                 })}
@@ -189,7 +193,8 @@ export function RadarPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-ink">{m.title}</span>
                         <span className="block truncate text-sm text-ink-2">
-                          {m.companyName} <span className="text-ink-3">{formatAge(m.ageMinutes)}</span>
+                          {m.companyName}{' '}
+                          <span className="figure text-xs text-ink-3">{formatAge(m.ageMinutes)}</span>
                         </span>
                       </span>
                     </Link>

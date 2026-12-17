@@ -87,7 +87,7 @@ export function Radar({
           <span
             key={r.ageMinutes}
             aria-hidden
-            className="pointer-events-none absolute text-[11px] leading-none text-[#7d838b] tabular"
+            className="pointer-events-none absolute text-[11px] leading-none text-[#7d838b] figure"
             style={{ left: '50%', top: `${(1 - r.radius) * 50}%`, transform: 'translate(5px, 4px)' }}
           >
             {r.label}
@@ -150,7 +150,7 @@ function BlipCard({ blip }: { blip: Blip }) {
     >
       <p className="font-medium text-ink">{blip.match.title}</p>
       <p className="text-ink-2">{blip.match.companyName}</p>
-      <p className="mt-1 flex items-center gap-2 text-ink-3 tabular">
+      <p className="mt-1 flex items-center gap-2 text-ink-3 figure">
         <span
           aria-hidden
           className="size-2 rounded-full"

@@ -9,12 +9,26 @@ import { cn } from '@/lib/cn';
 export function FitScore({
   fit,
   size = 'sm',
+  loading = false,
   className,
 }: {
   fit: number | null | undefined;
   size?: 'sm' | 'lg';
+  /** While the match is still loading, show a placeholder arc instead of "Not scored" (Nielsen #1). */
+  loading?: boolean;
   className?: string;
 }) {
+  if (loading) {
+    const w = size === 'lg' ? 64 : 40;
+    return (
+      <span
+        role="status"
+        aria-label={en.matches.scoring}
+        className={cn('skeleton inline-block shrink-0 rounded-t-full', className)}
+        style={{ width: w, height: w / 2 }}
+      />
+    );
+  }
   if (fit === null || fit === undefined) {
     return <span className={cn('text-sm text-ink-3', className)}>{en.matches.noFit}</span>;
   }
@@ -50,7 +64,7 @@ export function FitScore({
       </svg>
       <span
         className={cn(
-          'tabular font-display leading-none font-semibold',
+          'figure leading-none font-semibold',
           size === 'lg' ? '-mt-5 text-2xl' : '-mt-3.5 text-base',
         )}
         style={{ color: tone }}

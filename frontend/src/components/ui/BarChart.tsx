@@ -56,7 +56,7 @@ export function BarChart({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-line"
         />
-        <span aria-hidden className="absolute -top-2.5 right-0 bg-surface pl-1 text-xs text-ink-3 tabular">
+        <span aria-hidden className="absolute -top-2.5 right-0 bg-surface pl-1 text-xs text-ink-3 figure">
           {format(max)}
         </span>
         {data.map((d) => {
@@ -94,11 +94,11 @@ export function BarChart({
                   className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 rounded-sm border border-line-strong bg-surface px-2.5 py-1.5 text-left text-xs whitespace-nowrap text-ink shadow-[var(--shadow-overlay)]"
                 >
                   <span className="block font-medium">{d.label}</span>
-                  <span className="block text-ink-2 tabular">
+                  <span className="block text-ink-2 figure">
                     {valueLabel}: {format(d.value)}
                   </span>
                   {hasPart && (
-                    <span className="block text-ink-2 tabular">
+                    <span className="block text-ink-2 figure">
                       {partLabel}: {format(d.part ?? 0)}
                     </span>
                   )}
@@ -161,8 +161,8 @@ export function BarChart({
                 <th scope="row" className="py-1 text-left font-normal text-ink-2">
                   {d.label}
                 </th>
-                <td className="py-1 text-right tabular">{format(d.value)}</td>
-                {hasPart && <td className="py-1 text-right tabular">{format(d.part ?? 0)}</td>}
+                <td className="py-1 text-right figure">{format(d.value)}</td>
+                {hasPart && <td className="py-1 text-right figure">{format(d.part ?? 0)}</td>}
               </tr>
             ))}
           </tbody>

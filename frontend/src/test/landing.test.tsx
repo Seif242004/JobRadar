@@ -9,7 +9,7 @@ describe('landing page', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Catch new jobs while they are still fresh.' }),
+      await screen.findByRole('heading', { level: 1, name: 'Catch new jobs while the ink is still wet.' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/start');
     expect(screen.getAllByRole('link', { name: 'Create an account' })[0]).toHaveAttribute('href', '/join');

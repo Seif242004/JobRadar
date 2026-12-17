@@ -9,7 +9,9 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { cn } from '@/lib/cn';
 import { messageOf } from '@/lib/http/errors';
+import { useMagnetic } from '@/lib/motion';
 import { siteName } from '@/lib/siteName';
 import { formatAgeSince } from '@/lib/time';
 
@@ -46,6 +48,9 @@ export function ApplyPanel({ postingId, posting, cvVersionId }: Props) {
   const toast = useToast();
   // Set when the user opened the apply link, so the page asks whether they finished.
   const [asking, setAsking] = useState(false);
+  // Set for the one render after tracking succeeds, so the new status line pulses once.
+  const [justTracked, setJustTracked] = useState(false);
+  const magnet = useMagnetic<HTMLSpanElement>();
 
   const tracked = useQuery({
     queryKey: qk.applications.forPosting(postingId),
@@ -62,6 +67,7 @@ export function ApplyPanel({ postingId, posting, cvVersionId }: Props) {
     onSuccess: (application) => {
       settle(application);
       setAsking(false);
+      setJustTracked(true);
       toast.show(t.trackedToast, 'success');
     },
     onError: (error) => toast.show(messageOf(error), 'error'),
@@ -89,7 +95,15 @@ export function ApplyPanel({ postingId, posting, cvVersionId }: Props) {
     const waiting = application.status === 'SENT' || application.status === 'APPLIED_MANUALLY';
     return (
       <div className="flex flex-col gap-3">
-        <p className="flex items-center gap-2 font-medium text-ink">
+        <p
+          className={cn(
+            'flex items-center gap-2 rounded-sm font-medium text-ink',
+            justTracked && 'pulse-confirm',
+          )}
+          onAnimationEnd={() => {
+            setJustTracked(false);
+          }}
+        >
           <Icon name="check" size={16} className="text-accent-strong" />
           {statusLine(application)}
         </p>
@@ -138,16 +152,20 @@ export function ApplyPanel({ postingId, posting, cvVersionId }: Props) {
     <div className="flex flex-col gap-2">
       {proposed && <p className="text-sm text-ink-2">{t.inQueue}</p>}
       {url ? (
-        <ExternalButtonLink
-          href={url}
-          variant="primary"
-          icon="external"
-          onClick={() => {
-            setAsking(true);
-          }}
-        >
-          {site ? fmt(t.applyOn, { site }) : t.applyHere}
-        </ExternalButtonLink>
+        // Magnetic on mouse: the main action leans toward the cursor as it nears.
+        <span ref={magnet} className="block transition-transform duration-[var(--duration-base)] ease-out">
+          <ExternalButtonLink
+            href={url}
+            variant="primary"
+            icon="external"
+            className="w-full"
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            {site ? fmt(t.applyOn, { site }) : t.applyHere}
+          </ExternalButtonLink>
+        </span>
       ) : null}
       {/* Polite live region: the question appears when the user comes back from the other tab. */}
       <div aria-live="polite">

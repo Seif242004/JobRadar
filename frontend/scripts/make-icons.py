@@ -7,10 +7,10 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-TILE = (15, 18, 20)
-GREEN = (63, 178, 127)
-LINE = (95, 209, 156)
-BLIP = (233, 247, 239)
+TILE = (26, 22, 19)
+GREEN = (240, 104, 74)  # the vermilion signal
+LINE = (255, 139, 112)
+BLIP = (255, 241, 230)
 OUTER, INNER, STROKE = 11.5, 6.25, 1.5
 SWEEP, TRAIL = 45, 80
 BLIP_AT = (22, 8.6, 1.6)
@@ -38,14 +38,14 @@ def svg():
 
     lx, ly = point(SWEEP, OUTER)
     bx, by = point(BLIP_AT[0], BLIP_AT[1])
-    parts = [f'<rect width="32" height="32" rx="7.5" fill="#0f1214"/>']
-    parts += [f'<path d="{sector(a, b, OUTER)}" fill="#3fb27f" opacity="{o}"/>' for a, b, o in slices()]
+    parts = [f'<rect width="32" height="32" rx="7.5" fill="#1a1613"/>']
+    parts += [f'<path d="{sector(a, b, OUTER)}" fill="#f0684a" opacity="{o}"/>' for a, b, o in slices()]
     parts += [
-        f'<circle cx="16" cy="16" r="{OUTER}" fill="none" stroke="#3fb27f" stroke-opacity="0.5" stroke-width="{STROKE}"/>',
-        f'<circle cx="16" cy="16" r="{INNER}" fill="none" stroke="#3fb27f" stroke-opacity="0.3" stroke-width="{STROKE}"/>',
-        f'<path d="M16 16L{lx:.2f} {ly:.2f}" stroke="#5fd19c" stroke-width="{STROKE}" stroke-linecap="round"/>',
-        '<circle cx="16" cy="16" r="1.6" fill="#5fd19c"/>',
-        f'<circle cx="{bx:.2f}" cy="{by:.2f}" r="{BLIP_AT[2]}" fill="#e9f7ef"/>',
+        f'<circle cx="16" cy="16" r="{OUTER}" fill="none" stroke="#f0684a" stroke-opacity="0.5" stroke-width="{STROKE}"/>',
+        f'<circle cx="16" cy="16" r="{INNER}" fill="none" stroke="#f0684a" stroke-opacity="0.3" stroke-width="{STROKE}"/>',
+        f'<path d="M16 16L{lx:.2f} {ly:.2f}" stroke="#ff8b70" stroke-width="{STROKE}" stroke-linecap="round"/>',
+        '<circle cx="16" cy="16" r="1.6" fill="#ff8b70"/>',
+        f'<circle cx="{bx:.2f}" cy="{by:.2f}" r="{BLIP_AT[2]}" fill="#fff1e6"/>',
     ]
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">\n  ' + "\n  ".join(parts) + "\n</svg>\n"
 

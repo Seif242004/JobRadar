@@ -198,17 +198,13 @@ export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
         onChange(!checked);
       }}
       className={cn(
-        'relative h-6 w-10 shrink-0 rounded-full border transition-colors duration-[var(--duration-fast)] disabled:opacity-50',
+        // The 40x24 track sits in a 44px-tall hit area on touch screens (Fitts).
+        'switch relative h-6 w-10 shrink-0 rounded-full border transition-colors duration-[var(--duration-fast)] before:absolute before:-inset-y-2.5 before:inset-x-0 disabled:opacity-50',
         checked ? 'border-accent bg-accent' : 'border-line-strong bg-raised',
       )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          'absolute top-0.5 size-4 rounded-full bg-surface shadow transition-transform duration-[var(--duration-fast)]',
-          checked ? 'translate-x-[18px]' : 'translate-x-0.5',
-        )}
-      />
+      {/* Toggle squash: the thumb stretches while pressed (see .switch-thumb). */}
+      <span aria-hidden className="switch-thumb absolute top-0.5 left-0 h-4 rounded-full bg-surface shadow" />
     </button>
   );
 }

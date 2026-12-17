@@ -1,5 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { labelOf } from '@/api/common';
+import { ingestionApi } from '@/api/ingestion';
+import { matchingApi } from '@/api/matching';
+import { qk } from '@/api/queryKeys';
 import type { MatchSummary } from '@/api/matching';
 import { BandMark } from '@/components/domain/BandMark';
 import { FitScore } from '@/components/domain/FitScore';
@@ -41,14 +45,45 @@ export function MatchRow({
   const saved = match.feedback === 'SAVED';
   const remote = labelOf(en.remote, match.remotePolicy);
   const tags = facetTags(match);
+  const queryClient = useQueryClient();
+  // Doherty threshold: start loading the posting as soon as intent shows (hover, touch, focus), so
+  // the page is usually ready by the time the tap lands.
+  const prefetch = () => {
+    const id = match.postingId;
+    // A failed prefetch is harmless: the page fetches again and shows its own error.
+    queryClient
+      .query({
+        queryKey: qk.posting(id),
+        queryFn: ({ signal }) => ingestionApi.posting(id, signal),
+        staleTime: 30_000,
+      })
+      .catch(() => undefined);
+    queryClient
+      .query({
+        queryKey: qk.matches.detail(id),
+        queryFn: ({ signal }) => matchingApi.detail(id, signal),
+        staleTime: 30_000,
+      })
+      .catch(() => undefined);
+  };
   return (
     <Link
       to={`/postings/${match.postingId}`}
+      viewTransition
+      onPointerEnter={prefetch}
+      onTouchStart={prefetch}
+      onFocus={prefetch}
       className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-4 py-4 hover:bg-raised sm:grid-cols-[auto_1fr_auto] md:px-5"
     >
       <FitScore fit={match.fitScore} className="row-span-2 mt-0.5" />
       <div className="min-w-0">
-        <h3 className="truncate font-sans text-base font-semibold tracking-normal text-ink">{match.title}</h3>
+        {/* Expand the same element: this title becomes the posting page's heading. */}
+        <h3
+          className="truncate font-sans text-base font-semibold tracking-normal text-ink"
+          style={{ viewTransitionName: `posting-${match.postingId}` }}
+        >
+          {match.title}
+        </h3>
         <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
           <span>{match.companyName}</span>
           {match.location && <span>{match.location}</span>}
@@ -56,7 +91,7 @@ export function MatchRow({
         </p>
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-start-3 sm:row-start-1 sm:justify-end">
-        <time className="text-ink-3 tabular" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
+        <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
           {formatAge(match.ageMinutes)}
         </time>
         {showBand && <BandMark band={match.band} />}

@@ -54,7 +54,7 @@ export function VersionsTab() {
                   <span className="text-sm text-danger">{t.failed}</span>
                 ) : (
                   v.atsScore != null && (
-                    <span className="font-display text-lg font-semibold tabular">
+                    <span className="font-display text-lg font-semibold figure">
                       {fmt(t.ats, { n: Math.round(v.atsScore) })}
                     </span>
                   )

@@ -151,7 +151,7 @@ export function BulletsTab({ profile }: { profile: Profile }) {
           <section key={section} aria-labelledby={`sec-${section}`} className="flex flex-col gap-2">
             <h2 id={`sec-${section}`} className="text-lg font-semibold">
               {t.sections[section]}{' '}
-              <span className="text-base font-normal text-ink-3 tabular">{bullets.length}</span>
+              <span className="text-base font-normal text-ink-3 figure">{bullets.length}</span>
             </h2>
             <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
               {bullets.map((b, i) => (

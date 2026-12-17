@@ -1067,14 +1067,12 @@ function UsageSection({ isAdmin }: { isAdmin: boolean }) {
           <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
             <div>
               <dt className="text-sm text-ink-2">{fmt(t.usageCalls, { days: USAGE_DAYS })}</dt>
-              <dd className="font-display text-2xl font-semibold tabular">{count(usage.data.totalCalls)}</dd>
+              <dd className="font-display text-2xl font-semibold figure">{count(usage.data.totalCalls)}</dd>
             </div>
             {isAdmin && (
               <div>
                 <dt className="text-sm text-ink-2">{t.usageCost}</dt>
-                <dd className="font-display text-2xl font-semibold tabular">
-                  {usd(usage.data.totalCostUsd)}
-                </dd>
+                <dd className="font-display text-2xl font-semibold figure">{usd(usage.data.totalCostUsd)}</dd>
               </div>
             )}
           </dl>
@@ -1094,8 +1092,8 @@ function UsageSection({ isAdmin }: { isAdmin: boolean }) {
                       <th scope="row" className="py-1.5 text-left font-normal text-ink-2">
                         {purpose}
                       </th>
-                      <td className="py-1.5 text-right tabular">{count(p.calls)}</td>
-                      {isAdmin && <td className="py-1.5 text-right text-ink-3 tabular">{usd(p.costUsd)}</td>}
+                      <td className="py-1.5 text-right figure">{count(p.calls)}</td>
+                      {isAdmin && <td className="py-1.5 text-right text-ink-3 figure">{usd(p.costUsd)}</td>}
                     </tr>
                   ))}
                 </tbody>

@@ -5,6 +5,7 @@ import { applicationsApi, type Application, type ApproveResult, type BulkApprove
 import { labelOf, type CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { HoldButton } from '@/components/ui/Craft';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -185,9 +186,13 @@ export function ReviewQueue() {
         footer={
           <>
             <Button onClick={() => setConfirming(false)}>{en.app.cancel}</Button>
-            <Button variant="primary" icon="send" onClick={run}>
-              {fmt(t.confirmSend, { n: emails.length })}
-            </Button>
+            {/* Hold to confirm: these emails leave from the user's Gmail, so a stray tap must not send them. */}
+            <HoldButton
+              icon="send"
+              label={fmt(t.confirmSend, { n: emails.length })}
+              holdingLabel={t.holdToSend}
+              onConfirm={run}
+            />
           </>
         }
       >
