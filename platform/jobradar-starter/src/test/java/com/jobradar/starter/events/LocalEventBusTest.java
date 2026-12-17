@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -54,13 +55,37 @@ class LocalEventBusTest {
         assertThat(a.records).isEmpty();
 
         bus.open();
-        assertThat(held).isCompletedWithValue(null);
+        assertThat(held.get(5, TimeUnit.SECONDS)).isNull();
         assertThat(a.records).containsExactly("t1/k={\"x\":1}");
         assertThat(b.strings).containsExactly("{\"x\":1}");
 
         assertThat(bus.publish("t2", "k", "two")).isCompletedWithValue(null);
         assertThat(a.records).hasSize(1);
         assertThat(b.strings).containsExactly("{\"x\":1}", "two");
+    }
+
+    @Test
+    void openingDoesNotWaitForTheHeldEventsToBeDelivered() throws Exception {
+        Gate gate = new Gate();
+        bus.subscribe("slow", List.of("t"), gate, Gate.class.getDeclaredMethod("onString", String.class));
+        CompletableFuture<Void> held = bus.publish("t", "k", "v");
+
+        bus.open(); // returns while the listener is still blocked
+        assertThat(gate.entered.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(held).isNotDone();
+
+        gate.release.countDown();
+        assertThat(held.get(5, TimeUnit.SECONDS)).isNull();
+    }
+
+    public static class Gate {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+
+        public void onString(String value) throws InterruptedException {
+            entered.countDown();
+            release.await(10, TimeUnit.SECONDS);
+        }
     }
 
     @Test
