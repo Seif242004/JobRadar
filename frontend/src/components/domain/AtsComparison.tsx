@@ -22,7 +22,7 @@ export function AtsComparison({ postingId }: { postingId: string }) {
           <li key={r.baseCvId} className="text-sm">
             <div className="flex justify-between gap-2">
               <span className="text-ink">{r.name}</span>
-              <span className="font-semibold tabular">{Math.round(r.score)}</span>
+              <span className="font-semibold figure">{Math.round(r.score)}</span>
             </div>
             <div
               className="mt-1 h-1.5 rounded-full bg-raised"

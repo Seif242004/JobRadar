@@ -178,7 +178,9 @@ describe('match filters', () => {
     signInDemo();
     const user = userEvent.setup();
     const { router } = renderRoute('/matches?band=DEADLINE&kind=GRADUATE_PROGRAM');
-    expect(await screen.findByText('No matches with these filters.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nothing fits all of these filters. Loosen one and look again.'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Search every band' }));
     await waitFor(() => {
       expect(router.state.location.search).toContain('band=ALL');

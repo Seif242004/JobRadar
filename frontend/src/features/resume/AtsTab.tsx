@@ -164,7 +164,7 @@ function Score({
   return (
     <div className="flex flex-col gap-0.5 p-4">
       <span className="text-sm text-ink-2">{label}</span>
-      <span className={cn('font-semibold tabular-nums', big ? 'text-4xl' : 'text-2xl', tone)}>
+      <span className={cn('font-semibold figure-nums', big ? 'text-4xl' : 'text-2xl', tone)}>
         {value ?? '–'}
         <span className="sr-only"> {t.outOf}</span>
       </span>

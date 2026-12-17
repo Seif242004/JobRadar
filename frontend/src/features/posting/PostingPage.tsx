@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
@@ -11,7 +10,7 @@ import { BandMark } from '@/components/domain/BandMark';
 import { FitScore } from '@/components/domain/FitScore';
 import { PdfLink } from '@/components/domain/PdfLink';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { Dialog } from '@/components/ui/Dialog';
+import { LiquidMark, OverflowMenu } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
@@ -21,6 +20,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
+import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { ApplyPanel } from './ApplyPanel';
@@ -33,7 +33,6 @@ export function PostingPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [hideOpen, setHideOpen] = useState(false);
   // Two columns from 64rem: the actions sit in the side column; below it they follow the title.
   const wide = useMediaQuery('(min-width: 64rem)');
 
@@ -72,11 +71,31 @@ export function PostingPage() {
       if (context?.previous) queryClient.setQueryData(qk.matches.detail(postingId), context.previous);
       toast.show(messageOf(error), 'error');
     },
-    onSuccess: (_data, { kind }) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.matches.all });
-      if (kind === 'SKIPPED' || kind === 'HIDDEN') void navigate('/matches');
     },
   });
+
+  // Skip and Hide act at once and offer Undo, instead of asking first (Doherty threshold, and
+  // Nielsen #3: an undo is a better exit than a confirm). The list refreshes behind the toast.
+  const dismiss = (kind: 'SKIPPED' | 'HIDDEN') => {
+    feedback.mutate({ kind });
+    void navigate('/matches', { viewTransition: true });
+    toast.show(kind === 'HIDDEN' ? t.hiddenToast : t.skippedToast, 'info', {
+      durationMs: 7000,
+      action: {
+        label: en.app.undo,
+        onClick: () => {
+          void matchingApi
+            .clearFeedback(postingId)
+            .then(() => queryClient.invalidateQueries({ queryKey: qk.matches.all }))
+            .catch((error: unknown) => {
+              toast.show(messageOf(error), 'error');
+            });
+        },
+      },
+    });
+  };
 
   const tailor = useMutation({
     // 202 PENDING is polled until the version is READY or FAILED.
@@ -89,6 +108,7 @@ export function PostingPage() {
     },
     onError: (error) => toast.show(messageOf(error), 'error'),
   });
+  const tailorProgress = useWorkProgress(tailor.isPending);
 
   if (posting.isError) {
     const gone = posting.error instanceof ApiError && posting.error.status === 404;
@@ -109,51 +129,55 @@ export function PostingPage() {
   const saved = m?.feedback === 'SAVED';
   const flagged = p ? p.trust.flags.length > 0 || p.trust.lowTrust : false;
 
+  const apply = <ApplyPanel postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />;
+
+  // One primary action (apply), two quick ones beside it, the rest folded into More (Hick's law).
   const actions = (
     <Panel className="flex flex-col gap-4 p-5">
       <div className="flex items-center gap-4">
-        <FitScore fit={m?.fitScore} size="lg" />
+        <FitScore fit={m?.fitScore} loading={match.isPending} size="lg" />
         {channelLabel && <p className="text-sm text-ink-2">{fmt(t.applyVia, { channel: channelLabel })}</p>}
       </div>
       <h2 className="sr-only">{t.actions}</h2>
-      <ApplyPanel postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />
-      <div className="flex flex-col gap-2 border-t border-line pt-4">
-        <Button icon="file" loading={tailor.isPending} onClick={() => tailor.mutate()}>
+      {wide && apply}
+      <div className="grid grid-cols-[1fr_auto_auto] gap-2 border-t border-line pt-4">
+        <Button
+          icon="file"
+          progress={tailorProgress}
+          disabled={tailor.isPending}
+          onClick={() => tailor.mutate()}
+        >
           {tailor.isPending ? t.tailoring : t.tailor}
         </Button>
-        <ButtonLink to={`/copilot?postingId=${encodeURIComponent(postingId)}`} icon="chat">
-          {t.askCopilot}
-        </ButtonLink>
-        <div className="grid grid-cols-3 gap-2">
-          <Button
-            size="sm"
-            icon="bookmark"
-            aria-pressed={saved}
-            onClick={() => {
-              feedback.mutate({ kind: saved ? null : 'SAVED' });
-            }}
-          >
-            {saved ? t.savedDone : t.save}
-          </Button>
-          <Button
-            size="sm"
-            icon="skip"
-            onClick={() => {
-              feedback.mutate({ kind: 'SKIPPED' });
-            }}
-          >
-            {t.skip}
-          </Button>
-          <Button
-            size="sm"
-            icon="eyeOff"
-            onClick={() => {
-              setHideOpen(true);
-            }}
-          >
-            {t.hide}
-          </Button>
-        </div>
+        <Button
+          aria-pressed={saved}
+          aria-label={saved ? t.unsave : t.save}
+          title={saved ? t.unsave : t.save}
+          onClick={() => {
+            feedback.mutate({ kind: saved ? null : 'SAVED' });
+          }}
+        >
+          <LiquidMark on={saved} />
+          <span className="max-sm:sr-only">{saved ? t.savedDone : t.save}</span>
+        </Button>
+        <OverflowMenu
+          label={t.more}
+          items={[
+            {
+              id: 'copilot',
+              label: t.askCopilot,
+              icon: 'chat',
+              onSelect: () => void navigate(`/copilot?postingId=${encodeURIComponent(postingId)}`),
+            },
+            { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
+            { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
+          ]}
+        >
+          <span className="sr-only">{t.more}</span>
+          <span aria-hidden className="text-lg leading-none">
+            ⋯
+          </span>
+        </OverflowMenu>
       </div>
     </Panel>
   );
@@ -170,8 +194,13 @@ export function PostingPage() {
           <header className="flex flex-col gap-2">
             {p ? (
               <>
-                <h1 className="text-2xl font-semibold md:text-3xl">{p.title}</h1>
-                <p className="flex flex-wrap gap-x-4 gap-y-1 text-ink-2">
+                <h1
+                  className="handoff text-2xl font-semibold md:text-3xl"
+                  style={{ viewTransitionName: `posting-${postingId}` }}
+                >
+                  {p.title}
+                </h1>
+                <p className="handoff flex flex-wrap gap-x-4 gap-y-1 text-ink-2">
                   <span className="font-medium text-ink">{p.companyName}</span>
                   {p.location && <span>{p.location}</span>}
                   {p.remotePolicy && p.remotePolicy !== 'UNKNOWN' && (
@@ -180,7 +209,7 @@ export function PostingPage() {
                   {p.level && p.level !== 'UNKNOWN' && <span>{labelOf(en.levels, p.level)}</span>}
                   {p.jobType && p.jobType !== 'UNKNOWN' && <span>{labelOf(en.jobTypes, p.jobType)}</span>}
                 </p>
-                <p className="flex flex-wrap gap-x-4 text-sm text-ink-3">
+                <p className="handoff figure flex flex-wrap gap-x-4 text-xs text-ink-3">
                   {p.firstSeenAt && <span>{fmt(t.firstSeen, { age: formatAgeSince(p.firstSeenAt) })}</span>}
                   {p.postedAt && <span>{fmt(t.postedAt, { age: formatAgeSince(p.postedAt) })}</span>}
                   {p.deadline && (
@@ -208,14 +237,16 @@ export function PostingPage() {
           {match.isPending ? (
             <Skeleton className="h-48" />
           ) : m ? (
-            <ScoreBreakdown
-              match={m}
-              keywords={
-                latestCv
-                  ? { matched: latestCv.matchedKeywords, missing: latestCv.missingKeywords }
-                  : undefined
-              }
-            />
+            <div className="handoff">
+              <ScoreBreakdown
+                match={m}
+                keywords={
+                  latestCv
+                    ? { matched: latestCv.matchedKeywords, missing: latestCv.missingKeywords }
+                    : undefined
+                }
+              />
+            </div>
           ) : null}
 
           <section aria-labelledby="desc" className="flex flex-col gap-2">
@@ -223,7 +254,9 @@ export function PostingPage() {
               {t.description}
             </h2>
             {p ? (
-              <div className="max-w-prose leading-7 whitespace-pre-line text-ink-2">{p.description}</div>
+              <div className="handoff max-w-prose leading-7 whitespace-pre-line text-ink-2">
+                {p.description}
+              </div>
             ) : (
               <Skeleton className="h-40" />
             )}
@@ -284,13 +317,22 @@ export function PostingPage() {
               <ul className="flex flex-col gap-2 text-sm">
                 {versions.data.items.map((v) => (
                   <li key={v.id} className="flex items-center justify-between gap-2">
-                    <span className="text-ink-2">
-                      {v.status === 'PENDING'
-                        ? t.tailoring
-                        : v.status === 'FAILED'
-                          ? en.cv.failed
-                          : fmt(en.cv.ats, { n: Math.round(v.atsScore ?? 0) })}
-                      {v.createdAt && <span className="ml-2 text-ink-3">{formatAgeSince(v.createdAt)}</span>}
+                    <span className="flex items-baseline gap-2 text-ink-2">
+                      <span className={v.status === 'READY' ? 'figure' : undefined}>
+                        {v.status === 'PENDING'
+                          ? t.tailoring
+                          : v.status === 'FAILED'
+                            ? en.cv.failed
+                            : fmt(en.cv.ats, { n: Math.round(v.atsScore ?? 0) })}
+                      </span>
+                      {v.createdAt && (
+                        <>
+                          <span aria-hidden className="text-ink-3">
+                            ·
+                          </span>
+                          <span className="figure text-xs text-ink-3">{formatAgeSince(v.createdAt)}</span>
+                        </>
+                      )}
                     </span>
                     {v.status === 'READY' && <PdfLink cv={v} label={t.downloadPdf} />}
                   </li>
@@ -301,36 +343,12 @@ export function PostingPage() {
         </aside>
       </div>
 
-      <Dialog
-        open={hideOpen}
-        onClose={() => {
-          setHideOpen(false);
-        }}
-        title={t.hideTitle}
-        footer={
-          <>
-            <Button
-              onClick={() => {
-                setHideOpen(false);
-              }}
-            >
-              {en.app.cancel}
-            </Button>
-            <Button
-              variant="primary"
-              loading={feedback.isPending}
-              onClick={() => {
-                feedback.mutate({ kind: 'HIDDEN' });
-                setHideOpen(false);
-              }}
-            >
-              {t.hideConfirm}
-            </Button>
-          </>
-        }
-      >
-        <p>{t.hideBody}</p>
-      </Dialog>
+      {/* Fitts's law on phones: the apply action stays under the thumb, above the bottom bar. */}
+      {!wide && (
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8">
+          {apply}
+        </div>
+      )}
     </div>
   );
 }

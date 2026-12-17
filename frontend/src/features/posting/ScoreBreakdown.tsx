@@ -67,7 +67,7 @@ export function ScoreBreakdown({
                       style={{ width: `${Math.min(100, s.value)}%` }}
                     />
                   </span>
-                  <span className="text-ink-3 tabular">
+                  <span className="text-ink-3 figure">
                     {pct} <span className="sr-only">,</span>
                     <span className="ml-1">{fmt(t.weight, { n: Math.round(share * 100) })}</span>
                   </span>
@@ -91,7 +91,7 @@ export function ScoreBreakdown({
           <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
             {bestBullets.map((b) => (
               <li key={b.bulletId} className="flex items-start gap-3 px-3 py-2.5 text-sm">
-                <span className="mt-0.5 w-10 shrink-0 text-right font-semibold text-accent-strong tabular">
+                <span className="mt-0.5 w-10 shrink-0 text-right font-semibold text-accent-strong figure">
                   {Math.round(b.similarity * 100)}%
                 </span>
                 <span className="text-ink-2">{b.text}</span>

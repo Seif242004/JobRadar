@@ -156,15 +156,15 @@ export function ringLabel(ageMinutes: number): string {
  * tuned for a dark background rather than the theme's text colours.
  */
 export const RADAR_COLORS: Record<Band, [number, number, number]> = {
-  HOT: hex('#f2555a'),
-  WARM: hex('#e0a33e'),
-  BACKLOG: hex('#8b93a7'),
-  DEADLINE: hex('#9f8fe8'),
+  HOT: hex('#ff6a4d'),
+  WARM: hex('#e8b04f'),
+  BACKLOG: hex('#a39c90'),
+  DEADLINE: hex('#93abe6'),
 };
 export const SCOPE_COLORS = {
-  background: hex('#0b0d0e'),
-  ring: hex('#2e3438'),
-  sweep: hex('#3fb27f'),
+  background: hex('#12100e'),
+  ring: hex('#332d26'),
+  sweep: hex('#f0684a'),
 };
 
 export function hex(value: string): [number, number, number] {

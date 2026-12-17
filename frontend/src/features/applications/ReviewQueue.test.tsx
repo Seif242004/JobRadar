@@ -46,7 +46,11 @@ describe('ReviewQueue', () => {
     for (const a of emails)
       expect(within(dialog).getByText(`→ ${a.target ?? ''}`, { exact: false })).toBeInTheDocument();
     expect(calls).toHaveLength(0);
-    await user.click(within(dialog).getByRole('button', { name: `Send ${String(emails.length)} emails` }));
+    // Sending is hold-to-confirm: press, keep holding until it fires, then let go.
+    await holdToSend(
+      user,
+      within(dialog).getByRole('button', { name: `Hold to send ${String(emails.length)} emails` }),
+    );
 
     expect(await screen.findByText(`Approved ${String(queue.length)}.`)).toBeInTheDocument();
     await waitFor(() => {
@@ -111,7 +115,7 @@ describe('ReviewQueue', () => {
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Gmail is not connected');
     await user.click(screen.getByRole('button', { name: 'Approve 1' }));
-    await user.click(await screen.findByRole('button', { name: 'Send 1 emails' }));
+    await holdToSend(user, await screen.findByRole('button', { name: 'Hold to send 1 emails' }));
 
     expect(await screen.findByText('0 went through, 1 need a look.')).toBeInTheDocument();
     const results = screen.getByRole('region', { name: 'Last approval' });
@@ -123,3 +127,10 @@ describe('ReviewQueue', () => {
     expect(db.applications.find((a) => a.id === email.id)?.status).toBe('PROPOSED');
   });
 });
+
+/** Presses and holds a hold-to-confirm button past its 0.9 s hold, then releases it. */
+async function holdToSend(user: ReturnType<typeof userEvent.setup>, button: HTMLElement) {
+  await user.pointer({ keys: '[MouseLeft>]', target: button });
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await user.pointer({ keys: '[/MouseLeft]', target: button });
+}

@@ -6,6 +6,7 @@ import { qk } from '@/api/queryKeys';
 import { tailoringApi } from '@/api/tailoring';
 import { bandColor } from '@/components/domain/bands';
 import { Button } from '@/components/ui/Button';
+import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Page, Panel } from '@/components/ui/Page';
@@ -14,6 +15,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { useVelocityTilt } from '@/lib/motion';
 import { FilterPanel } from './FilterPanel';
 import { activeCount, useMatchFilters, type BandView } from './filters';
 import { MatchRow } from './MatchRow';
@@ -59,6 +61,7 @@ export function MatchesPage() {
   );
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const filtered = active > 0;
+  const tilt = useVelocityTilt<HTMLUListElement>();
 
   // Infinite scroll: fetch the next page when the sentinel scrolls into view.
   const sentinel = useRef<HTMLDivElement>(null);
@@ -79,7 +82,7 @@ export function MatchesPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <Page title={t.title}>
+    <Page title={t.title} kicker={stats.data ? fmt(t.kicker, { n: stats.data.total }) : undefined}>
       <Tabs
         idPrefix="bands"
         label={t.title}
@@ -99,7 +102,16 @@ export function MatchesPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
-        <div>
+        <div className="flex flex-col gap-3 lg:block">
+          {/* On phones the filters fold away, so search gets its own control above the list. */}
+          <ExpandingSearch
+            className="lg:hidden"
+            label={t.search}
+            value={filters.q ?? ''}
+            onCommit={(q) => {
+              set({ q: q.trim() || undefined });
+            }}
+          />
           <Button
             className="w-full lg:hidden"
             icon="filter"
@@ -111,7 +123,7 @@ export function MatchesPage() {
           >
             {panelOpen ? t.hideFilters : active ? fmt(t.showFiltersCount, { n: active }) : t.showFilters}
           </Button>
-          <div id="match-filters" className={cn('mt-4 lg:mt-0 lg:block', panelOpen ? 'block' : 'hidden')}>
+          <div id="match-filters" className={cn('mt-1 lg:mt-0 lg:block', panelOpen ? 'block' : 'hidden')}>
             <FilterPanel
               filters={filters}
               params={params}
@@ -160,8 +172,8 @@ export function MatchesPage() {
               }
             />
           ) : (
-            <Panel as="div">
-              <ul className="divide-y divide-line">
+            <Panel as="div" className="handoff">
+              <ul ref={tilt} className="tilt-list divide-y divide-line">
                 {items.map((m) => (
                   <li key={m.postingId}>
                     <MatchRow match={m} cvReady={ready.has(m.postingId)} showBand={view === 'ALL'} />

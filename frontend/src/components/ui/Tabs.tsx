@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 interface Tab<T extends string> {
@@ -24,6 +24,24 @@ interface TabsProps<T extends string> {
  */
 export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix, className }: TabsProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Tap pill glide: one underline measured from the selected tab slides between tabs.
+  const [glide, setGlide] = useState<{ x: number; w: number } | null>(null);
+  const selectedIndex = tabs.findIndex((t) => t.id === value);
+  const labels = tabs.map((t) => `${t.id}:${t.count ?? ''}`).join('|');
+  useLayoutEffect(() => {
+    const el = refs.current[selectedIndex];
+    if (!el) return;
+    const measure = () => {
+      setGlide({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [selectedIndex, labels]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex((t) => t.id === value);
     let next = index;
@@ -45,8 +63,15 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn('scrollbar-none flex gap-1 overflow-x-auto border-b border-line', className)}
+      className={cn('scrollbar-none relative flex gap-1 overflow-x-auto border-b border-line', className)}
     >
+      {glide && (
+        <span
+          aria-hidden
+          className="tab-glide"
+          style={{ width: glide.w, transform: `translateX(${glide.x}px)` }}
+        />
+      )}
       {tabs.map((t, i) => {
         const selected = t.id === value;
         return (
@@ -66,13 +91,15 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
               e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }}
             className={cn(
-              '-mb-px inline-flex h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors duration-[var(--duration-fast)]',
-              selected ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink',
+              'inline-flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors duration-[var(--duration-fast)]',
+              selected ? 'text-ink' : 'text-ink-3 hover:text-ink',
+              // Before the first measure, the selected tab still shows its underline.
+              selected && !glide && 'shadow-[inset_0_-2px_0_var(--accent)]',
             )}
           >
             {t.mark && <span aria-hidden className="size-2 rounded-full" style={{ background: t.mark }} />}
             {t.label}
-            {t.count !== undefined && <span className="tabular text-ink-3">{t.count}</span>}
+            {t.count !== undefined && <span className="figure text-xs text-ink-3">{t.count}</span>}
           </button>
         );
       })}

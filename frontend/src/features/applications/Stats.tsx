@@ -34,7 +34,7 @@ export function Stats() {
         ].map((item) => (
           <Panel as="div" key={item.label} className="flex flex-col justify-between gap-1 p-4 sm:p-5">
             <dt className="text-sm text-ink-2">{item.label}</dt>
-            <dd className="font-display text-2xl font-semibold tabular sm:text-3xl">{item.value}</dd>
+            <dd className="font-display text-2xl font-semibold figure sm:text-3xl">{item.value}</dd>
           </Panel>
         ))}
       </dl>
@@ -68,7 +68,7 @@ export function Stats() {
                 <th className="py-1 text-right font-medium">{t.responseRate}</th>
               </tr>
             </thead>
-            <tbody className="tabular">
+            <tbody className="figure">
               {s.bySource.map((row) => (
                 <tr key={row.key} className="border-t border-line">
                   <td className="py-1.5">{plainSourceName(row.key)}</td>

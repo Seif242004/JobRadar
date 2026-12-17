@@ -10,6 +10,7 @@ import { DEMO_ACCOUNT, MOCK_MODE } from '@/features/auth/demo';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
+import { useMagnetic } from '@/lib/motion';
 import { session } from '@/lib/http/session';
 import { usePrefersReducedMotion } from '@/lib/useMediaQuery';
 
@@ -21,9 +22,9 @@ const REPO = 'https://github.com/Seif242004/JobRadar';
  * label goes. Bearings are derived so each contact flares as the sweep passes it.
  */
 const BLIP_AT = [
-  { x: 0.24, y: -0.3, color: '#f2555a', label: 'right-[2%] top-[18%]' },
-  { x: -0.24, y: 0.14, color: '#f2555a', label: 'left-[0%] top-[54%]' },
-  { x: 0.36, y: 0.4, color: '#e0a33e', label: 'right-[0%] bottom-[10%]' },
+  { x: 0.24, y: -0.3, color: '#ff6a4d', label: 'right-[2%] top-[18%]' },
+  { x: -0.24, y: 0.14, color: '#ff6a4d', label: 'left-[0%] top-[54%]' },
+  { x: 0.36, y: 0.4, color: '#e8b04f', label: 'right-[0%] bottom-[10%]' },
 ] as const;
 
 /** Range rings on the hero, matching the radar's 1 h, 6 h, 1 d and 1 wk rings in spirit. */
@@ -104,6 +105,7 @@ function HeroScope() {
 export function LandingPage() {
   const { enter, busy, error } = useEnter();
   const signedIn = session.isSignedIn;
+  const magnet = useMagnetic<HTMLSpanElement>();
 
   useEffect(() => {
     document.title = `${t.title} · ${en.app.titleSuffix}`;
@@ -145,18 +147,22 @@ export function LandingPage() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-6 pb-16 md:grid-cols-[1.1fr_1fr] md:px-8 md:pt-12 md:pb-24">
           <div className="landing-rise flex flex-col gap-6">
-            <p className="w-fit rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-accent-strong">
-              {t.eyebrow}
-            </p>
-            <h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-tight text-balance md:text-[3.5rem]">
+            <p className="figure text-xs tracking-wide text-accent-strong uppercase">{t.eyebrow}</p>
+            {/* Reveal with masks: a soft edge wipes the headline in once, on first paint. */}
+            <h1 className="mask-reveal font-display text-4xl leading-[1.05] font-semibold tracking-tight text-balance md:text-[3.5rem]">
               {t.heroTitle}
             </h1>
-            <p className="max-w-xl text-lg text-ink-2">{t.heroLede}</p>
+            <p className="mask-reveal mask-reveal-late max-w-xl text-lg text-ink-2">{t.heroLede}</p>
             <div className="flex flex-wrap items-center gap-3">
-              {primary}
+              <span
+                ref={magnet}
+                className="inline-block transition-transform duration-[var(--duration-base)] ease-out"
+              >
+                {primary}
+              </span>
               <a
                 href="#how"
-                className="inline-flex h-10 items-center rounded-sm px-3 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink"
+                className="inline-flex h-10 items-center rounded-sm px-3 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink pointer-coarse:h-11"
               >
                 {t.seeHow}
               </a>

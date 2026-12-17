@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { SwapIcon } from '@/components/ui/Craft';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { en } from '@/i18n/en';
 import { setThemeChoice } from '@/lib/theme';
+import { useThemeName } from './useThemeName';
 
 /**
  * The one place for "who am I and how do I leave": the signed-in email, Help, theme, Settings and
@@ -48,6 +50,7 @@ export function AccountMenu({
   const toggleTheme = () => {
     setThemeChoice(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
   };
+  const theme = useThemeName();
   const initial = (email?.trim()[0] ?? '?').toUpperCase();
 
   return (
@@ -74,7 +77,7 @@ export function AccountMenu({
         <div
           ref={panel}
           id={id}
-          className="absolute top-12 right-0 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-line-strong bg-surface p-1.5 shadow-[var(--shadow-overlay)]"
+          className="pop-origin absolute top-12 right-0 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-line-strong bg-surface p-1.5 shadow-[var(--shadow-overlay)]"
         >
           <div className="px-3 pt-2 pb-3">
             <p className="text-xs text-ink-3">{demo ? t.demoLabel : t.signedInAs}</p>
@@ -88,8 +91,8 @@ export function AccountMenu({
               onClick={toggleTheme}
               className="flex h-10 w-full items-center gap-3 rounded-sm px-3 text-left text-ink-2 hover:bg-raised hover:text-ink"
             >
-              <Icon name="sun" className="hidden [[data-theme=dark]_&]:inline" />
-              <Icon name="moon" className="hidden [[data-theme=light]_&]:inline" />
+              {/* Crossfade with blur: the sun and moon trade places when the theme flips. */}
+              <SwapIcon on={theme === 'light'} off="sun" onIcon="moon" size={18} />
               <span className="[[data-theme=light]_&]:hidden">{en.nav.themeToLight}</span>
               <span className="[[data-theme=dark]_&]:hidden">{en.nav.themeToDark}</span>
             </button>

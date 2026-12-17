@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { useSheetDrag } from '@/lib/motion';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { NotificationItem } from './NotificationItem';
 import { useMarkRead } from './useMarkRead';
@@ -27,6 +28,9 @@ export function NotificationBell() {
   const button = useRef<HTMLButtonElement>(null);
   const first = notifications.data?.pages[0];
   const unread = first?.unreadCount ?? 0;
+  const drag = useSheetDrag(() => {
+    setOpen(false);
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -71,14 +75,24 @@ export function NotificationBell() {
         role="dialog"
         aria-label={t.title}
         tabIndex={-1}
+        style={phone ? drag.style : undefined}
         className={cn(
           'z-50 flex flex-col border border-line-strong bg-surface shadow-[var(--shadow-overlay)] outline-none',
           phone
-            ? 'fixed inset-x-0 bottom-0 max-h-[min(70dvh,32rem)] rounded-t-xl border-b-0 pb-[env(safe-area-inset-bottom)]'
-            : 'absolute right-0 mt-2 max-h-[min(70vh,32rem)] w-[22rem] rounded-lg',
+            ? 'sheet-in fixed inset-x-0 bottom-0 max-h-[min(70dvh,32rem)] rounded-t-xl border-b-0 pb-[env(safe-area-inset-bottom)]'
+            : 'pop-origin absolute right-0 mt-2 max-h-[min(70vh,32rem)] w-[22rem] rounded-lg',
         )}
       >
-        {phone && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong" />}
+        {/* The handle drags the sheet: down past 80px closes it, up past the top rubber-bands. */}
+        {phone && (
+          <div
+            aria-hidden
+            className="flex h-6 shrink-0 touch-none cursor-grab items-center justify-center"
+            {...drag.handlers}
+          >
+            <span className="h-1 w-10 rounded-full bg-line-strong" />
+          </div>
+        )}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2.5">
           <h2 className="font-sans text-sm font-semibold tracking-normal">{t.title}</h2>
           <div className="flex items-center gap-1">
@@ -152,7 +166,7 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-full bg-hot px-1 text-[10px] leading-4 font-semibold text-canvas tabular"
+            className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-full bg-hot px-1 text-[10px] leading-4 font-semibold text-canvas figure"
           >
             {unread > 9 ? '9+' : unread}
           </span>

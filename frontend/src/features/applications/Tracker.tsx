@@ -168,7 +168,7 @@ function Column({
         className="flex items-center justify-between px-2 pt-1 font-sans text-sm font-semibold tracking-normal"
       >
         {t.statuses[status]}
-        <span className="text-ink-3 tabular">{items.length}</span>
+        <span className="text-ink-3 figure">{items.length}</span>
       </h3>
       <ul className="flex min-h-24 flex-col gap-2">
         {items.map((a) => (
