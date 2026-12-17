@@ -419,6 +419,8 @@ const DEFAULT_PREFS: PreferencesInput = {
   dailyApplicationCap: 10,
 };
 
+const STARTER_ROLES = DEFAULT_PREFS.roles.join(', ');
+
 function PreferencesStep({
   profile,
   onBack,
@@ -449,7 +451,12 @@ function PreferencesStep({
         </h2>
         <p className="text-ink-2">{t.prefsLede}</p>
       </div>
-      <PreferencesForm value={form} onChange={setForm} />
+      <PreferencesForm
+        value={form}
+        onChange={setForm}
+        // A fresh account still showing the starter values gets the CV's suggestions filled in.
+        autoFillFromCv={!profile.preferences.roles.length && form.rolesText === STARTER_ROLES}
+      />
       <StepNav
         onBack={onBack}
         busy={save.isPending}

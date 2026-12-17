@@ -1,6 +1,8 @@
 package com.jobradar.profile.api;
 
+import com.jobradar.profile.application.CvPreferencesService;
 import com.jobradar.profile.application.HeaderService;
+import com.jobradar.profile.domain.CvPreferenceInference;
 import com.jobradar.profile.application.OnboardingService;
 import com.jobradar.profile.application.PreferencesService;
 import com.jobradar.profile.application.ProfileQueryService;
@@ -31,8 +33,11 @@ class ProfileController {
     private final HeaderService headers;
     private final OnboardingService onboarding;
 
+    private final CvPreferencesService cvPreferences;
+
     ProfileController(ProfileQueryService queries, PreferencesService preferences, HeaderService headers,
-            OnboardingService onboarding) {
+            OnboardingService onboarding, CvPreferencesService cvPreferences) {
+        this.cvPreferences = cvPreferences;
         this.queries = queries;
         this.preferences = preferences;
         this.headers = headers;
@@ -56,6 +61,13 @@ class ProfileController {
     @Operation(summary = "Change some search preferences (JSON Merge Patch)")
     public PreferencesView patchPreferences(CurrentUser user, @Valid @RequestBody PreferencesRequest request) {
         return preferences.patch(user.id(), request.toPatch());
+    }
+
+    @GetMapping("/preferences/from-cv")
+    @Operation(summary = "Search preferences worked out from the CV: roles from its skills, levels and job "
+            + "types from whether its education is finished. Reads only; nothing is saved")
+    public CvPreferenceInference.Result preferencesFromCv(CurrentUser user) {
+        return cvPreferences.suggest(user.id());
     }
 
     @PutMapping("/header")

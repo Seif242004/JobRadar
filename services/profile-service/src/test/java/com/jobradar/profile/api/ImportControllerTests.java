@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jobradar.profile.application.CvPdfImportService;
+import com.jobradar.profile.application.CvPreferencesService;
+import com.jobradar.profile.domain.CvPreferenceInference;
 import com.jobradar.profile.application.SeedImportService;
 import com.jobradar.profile.application.imports.ProfileSeed;
 import com.jobradar.profile.application.view.HeaderView;
@@ -22,6 +24,7 @@ import com.jobradar.profile.domain.BulletStatus;
 import com.jobradar.profile.domain.HeaderValues;
 import com.jobradar.starter.web.ApiException;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -48,6 +51,9 @@ class ImportControllerTests {
 
     @MockitoBean
     CvPdfImportService pdfs;
+
+    @MockitoBean
+    CvPreferencesService cvPreferences;
 
     @Test
     void importsTheV1SeedFormat() throws Exception {
@@ -80,13 +86,18 @@ class ImportControllerTests {
         given(pdfs.importPdf(USER, pdf)).willReturn(new CvPdfImportService.Result(
                 List.of(SliceSupport.bullet(UUID.randomUUID(), BulletStatus.DRAFT, BulletSource.PDF_IMPORT)), 0,
                 HeaderView.of(HeaderValues.empty()), false, false));
+        given(cvPreferences.fillEmpty(USER)).willReturn(new CvPreferencesService.Filled(List.of("roles", "levels"),
+                CvPreferenceInference.infer(List.of("Java Spring Boot"), List.of("Expected 2027"),
+                        LocalDate.of(2026, 12, 17))));
 
         mvc.perform(multipart("/profiles/me/import/cv-pdf")
                         .file(new MockMultipartFile("file", "cv.pdf", MediaType.APPLICATION_PDF_VALUE, pdf))
                         .with(user()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.drafts[0].status").value("DRAFT"))
-                .andExpect(jsonPath("$.drafts[0].source").value("PDF_IMPORT"));
+                .andExpect(jsonPath("$.drafts[0].source").value("PDF_IMPORT"))
+                .andExpect(jsonPath("$.preferencesFilled[0]").value("roles"))
+                .andExpect(jsonPath("$.preferencesFilled[1]").value("levels"));
     }
 
     @Test

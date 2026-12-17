@@ -211,6 +211,29 @@ const profile: HttpHandler[] = [
       return HttpResponse.json(p.preferences);
     }),
   ),
+  http.get(
+    api(`${P}/preferences/from-cv`),
+    authed(({ userId }) => {
+      // The demo CV is a student's, so the demo suggests student roles once it has any lines.
+      const hasCv = profileFor(userId).bullets.some((b) => b.status !== 'ARCHIVED');
+      return HttpResponse.json(
+        hasCv
+          ? {
+              roles: ['Java Backend Developer', 'Full-Stack Developer', 'AI Engineer'],
+              levels: ['INTERN', 'JUNIOR'],
+              jobTypes: ['INTERNSHIP', 'WORKING_STUDENT', 'PART_TIME'],
+              stage: 'STUDENT',
+              graduationYear: new Date().getFullYear() + 1,
+              evidence: {
+                'Java Backend Developer': ['java', 'spring boot', 'postgresql'],
+                'Full-Stack Developer': ['react', 'typescript', 'node.js'],
+                'AI Engineer': ['pytorch', 'machine learning'],
+              },
+            }
+          : { roles: [], levels: [], jobTypes: [], stage: 'UNKNOWN', graduationYear: null, evidence: {} },
+      );
+    }),
+  ),
   http.put(
     api(`${P}/header`),
     authed(async ({ request, userId }) => {
@@ -377,6 +400,7 @@ const profile: HttpHandler[] = [
         detectedHeader,
         headerUpdated,
         truncated: false,
+        preferencesFilled: [],
       });
     }),
   ),
