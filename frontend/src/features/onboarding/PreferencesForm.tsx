@@ -1,6 +1,7 @@
 import { JOB_TYPES, LEVELS, REMOTE_POLICIES } from '@/api/common';
 import { Field, Input, ToggleGroup } from '@/components/ui/Field';
 import { en } from '@/i18n/en';
+import { CvPreferencesHint } from './CvPreferencesHint';
 import type { PreferencesFormValue } from './prefsForm';
 
 const t = en.onboarding;
@@ -9,12 +10,16 @@ const t = en.onboarding;
 export function PreferencesForm({
   value,
   onChange,
+  autoFillFromCv = false,
 }: {
   value: PreferencesFormValue;
   onChange: (v: PreferencesFormValue) => void;
+  /** Put the CV's suggestions straight into the form (a fresh account in onboarding). */
+  autoFillFromCv?: boolean;
 }) {
   return (
     <div className="grid gap-5">
+      <CvPreferencesHint value={value} onChange={onChange} autoFill={autoFillFromCv} />
       <Field label={t.roles} hint={t.rolesHint}>
         <Input value={value.rolesText} onChange={(e) => onChange({ ...value, rolesText: e.target.value })} />
       </Field>

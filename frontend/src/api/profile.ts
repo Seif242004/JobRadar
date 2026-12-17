@@ -176,8 +176,22 @@ export const cvImportSchema = z.object({
   detectedHeader: headerSchema.nullish(),
   headerUpdated: z.boolean().default(false),
   truncated: z.boolean().default(false),
+  /** Preferences the server filled from the CV because they were empty: roles, levels, jobTypes. */
+  preferencesFilled: z.array(z.string()).default([]),
 });
 export type CvImport = z.infer<typeof cvImportSchema>;
+
+/** What the CV suggests for search preferences. Read only: nothing is saved until the user saves. */
+export const cvPreferencesSchema = z.object({
+  roles: z.array(z.string()).default([]),
+  levels: z.array(levelSchema).default([]),
+  jobTypes: z.array(jobTypeSchema).default([]),
+  stage: z.enum(['STUDENT', 'GRADUATE', 'UNKNOWN']).default('UNKNOWN'),
+  graduationYear: z.number().int().nullish(),
+  /** The CV skills behind each suggested role. */
+  evidence: z.record(z.string(), z.array(z.string())).default({}),
+});
+export type CvPreferences = z.infer<typeof cvPreferencesSchema>;
 
 export const seedImportSchema = z.object({
   applied: z.boolean().default(true),
@@ -208,6 +222,8 @@ export const profileApi = {
     request(`${P}/preferences`, { method: 'PUT', body: prefs, schema: preferencesSchema }),
   saveHeader: (header: CvHeader) =>
     request(`${P}/header`, { method: 'PUT', body: header, schema: headerSchema }),
+  preferencesFromCv: (signal?: AbortSignal) =>
+    request(`${P}/preferences/from-cv`, { schema: cvPreferencesSchema, signal }),
   onboarding: (signal?: AbortSignal) => request(`${P}/onboarding`, { schema: onboardingSchema, signal }),
   /** 409 onboarding-incomplete names the missing steps; GET onboarding gives the checklist. */
   completeOnboarding: () => request(`${P}/onboarding/complete`, { method: 'POST', schema: onboardingSchema }),

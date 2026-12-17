@@ -17,7 +17,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jobradar.profile.application.CvPreferencesService;
 import com.jobradar.profile.application.HeaderService;
+import com.jobradar.profile.domain.CvPreferenceInference;
 import com.jobradar.profile.application.OnboardingService;
 import com.jobradar.profile.application.PreferencesPatch;
 import com.jobradar.profile.application.PreferencesService;
@@ -30,6 +32,7 @@ import com.jobradar.profile.domain.BulletStatus;
 import com.jobradar.profile.domain.HeaderValues;
 import com.jobradar.profile.domain.PreferenceValues;
 import com.jobradar.starter.web.ApiException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -59,6 +62,23 @@ class ProfileControllerTests {
 
     @MockitoBean
     OnboardingService onboarding;
+
+    @MockitoBean
+    CvPreferencesService cvPreferences;
+
+    @Test
+    void suggestsPreferencesFromTheCvWithoutSavingThem() throws Exception {
+        given(cvPreferences.suggest(USER)).willReturn(CvPreferenceInference.infer(
+                List.of("Java, Spring Boot, Hibernate, PostgreSQL"), List.of("BSc Computer Engineering, 2022 - 2027"),
+                LocalDate.of(2026, 12, 17)));
+
+        mvc.perform(get("/profiles/me/preferences/from-cv").with(user()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles[0]").value("Java Backend Developer"))
+                .andExpect(jsonPath("$.stage").value("STUDENT"))
+                .andExpect(jsonPath("$.graduationYear").value(2027));
+        then(preferences).shouldHaveNoInteractions();
+    }
 
     @Test
     void returnsTheCallersProfile() throws Exception {

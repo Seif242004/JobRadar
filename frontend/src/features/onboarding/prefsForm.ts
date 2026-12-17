@@ -1,4 +1,4 @@
-import type { Preferences, PreferencesInput } from '@/api/profile';
+import type { CvPreferences, Preferences, PreferencesInput } from '@/api/profile';
 import { splitList } from '@/lib/useDraft';
 
 /** Preferences as edited in a form: list fields are free text until saved. */
@@ -19,3 +19,26 @@ export const formToPrefs = ({
   roles: splitList(rolesText),
   cities: splitList(citiesText),
 });
+
+/** Puts the CV's suggestions into the form. Only the three fields the CV can speak to change. */
+export function applyCvPreferences(value: PreferencesFormValue, s: CvPreferences): PreferencesFormValue {
+  return {
+    ...value,
+    rolesText: s.roles.length ? s.roles.join(', ') : value.rolesText,
+    levels: s.levels.length ? s.levels : value.levels,
+    jobTypes: s.jobTypes.length ? s.jobTypes : value.jobTypes,
+  };
+}
+
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/** True when the form already holds everything the CV suggests, so there is nothing to offer. */
+export function matchesCv(value: PreferencesFormValue, s: CvPreferences): boolean {
+  const applied = applyCvPreferences(value, s);
+  return (
+    sameSet(splitList(applied.rolesText), splitList(value.rolesText)) &&
+    sameSet(applied.levels, value.levels) &&
+    sameSet(applied.jobTypes, value.jobTypes)
+  );
+}

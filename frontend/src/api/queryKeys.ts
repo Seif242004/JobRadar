@@ -9,6 +9,7 @@ export const qk = {
   me: ['me'] as const,
   profile: ['profile'] as const,
   onboarding: ['profile', 'onboarding'] as const,
+  cvPreferences: ['profile', 'cv-preferences'] as const,
   drafts: ['profile', 'drafts'] as const,
   suggestions: ['profile', 'suggestions'] as const,
   matches: {
