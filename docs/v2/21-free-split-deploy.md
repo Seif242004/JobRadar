@@ -29,6 +29,17 @@ bus (`LocalEventBus` in the starter) instead of Kafka. The Spring Modulith outbo
 event that a listener fails on stays incomplete in `event_publication` and is delivered again after a
 restart, so no event is lost when Render puts the service to sleep.
 
+Two limits keep a backlog of events from filling the memory:
+
+- **Only the refresh job picks up old events.** On start, the refresh job (`JOBRADAR_MODE=refresh`)
+  delivers every event left incomplete by earlier runs. The website's API on Render does not; it
+  only delivers what it publishes itself. On 2026-12-17 the API woke up while a refresh was
+  running, took on that run's 1,589 waiting postings at once and was stopped by Render at 512 MB.
+- **At most two deliveries run at once** (`-Djobradar.events.local.concurrency`, 2 by default),
+  which matches the two database connections each service keeps. Without this limit every
+  waiting event ran on its own thread, nearly all of them timed out waiting for a connection, and
+  matching never caught up.
+
 Measured in a container limited to 512 MB and 1 CPU, against Postgres 17 with pgvector:
 
 | Build | Memory after start | Under load (800 requests, 8 at a time) |
