@@ -14,6 +14,7 @@ import com.jobradar.tailoring.TailoringApplication;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -203,6 +204,9 @@ public final class LiteLauncher {
         a.add("--spring.datasource.hikari.minimum-idle=0");
         a.add("--spring.datasource.hikari.idle-timeout=20000");
         a.add("--spring.datasource.hikari.connection-timeout=30000");
+        // Named connections, so the refresh log can show who holds the database's connections.
+        a.add("--spring.datasource.hikari.data-source-properties.ApplicationName=jobradar-"
+                + settings.mode().name().toLowerCase(Locale.ROOT) + "-" + service.name());
         a.add("--spring.flyway.locations=classpath:lite/" + service.name() + "/db/migration");
         a.add("--spring.flyway.schemas=" + service.schema());
         a.add("--spring.flyway.default-schema=" + service.schema());
@@ -223,6 +227,9 @@ public final class LiteLauncher {
         // at 512 MB. What it publishes itself it still delivers straight away.
         a.add("--spring.modulith.events.republish-outstanding-events-on-restart="
                 + (settings.mode() == LiteSettings.Mode.REFRESH));
+        // A delivered event is deleted rather than kept with its payload, so the free database's
+        // 500 MB is not slowly filled with history.
+        a.add("--spring.modulith.events.completion-mode=delete");
         a.add("--spring.cloud.gateway.server.webflux.enabled=false");
         a.addAll(LEAN);
         // Internal credentials, derived rather than configured.
