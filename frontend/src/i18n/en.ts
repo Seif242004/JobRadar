@@ -295,8 +295,8 @@ export const en = {
     citiesHint: 'Comma separated, e.g. Cairo, Alexandria.',
     remote: 'Work arrangement',
     jobTypes: 'Job types',
-    maxAge: 'Ignore postings older than',
-    maxAgeUnit: 'days',
+    maxAge: 'Show postings from the last',
+    age: { day: 'Day', week: 'Week', twoWeeks: '2 weeks', month: 'Month', days: '{n} days' },
     dailyCap: 'Daily application cap',
     dailyCapHint:
       'JobRadar never sends more application emails than this in a day. Applying on a company site yourself is not capped.',
@@ -923,6 +923,8 @@ export const en = {
     live: 'Live',
   },
   settings: {
+    unsaved: 'Unsaved changes',
+    discard: 'Discard',
     jumpTo: 'Jump to a section',
     title: 'Settings',
     lede: 'Your profile, what to look for, and how JobRadar reaches you.',

@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { JOB_TYPES, LEVELS, REMOTE_POLICIES } from '@/api/common';
-import { Field, Input, ToggleGroup } from '@/components/ui/Field';
+import { ChoiceGroup, Field, Input, ToggleGroup } from '@/components/ui/Field';
 import { en } from '@/i18n/en';
+import { fmt } from '@/i18n/fmt';
 import { CvPreferencesHint } from './CvPreferencesHint';
 import type { PreferencesFormValue } from './prefsForm';
 
@@ -50,38 +52,81 @@ export function PreferencesForm({
         onChange={(jobTypes) => onChange({ ...value, jobTypes })}
         labelOf={(j) => en.jobTypes[j]}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={`${t.maxAge} (${t.maxAgeUnit})`}>
-          <Input
-            type="number"
-            min={1}
-            max={60}
-            inputMode="numeric"
-            value={value.maxPostingAgeDays}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                maxPostingAgeDays: Math.max(1, Math.min(60, Number(e.target.value) || 1)),
-              })
-            }
-          />
-        </Field>
-        <Field label={t.dailyCap} hint={t.dailyCapHint}>
-          <Input
-            type="number"
-            min={1}
-            max={50}
-            inputMode="numeric"
-            value={value.dailyApplicationCap}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                dailyApplicationCap: Math.max(1, Math.min(50, Number(e.target.value) || 1)),
-              })
-            }
-          />
-        </Field>
-      </div>
+      <ChoiceGroup
+        label={t.maxAge}
+        options={ageOptions(value.maxPostingAgeDays)}
+        value={value.maxPostingAgeDays}
+        onChange={(maxPostingAgeDays) => onChange({ ...value, maxPostingAgeDays })}
+        labelOf={ageLabel}
+      />
+      <Field label={t.dailyCap} hint={t.dailyCapHint}>
+        <CapInput
+          value={value.dailyApplicationCap}
+          onChange={(dailyApplicationCap) => onChange({ ...value, dailyApplicationCap })}
+        />
+      </Field>
     </div>
+  );
+}
+
+const AGE_CHOICES = [1, 3, 7, 14, 30] as const;
+
+/** The usual windows, plus whatever the account already has if it is something else. */
+function ageOptions(current: number): number[] {
+  const all: number[] = [...AGE_CHOICES];
+  if (!all.includes(current)) all.push(current);
+  return all.sort((a, b) => a - b);
+}
+
+function ageLabel(days: number): string {
+  if (days === 1) return t.age.day;
+  if (days === 7) return t.age.week;
+  if (days === 14) return t.age.twoWeeks;
+  if (days === 30) return t.age.month;
+  return fmt(t.age.days, { n: days });
+}
+
+/**
+ * A number between 1 and 50 that can be cleared and retyped: it is only pulled into range when the
+ * field loses focus, so deleting "10" to type "5" does not turn into "15".
+ */
+function CapInput({
+  value,
+  onChange,
+  ...field
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  /** id and aria props from the surrounding Field. */
+  id?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
+}) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  return (
+    <Input
+      {...field}
+      type="number"
+      min={1}
+      max={50}
+      inputMode="numeric"
+      className="max-w-32"
+      value={focused ? text : String(value)}
+      onFocus={() => {
+        setText(String(value));
+        setFocused(true);
+      }}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value !== '' && Number.isInteger(n) && n >= 1 && n <= 50) onChange(n);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const n = Number(text);
+        onChange(Number.isFinite(n) && text !== '' ? Math.max(1, Math.min(50, Math.round(n))) : value);
+      }}
+    />
   );
 }

@@ -179,6 +179,53 @@ export function ToggleGroup<T extends string>({
   );
 }
 
+interface ChoiceGroupProps<T extends string | number> {
+  label: string;
+  options: readonly T[];
+  value: T;
+  onChange: (value: T) => void;
+  labelOf: (value: T) => string;
+}
+
+/** One choice out of a few, as buttons: easier on a phone than a number field or a select. */
+export function ChoiceGroup<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  labelOf,
+}: ChoiceGroupProps<T>) {
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium text-ink">{label}</legend>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const on = o === value;
+          return (
+            <button
+              key={o}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => {
+                onChange(o);
+              }}
+              className={cn(
+                'h-9 rounded-sm border px-3 text-sm transition-colors duration-[var(--duration-fast)]',
+                on
+                  ? 'border-accent bg-accent-soft text-ink'
+                  : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink',
+              )}
+            >
+              {labelOf(o)}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
