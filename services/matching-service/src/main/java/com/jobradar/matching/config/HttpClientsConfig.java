@@ -1,5 +1,7 @@
 package com.jobradar.matching.config;
 
+import com.jobradar.matching.application.port.RankerGateway;
+import com.jobradar.matching.infra.http.FallbackRanker;
 import com.jobradar.matching.infra.http.IngestionServiceClient;
 import com.jobradar.matching.infra.http.LlmGatewayClient;
 import com.jobradar.matching.infra.http.ProfileServiceClient;
@@ -8,6 +10,7 @@ import com.jobradar.matching.infra.http.ServiceTokenInterceptor;
 import com.jobradar.starter.JobRadarProperties;
 import com.jobradar.starter.client.ServiceTokenProvider;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
@@ -55,11 +58,14 @@ public class HttpClientsConfig {
                 properties.rerank().profile());
     }
 
+    /** ranker-service, with its untrained heuristic in-process for when the service is not running. */
     @Bean
-    RankerServiceClient rankerServiceClient(RestClient.Builder builder, MatchingProperties properties,
-            ServiceTokenInterceptor tokens) {
+    RankerGateway rankerGateway(RestClient.Builder builder, MatchingProperties properties,
+            ServiceTokenInterceptor tokens, Clock clock) {
         var c = properties.clients();
-        return new RankerServiceClient(client(builder, tokens, c.rankerService(), c.connectTimeout(), c.readTimeout()));
+        return new FallbackRanker(
+                new RankerServiceClient(client(builder, tokens, c.rankerService(), c.connectTimeout(), c.readTimeout())),
+                clock);
     }
 
     static RestClient client(RestClient.Builder builder, ServiceTokenInterceptor tokens, URI baseUrl, Duration connect,

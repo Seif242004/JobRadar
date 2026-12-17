@@ -256,6 +256,9 @@ public final class LiteLauncher {
                     a.add("--JOBRADAR_TOKEN_ENCRYPTION_SECRET=" + settings.derive("token-encryption"));
                 }
             }
+            // No ranker-service here, so its heuristic runs in-process; with no AI key it and the
+            // text similarity are the only signals, and only the heuristic knows titles and levels.
+            case "matching" -> a.add("--jobradar.matching.weights.ranker=0.6");
             case "ingestion" -> {
                 boolean refresh = settings.mode() == LiteSettings.Mode.REFRESH;
                 a.add("--jobradar.ingestion.scheduling.enabled=" + refresh);
