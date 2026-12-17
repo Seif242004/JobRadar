@@ -16,6 +16,8 @@ with more memory; see [19](19-oracle-free-deploy.md) and [11](11-ci-cd.md).
 
 - **Render free:** 512 MB of memory and 0.1 CPU. The service sleeps after 15 minutes with no
   requests; the next visitor wakes it. 750 free hours a month, which covers one service all month.
+  `keep-awake.yml` asks its health endpoint every 10 minutes so it stays awake; disable that
+  workflow in the Actions tab to let it sleep again.
 - **Supabase free:** 500 MB of database, 60 database connections. The project pauses after a week
   with no activity; the 2-hour refresh is regular activity, so it stays awake.
 - **GitHub Actions:** a scheduled run can start some minutes late, and GitHub turns a schedule off
