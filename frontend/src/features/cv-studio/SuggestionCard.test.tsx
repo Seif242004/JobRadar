@@ -5,7 +5,7 @@ import { db } from '@/mocks/db';
 import { SEED_SUGGESTIONS } from '@/mocks/seed';
 import { renderWithProviders, signInDemo } from '@/test/render';
 import { SuggestionDiff } from './SuggestionDiff';
-import { SuggestionCard } from './SuggestionsTab';
+import { SuggestionCard } from './SuggestionCard';
 
 const flagged = SEED_SUGGESTIONS[1]!; // adds "10" and "Kubernetes"
 const plain = SEED_SUGGESTIONS[0]!;

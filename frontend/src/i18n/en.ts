@@ -518,6 +518,15 @@ export const en = {
       baseCvs: 'Base CVs',
       versions: 'Tailored CVs',
     },
+    steps: {
+      cv: 'My CV',
+      tailor: 'Fit to a job',
+      bullets: 'Bullets',
+    },
+    tailorForJob: 'Tailor my CV for this job',
+    tailorForJobHint: 'Builds a one-page CV from your own bullets, ordered for this job.',
+    tailorForJobCopies:
+      'Builds a one-page CV from your own bullets. {n} lines from your CV are not in your bullet bank yet; they are added first.',
     sections: {
       EXPERIENCE: 'Experience',
       PROJECT: 'Projects',
@@ -606,6 +615,7 @@ export const en = {
     download: 'Download PDF',
     downloadHint: 'Opens print. Choose “Save as PDF” and turn off headers and footers.',
     checkAts: 'Check against a job',
+    checkAtsScore: 'ATS {n} · check against a job',
     original: {
       label: 'Your CV as uploaded',
       page: 'Page',

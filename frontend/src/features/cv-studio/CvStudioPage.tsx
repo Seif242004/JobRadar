@@ -8,33 +8,49 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
-import { AtsTab } from '@/features/resume/AtsTab';
 import { MyCvTab } from '@/features/resume/MyCvTab';
-import { BaseCvsTab } from './BaseCvsTab';
-import { BulletsTab } from './BulletsTab';
-import { SuggestionsTab } from './SuggestionsTab';
-import { VersionsTab } from './VersionsTab';
+import { BankTab } from './BankTab';
+import { TailorTab } from './TailorTab';
 
-const TABS = ['resume', 'ats', 'bullets', 'suggestions', 'baseCvs', 'versions'] as const;
+/** Three steps: the CV itself, fitting it to a job, and the bullets behind it. */
+const TABS = ['cv', 'tailor', 'bullets'] as const;
 type Tab = (typeof TABS)[number];
+
+/** Links from before the three steps (copilot cards, onboarding, bookmarks) still land in the right place. */
+const OLD_TABS: Record<string, Tab> = {
+  resume: 'cv',
+  ats: 'tailor',
+  versions: 'tailor',
+  suggestions: 'bullets',
+  baseCvs: 'bullets',
+};
+
+function tabFrom(raw: string | null): Tab {
+  if ((TABS as readonly string[]).includes(raw ?? '')) return raw as Tab;
+  return OLD_TABS[raw ?? ''] ?? 'cv';
+}
 
 export function CvStudioPage() {
   const [params, setParams] = useSearchParams();
-  const raw = params.get('tab');
-  const tab: Tab = (TABS as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'resume';
+  const tab = tabFrom(params.get('tab'));
+  const postingId = params.get('posting');
   const profile = useProfile();
   const suggestions = useQuery({
     queryKey: qk.suggestions,
     queryFn: ({ signal }) => profileApi.suggestions(signal),
   });
   const drafts = useQuery({ queryKey: qk.drafts, queryFn: ({ signal }) => profileApi.drafts(signal) });
+  const waiting = (suggestions.data?.length ?? 0) + (drafts.data?.length ?? 0);
 
   const go = (next: Tab) => {
     setParams({ tab: next }, { replace: true });
   };
+  const pick = (id: string) => {
+    setParams(id ? { tab: 'tailor', posting: id } : { tab: 'tailor' }, { replace: true });
+  };
 
   return (
-    <Page title={en.cv.title} wide={tab === 'resume' || tab === 'ats'}>
+    <Page title={en.cv.title} wide={tab !== 'bullets'}>
       <Tabs
         idPrefix="cv"
         label={en.cv.title}
@@ -42,32 +58,21 @@ export function CvStudioPage() {
         onChange={go}
         tabs={TABS.map((id) => ({
           id,
-          label: en.cv.tabs[id],
-          count:
-            id === 'suggestions'
-              ? suggestions.data?.length
-              : id === 'bullets' && drafts.data?.length
-                ? drafts.data.length
-                : undefined,
+          label: en.cv.steps[id],
+          count: id === 'bullets' && waiting > 0 ? waiting : undefined,
         }))}
       />
       <div id="cv-panel" role="tabpanel" aria-labelledby={`cv-tab-${tab}`}>
-        {tab === 'resume' ? (
-          <MyCvTab profile={profile.data} onCheck={() => go('ats')} />
-        ) : tab === 'ats' ? (
-          <AtsTab postingId={params.get('posting')} onOpenEditor={() => go('resume')} />
-        ) : tab === 'suggestions' ? (
-          <SuggestionsTab />
-        ) : tab === 'versions' ? (
-          <VersionsTab />
+        {tab === 'cv' ? (
+          <MyCvTab profile={profile.data} onCheck={() => go('tailor')} />
+        ) : tab === 'tailor' ? (
+          <TailorTab postingId={postingId} onPick={pick} onOpenEditor={() => go('cv')} />
         ) : profile.isPending ? (
           <SkeletonList />
         ) : profile.isError ? (
           <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
-        ) : tab === 'baseCvs' ? (
-          <BaseCvsTab profile={profile.data} />
         ) : (
-          <BulletsTab profile={profile.data} />
+          <BankTab profile={profile.data} />
         )}
       </div>
     </Page>
