@@ -10,8 +10,9 @@ Facts checked against Oracle's documentation on 2026-12-16:
   24 on June 15, 2026). JobRadar uses exactly that.
 - Also free: 200 GB of block storage (the boot volume counts), 10 TB of outbound data a month,
   and one public IPv4 address per VM.
-- Oracle asks for a card to confirm who you are. It may place a temporary authorization hold;
-  Oracle states these holds are not charges.
+- Oracle asks for a card to confirm who you are: a credit card, or a debit card that works like one
+  (not PIN debit, prepaid or virtual cards). It may place a temporary authorization hold, which
+  the bank removes in about 3 to 5 days; Oracle states these holds are not charges.
 - Always Free resources keep running after the 30-day trial ends. You are only ever charged for
   usage beyond Always Free **on a paid (Pay As You Go) account**.
 
@@ -27,9 +28,11 @@ Facts checked against Oracle's documentation on 2026-12-16:
 
 1. Go to oracle.com/cloud/free and choose **Start for free**.
 2. Account type: **Individual**. Use your own name, email and phone; the card must be in your name.
-3. **Home region: Germany Central (Frankfurt).** It cannot be changed later. Frankfurt has three
-   availability domains, which makes free Arm capacity much easier to get than single-domain
-   regions such as Jeddah or Dubai.
+3. **Home region: Germany Central (Frankfurt) if the sign-up offers it.** It cannot be changed
+   later. Frankfurt has three availability domains, which makes free Arm capacity easier to get.
+   Oracle only offers some regions per country (from Egypt it may not offer Frankfurt); then pick
+   the nearest one it does offer, such as UAE East (Dubai) or Saudi Arabia West (Jeddah). Those
+   have one availability domain, so expect to retry "Out of capacity" (section 3) more often.
 4. Finish the email, phone and card checks. Wait for the "Your account is ready" email (it can take
    up to an hour) and sign in.
 

@@ -1,0 +1,99 @@
+{
+  "status": "OK",
+  "request_id": "synthetic-p1",
+  "data": {
+    "jobs": [
+      {
+        "job_id": "page-job-0",
+        "job_title": "Engineer 0",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/0",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-1",
+        "job_title": "Engineer 1",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/1",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-2",
+        "job_title": "Engineer 2",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/2",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-3",
+        "job_title": "Engineer 3",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/3",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-4",
+        "job_title": "Engineer 4",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/4",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-5",
+        "job_title": "Engineer 5",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/5",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-6",
+        "job_title": "Engineer 6",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/6",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-7",
+        "job_title": "Engineer 7",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/7",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-8",
+        "job_title": "Engineer 8",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/8",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      },
+      {
+        "job_id": "page-job-9",
+        "job_title": "Engineer 9",
+        "employer_name": "Synthetic Co",
+        "job_publisher": "Google for Jobs",
+        "job_apply_link": "https://jobs.synthetic.example/9",
+        "job_city": "Cairo",
+        "job_country": "EG"
+      }
+    ],
+    "cursor": "next-page-token"
+  }
+}

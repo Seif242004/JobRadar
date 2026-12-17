@@ -142,6 +142,16 @@ def candidates():
     return 0
 
 
+def api_message(body, key):
+    """The API's own one-line error ("message" field) for the run summary; never the rest of the body."""
+    try:
+        msg = str(json.loads(body).get("message", "")).replace(key, "***")
+    except Exception:
+        return ""
+    msg = re.sub(r"\s+", " ", msg).strip()[:120]
+    return f" ({msg})" if msg else ""
+
+
 def check_jsearch(live):
     """JSearch costs one request of a 200-a-month free quota, so it is only called when asked."""
     row = {"source": "jsearch:* (Google for Jobs)", "jobs": None}
@@ -151,18 +161,20 @@ def check_jsearch(live):
     if not live:
         return {**row, "status": "info", "note": "key set; run with 'Test the JSearch key' to check it (uses 1 request)"}
     host = "jsearch.p.rapidapi.com"
-    url = f"https://{host}/search?query=software%20engineer%20in%20Egypt&page=1&num_pages=1&country=eg&date_posted=month"
+    # /search was retired in late 2026 (404 "Endpoint '/search' does not exist"); /search-v2 has no page.
+    url = f"https://{host}/search-v2?query=software%20engineer%20in%20Egypt&num_pages=1&country=eg&date_posted=month"
     status, body = get(url, {"X-RapidAPI-Key": key, "X-RapidAPI-Host": host})
     row["http"] = status
+    why = api_message(body, key)
     if status in (401, 403):
-        # Never print the body: it can echo request details.
-        return {**row, "status": "down", "note": f"HTTP {status}: key rejected, or not subscribed to JSearch's Basic plan"}
+        return {**row, "status": "down", "note": f"HTTP {status}: key rejected, or not subscribed to JSearch's Basic plan{why}"}
     if status == 429:
-        return {**row, "status": "down", "note": "HTTP 429: this month's free requests are used up"}
+        return {**row, "status": "down", "note": f"HTTP 429: this month's free requests are used up{why}"}
     if status != 200:
-        return {**row, "status": "down", "note": f"HTTP {status}"}
+        return {**row, "status": "down", "note": f"HTTP {status}{why}"}
     try:
-        n = count_json("data")(body)
+        data = json.loads(body)["data"]
+        n = len(data if isinstance(data, list) else data["jobs"])
     except Exception as e:
         return {**row, "status": "changed", "note": f"shape changed: {e}"}
     return {**row, "status": "ok" if n else "empty", "jobs": n, "note": "key works (used 1 request)"}

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class JSearchConnectorTests {
 
-    private static final String URL = "https://jsearch.p.rapidapi.com/search?query=software+engineer+in+Egypt&page=1"
+    private static final String URL = "https://jsearch.p.rapidapi.com/search-v2?query=software+engineer+in+Egypt"
             + "&num_pages=1&country=eg&date_posted=week";
 
     @Test
@@ -40,7 +40,7 @@ class JSearchConnectorTests {
 
     @Test
     void aStudentSearchAsksOnlyForInternshipsAndPartTimeRoles() {
-        String url = "https://jsearch.p.rapidapi.com/search?query=software+intern+in+Egypt&page=1"
+        String url = "https://jsearch.p.rapidapi.com/search-v2?query=software+intern+in+Egypt"
                 + "&num_pages=1&country=eg&date_posted=week&employment_types=INTERN%2CPARTTIME";
         Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture(url, "jsearch/search.json");
         var connector = new JSearchConnector(Fixtures.jsonFetch(http), "test-key", null);
@@ -49,6 +49,34 @@ class JSearchConnectorTests {
                 Map.of("query", "software intern in Egypt", "employmentTypes", "INTERN, PARTTIME")));
 
         assertThat(postings).hasSize(2);
+    }
+
+    @Test
+    void readsTheV2ShapeWhereJobsSitUnderData() {
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture(URL, "jsearch/search-v2.json");
+        var connector = new JSearchConnector(Fixtures.jsonFetch(http), "test-key", null);
+
+        List<RawPosting> postings = connector.fetch(
+                Sources.of("jsearch:egypt-software", "jsearch", Map.of("query", "software engineer in Egypt")));
+
+        assertThat(postings).extracting(RawPosting::companyName).first().isEqualTo("Nile Payments");
+        assertThat(postings).hasSize(2);
+    }
+
+    @Test
+    void followsTheCursorForMorePagesAndStopsWhenThereIsNone() {
+        String first = "https://jsearch.p.rapidapi.com/search-v2?query=data+in+Egypt&num_pages=1&country=eg"
+                + "&date_posted=week";
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp()
+                .fixture(first, "jsearch/search-v2-page1.json")
+                .fixture(first + "&cursor=next-page-token", "jsearch/search-v2-page2.json");
+        var connector = new JSearchConnector(Fixtures.jsonFetch(http), "test-key", null);
+
+        List<RawPosting> postings = connector.fetch(
+                Sources.of("jsearch:egypt-data", "jsearch", Map.of("query", "data in Egypt", "pages", 3)));
+
+        assertThat(postings).hasSize(13);
+        assertThat(http.headers).hasSize(2);
     }
 
     @Test
