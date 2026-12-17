@@ -127,6 +127,10 @@ public final class LiteLauncher {
         LiteSettings settings = LiteSettings.from(System.getenv());
         log.info("Starting JobRadar lite: {}", settings);
         long started = System.nanoTime();
+        if (settings.mode() == LiteSettings.Mode.REFRESH) {
+            // Counted from the very start, so a start-up that waits on the database is stopped too.
+            haltAfter(REFRESH_STARTUP.plus(settings.refreshBudget()).plus(REFRESH_GRACE));
+        }
 
         StartingPage starting = settings.mode() == LiteSettings.Mode.SERVE ? StartingPage.open(settings.port()) : null;
         Database.prepare(settings);
@@ -140,7 +144,6 @@ public final class LiteLauncher {
         LocalEventBus.get().open();
 
         if (settings.mode() == LiteSettings.Mode.REFRESH) {
-            haltAfter(settings.refreshBudget().plus(REFRESH_GRACE));
             int exit = new RefreshPass(settings).awaitQuiet();
             closeAll(contexts);
             System.exit(exit);
@@ -157,6 +160,9 @@ public final class LiteLauncher {
 
     /** Time after the refresh budget for the services to shut down before the process is stopped outright. */
     static final Duration REFRESH_GRACE = Duration.ofMinutes(3);
+
+    /** Time allowed for the services to start before the refresh budget begins. */
+    static final Duration REFRESH_STARTUP = Duration.ofMinutes(5);
 
     /**
      * Stops the process once {@code limit} has passed, whatever it is doing. The refresh budget is checked
