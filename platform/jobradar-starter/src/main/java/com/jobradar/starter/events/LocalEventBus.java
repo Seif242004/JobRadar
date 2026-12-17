@@ -27,8 +27,8 @@ import org.slf4j.LoggerFactory;
  * and an event republished by the first one must still reach the listeners of the ones that start
  * after it.
  *
- * <p>At most {@code jobradar.events.local.concurrency} deliveries (a system property, 2 by default) run
- * at once; other publishers wait their turn. Each outbox publication arrives on its own (virtual)
+ * <p>At most {@code jobradar.events.local.concurrency} deliveries (a system property, 2 by default; the
+ * lite launcher sets it one below the pool size) run at once; other publishers wait their turn. Each outbox publication arrives on its own (virtual)
  * thread, so without this limit a backlog of a thousand postings becomes a thousand listeners at once:
  * every one of them waits for one of a service's two database connections, most time out, and the
  * heap fills with their half-done work until a 512 MB host is killed.

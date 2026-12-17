@@ -123,6 +123,8 @@ public final class LiteLauncher {
     private LiteLauncher() {
     }
 
+    private static final String EVENT_CONCURRENCY = "jobradar.events.local.concurrency";
+
     public static void main(String[] args) throws Exception {
         LiteSettings settings = LiteSettings.from(System.getenv());
         log.info("Starting JobRadar lite: {}", settings);
@@ -130,6 +132,11 @@ public final class LiteLauncher {
         if (settings.mode() == LiteSettings.Mode.REFRESH) {
             // Counted from the very start, so a start-up that waits on the database is stopped too.
             haltAfter(REFRESH_STARTUP.plus(settings.refreshBudget()).plus(REFRESH_GRACE));
+        }
+
+        // Read once, when the bus is first used by a starting service, so it is set before any of them.
+        if (System.getProperty(EVENT_CONCURRENCY) == null) {
+            System.setProperty(EVENT_CONCURRENCY, Integer.toString(settings.eventConcurrency()));
         }
 
         StartingPage starting = settings.mode() == LiteSettings.Mode.SERVE ? StartingPage.open(settings.port()) : null;
