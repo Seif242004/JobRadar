@@ -1,6 +1,7 @@
 # Container images to GitHub Container Registry, then a Trivy scan of each (docs/v2/11-ci-cd.md).
 #   - 10 Spring Boot services: Jib, no Docker daemon, linux/amd64 + linux/arm64 (the free VM is Arm)
 #   - ranker-service and web: their Dockerfiles with Buildx
+#   - jobradar-lite: the whole backend in one process, Dockerfile plus a recorded class-data archive
 # Tags: short commit SHA and the branch name on pushes; the version (2.1.0) on v* tags.
 # Authentication is the job's own GITHUB_TOKEN; no other secret is used.
 name: Images
@@ -150,9 +151,68 @@ jobs:
           provenance: true
           sbom: true
 
+  lite:
+    # The whole backend in one image for the free split deploy (docs/v2/21-free-split-deploy.md). CI starts
+    # it once against a scratch Postgres to record a class-data archive, then pushes that container as the
+    # image: on Render's 0.1 CPU the archive saves start time and about 50 MB of its 512 MB.
+    name: Lite image (one process)
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: train
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
+      - name: Build the jar and its libraries
+        run: ./mvnw -B -ntp -q -Pfast -DskipTests -pl services/lite -am package
+      - name: Build the image
+        run: docker build -t jobradar-lite:base services/lite
+      - name: Record the class-data archive
+        # A throwaway database and secret: the run only loads the classes, then exits.
+        run: |
+          docker run --name train --network host -e LITE_TRAIN=1 \
+            -e DATABASE_URL=postgresql://postgres:train@localhost:5432/postgres \
+            -e JOBRADAR_SECRET=training-only jobradar-lite:base > train.log 2>&1 || {
+              tail -n 80 train.log; exit 1; }
+          grep -E "lite is up" train.log
+          docker commit --change 'ENV LITE_TRAIN=' train jobradar-lite:trained
+          docker run --rm --entrypoint ls jobradar-lite:trained -l /app/jobradar-lite.jsa
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        env:
+          REGISTRY: ${{ needs.meta.outputs.registry }}
+          TAGS: ${{ needs.meta.outputs.tags }}
+        run: |
+          IFS=',' read -ra tags <<< "$TAGS"
+          for tag in "${tags[@]}"; do
+            docker tag jobradar-lite:trained "$REGISTRY/jobradar-lite:$tag"
+            docker push -q "$REGISTRY/jobradar-lite:$tag"
+          done
+          echo "Pushed $REGISTRY/jobradar-lite ($TAGS)" >> "$GITHUB_STEP_SUMMARY"
+
   scan:
     name: Trivy ${{ matrix.service }}
-    needs: [meta, java, docker]
+    needs: [meta, java, docker, lite]
     if: always() && needs.meta.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -165,7 +225,7 @@ jobs:
       matrix:
         service: [gateway, identity-service, profile-service, ingestion-service, matching-service,
                   tailoring-service, application-service, notification-service, llm-gateway, agent-service,
-                  ranker-service, web]
+                  ranker-service, web, jobradar-lite]
     env:
       IMAGE: ${{ needs.meta.outputs.registry }}/${{ matrix.service }}:${{ needs.meta.outputs.primary }}
       TRIVY_USERNAME: ${{ github.actor }}

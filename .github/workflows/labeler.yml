@@ -1,9 +1,10 @@
-# Labels pull requests by the paths they touch (.github/labeler.yml). pull_request_target runs with
-# the base branch's code and never checks out the PR, so it is safe for forks.
+# Labels pull requests by the paths they touch (.github/labeler.yml). GitHub blocks
+# pull_request_target on public repositories by default, so this runs on pull_request, which
+# gets a write token only for branches in this repository; pull requests from forks are skipped.
 name: Labeler
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -11,6 +12,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read

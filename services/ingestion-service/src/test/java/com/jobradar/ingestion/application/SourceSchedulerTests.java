@@ -129,4 +129,21 @@ class SourceSchedulerTests {
         scheduler.tick();
         assertThat(remotive.fetched).hasSize(2);
     }
+
+    @Test
+    void earlyStartLetsASourceRunSlightlyBeforeItsScheduleForAPeriodicPass() {
+        InMemorySourceStore sources = new InMemorySourceStore(source("remotive:all", "remotive", true, "PT2H", Map.of()));
+        ConnectorRegistry registry = new ConnectorRegistry(List.of(remotive, gmail));
+        SourceRunner runner = new SourceRunner(sources, runs, registry, p.ingestion, p.closer, p.clock, p.rules, Runnable::run);
+        SourceScheduler scheduler = new SourceScheduler(sources, runs, registry, runner, p.closer, p.clock, 0,
+                Duration.ofMinutes(20));
+
+        scheduler.tick();
+        p.clock.advance(Duration.ofMinutes(90)); // still 30 minutes early: too soon
+        scheduler.tick();
+        assertThat(remotive.fetched).hasSize(1);
+        p.clock.advance(Duration.ofMinutes(28)); // the next pass, 2 minutes before the schedule
+        scheduler.tick();
+        assertThat(remotive.fetched).hasSize(2);
+    }
 }

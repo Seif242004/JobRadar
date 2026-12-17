@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { setSessionExpiredHandler } from '@/lib/http/client';
 import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
+import { WakeBanner } from './WakeBanner';
 
 export function App() {
   const [queryClient] = useState(createQueryClient);
@@ -23,6 +24,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
+        <WakeBanner />
         <RouterProvider router={router} />
       </ToastProvider>
     </QueryClientProvider>

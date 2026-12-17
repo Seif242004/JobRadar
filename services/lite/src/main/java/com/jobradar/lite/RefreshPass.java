@@ -1,0 +1,113 @@
+package com.jobradar.lite;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.PreparedStatement;
+import java.time.Duration;
+import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The scheduled refresh ({@code JOBRADAR_MODE=refresh}): ingestion's dispatcher starts every source that is
+ * due, and this waits until the pass is over: no source run still going and no outbox event left to
+ * deliver in any service (so matching, tailoring and notifications have caught up). Then the job exits,
+ * or at the latest when its time budget runs out; anything unfinished stays in the database and the next
+ * pass, or the web host when it wakes, carries on from there.
+ */
+final class RefreshPass {
+
+    private static final Logger log = LoggerFactory.getLogger(RefreshPass.class);
+    private static final Duration WARM_UP = Duration.ofSeconds(45);
+    private static final Duration POLL = Duration.ofSeconds(10);
+    private static final int QUIET_POLLS = 3;
+
+    private final LiteSettings settings;
+
+    RefreshPass(LiteSettings settings) {
+        this.settings = settings;
+    }
+
+    /** @return the process exit code: 0 when the pass finished, 0 too when the budget ran out (logged) */
+    int awaitQuiet() throws InterruptedException {
+        Instant deadline = Instant.now().plus(settings.refreshBudget());
+        Thread.sleep(WARM_UP.toMillis());
+        int quiet = 0;
+        while (Instant.now().isBefore(deadline)) {
+            try {
+                Counts counts = counts();
+                log.info("Refresh: {} source run(s) going, {} event(s) to deliver, {}", counts.running(),
+                        counts.undelivered(), Memory.report());
+                quiet = counts.running() == 0 && counts.undelivered() == 0 ? quiet + 1 : 0;
+                if (quiet >= QUIET_POLLS) {
+                    log.info("Refresh finished: {} posting(s) seen in the last hour", counts.recentPostings());
+                    return 0;
+                }
+            } catch (SQLException e) {
+                log.warn("Refresh: could not read progress: {}", e.getMessage());
+            }
+            Thread.sleep(POLL.toMillis());
+        }
+        log.warn("Refresh stopped at its {} budget; the next pass carries on", settings.refreshBudget());
+        return 0;
+    }
+
+
+    record Counts(long running, long undelivered, long recentPostings) {
+    }
+
+    /**
+     * Undelivered recent events across every service's outbox, in one parameterised query: the schema names
+     * go in as an array and PostgreSQL quotes them itself ({@code format('%I')}), so no SQL is built in Java.
+     */
+    static final String UNDELIVERED = """
+            select coalesce(sum((xpath('/row/c/text()', query_to_xml(format(
+                       'select count(*) as c from %I.event_publication where completion_date is null'
+                       || ' and publication_date > now() - interval ''30 minutes''', schema_name),
+                     false, true, '')))[1]::text::bigint), 0)
+              from unnest(?::text[]) as schema_name
+             where to_regclass(format('%I.event_publication', schema_name)) is not null
+            """;
+
+    Counts counts() throws SQLException {
+        try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), settings.dbUser(), settings.dbPassword())) {
+            long running = exists(c, "ingestion.source_run")
+                    ? single(c, "select count(*) from ingestion.source_run where status = 'RUNNING'")
+                    : 0;
+            long undelivered;
+            try (PreparedStatement ps = c.prepareStatement(UNDELIVERED)) {
+                String[] schemas = LiteLauncher.SERVICES.stream().map(LiteLauncher.Service::schema)
+                        .toArray(String[]::new);
+                ps.setArray(1, c.createArrayOf("text", schemas));
+                undelivered = single(ps);
+            }
+            long recent = exists(c, "ingestion.posting")
+                    ? single(c, "select count(*) from ingestion.posting where last_seen_at > now() - interval '1 hour'")
+                    : 0;
+            return new Counts(running, undelivered, recent);
+        }
+    }
+
+    private static boolean exists(Connection c, String qualifiedTable) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("select to_regclass(?) is not null")) {
+            ps.setString(1, qualifiedTable);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
+        }
+    }
+
+    private static long single(Connection c, String constantSql) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(constantSql)) {
+            return single(ps);
+        }
+    }
+
+    private static long single(PreparedStatement ps) throws SQLException {
+        try (ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getLong(1) : 0;
+        }
+    }
+}

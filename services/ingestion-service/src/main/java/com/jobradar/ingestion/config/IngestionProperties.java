@@ -29,9 +29,15 @@ public record IngestionProperties(
         sources = sources == null ? List.of() : List.copyOf(sources);
     }
 
-    /** @param enabled runs the dispatcher; off in tests and on a laptop unless asked for */
-    /** @param jitter largest extra wait as a share of an interval schedule, so sources do not start together */
-    public record Scheduling(@DefaultValue("false") boolean enabled, @DefaultValue("0.1") double jitter) {}
+    /**
+     * @param enabled    runs the dispatcher; off in tests and on a laptop unless asked for
+     * @param jitter     largest extra wait as a share of an interval schedule, so sources do not start together
+     * @param earlyStart how much earlier than its schedule a source may start. The one-process deploy runs
+     *                   the dispatcher only during a short pass every 2 hours, so a PT2H source last run
+     *                   1 h 58 min ago must count as due or it would wait for the pass after
+     */
+    public record Scheduling(@DefaultValue("false") boolean enabled, @DefaultValue("0.1") double jitter,
+            @DefaultValue("PT0S") java.time.Duration earlyStart) {}
 
     /**
      * @param manualRatePerMinute request budget per host for pages users paste

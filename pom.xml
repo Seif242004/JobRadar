@@ -57,6 +57,7 @@
         <module>services/notification-service</module>
         <module>services/llm-gateway</module>
         <module>services/agent-service</module>
+        <module>services/lite</module>
     </modules>
 
     <dependencyManagement>
@@ -118,6 +119,15 @@
     <build>
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <!-- Executable jars get an -exec classifier, so the plain jar stays a normal library:
+                         services/lite puts every service on one classpath. Images are built by Jib. -->
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <configuration>
+                        <classifier>exec</classifier>
+                    </configuration>
+                </plugin>
                 <plugin>
                     <groupId>com.google.cloud.tools</groupId>
                     <artifactId>jib-maven-plugin</artifactId>

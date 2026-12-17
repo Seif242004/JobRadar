@@ -9,6 +9,10 @@ export const en = {
     skipToContent: 'Skip to content',
     loading: 'Loading…',
     sweeping: 'Sweeping for fresh jobs…',
+    waking: {
+      title: 'Starting the server.',
+      body: 'It sleeps when nobody has used it for a while, so this can take a few minutes. Your request goes through as soon as it is up.',
+    },
     retry: 'Try again',
     close: 'Close',
     cancel: 'Cancel',

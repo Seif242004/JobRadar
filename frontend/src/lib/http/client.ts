@@ -1,10 +1,12 @@
 import type { z } from 'zod';
 import { ApiError, ContractError, SessionExpiredError, problemSchema } from './errors';
 import { session, type Tokens } from './session';
+import { fetchAwake } from './wake';
 
 /**
  * The single HTTP client for the gateway. Every call:
  *  - sends the in-memory access token,
+ *  - waits while a sleeping free-tier server starts (see wake.ts),
  *  - on a 401, refreshes the token pair once (concurrent 401s share one refresh) and retries once,
  *  - turns non-2xx answers into ApiError with the RFC 9457 problem detail,
  *  - validates the JSON body with a zod schema so a contract drift fails loudly, not silently.
@@ -39,7 +41,7 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 async function defaultRefresh(): Promise<Tokens> {
   const refreshToken = session.refreshToken;
   if (!refreshToken) throw new SessionExpiredError();
-  const res = await fetch(`${API_BASE}/auth/refresh`, {
+  const res = await fetchAwake(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ refreshToken }),
@@ -97,11 +99,11 @@ function buildInit(options: RequestOptions<unknown>, accept: string): RequestIni
 
 async function send(path: string, options: RequestOptions<unknown>, accept: string): Promise<Response> {
   const auth = options.auth ?? true;
-  let res = await fetch(`${API_BASE}${path}`, buildInit(options, accept));
+  let res = await fetchAwake(`${API_BASE}${path}`, buildInit(options, accept));
   if (res.status === 401 && auth) {
     const refreshed = await refreshSession();
     if (!refreshed) throw new SessionExpiredError();
-    res = await fetch(`${API_BASE}${path}`, buildInit(options, accept));
+    res = await fetchAwake(`${API_BASE}${path}`, buildInit(options, accept));
     if (res.status === 401) {
       session.clear();
       onSessionExpired?.();

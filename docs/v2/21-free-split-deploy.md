@@ -1,0 +1,116 @@
+# 21 · Free deploy split across Supabase, Render, GitHub Actions and Pages
+
+JobRadar runs online for $0 with no card, on four free services that each do one job:
+
+| Part | Where | What it does |
+|---|---|---|
+| Database | Supabase free project | One Postgres with pgvector. Each service keeps its own schema (`identity`, `profile`, `ingestion`, …). |
+| API | Render free web service | All ten Spring Boot services and the gateway in one Java process (`jobradar-lite`), on one public HTTPS address. |
+| Source refresh | GitHub Actions, every 2 hours | The same process in refresh mode: fetches every source that is due, lets matching and alerts catch up, and exits. |
+| Website | GitHub Pages | The React site, pointed at the Render address. |
+
+The full microservice setup (Kafka, one container per service) is still in `deploy/` for a host
+with more memory; see [19](19-oracle-free-deploy.md) and [11](11-ci-cd.md).
+
+## Limits checked on 2026-12-16
+
+- **Render free:** 512 MB of memory and 0.1 CPU. The service sleeps after 15 minutes with no
+  requests; the next visitor wakes it. 750 free hours a month, which covers one service all month.
+- **Supabase free:** 500 MB of database, 60 database connections. The project pauses after a week
+  with no activity; the 2-hour refresh is regular activity, so it stays awake.
+- **GitHub Actions:** a scheduled run can start some minutes late, and GitHub turns a schedule off
+  after 60 days with no activity in the repository. A push or a manual run turns it back on.
+
+## How one process fits in 512 MB
+
+`services/lite` starts each service as its own Spring application context in one JVM. They share
+the loaded classes, talk over HTTP on `127.0.0.1` as before, and pass events through an in-process
+bus (`LocalEventBus` in the starter) instead of Kafka. The Spring Modulith outbox is unchanged: an
+event that a listener fails on stays incomplete in `event_publication` and is delivered again after a
+restart, so no event is lost when Render puts the service to sleep.
+
+Measured in a container limited to 512 MB and 1 CPU, against Postgres 17 with pgvector:
+
+| Build | Memory after start | Under load (800 requests, 8 at a time) |
+|---|---|---|
+| Plain JVM | about 455 MB | about 470 MB |
+| With the class-data archive (the published image) | about 400 MB | about 420 MB |
+
+`images.yml` builds the image from `services/lite/Dockerfile`, starts it once against a scratch
+Postgres with `LITE_TRAIN=1` to record a class-data archive, and pushes that container as
+`ghcr.io/seif242004/jobradar/jobradar-lite`.
+
+**Waking up takes minutes.** On a tenth of a CPU, starting ten Spring applications takes about 6 to
+8 minutes in a container held to 0.1 CPU (about 40 seconds on one full CPU). While it starts, the
+process answers every request with a 503 marked `X-JobRadar-Starting`. The site waits through those
+answers and shows one line, "Starting the server", instead of errors (`frontend/src/lib/http/wake.ts`).
+
+## Setup
+
+### 1. Supabase
+
+1. Create a free project at supabase.com and keep the database password somewhere safe.
+2. Open **Connect**, choose **Session pooler**, and copy the URI. It ends in `:5432/postgres` and
+   its user looks like `postgres.<project-ref>`. Put the password in place of `[YOUR-PASSWORD]`.
+   Not the direct connection (IPv6 only) and not the transaction pooler (port 6543, which breaks
+   the migrations' locks).
+3. In GitHub: **Settings > Secrets and variables > Actions > New repository secret**, name
+   `SUPABASE_DB_URL`, value the URI.
+4. In Supabase: **Database > Settings > Connection pooling**, set **Pool size** to **30**.
+   Each service keeps at most 2 connections (Flyway needs both while it migrates) and lets them
+   go after 20 idle seconds, so the API and a refresh run rarely hold more than a few each. The
+   default of 15 is too small while both start at once.
+
+### 2. Render
+
+1. Sign up at render.com (GitHub sign-in works). Stop if it asks for a card: the free plan needs none.
+2. **New > Web Service > Existing image**, image
+   `ghcr.io/seif242004/jobradar/jobradar-lite:latest`. The image is public, so no credentials.
+3. Instance type **Free**, and the region closest to your Supabase project (Frankfurt for an EU one).
+4. Environment variables:
+   - `DATABASE_URL`: the same Supabase session pooler URI
+   - `FRONTEND_ORIGIN`: `https://seif242004.github.io`
+5. Health check path: `/actuator/health`. Create the service and copy its `onrender.com` address.
+
+Render sets `PORT` itself. Render does not redeploy when a new image is pushed; use **Manual
+Deploy > Deploy latest reference** after a release, or add the service's deploy hook as the
+`RENDER_DEPLOY_HOOK` secret (not wired up yet).
+
+### 3. The website
+
+In GitHub: **Settings > Secrets and variables > Actions > Variables > New repository variable**,
+name `API_BASE_URL`, value the Render address followed by `/api`, for example
+`https://jobradar-lite.onrender.com/api`. Then run the **Pages** workflow once. While the variable
+is empty, the site keeps running its built-in demo data.
+
+### 4. Optional keys
+
+Add any of these as repository secrets for the refresh job, and as Render environment variables for
+the API. Without them the app uses its built-in fallbacks.
+
+| Name | What it adds |
+|---|---|
+| `JSEARCH_API_KEY` | LinkedIn, Indeed and Glassdoor jobs through JSearch (refresh job only) |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, … | Real LLM answers for the agent, tailoring and embeddings (see [08](08-ai-agent.md)) |
+| `JOBRADAR_SECRET` | Root for the internal service secrets. By default it is derived from the database password, so Render and the refresh job agree without it. Set the same value in both places if you set it. |
+
+## Settings the process reads
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` or `SUPABASE_DB_URL` | none | A `postgresql://user:password@host:port/db` URI |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | none | The same as a JDBC URL and separate credentials, instead of a URI |
+| `PORT` | 8080 | The public port (the gateway) |
+| `JOBRADAR_MODE` | `serve` | `refresh` runs one ingestion pass and exits |
+| `LITE_DB_POOL_SIZE` | 2 | Database connections per service (2 at least) |
+| `LITE_REFRESH_BUDGET` | `PT12M` | The longest a refresh run waits for the pipeline to go quiet |
+| `LITE_HEAP` | `180m` | Maximum heap (`run.sh`) |
+| `JOBRADAR_OPEN_REGISTRATION` | `true` here | Anyone can create an account. Set `false` to require invite codes. |
+
+## Checks
+
+- Every pull request that touches `services/lite`, the starter or `refresh.yml` runs **Refresh
+  sources > Database check and start-up**: it connects to Supabase, starts that branch's image under
+  512 MB against it (running the migrations), and checks health through the gateway.
+- **Actions > Refresh sources > Run workflow** with mode `check` tests the connection alone; each
+  run's log shows the database size against the 500 MB limit.

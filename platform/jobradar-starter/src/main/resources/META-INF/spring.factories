@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.jobradar.starter.DefaultsEnvironmentPostProcessor
+com.jobradar.starter.DefaultsEnvironmentPostProcessor,\
+com.jobradar.starter.events.LocalTransportEnvironmentPostProcessor

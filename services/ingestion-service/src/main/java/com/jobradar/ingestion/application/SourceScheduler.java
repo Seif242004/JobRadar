@@ -37,6 +37,7 @@ public class SourceScheduler {
     private final PostingCloser closer;
     private final Clock clock;
     private final double jitterFraction;
+    private final Duration earlyStart;
 
     public SourceScheduler(SourceStore sources, SourceRunStore runs, ConnectorRegistry connectors, SourceRunner runner,
             PostingCloser closer, Clock clock) {
@@ -46,6 +47,16 @@ public class SourceScheduler {
     /** @param jitterFraction largest extra wait as a share of an interval schedule, 0 to 0.5 */
     public SourceScheduler(SourceStore sources, SourceRunStore runs, ConnectorRegistry connectors, SourceRunner runner,
             PostingCloser closer, Clock clock, double jitterFraction) {
+        this(sources, runs, connectors, runner, closer, clock, jitterFraction, Duration.ZERO);
+    }
+
+    /** @param earlyStart how much earlier than its schedule a source may start (zero or more) */
+    public SourceScheduler(SourceStore sources, SourceRunStore runs, ConnectorRegistry connectors, SourceRunner runner,
+            PostingCloser closer, Clock clock, double jitterFraction, Duration earlyStart) {
+        if (earlyStart == null || earlyStart.isNegative()) {
+            throw new IllegalArgumentException("early start must be zero or more: " + earlyStart);
+        }
+        this.earlyStart = earlyStart;
         if (jitterFraction < 0 || jitterFraction > 0.5) {
             throw new IllegalArgumentException("jitter fraction must be between 0 and 0.5: " + jitterFraction);
         }
@@ -95,8 +106,13 @@ public class SourceScheduler {
         int maxRunsPerDay = source.config().integer("maxRunsPerDay", 0);
         int runsLastDay = maxRunsPerDay > 0 ? runs.countSince(source.key(), now.minus(Duration.ofDays(1))) : 0;
         SourceSchedule schedule = SourceSchedule.parse(source.schedule());
+        // Only the schedule is checked early; the daily cap, a block and the budget use the real time.
+        Instant scheduleNow = now.plus(earlyStart);
+        if (source.blockedUntil() != null && now.isBefore(source.blockedUntil())) {
+            return false;
+        }
         if (!RunPolicy.isDue(schedule, source.lastRunAt(), runsLastDay, maxRunsPerDay, source.blockedUntil(),
-                jitter(source.key(), schedule), now)) {
+                jitter(source.key(), schedule), scheduleNow)) {
             return false;
         }
         return withinBudget(source, now);
