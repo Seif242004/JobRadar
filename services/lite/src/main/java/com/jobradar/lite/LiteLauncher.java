@@ -11,6 +11,7 @@ import com.jobradar.notification.NotificationApplication;
 import com.jobradar.profile.ProfileApplication;
 import com.jobradar.starter.events.LocalEventBus;
 import com.jobradar.tailoring.TailoringApplication;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +139,7 @@ public final class LiteLauncher {
         LocalEventBus.get().open();
 
         if (settings.mode() == LiteSettings.Mode.REFRESH) {
+            haltAfter(settings.refreshBudget().plus(REFRESH_GRACE));
             int exit = new RefreshPass(settings).awaitQuiet();
             closeAll(contexts);
             System.exit(exit);
@@ -150,6 +152,28 @@ public final class LiteLauncher {
             closeAll(contexts);
             System.exit(0);
         }
+    }
+
+    /** Time after the refresh budget for the services to shut down before the process is stopped outright. */
+    static final Duration REFRESH_GRACE = Duration.ofMinutes(3);
+
+    /**
+     * Stops the process once {@code limit} has passed, whatever it is doing. The refresh budget is checked
+     * between progress reads, but a read or a service shutdown that waits on the database could still hold
+     * the job until GitHub cancels it, and a cancelled job prints none of its log.
+     */
+    static void haltAfter(Duration limit) {
+        Thread watchdog = new Thread(() -> {
+            try {
+                Thread.sleep(limit.toMillis());
+            } catch (InterruptedException e) {
+                return;
+            }
+            log.error("Refresh still running {} after it started; stopping the process", limit);
+            Runtime.getRuntime().halt(0);
+        }, "refresh-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
     }
 
     static ConfigurableApplicationContext start(Service service, LiteSettings settings) {
