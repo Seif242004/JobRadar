@@ -95,8 +95,12 @@ public final class LocalEventBus {
         if (!held.isEmpty()) {
             log.info("Delivering {} event(s) published while services were starting", held.size());
         }
+        // Each held event goes out on its own virtual thread, in turn with every other delivery, so the
+        // caller (the launcher's main thread) goes straight on. Delivering a large backlog here, one
+        // event after another, kept a refresh from ever reaching its fetch and its time limit.
         for (Pending p : held) {
-            complete(p.done(), () -> deliver(p.topic(), p.key(), p.value()));
+            Thread.ofVirtual().name("local-bus-held-", 0).start(
+                    () -> complete(p.done(), () -> deliverInTurn(p.topic(), p.key(), p.value())));
         }
     }
 
