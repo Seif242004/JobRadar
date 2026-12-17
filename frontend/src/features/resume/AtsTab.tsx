@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ingestionApi } from '@/api/ingestion';
 import { matchingApi } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
@@ -20,7 +20,19 @@ const band = (score: number) => (score >= 80 ? 'strong' : score >= 60 ? 'fair' :
 const bandTone = { strong: 'text-accent', fair: 'text-warm', weak: 'text-hot' } as const;
 
 /** Checks the CV against a job, on this device: keywords first, then layout and writing. */
-export function AtsTab({ postingId, onOpenEditor }: { postingId?: string | null; onOpenEditor: () => void }) {
+export function AtsTab({
+  postingId,
+  onOpenEditor,
+  onPick,
+  pickedActions,
+}: {
+  postingId?: string | null;
+  onOpenEditor: () => void;
+  /** Told when the person picks one of their matches, so the page can keep it in the address. */
+  onPick?: (postingId: string) => void;
+  /** Actions for the picked match, shown under the picker (Tailor my CV for this job). */
+  pickedActions?: (postingId: string) => ReactNode;
+}) {
   const [resume] = useResume();
   const [job, setJob] = useState('');
   const [picked, setPicked] = useState(postingId ?? '');
@@ -69,7 +81,13 @@ export function AtsTab({ postingId, onOpenEditor }: { postingId?: string | null;
         <p className="text-ink-2">{t.lede}</p>
         {matches.data && matches.data.items.length > 0 && (
           <Field label={t.pickMatch}>
-            <Select value={picked} onChange={(e) => setPicked(e.target.value)}>
+            <Select
+              value={picked}
+              onChange={(e) => {
+                setPicked(e.target.value);
+                onPick?.(e.target.value);
+              }}
+            >
               <option value="">{t.pickNone}</option>
               {matches.data.items.map((m) => (
                 <option key={m.postingId} value={m.postingId}>
@@ -79,6 +97,7 @@ export function AtsTab({ postingId, onOpenEditor }: { postingId?: string | null;
             </Select>
           </Field>
         )}
+        {picked && pickedActions?.(picked)}
         {posting.isFetching && <p className="text-sm text-ink-3">{t.loadingPosting}</p>}
         {picked && posting.isSuccess && !posting.data.description && (
           <p className="text-sm text-warm">{t.noDescription}</p>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Profile } from '@/api/profile';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { analyze } from './ats';
 import type { Resume } from './model';
 import { downloadOriginal, useOriginal, type OriginalFile } from './originalFile';
 import { OriginalPdf } from './OriginalPdf';
@@ -29,6 +30,9 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
   const wide = useMediaQuery('(min-width: 64rem)');
   const bank = useSaveToBank(resume, profile);
   const original = useOriginal();
+  // The layout and writing part of the ATS check needs no job, so it can sit on the button itself.
+  const formatScore = useMemo(() => (resume ? analyze(resume, '').score : null), [resume]);
+  const checkLabel = formatScore === null ? t.checkAts : fmt(t.checkAtsScore, { n: formatScore });
 
   const save = (next: Resume) => {
     if (!setResume(next)) toast.show(t.saveFailed, 'error', { durationMs: 10000 });
@@ -98,7 +102,7 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
             </Button>
           )}
           <Button size="sm" icon="search" onClick={onCheck}>
-            {t.checkAts}
+            {checkLabel}
           </Button>
           {bankButton}
           <Button size="sm" variant="ghost" icon="pen" title={t.original.editHint} onClick={editCopy}>
@@ -143,7 +147,7 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
           {t.download}
         </Button>
         <Button size="sm" icon="search" onClick={onCheck}>
-          {t.checkAts}
+          {checkLabel}
         </Button>
         {bankButton}
       </div>

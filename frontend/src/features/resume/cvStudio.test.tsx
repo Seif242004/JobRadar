@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { en } from '@/i18n/en';
 import { renderRoute, signInDemo } from '@/test/render';
 import { sampleResume } from './model';
 import { RESUME_KEY, saveResume } from './storage';
@@ -89,5 +90,32 @@ describe('CV studio: My CV', () => {
     signInDemo();
     renderRoute('/cv?tab=ats');
     expect(await screen.findByText('No CV to check yet')).toBeInTheDocument();
+  });
+});
+
+describe('CV studio: three steps', () => {
+  it('shows three steps, and old links land on the step that now holds them', async () => {
+    signInDemo();
+    renderRoute('/cv?tab=suggestions');
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent.replace(/\d+$/, '').trim())).toEqual([
+      'My CV',
+      'Fit to a job',
+      'Bullets',
+    ]);
+    expect(screen.getByRole('tab', { name: /Bullets/ })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('heading', { name: 'Base CVs' })).toBeInTheDocument();
+  });
+
+  it('checks a picked match and offers to tailor the CV for it, with tailored CVs underneath', async () => {
+    signInDemo();
+    saveResume(sampleResume());
+    const user = userEvent.setup();
+    renderRoute('/cv?tab=versions');
+    expect(await screen.findByRole('heading', { name: 'Tailored CVs' })).toBeInTheDocument();
+    const picker = await screen.findByLabelText(en.resume.ats.pickMatch);
+    const first = within(picker).getAllByRole('option')[1]!;
+    await user.selectOptions(picker, first);
+    expect(await screen.findByRole('button', { name: 'Tailor my CV for this job' })).toBeInTheDocument();
   });
 });
