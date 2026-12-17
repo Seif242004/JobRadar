@@ -1,6 +1,7 @@
 package com.jobradar.matching;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -64,7 +65,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The whole flow against real Postgres (pgvector) and Kafka, with the four downstream services stubbed
  * by a local HTTP server: a profile arrives, a posting is ingested, the match is scored (with the
- * ranker down, so the explanation must say so), published, read back, closed, and erased.
+ * ranker down, so its heuristic stands in and the explanation says so), published, read back, closed, and erased.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -133,8 +134,11 @@ class MatchingFlowIT {
                     .findFirst().orElseThrow();
             assertThat(event.path("type").asString()).isEqualTo("match.scored");
             assertThat(event.path("data").path("band").asString()).isEqualTo("HOT");
-            // Embedding 100 and LLM 90, the ranker is down: weights renormalise to one half each.
-            assertThat(event.path("data").path("fitScore").asDouble()).isEqualTo(95.0);
+            // Embedding 100 and LLM 90; the ranker is down, so its heuristic stands in with its usual weight.
+            double heuristic = event.path("data").path("rankerScore").asDouble();
+            assertThat(heuristic).isBetween(50.0, 100.0);
+            assertThat(event.path("data").path("fitScore").asDouble())
+                    .isCloseTo(0.4 * 100 + 0.2 * heuristic + 0.4 * 90, within(1e-6));
 
             mvc.perform(get("/matches").param("band", "HOT").with(user()))
                     .andExpect(status().isOk())
@@ -168,7 +172,7 @@ class MatchingFlowIT {
             mvc.perform(get("/matches/{id}", POSTING).with(user()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.explanation.degraded[0]").value("ranker:unavailable"))
-                    .andExpect(jsonPath("$.explanation.weights.ranker").value(0.0))
+                    .andExpect(jsonPath("$.explanation.weights.ranker").value(0.2))
                     .andExpect(jsonPath("$.explanation.signals.llm").value(90.0))
                     .andExpect(jsonPath("$.explanation.bestBullets[0].text").value("Built a Spring Boot REST API"));
             // Ingestion's trust verdict is kept with the posting, flags included.

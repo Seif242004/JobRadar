@@ -1,7 +1,9 @@
 package com.jobradar.matching.infra.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -9,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import com.jobradar.matching.application.port.DownstreamException;
 import com.jobradar.matching.application.port.RankerGateway;
-import com.jobradar.matching.domain.HeuristicRanker;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -49,20 +50,20 @@ class FallbackRankerTest {
     }
 
     @Test
-    void scoresWithTheHeuristicWhenTheServiceIsDownAndLeavesItAloneForAWhile() {
+    void leavesTheServiceAloneForAWhileAfterAFailure() {
         when(remote.score(any(), any(), any()))
                 .thenThrow(new DownstreamException("ranker-service", "unavailable", "down"));
 
-        var first = ranker.score(UUID.randomUUID(), UUID.randomUUID(), features);
-        var second = ranker.score(UUID.randomUUID(), UUID.randomUUID(), features);
-
-        assertThat(first.model()).isEqualTo(HeuristicRanker.VERSION);
-        assertThat(first.score()).isEqualTo(HeuristicRanker.score(features));
-        assertThat(second).isEqualTo(first);
+        assertThatThrownBy(() -> ranker.score(UUID.randomUUID(), UUID.randomUUID(), features))
+                .isInstanceOf(DownstreamException.class);
+        assertThatThrownBy(() -> ranker.score(UUID.randomUUID(), UUID.randomUUID(), features))
+                .isInstanceOfSatisfying(DownstreamException.class,
+                        e -> assertThat(e.reason()).isEqualTo(DownstreamException.UNAVAILABLE));
         verify(remote, times(1)).score(any(), any(), any());
 
         now.set(now.get().plus(FallbackRanker.COOL_DOWN));
-        ranker.score(UUID.randomUUID(), UUID.randomUUID(), features);
+        doReturn(new RankerGateway.Score("global-v3", 0.5)).when(remote).score(any(), any(), any());
+        assertThat(ranker.score(UUID.randomUUID(), UUID.randomUUID(), features).model()).isEqualTo("global-v3");
         verify(remote, times(2)).score(any(), any(), any());
     }
 }

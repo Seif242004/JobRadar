@@ -13,9 +13,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Asks ranker-service and, when it cannot answer, scores with the same heuristic it would use before
- * any training ({@link HeuristicRanker}). After a failure the remote ranker is left alone for a
- * cool-down, so a deployment without it (the one-JVM free deploy) does not pay a failed call per match.
+ * Leaves ranker-service alone for a cool-down after it fails, answering "unavailable" straight away,
+ * so a deployment without it (the one-JVM free deploy) does not pay a failed call per match. The
+ * scorer then stands in with the ranker's heuristic ({@link HeuristicRanker}).
  */
 public class FallbackRanker implements RankerGateway {
 
@@ -34,16 +34,18 @@ public class FallbackRanker implements RankerGateway {
     @Override
     public Score score(UUID userId, UUID postingId, Map<String, Object> features) {
         Instant now = clock.instant();
-        if (!now.isBefore(retryAt.get())) {
-            try {
-                return remote.score(userId, postingId, features);
-            } catch (DownstreamException e) {
-                if (retryAt.getAndSet(now.plus(COOL_DOWN)).equals(Instant.MIN)) {
-                    log.info("ranker-service unavailable ({}); ranking with {} for now", e.reason(),
-                            HeuristicRanker.VERSION);
-                }
-            }
+        if (now.isBefore(retryAt.get())) {
+            throw new DownstreamException(RankerServiceClient.SERVICE, DownstreamException.UNAVAILABLE,
+                    "cooling down after a failure");
         }
-        return new Score(HeuristicRanker.VERSION, HeuristicRanker.score(features));
+        try {
+            return remote.score(userId, postingId, features);
+        } catch (DownstreamException e) {
+            if (retryAt.getAndSet(now.plus(COOL_DOWN)).equals(Instant.MIN)) {
+                log.info("ranker-service unavailable ({}); ranking with {} for now", e.reason(),
+                        HeuristicRanker.VERSION);
+            }
+            throw e;
+        }
     }
 }
