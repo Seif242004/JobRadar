@@ -194,6 +194,11 @@ public final class LiteLauncher {
         // Events: in-process, opened by this launcher once every service listens.
         a.add("--jobradar.events.transport=local");
         a.add("--jobradar.events.local.auto-open=false");
+        // Only the refresh job picks up events left over from earlier runs. The website's API never does:
+        // when it woke up during a refresh it took on that run's whole backlog at once and was killed
+        // at 512 MB. What it publishes itself it still delivers straight away.
+        a.add("--spring.modulith.events.republish-outstanding-events-on-restart="
+                + (settings.mode() == LiteSettings.Mode.REFRESH));
         a.add("--spring.cloud.gateway.server.webflux.enabled=false");
         a.addAll(LEAN);
         // Internal credentials, derived rather than configured.

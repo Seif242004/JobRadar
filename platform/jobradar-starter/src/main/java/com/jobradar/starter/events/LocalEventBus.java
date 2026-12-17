@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
@@ -25,10 +26,18 @@ import org.slf4j.LoggerFactory;
  * <p>Until {@link #open()} is called, published messages are held: services start one after another,
  * and an event republished by the first one must still reach the listeners of the ones that start
  * after it.
+ *
+ * <p>At most {@code jobradar.events.local.concurrency} deliveries (a system property, 2 by default) run
+ * at once; other publishers wait their turn. Each outbox publication arrives on its own (virtual)
+ * thread, so without this limit a backlog of a thousand postings becomes a thousand listeners at once:
+ * every one of them waits for one of a service's two database connections, most time out, and the
+ * heap fills with their half-done work until a 512 MB host is killed.
  */
 public final class LocalEventBus {
 
     private static final Logger log = LoggerFactory.getLogger(LocalEventBus.class);
+    // Read before INSTANCE is built: static fields are set in order, and the constructor needs this one.
+    private static final int CONCURRENCY = Math.max(1, Integer.getInteger("jobradar.events.local.concurrency", 2));
     private static final LocalEventBus INSTANCE = new LocalEventBus();
     private static final int ATTEMPTS = 3;
 
@@ -45,6 +54,9 @@ public final class LocalEventBus {
     private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
     private final List<Pending> pending = new ArrayList<>();
     private final AtomicLong offsets = new AtomicLong();
+    private final Semaphore slots = new Semaphore(CONCURRENCY, true);
+    /** True on a thread already delivering, so a listener that publishes in turn never waits on itself. */
+    private final ThreadLocal<Boolean> delivering = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private volatile boolean open;
 
     private LocalEventBus() {
@@ -97,8 +109,34 @@ public final class LocalEventBus {
                 return done;
             }
         }
-        complete(done, () -> deliver(topic, key, value));
+        complete(done, () -> deliverInTurn(topic, key, value));
         return done;
+    }
+
+    /** {@link #deliver} once a delivery slot is free; a thread that already holds one goes straight on. */
+    private void deliverInTurn(String topic, String key, String value) {
+        if (delivering.get()) {
+            deliver(topic, key, value);
+            return;
+        }
+        try {
+            slots.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting to deliver a " + topic + " event", e);
+        }
+        delivering.set(Boolean.TRUE);
+        try {
+            deliver(topic, key, value);
+        } finally {
+            delivering.remove();
+            slots.release();
+        }
+    }
+
+    /** For tests: how many deliveries may run at once. */
+    static int concurrency() {
+        return CONCURRENCY;
     }
 
     private static void complete(CompletableFuture<Void> done, Runnable work) {
