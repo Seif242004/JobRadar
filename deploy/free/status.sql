@@ -32,6 +32,27 @@ begin
         raise notice 'status matches: % (% scored in the last 3 hours)', n, recent;
     end if;
 
+    -- The keep-awake job (deploy/free/keep-awake.sql) and how the website answered its pings.
+    if to_regclass('cron.job') is not null then
+        for r in select active, schedule from cron.job where jobname = 'jobradar-keep-awake' loop
+            raise notice 'status keep-awake job: active %, schedule %', r.active, r.schedule;
+        end loop;
+        for r in select d.status, count(*) as runs, max(d.start_time) as last_run
+                 from cron.job_run_details d join cron.job j using (jobid)
+                 where j.jobname = 'jobradar-keep-awake' and d.start_time > now() - interval '3 hours'
+                 group by d.status loop
+            raise notice 'status keep-awake runs in the last 3 hours: % %, last at %', r.runs, r.status, r.last_run;
+        end loop;
+    end if;
+    if to_regclass('net._http_response') is not null then
+        for r in select coalesce(status_code::text, case when timed_out then 'timed out' else 'error' end) as answer,
+                        count(*) as pings
+                 from net._http_response where created > now() - interval '3 hours'
+                 group by 1 order by 2 desc loop
+            raise notice 'status website answers in the last 3 hours: % x %', r.pings, r.answer;
+        end loop;
+    end if;
+
     -- Events not yet delivered, per service and listener, with the oldest one's age.
     foreach s in array array['identity', 'llm_gateway', 'profile', 'ingestion', 'matching', 'tailoring',
                              'application', 'notification', 'agent'] loop

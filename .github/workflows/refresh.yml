@@ -78,6 +78,29 @@ jobs:
             from pg_stat_activity group by 2 order by 2"
 
       - uses: actions/checkout@v5
+        with:
+          sparse-checkout: deploy/free
+      - name: Keep the website awake
+        # Schedules the database's own 10-minute ping of the API's health (deploy/free/keep-awake.sql).
+        # On a pull request it runs inside a transaction that is rolled back, so nothing changes.
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "API_BASE_URL is not set; nothing to keep awake."
+            exit 0
+          fi
+          # https://<host>/api -> https://<host>/actuator/health
+          health="${API_BASE_URL%/}"
+          health="${health%/api}/actuator/health"
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            { echo 'begin;'; cat deploy/free/keep-awake.sql; echo 'rollback;'; } \
+              | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v health_url="$health" -X -q -t -A -F ' '
+          else
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v health_url="$health" -X -q -t -A -F ' ' -f deploy/free/keep-awake.sql
+          fi
+
+      - uses: actions/checkout@v5
         if: github.event_name == 'pull_request'
       - uses: actions/setup-java@v5
         if: github.event_name == 'pull_request'
@@ -153,7 +176,7 @@ jobs:
       - name: Show what the database holds
         # Counts only (deploy/free/status.sql): postings, matches and the events still waiting, so the
         # log shows whether matching kept up. Read-only, so it also runs on pull requests.
-        if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
+        if: always()
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/status.sql
       - name: Clear out old data
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
