@@ -22,7 +22,8 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>;
 
 export interface RegisterInput {
-  inviteCode: string;
+  /** Optional: the server accepts a blank code while open registration is on. */
+  inviteCode?: string | undefined;
   email: string;
   password: string;
   displayName: string;

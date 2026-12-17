@@ -71,8 +71,7 @@ describe('radar', () => {
   it('sends a new account to the onboarding wizard', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/join');
-    await user.type(await screen.findByLabelText('Invite code'), 'RADAR-2027');
-    await user.type(screen.getByLabelText('Your name'), 'New Student');
+    await user.type(await screen.findByLabelText('Your name'), 'New Student');
     await user.type(screen.getByLabelText('Email'), 'new@example.com');
     await user.type(screen.getByLabelText('Password'), 'a-long-password');
     await user.click(screen.getByRole('button', { name: 'Create account' }));

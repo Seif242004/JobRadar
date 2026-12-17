@@ -85,7 +85,9 @@ const identity: HttpHandler[] = [
     await latency();
     const body = await readJson(request);
     const email = str(body.email).trim().toLowerCase();
-    if (str(body.inviteCode).trim().toUpperCase() !== INVITE_CODE) {
+    const invite = str(body.inviteCode).trim().toUpperCase();
+    // Mirrors open registration: no code is fine, a wrong code is not.
+    if (invite && invite !== INVITE_CODE) {
       return problem(
         400,
         'invalid-invite',
