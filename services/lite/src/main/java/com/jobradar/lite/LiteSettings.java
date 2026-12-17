@@ -54,6 +54,17 @@ record LiteSettings(String jdbcUrl, String dbUser, String dbPassword, String sec
         return new LiteSettings(jdbcUrl, user, password, secret, port, pool, mode, budget);
     }
 
+    /**
+     * How many events the in-process bus may deliver at once. A delivery can need two connections of the
+     * same service's pool at the same time: a listener commits, and a listener of that commit (a
+     * notification fan-out, for one) opens its own transaction while the first connection is still bound.
+     * With as many deliveries as connections, each holds one and waits for another until the pool times
+     * out, so the bus stays one below the pool size.
+     */
+    int eventConcurrency() {
+        return Math.max(1, poolSize - 1);
+    }
+
     record Database(String jdbcUrl, String user, String password) {
     }
 

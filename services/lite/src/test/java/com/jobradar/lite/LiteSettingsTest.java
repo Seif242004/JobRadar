@@ -50,6 +50,14 @@ class LiteSettingsTest {
     }
 
     @Test
+    void deliversOneEventFewerAtOnceThanThePoolHasConnections() {
+        var url = "postgresql://u:pw@host:5432/postgres";
+        assertThat(LiteSettings.from(Map.of("DATABASE_URL", url)).eventConcurrency()).isEqualTo(1);
+        assertThat(LiteSettings.from(Map.of("DATABASE_URL", url, "LITE_DB_POOL_SIZE", "4")).eventConcurrency())
+                .isEqualTo(3);
+    }
+
+    @Test
     void derivesTheSameSecretsFromTheSamePassword() {
         var render = LiteSettings.from(Map.of("DATABASE_URL", "postgresql://u:pw@host:5432/postgres"));
         var actions = LiteSettings.from(Map.of("SUPABASE_DB_URL", "postgresql://u:pw@host:5432/postgres",
