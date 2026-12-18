@@ -28,6 +28,7 @@ public final class RouteTable {
             prefix("tailoring-cv", Backend.TAILORING, "/api/cv", "/cv-versions"),
             prefix("tailoring-ats", Backend.TAILORING, "/api/ats", "/ats"),
             exact("tailoring-cv-plan", Backend.TAILORING, "/api/cv-plan", "/cv-plan"),
+            exact("tailoring-cv-render", Backend.TAILORING, "/api/cv-render", "/cv-render"),
             // Google's OAuth redirect carries no JWT; the service checks the state and PKCE verifier.
             exact("applications-gmail-callback", Backend.APPLICATION, "/api/applications/gmail/callback",
                     "/applications/gmail/callback").publicAccess(),

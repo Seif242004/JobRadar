@@ -74,7 +74,35 @@ export function Radar({
           setHovered(null);
         }}
       >
-        <Scope blips={blips} zones={zones} selectedId={selectedId} hoveredId={hovered} motion={motion} />
+        <Scope blips={blips} zones={zones} selectedId={selectedId} hoveredId={hovered} />
+
+        {/*
+          The sweep and the pings are HTML layers on top of the SVG, not SVG animation: Safari on
+          iPhone repaints an animated SVG group badly and left stray light lines across the disc.
+          A CSS transform on a div runs on the compositor and never repaints the scope.
+        */}
+        {motion && <Sweep />}
+        {motion &&
+          blips
+            .filter((b) => b.fresh)
+            .map((b) => {
+              const pos = toPercent(b.x, b.y);
+              const diameter = b.size * PX * 50;
+              return (
+                <span
+                  key={`ping-${b.id}`}
+                  aria-hidden
+                  className="radar-ping pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  style={{
+                    left: `${pos.left}%`,
+                    top: `${pos.top}%`,
+                    width: `${diameter}%`,
+                    height: `${diameter}%`,
+                    background: fitColor[b.level],
+                  }}
+                />
+              );
+            })}
 
         {focusOrder.map((b) => {
           const pos = toPercent(b.x, b.y);
@@ -115,6 +143,30 @@ export function Radar({
   );
 }
 
+/**
+ * The turning sweep: a soft wedge that fades in behind a thin line, cut to the ring between the
+ * middle circle and the rim. Pure CSS, so the browser turns it without redrawing anything.
+ */
+function Sweep() {
+  const inner = Math.round((INNER_RADIUS - 0.03) * 1000) / 10;
+  const ring = `radial-gradient(circle closest-side, transparent ${inner}%, #000 ${inner}%, #000 99%, transparent 99%)`;
+  return (
+    <div
+      aria-hidden
+      className="radar-sweep pointer-events-none absolute inset-0 rounded-full"
+      style={{
+        animationDuration: `${SWEEP_PERIOD_S * 1.5}s`,
+        background:
+          'conic-gradient(from 0deg, transparent 300deg, color-mix(in srgb, var(--accent) 20%, transparent) 360deg)',
+        WebkitMaskImage: ring,
+        maskImage: ring,
+      }}
+    >
+      <span className="absolute bottom-1/2 left-1/2 h-[49.5%] w-px -translate-x-1/2 bg-accent opacity-35" />
+    </div>
+  );
+}
+
 /** A small label next to a dot under the mouse. Phones get the card under the scope instead. */
 function HoverCard({ blip }: { blip: Blip }) {
   const pos = toPercent(blip.x, blip.y);
@@ -140,27 +192,18 @@ function HoverCard({ blip }: { blip: Blip }) {
   );
 }
 
-/** Slices of the sweep's fading tail behind a line pointing north; CSS turns the group. */
-const TRAIL_DEG = 60;
-const TRAIL_STEPS = 12;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
-const TRAIL = Array.from({ length: TRAIL_STEPS }, (_, i) => {
-  const a = ((-TRAIL_DEG + (i * TRAIL_DEG) / TRAIL_STEPS) * Math.PI) / 180;
-  return `M0 0L${r4(Math.sin(a))} ${r4(-Math.cos(a))}A1 1 0 0 1 0 -1Z`;
-});
 
 function Scope({
   blips,
   zones,
   selectedId,
   hoveredId,
-  motion,
 }: {
   blips: Blip[];
   zones: Zone[];
   selectedId: string | null;
   hoveredId: string | null;
-  motion: boolean;
 }) {
   const outerFirst = [...zones].reverse();
   return (
@@ -171,11 +214,6 @@ function Scope({
       className="pointer-events-none absolute inset-0 size-full overflow-visible"
       data-testid="radar-svg"
     >
-      <defs>
-        <clipPath id="radar-disc">
-          <circle r="0.99" />
-        </clipPath>
-      </defs>
       <circle
         r="0.99"
         style={{ fill: 'var(--surface)', stroke: 'var(--line-strong)' }}
@@ -229,26 +267,6 @@ function Scope({
         </text>
       ))}
 
-      {motion && (
-        <g clipPath="url(#radar-disc)">
-          <g className="scope-turn" style={{ animationDuration: `${SWEEP_PERIOD_S * 1.5}s` }}>
-            {TRAIL.map((d) => (
-              <path key={d} d={d} style={{ fill: 'var(--accent)' }} opacity={0.018} />
-            ))}
-            <line
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="-0.99"
-              style={{ stroke: 'var(--accent)' }}
-              strokeOpacity="0.35"
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-        </g>
-      )}
-
       {blips.map((b) => {
         const color = fitColor[b.level];
         const r = (b.size / 2) * PX;
@@ -262,7 +280,6 @@ function Scope({
             data-blip={b.id}
             data-fresh={b.fresh || undefined}
           >
-            {b.fresh && motion && <circle r={r} className="radar-ping" style={{ fill: color }} />}
             <circle
               r={drawn}
               style={{ fill: color, stroke: 'var(--surface)' }}

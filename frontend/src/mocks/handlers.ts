@@ -902,6 +902,11 @@ const tailoring: HttpHandler[] = [
       return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
+  // Draws any CV sent to it; the demo answers with the same one-page file every time.
+  http.post(
+    api('/cv-render'),
+    authed(() => new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } })),
+  ),
   // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
   http.post(
     api('/cv-plan'),

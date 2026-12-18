@@ -81,11 +81,13 @@ describe('age to radius', () => {
 });
 
 describe('window', () => {
-  it('zooms to just past the oldest job, at least a day and at most the user limit', () => {
-    expect(fitWindow([{ ageMinutes: 60 }], DEFAULT_MAX_AGE_MINUTES)).toBe(DAY);
-    expect(fitWindow([{ ageMinutes: 60 }, { ageMinutes: 4 * DAY }], DEFAULT_MAX_AGE_MINUTES)).toBe(
-      Math.ceil(4 * DAY * 1.1),
+  it('zooms to just past the oldest job, at least a week and at most the user limit', () => {
+    expect(fitWindow([{ ageMinutes: 60 }], DEFAULT_MAX_AGE_MINUTES)).toBe(7 * DAY);
+    expect(fitWindow([{ ageMinutes: 60 }, { ageMinutes: 4 * DAY }], DEFAULT_MAX_AGE_MINUTES)).toBe(7 * DAY);
+    expect(fitWindow([{ ageMinutes: 60 }, { ageMinutes: 10 * DAY }], DEFAULT_MAX_AGE_MINUTES)).toBe(
+      Math.ceil(10 * DAY * 1.1),
     );
+    expect(fitWindow([{ ageMinutes: 60 }], 3 * DAY)).toBe(3 * DAY);
     expect(fitWindow([{ ageMinutes: 20 * DAY }], DEFAULT_MAX_AGE_MINUTES)).toBe(DEFAULT_MAX_AGE_MINUTES);
     expect(fitWindow([], 7 * DAY)).toBe(7 * DAY);
   });

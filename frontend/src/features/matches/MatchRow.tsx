@@ -8,6 +8,7 @@ import { isNewJob } from '@/components/domain/bands';
 import { FitMark } from '@/components/domain/FitMark';
 import { FitScore } from '@/components/domain/FitScore';
 import { Icon } from '@/components/ui/Icon';
+import { Joined } from '@/components/ui/Joined';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
@@ -101,7 +102,7 @@ export function MatchRow({
           </h3>
           {/* One line, as job apps do: company, place and arrangement joined, cut at the edge. */}
           <p className="truncate text-sm text-ink-2">
-            {[match.companyName, match.location, remote].filter(Boolean).join(' · ')}
+            <Joined parts={[match.companyName, match.location, remote]} />
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

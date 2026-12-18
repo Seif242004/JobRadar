@@ -12,6 +12,7 @@ import { GlidePills } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
+import { Joined } from '@/components/ui/Joined';
 import { Page, Panel } from '@/components/ui/Page';
 import { PullIndicator } from '@/components/ui/PullIndicator';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -58,12 +59,17 @@ export function RadarPage() {
   const trackId = params.get('track') ?? undefined;
   const profile = useProfile();
   const tracks = useMemo(() => profile.data?.tracks ?? [], [profile.data]);
-  const maxAge = (profile.data?.preferences.maxPostingAgeDays ?? 21) * DAY_MINUTES || DEFAULT_MAX_AGE_MINUTES;
+  const maxAgeDays = Math.min(365, Math.max(1, profile.data?.preferences.maxPostingAgeDays ?? 21));
+  const maxAge = maxAgeDays * DAY_MINUTES || DEFAULT_MAX_AGE_MINUTES;
   const actions = useMatchActions();
 
+  // Ask only for jobs inside the user's age limit. The list is ranked by fit, so without this the
+  // 100 best could all be older postings and the radar would show one or two dots.
   const radar = useQuery({
-    queryKey: qk.matches.radar(trackId),
-    queryFn: ({ signal }) => matchingApi.list({ trackId, limit: 100 }, null, signal),
+    queryKey: [...qk.matches.radar(trackId), maxAgeDays],
+    queryFn: ({ signal }) =>
+      matchingApi.list({ trackId, limit: 100, postedWithinDays: maxAgeDays }, null, signal),
+    enabled: !profile.isLoading,
     refetchInterval: 60_000,
   });
   const stats = useQuery({
@@ -369,7 +375,7 @@ function Picked({
 }) {
   const saved = match.feedback === 'SAVED';
   const remote = labelOf(en.remote, match.remotePolicy);
-  const where = [match.companyName, match.location, remote].filter(Boolean).join(' · ');
+  const where = [match.companyName, match.location, remote];
   return (
     <article aria-label={t.pickedLabel} className="rounded-md border border-line bg-raised/50 p-4">
       <div className="flex items-center justify-between gap-2">
@@ -384,7 +390,11 @@ function Picked({
       </div>
       <div key={match.postingId} className="radar-pick">
         <h3 className="mt-2 line-clamp-2 text-lg leading-snug font-semibold text-ink">{match.title}</h3>
-        {where && <p className="mt-0.5 truncate text-sm text-ink-2">{where}</p>}
+        {where.some(Boolean) && (
+          <p className="mt-0.5 truncate text-sm text-ink-2">
+            <Joined parts={where} />
+          </p>
+        )}
         <p className="figure mt-1 text-xs text-ink-3">
           {formatAge(match.ageMinutes)}
           {match.deadline && ` · ${fmt(t.closes, { date: formatDate(match.deadline) })}`}
@@ -427,7 +437,7 @@ function PickCard({ match, onSave }: { match: MatchSummary; onSave: () => void }
       </h3>
       <p className="truncate text-sm text-ink-2">{match.companyName}</p>
       <p className="figure mt-auto text-xs text-ink-3">
-        {[match.location, formatAge(match.ageMinutes)].filter(Boolean).join(' · ')}
+        <Joined parts={[match.location, formatAge(match.ageMinutes)]} />
       </p>
     </article>
   );

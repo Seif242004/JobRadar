@@ -176,7 +176,10 @@ public class MatchScorer {
         if (embeddingFit == null) {
             return "No fit score yet: ranked by freshness alone";
         }
-        return "Embedding match with " + nearest.size() + " profile bullets";
+        // Shown to the user as the fit reason, so it says what it means in plain words.
+        int n = nearest.size();
+        return n == 0 ? "Close to the skills in your CV"
+                : "Close to " + n + (n == 1 ? " line" : " lines") + " in your CV";
     }
 
     private static String modelVersion(String rankerModel, String llmModel) {

@@ -155,7 +155,7 @@ class MatchScorerTest {
         assertThat(m.llmFit()).isNull();
         assertThat(m.fitScore()).isCloseTo((0.4 * 80 + 0.2 * 60) / 0.6, within(1e-6));
         assertThat(m.explanation().degraded()).containsExactly("llm:budget-exhausted");
-        assertThat(m.explanation().reason()).isEqualTo("Embedding match with 5 profile bullets");
+        assertThat(m.explanation().reason()).isEqualTo("Close to 5 lines in your CV");
         verify(chat, times(1)).complete(any());
     }
 

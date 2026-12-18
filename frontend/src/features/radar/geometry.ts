@@ -74,12 +74,15 @@ export function ageToRadius(ageMinutes: number, zones: Zone[]): number {
   return zone.inner + eased * (zone.outer - zone.inner);
 }
 
-/** The shortest window the scope zooms to, so a quiet day still fills the disc. */
-const MIN_WINDOW_MINUTES = MINUTE_DAY;
+/**
+ * The shortest window the scope zooms to: a week, so Today and This week always show as two rings
+ * and a quiet day doesn't turn the whole disc into one zone.
+ */
+const MIN_WINDOW_MINUTES = MINUTE_WEEK;
 
 /**
  * How far back the scope reaches: just past the oldest job it shows, never beyond the user's own
- * limit and never under a day. With a fixed three-week window a handful of recent jobs all sat in
+ * limit and never under a week. With a fixed three-week window a handful of recent jobs all sat in
  * the middle and the disc looked empty; zooming to the data spreads them out.
  */
 export function fitWindow(matches: Pick<MatchSummary, 'ageMinutes'>[], maxAgeMinutes: number): number {

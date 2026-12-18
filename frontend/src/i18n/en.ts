@@ -783,7 +783,6 @@ export const en = {
     },
     replaced: 'Started a new CV.',
     download: 'Download PDF',
-    downloadHint: 'Opens print. Choose “Save as PDF” and turn off headers and footers.',
     checkAts: 'Check against a job',
     checkAtsScore: 'ATS {n} · check against a job',
     original: {
@@ -927,6 +926,11 @@ export const en = {
       },
       bands: { strong: 'Strong', fair: 'Needs work', weak: 'Weak' },
     },
+  },
+  pdf: {
+    preparing: 'Making the PDF…',
+    tapToSave: 'Tap to save the PDF',
+    failed: 'Could not make the PDF just now. Try again in a moment.',
   },
   applications: {
     title: 'Applications',

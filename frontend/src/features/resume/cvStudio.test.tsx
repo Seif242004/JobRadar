@@ -139,7 +139,7 @@ describe('CV studio: three steps', () => {
     expect(
       await screen.findByRole('heading', { name: 'Tailored CV' }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('download');
+    expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
   });
 
   it('tailors the CV in this browser lightly, shows what changed and keeps the original one tap away', async () => {
