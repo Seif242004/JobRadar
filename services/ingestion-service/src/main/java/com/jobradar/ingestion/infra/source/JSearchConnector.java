@@ -21,11 +21,11 @@ import tools.jackson.databind.JsonNode;
  * indexes the postings that LinkedIn, Indeed, Bayt, Wuzzuf and company sites publish, so this is
  * the licensed way to see LinkedIn jobs without touching LinkedIn.
  *
- * <p>{@code GET https://jsearch.p.rapidapi.com/search-v2?query=...&num_pages=1&country=eg&date_posted=week}
+ * <p>{@code GET https://jsearch.p.rapidapi.com/search-v2?query=...&num_pages=1&country=eg&language=en&date_posted=week}
  * with the free key ({@code JSEARCH_API_KEY}; the free plan is 200 requests a month, no card). JSearch
  * retired {@code /search} in late 2026 (it now answers 404); {@code /search-v2} has no {@code page}
  * parameter and pages with the {@code cursor} it returns. Each source is one query (config
- * {@code query}, {@code country}, {@code datePosted}, {@code pages}, optional {@code employmentTypes});
+ * {@code query}, {@code country}, {@code language} (default {@code en}), {@code datePosted}, {@code pages}, optional {@code employmentTypes});
  * a run costs one request per page. Without a key the source reports itself as not configured and
  * does not run.
  *
@@ -66,6 +66,9 @@ public class JSearchConnector implements SourceConnector {
         }
         String query = source.config().require("query");
         String country = source.config().string("country", "eg");
+        // English results: with no language Google answers in the country's own language, so Egypt
+        // came back with Arabic locations such as "عبر LinkedIn • القاهرة" ("via LinkedIn · Cairo").
+        String language = source.config().string("language", "en");
         String datePosted = source.config().string("datePosted", "week");
         int pages = Math.max(1, Math.min(3, source.config().integer("pages", 1)));
         // Optional: INTERN, PARTTIME, FULLTIME or CONTRACTOR, comma-separated (student searches use INTERN,PARTTIME).
@@ -73,7 +76,7 @@ public class JSearchConnector implements SourceConnector {
         String cursor = null;
         for (int page = 1; page <= pages; page++) {
             URI uri = URI.create(baseUrl + "/search-v2?query=" + encode(query) + "&num_pages=1&country="
-                    + encode(country) + "&date_posted=" + encode(datePosted)
+                    + encode(country) + "&language=" + encode(language) + "&date_posted=" + encode(datePosted)
                     + (types.isEmpty() ? "" : "&employment_types=" + encode(types))
                     + (cursor == null ? "" : "&cursor=" + encode(cursor)));
             JsonNode data = json.get(TYPE, uri, Map.of("X-RapidAPI-Key", apiKey, "X-RapidAPI-Host", host),

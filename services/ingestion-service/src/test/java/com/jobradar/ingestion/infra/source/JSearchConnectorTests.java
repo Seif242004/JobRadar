@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class JSearchConnectorTests {
 
     private static final String URL = "https://jsearch.p.rapidapi.com/search-v2?query=software+engineer+in+Egypt"
-            + "&num_pages=1&country=eg&date_posted=week";
+            + "&num_pages=1&country=eg&language=en&date_posted=week";
 
     @Test
     void mapsGoogleForJobsResultsAndPrefersTheEmployersOwnApplyLink() {
@@ -41,7 +41,7 @@ class JSearchConnectorTests {
     @Test
     void aStudentSearchAsksOnlyForInternshipsAndPartTimeRoles() {
         String url = "https://jsearch.p.rapidapi.com/search-v2?query=software+intern+in+Egypt"
-                + "&num_pages=1&country=eg&date_posted=week&employment_types=INTERN%2CPARTTIME";
+                + "&num_pages=1&country=eg&language=en&date_posted=week&employment_types=INTERN%2CPARTTIME";
         Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture(url, "jsearch/search.json");
         var connector = new JSearchConnector(Fixtures.jsonFetch(http), "test-key", null);
 
@@ -65,7 +65,7 @@ class JSearchConnectorTests {
 
     @Test
     void followsTheCursorForMorePagesAndStopsWhenThereIsNone() {
-        String first = "https://jsearch.p.rapidapi.com/search-v2?query=data+in+Egypt&num_pages=1&country=eg"
+        String first = "https://jsearch.p.rapidapi.com/search-v2?query=data+in+Egypt&num_pages=1&country=eg&language=en"
                 + "&date_posted=week";
         Fixtures.FakeHttp http = new Fixtures.FakeHttp()
                 .fixture(first, "jsearch/search-v2-page1.json")

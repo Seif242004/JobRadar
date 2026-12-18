@@ -294,6 +294,11 @@
     transform-origin: 0 0;
     animation: scope-spin 6s linear infinite;
   }
+  /* The Radar screen's sweep: a div, so the turn runs on the compositor (see Radar.tsx). */
+  .radar-sweep {
+    animation: scope-spin 9s linear infinite;
+    will-change: transform;
+  }
   .scope-afterglow {
     animation: scope-afterglow 6s linear infinite;
   }

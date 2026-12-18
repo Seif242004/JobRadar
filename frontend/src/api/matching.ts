@@ -15,6 +15,22 @@ export const FEEDBACK_KINDS = ['APPLIED', 'SKIPPED', 'SAVED', 'HIDDEN'] as const
 export const feedbackKindSchema = z.enum(FEEDBACK_KINDS);
 export type FeedbackKind = z.infer<typeof feedbackKindSchema>;
 
+/**
+ * Matches scored before the wording changed carry the ranker's own phrase ("Embedding match with
+ * 5 profile bullets"); show those in the same plain words the server now uses.
+ */
+export function plainReason(reason: string | null | undefined): string | null | undefined {
+  if (!reason) return reason;
+  const m = /^Embedding match with (\d+) profile bullets?$/.exec(reason.trim());
+  if (!m) return reason;
+  const n = Number(m[1]);
+  return n === 0
+    ? 'Close to the skills in your CV'
+    : `Close to ${n} ${n === 1 ? 'line' : 'lines'} in your CV`;
+}
+
+const reasonText = z.string().nullish().transform(plainReason).optional();
+
 /** MatchSummary (list rows). */
 export const matchSummarySchema = z.object({
   postingId: z.string(),
@@ -28,7 +44,7 @@ export const matchSummarySchema = z.object({
   priority: z.number().default(0),
   /** 0-100; null while unscored. */
   fitScore: z.number().nullish(),
-  reason: z.string().nullish(),
+  reason: reasonText,
   ageMinutes: z.number().default(0),
   deadline: z.string().nullish(),
   trackId: z.string().nullish(),
@@ -76,7 +92,7 @@ export const matchDetailSchema = matchSummarySchema.extend({
       bestBullets: z
         .array(z.object({ bulletId: z.string(), text: z.string(), similarity: z.number() }))
         .default([]),
-      reason: z.string().nullish(),
+      reason: reasonText,
       eligibility: z.unknown().optional(),
       trust: z.object({ score: z.number().nullish() }).loose().nullish(),
       degraded: z.array(z.string()).default([]),
