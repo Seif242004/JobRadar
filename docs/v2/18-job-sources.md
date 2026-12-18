@@ -134,6 +134,12 @@ make the large ones usable:
 - `country: eg` (any two-letter code) on a SmartRecruiters source keeps a worldwide employer's board
   to that country. These boards also refresh every 6 hours, since each run reads up to 60 job ads.
 
+Arbeitnow's free public API (no key) was added the same day as `arbeitnow:germany-tech`: jobs in
+Germany and Europe, many of them working-student (Werkstudent) and internship roles. Most of that board
+is not software work, so a job is kept only when a word of its title or tags starts with one of the
+source's `keywords` (software, developer, data, werkstudent, praktik, …); one page an hour. German
+labels such as Praktikum and Werkstudent are read as internship and part-time.
+
 A token that stops answering fails only its own source, and its run shows in the refresh log
 ("Source ... run failed"), so a dead board is easy to spot and remove.
 
@@ -156,7 +162,7 @@ Postings older than a day get few reads, so in production (the Oracle VM sets
 
 | Sources | Every | Why |
 |---|---|---|
-| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt | 1 hour | public APIs with no stated limit; one request each |
+| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt, Arbeitnow | 1 hour | public APIs with no stated limit; one request each |
 | SmartRecruiters boards | 6 hours | one list request plus up to 60 job-ad requests a run |
 | Workable UAE, Wuzzuf, Bayt | 2 hours | busier search pages; Wuzzuf and Bayt at 4 pages a minute at most |
 | Gmail job alerts | 5 minutes | your own mailbox |

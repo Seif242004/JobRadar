@@ -338,6 +338,15 @@ jobradar:
           idPattern: -(\d+)/?$
           keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
           maxJobsPerRun: 25
+      # Arbeitnow: jobs in Germany and Europe, many of them working-student and internship roles.
+      # Free public API, no key; Arbeitnow asks for no more than a light read, so one page an hour.
+      - key: arbeitnow:germany-tech
+        type: arbeitnow
+        schedule: PT1H
+        rate-limit-per-minute: 2
+        config:
+          pages: 1
+          keywords: software, developer, entwickler, engineer, data, machine learning, ai, backend, frontend, fullstack, java, python, it, technology, werkstudent, working student, internship, praktik
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days
       # and run on schedules that add up to 6 a day (about 180 a month), student searches most often:
