@@ -1070,7 +1070,7 @@ export const en = {
     newChat: 'New chat',
     conversations: 'Conversations',
     noConversations: 'No conversations yet.',
-    placeholder: 'Ask about your matches, a posting, or your CV',
+    placeholder: 'Ask about your jobs or CV',
     inputLabel: 'Message the copilot',
     send: 'Send',
     stop: 'Stop',

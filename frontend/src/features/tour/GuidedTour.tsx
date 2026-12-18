@@ -182,11 +182,15 @@ export function GuidedTour() {
             {current.body}
           </p>
         </div>
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <Button variant="ghost" size="sm" onClick={finish}>
-            {t.skip}
-          </Button>
-          <div className="flex gap-2">
+        {/* Wraps on a narrow phone rather than pushing the last button past the card's edge. On the
+            last step Skip would do the same as the main button, so it goes. */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {!last && (
+            <Button variant="ghost" size="sm" onClick={finish}>
+              {t.skip}
+            </Button>
+          )}
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
             {step > 0 && (
               <Button
                 variant="secondary"
