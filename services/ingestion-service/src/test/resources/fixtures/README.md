@@ -27,6 +27,18 @@ Written on 2026-12-18 from `GET https://www.arbeitnow.com/api/job-board-api` as 
 of `page-1.json` are real entries with their descriptions shortened; the working-student and
 internship jobs are invented to pin the keyword filter and the job-type labels.
 
+### Jobicy (`jobicy/*.json`) and Remote OK (`remoteok/api.json`) — hand-written in the recorded shape
+
+Written on 2026-12-18 from `GET https://jobicy.com/api/jobs?count=2&geo=emea&industry=engineering` and
+`GET https://remoteok.com/api` as read in a browser. Jobicy: the page fields and each job's `id`, `url`,
+`jobTitle`, `companyName`, `jobType`, `jobGeo`, `jobLevel`, `jobDescription` (HTML), `pubDate` and the
+optional salary fields; the GitLab job is a real entry with its description shortened, the others are
+invented to pin the region filter and the de-duplication across requests. Remote OK: the legal notice
+first, then jobs with `id`, `epoch`, `company`, `position`, `tags`, `description` (HTML), `location`,
+`salary_min`/`salary_max` and `url`; the Red Hat job is real and shortened, the others are invented. The
+first invented job keeps the feed's two quirks: text encoded twice (`â\u0080\u0099`) and the trailing
+"Please mention the word" line.
+
 ### Gmail alert emails (`gmail/*.eml`) — synthetic, unverified against real mail
 
 No real Wuzzuf, Bayt or LinkedIn job-alert email could be obtained: none is published, and the

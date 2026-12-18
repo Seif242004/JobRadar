@@ -16,9 +16,11 @@ import com.jobradar.ingestion.infra.source.SmartRecruitersConnector;
 import com.jobradar.ingestion.infra.source.AtsJobSource;
 import com.jobradar.ingestion.infra.source.GreenhouseConnector;
 import com.jobradar.ingestion.infra.source.HimalayasConnector;
+import com.jobradar.ingestion.infra.source.JobicyConnector;
 import com.jobradar.ingestion.infra.source.JSearchConnector;
 import com.jobradar.ingestion.infra.source.LeverConnector;
 import com.jobradar.ingestion.infra.source.PublicBoardConnector;
+import com.jobradar.ingestion.infra.source.RemoteOkConnector;
 import com.jobradar.ingestion.infra.source.RemotiveConnector;
 import com.jobradar.ingestion.infra.source.WorkableBoardConnector;
 import com.jobradar.ingestion.infra.source.WorkableSearchConnector;
@@ -122,6 +124,18 @@ class ConnectorConfiguration {
     @Bean
     ArbeitnowConnector arbeitnowConnector(JsonFetch json) {
         return new ArbeitnowConnector(json);
+    }
+
+    /** Jobicy's remote jobs; their terms allow a new pass at most once an hour. */
+    @Bean
+    JobicyConnector jobicyConnector(JsonFetch json) {
+        return new JobicyConnector(json);
+    }
+
+    /** Remote OK's remote jobs; their terms ask for a followed link back and the name as source. */
+    @Bean
+    RemoteOkConnector remoteOkConnector(JsonFetch json) {
+        return new RemoteOkConnector(json);
     }
 
     @Bean
