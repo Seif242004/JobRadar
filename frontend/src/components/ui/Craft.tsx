@@ -320,7 +320,8 @@ export function GlidePills<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="relative flex w-fit flex-wrap gap-1 rounded-full border border-line p-1"
+      // One row that scrolls sideways when it runs out of room: the glide pill only moves along x.
+      className="relative flex w-fit max-w-full flex-nowrap gap-1 overflow-x-auto rounded-full border border-line p-1 scrollbar-none"
     >
       {pill && (
         <span
@@ -343,7 +344,7 @@ export function GlidePills<T extends string>({
               onChange(o.id);
             }}
             className={cn(
-              'relative h-8 rounded-full px-3 text-sm transition-colors duration-[var(--duration-base)] pointer-coarse:h-11',
+              'relative h-8 shrink-0 rounded-full px-3 text-sm whitespace-nowrap transition-colors duration-[var(--duration-base)] pointer-coarse:h-11',
               on ? 'text-canvas' : 'text-ink-2 hover:text-ink',
               on && !pill && 'bg-ink',
             )}

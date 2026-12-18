@@ -44,7 +44,7 @@ class StubObserver {
 vi.stubGlobal('ResizeObserver', StubObserver);
 vi.stubGlobal('IntersectionObserver', StubObserver);
 
-// No WebGL in jsdom: the radar must take its SVG fallback path.
+// No canvas in jsdom.
 HTMLCanvasElement.prototype.getContext = () => null;
 Element.prototype.scrollIntoView = () => undefined;
 window.scrollTo = () => undefined;

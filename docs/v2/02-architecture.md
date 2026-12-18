@@ -104,7 +104,7 @@ Detail per service is in [03-services.md](03-services.md).
 | Files | S3 API (MinIO locally) | |
 | AI | Own LLM gateway with native adapters, no provider SDKs | [ADR 0007](adr/0007-own-llm-gateway.md), [ADR 0008](adr/0008-agent-without-framework.md) |
 | ML | PyTorch pairwise ranker served by FastAPI | [ADR 0011](adr/0011-python-ranker-service.md) |
-| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, WebGL2 radar | [ADR 0012](adr/0012-react-spa-with-tanstack-query.md) |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, SVG radar | [ADR 0012](adr/0012-react-spa-with-tanstack-query.md) |
 | Observability | OpenTelemetry, Prometheus, Grafana, Tempo, Loki | [ADR 0010](adr/0010-opentelemetry-everywhere.md) |
 | Delivery | Maven monorepo, Jib images, GitHub Actions, GHCR, Helm, Terraform | [ADR 0009](adr/0009-monorepo.md), [ADR 0013](adr/0013-deployment-targets.md) |
 

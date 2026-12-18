@@ -4,8 +4,7 @@ import { SWEEP_PERIOD_S } from './scopeMotion';
 /**
  * The instrument face of the SVG radar, in unit-disc coordinates (viewBox -1 -1 2 2, y down):
  * hairline range rings, faint bearing spokes every 30 degrees, a tick scale on the rim and, when
- * motion is allowed, a sweep line with a fading afterglow. Shared by the radar's SVG fallback and
- * the landing page, so both look like the WebGL scope.
+ * motion is allowed, a sweep line with a fading afterglow. Used by the landing page hero.
  */
 
 const TRAIL_DEG = 70;

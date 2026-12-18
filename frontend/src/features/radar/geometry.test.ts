@@ -4,17 +4,18 @@ import {
   DEFAULT_MAX_AGE_MINUTES,
   INNER_RADIUS,
   OUTER_RADIUS,
+  INITIAL_MIN_SIZE,
+  LABEL_LANE,
   ageToRadius,
   bearingFor,
-  fitToIntensity,
   fitToSize,
+  fitWindow,
+  initialOf,
   polarToXY,
-  radiusToAge,
-  ringLabel,
-  rings,
-  sweepLag,
+  spread,
   toBlips,
   toPercent,
+  zonesFor,
 } from './geometry';
 
 const match = (over: Partial<MatchSummary>): MatchSummary => ({
@@ -29,55 +30,79 @@ const match = (over: Partial<MatchSummary>): MatchSummary => ({
   ...over,
 });
 
-describe('age to radius', () => {
-  it('puts a brand-new posting just outside the centre and the oldest one at the rim', () => {
-    expect(ageToRadius(0)).toBeCloseTo(INNER_RADIUS);
-    expect(ageToRadius(DEFAULT_MAX_AGE_MINUTES)).toBeCloseTo(OUTER_RADIUS);
+const DAY = 1440;
+const WEEK = 7 * DAY;
+
+describe('zones', () => {
+  it('names the disc in words and gives each zone the same width', () => {
+    const zones = zonesFor(DEFAULT_MAX_AGE_MINUTES);
+    expect(zones.map((z) => z.key)).toEqual(['today', 'week', 'earlier']);
+    const widths = zones.map((z) => z.outer - z.inner);
+    for (const w of widths) expect(w).toBeCloseTo((OUTER_RADIUS - INNER_RADIUS) / 3);
+    expect(zones[0]?.inner).toBeCloseTo(INNER_RADIUS);
+    expect(zones[2]?.outer).toBeCloseTo(OUTER_RADIUS);
+    expect(zones[2]?.toMinutes).toBe(DEFAULT_MAX_AGE_MINUTES);
   });
 
-  it('is monotonic: fresher is always closer', () => {
-    const ages = [0, 5, 30, 60, 360, 1440, 10080, 30240];
-    const radii = ages.map((a) => ageToRadius(a));
-    for (let i = 1; i < radii.length; i++) expect(radii[i]).toBeGreaterThan(radii[i - 1] ?? 0);
-  });
-
-  it('gives the first hours most of the disc (log scale)', () => {
-    // The first day is 1/21 of a three-week window but takes over 45% of the usable radius.
-    const span = OUTER_RADIUS - INNER_RADIUS;
-    expect((ageToRadius(1440) - INNER_RADIUS) / span).toBeGreaterThan(0.45);
-  });
-
-  it('clamps negative and too-old ages', () => {
-    expect(ageToRadius(-10)).toBeCloseTo(INNER_RADIUS);
-    expect(ageToRadius(DEFAULT_MAX_AGE_MINUTES * 4)).toBeCloseTo(OUTER_RADIUS);
-  });
-
-  it('round-trips through radiusToAge', () => {
-    for (const age of [10, 90, 600, 5000]) expect(radiusToAge(ageToRadius(age))).toBeCloseTo(age, 3);
+  it('drops the zones a short window never reaches', () => {
+    expect(zonesFor(3 * DAY).map((z) => z.key)).toEqual(['today', 'week']);
+    expect(zonesFor(3 * DAY)[1]?.toMinutes).toBe(3 * DAY);
+    expect(zonesFor(DAY).map((z) => z.key)).toEqual(['today']);
   });
 });
 
-describe('fit to intensity and size', () => {
-  it('maps fit 0..100 into [0.22, 1]', () => {
-    expect(fitToIntensity(0)).toBeCloseTo(0.22);
-    expect(fitToIntensity(100)).toBeCloseTo(1);
+describe('age to radius', () => {
+  const zones = zonesFor(DEFAULT_MAX_AGE_MINUTES);
+
+  it('puts a brand-new posting at the inner edge and the oldest one at the rim', () => {
+    expect(ageToRadius(0, zones)).toBeCloseTo(INNER_RADIUS);
+    expect(ageToRadius(DEFAULT_MAX_AGE_MINUTES, zones)).toBeCloseTo(OUTER_RADIUS);
   });
 
-  it('gives unscored postings the dim floor', () => {
-    expect(fitToIntensity(null)).toBe(0.22);
-    expect(fitToIntensity(undefined)).toBe(0.22);
-    expect(fitToIntensity(Number.NaN)).toBe(0.22);
+  it('is monotonic: newer is always closer', () => {
+    const ages = [0, 5, 60, 600, DAY, 3 * DAY, WEEK, 2 * WEEK, 3 * WEEK - 1];
+    const radii = ages.map((a) => ageToRadius(a, zones));
+    for (let i = 1; i < radii.length; i++) expect(radii[i]).toBeGreaterThan(radii[i - 1] ?? 0);
   });
 
-  it('separates strong fits more than weak ones (convex curve)', () => {
-    expect(fitToIntensity(90) - fitToIntensity(70)).toBeGreaterThan(fitToIntensity(30) - fitToIntensity(10));
+  it('puts each age inside its own zone', () => {
+    const [today, week, earlier] = zones;
+    // Today eases out by a square root: twelve hours in sits about 71% of the way across.
+    const todayWidth = (today?.outer ?? 0) - (today?.inner ?? 0);
+    expect(ageToRadius(12 * 60, zones)).toBeCloseTo((today?.inner ?? 0) + Math.SQRT1_2 * todayWidth);
+    expect(ageToRadius(DAY, zones)).toBeCloseTo(week?.inner ?? 0);
+    expect(ageToRadius(WEEK, zones)).toBeCloseTo(earlier?.inner ?? 0);
   });
 
-  it('grows blip size with fit and clamps out-of-range values', () => {
-    expect(fitToSize(null)).toBe(5);
-    expect(fitToSize(100)).toBeCloseTo(14);
-    expect(fitToSize(150)).toBeCloseTo(14);
+  it('clamps negative and too-old ages', () => {
+    expect(ageToRadius(-10, zones)).toBeCloseTo(INNER_RADIUS);
+    expect(ageToRadius(DEFAULT_MAX_AGE_MINUTES * 4, zones)).toBeCloseTo(OUTER_RADIUS);
+  });
+});
+
+describe('window', () => {
+  it('zooms to just past the oldest job, at least a day and at most the user limit', () => {
+    expect(fitWindow([{ ageMinutes: 60 }], DEFAULT_MAX_AGE_MINUTES)).toBe(DAY);
+    expect(fitWindow([{ ageMinutes: 60 }, { ageMinutes: 4 * DAY }], DEFAULT_MAX_AGE_MINUTES)).toBe(
+      Math.ceil(4 * DAY * 1.1),
+    );
+    expect(fitWindow([{ ageMinutes: 20 * DAY }], DEFAULT_MAX_AGE_MINUTES)).toBe(DEFAULT_MAX_AGE_MINUTES);
+    expect(fitWindow([], 7 * DAY)).toBe(7 * DAY);
+  });
+});
+
+describe('dot size and initial', () => {
+  it('grows with fit and clamps out-of-range values', () => {
+    expect(fitToSize(null)).toBe(9);
+    expect(fitToSize(100)).toBeCloseTo(22);
+    expect(fitToSize(150)).toBeCloseTo(22);
     expect(fitToSize(80)).toBeGreaterThan(fitToSize(40));
+  });
+
+  it('takes the first letter or digit of the company', () => {
+    expect(initialOf('nilewave payments')).toBe('N');
+    expect(initialOf('  (3D) Studio')).toBe('3');
+    expect(initialOf(null)).toBe('');
   });
 });
 
@@ -93,50 +118,71 @@ describe('placement', () => {
     expect(toPercent(0, 1)).toEqual({ left: 50, top: 0 });
   });
 
-  it('keeps a posting on the same bearing across renders', () => {
+  it('keeps a posting on the same bearing and out of the label lane at north', () => {
     expect(bearingFor('abc')).toBe(bearingFor('abc'));
     expect(bearingFor('abc')).not.toBe(bearingFor('abd'));
-  });
-
-  it('keeps each track inside its own sector', () => {
-    for (const id of ['a', 'b', 'c', 'd', 'e']) {
-      const b = bearingFor(id, { index: 1, count: 3 });
-      expect(b).toBeGreaterThan((1 / 3) * Math.PI * 2);
-      expect(b).toBeLessThan((2 / 3) * Math.PI * 2);
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
+      const b = bearingFor(id);
+      expect(b).toBeGreaterThanOrEqual(LABEL_LANE);
+      expect(b).toBeLessThanOrEqual(Math.PI * 2 - LABEL_LANE);
     }
   });
 
-  it('reports how far behind the sweep a blip is', () => {
-    expect(sweepLag(0, 0)).toBe(0);
-    expect(sweepLag(0, Math.PI)).toBeCloseTo(0.5);
-    expect(sweepLag(Math.PI, 0)).toBeCloseTo(0.5);
+  it('keeps each track inside its own sector', () => {
+    const usable = Math.PI * 2 - 2 * LABEL_LANE;
+    for (const id of ['a', 'b', 'c', 'd', 'e']) {
+      const b = bearingFor(id, { index: 1, count: 3 });
+      expect(b).toBeGreaterThan(LABEL_LANE + usable / 3);
+      expect(b).toBeLessThan(LABEL_LANE + (2 * usable) / 3);
+    }
+  });
+
+  it('pushes dots at the same age apart without changing their age', () => {
+    const points = [
+      { radius: 0.5, bearing: 1 },
+      { radius: 0.5, bearing: 1.01 },
+      { radius: 0.5, bearing: 1.02 },
+    ];
+    spread(points);
+    const xy = points.map((p) => polarToXY(p.radius, p.bearing));
+    for (let i = 1; i < xy.length; i++) {
+      const d = Math.hypot((xy[i]?.x ?? 0) - (xy[i - 1]?.x ?? 0), (xy[i]?.y ?? 0) - (xy[i - 1]?.y ?? 0));
+      expect(d).toBeGreaterThan(0.07);
+    }
+    expect(points.every((p) => p.radius === 0.5)).toBe(true);
   });
 });
 
 describe('toBlips', () => {
-  it('drops matches older than the window and draws dim ones first', () => {
+  it('drops matches older than the window and draws the best fits last', () => {
     const blips = toBlips(
       [
-        match({ postingId: 'bright', fitScore: 95, ageMinutes: 20 }),
-        match({ postingId: 'dim', fitScore: 40, ageMinutes: 600 }),
+        match({ postingId: 'top', fitScore: 95, ageMinutes: 20 }),
+        match({ postingId: 'possible', fitScore: 40, ageMinutes: 600 }),
         match({ postingId: 'old', fitScore: 90, ageMinutes: DEFAULT_MAX_AGE_MINUTES + 1 }),
       ],
       { trackIds: [] },
     );
-    expect(blips.map((b) => b.id)).toEqual(['dim', 'bright']);
-    const [dim, bright] = blips;
-    expect(bright?.radius).toBeLessThan(dim?.radius ?? 0);
-    expect(bright?.intensity).toBeGreaterThan(dim?.intensity ?? 1);
+    expect(blips.map((b) => b.id)).toEqual(['possible', 'top']);
+    const [possible, top] = blips;
+    expect(top?.radius).toBeLessThan(possible?.radius ?? 0);
+    expect(top?.level).toBe('TOP');
+    expect(possible?.level).toBe('POSSIBLE');
+    expect(top?.fresh).toBe(true);
+  });
+
+  it('puts the company initial only on dots big enough for it', () => {
+    const [weak, strong] = toBlips([
+      match({ postingId: 'strong', fitScore: 95, companyName: 'Paymob' }),
+      match({ postingId: 'weak', fitScore: 30, companyName: 'Swvl' }),
+    ]);
+    expect(strong?.size).toBeGreaterThanOrEqual(INITIAL_MIN_SIZE);
+    expect(strong?.initial).toBe('P');
+    expect(weak?.initial).toBe('');
   });
 
   it('leaves ineligible matches off the scope', () => {
     const blips = toBlips([match({ postingId: 'ok' }), match({ postingId: 'filtered', band: 'INELIGIBLE' })]);
     expect(blips.map((b) => b.id)).toEqual(['ok']);
-  });
-
-  it('labels rings in hours, days and weeks', () => {
-    expect(rings().map((r) => r.label)).toEqual(['1 h', '6 h', '1 d', '1 wk', '3 wk']);
-    expect(ringLabel(360)).toBe('6 h');
-    expect(rings(1440).map((r) => r.label)).toEqual(['1 h', '6 h', '1 d']);
   });
 });

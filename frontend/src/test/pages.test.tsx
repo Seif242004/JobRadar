@@ -58,15 +58,24 @@ describe('sign in', () => {
 });
 
 describe('radar', () => {
-  it('falls back to the SVG scope without WebGL2 and lists every blip as a button', async () => {
+  it('draws every match as a button and shows the picked job under the scope', async () => {
+    const user = userEvent.setup();
     signInDemo();
     renderRoute('/');
     const scope = await screen.findByRole('group', { name: /^Radar of \d+ matches/ });
     expect(await screen.findByTestId('radar-svg')).toBeInTheDocument();
     const blips = await within(scope).findAllByRole('button');
     expect(blips.length).toBeGreaterThan(5);
-    expect(blips[0]).toHaveAccessibleName(/ at .+, fit \d+, /);
-    expect(screen.getByRole('heading', { name: 'Apply now' })).toBeInTheDocument();
+    expect(blips[0]).toHaveAccessibleName(/ at .+, (Top|Good|Possible) match, /);
+    // The best fit is picked first; tapping another dot swaps the card.
+    const picked = screen.getByRole('article', { name: 'Picked job' });
+    const target = blips[blips.length - 1]!;
+    await user.click(target);
+    expect(target).toHaveAttribute('aria-pressed', 'true');
+    const title = (target.getAttribute('aria-label') ?? '').split(' at ')[0] ?? '';
+    expect(within(picked).getByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'At a glance' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Top matches/ })).toHaveAttribute('href', '/matches?band=TOP');
   });
 
   it('sends a new account to the onboarding wizard', async () => {

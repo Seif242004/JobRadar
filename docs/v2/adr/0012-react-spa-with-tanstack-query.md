@@ -14,8 +14,7 @@ and a demo that runs without a backend.
 React 19 + TypeScript + Vite, React Router for routes, **TanStack Query** for all server state
 (caching, invalidation, optimistic updates, infinite cursor lists), no global client-state library
 beyond small React contexts, Tailwind CSS v4 over CSS custom-property design tokens (light and dark
-themes), SSE via `EventSource` for live updates and chat, a hand-written WebGL2
-radar with GLSL shaders, and **MSW** for a full mock mode and for tests
+themes), SSE via `EventSource` for live updates and chat, an SVG radar, and **MSW** for a full mock mode and for tests
 ([09](../09-frontend-and-wireframes.md)). Served as static files from the same origin as `/api`.
 
 ## Consequences
@@ -23,9 +22,9 @@ radar with GLSL shaders, and **MSW** for a full mock mode and for tests
 - Server state handled by a library built for it; little hand-written loading and cache code.
 - Static hosting: the web image is a small Caddy or nginx container; no Node server in production.
 - No server-side rendering: first paint depends on JavaScript; acceptable for a signed-in app.
-- Raw WebGL is more code than a chart library, but it keeps the bundle small and is a deliberate
-  showcase of the owner's graphics (OpenGL/GLSL) background; an SVG fallback covers no-WebGL and
-  reduced motion.
+- The radar started as hand-written WebGL2 with an SVG fallback. The Dec 2026 redesign moved it to
+  SVG only: it now follows the light and dark themes, prints zone names and company initials, and a
+  hundred dots are cheap in SVG, so one renderer is simpler to keep right.
 
 ## Alternatives considered
 
@@ -34,5 +33,5 @@ radar with GLSL shaders, and **MSW** for a full mock mode and for tests
 | Next.js | SSR and a Node runtime are unnecessary for an authenticated app behind a Java gateway; adds a server to host. |
 | Redux Toolkit / RTK Query | Capable; TanStack Query alone covers the needs with less boilerplate. |
 | Angular | Heavier; the owner's and v1's experience is React. |
-| Three.js for the radar | Convenient, but a 2D radar needs two draw calls; raw WebGL2 is smaller and teaches more. |
+| Three.js or WebGL for the radar | A 2D scope of at most a few hundred dots with text on it is simpler in SVG. |
 | Server-rendered Thymeleaf + htmx | Simple, but streaming chat, the radar and offline mock mode fit an SPA better. |

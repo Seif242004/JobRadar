@@ -84,7 +84,7 @@ HTTP and Kafka hops. Details: [architecture](docs/v2/02-architecture.md),
 | Data | PostgreSQL 17 + pgvector (database per service), Redis 7, S3 API |
 | Auth | Own identity service: RS256 JWTs, JWKS with key rotation, rotating refresh tokens, client-credentials service tokens |
 | AI | Own LLM gateway (native HTTP adapters, routing, budgets, cache), tool-using agent without a framework, PyTorch pairwise ranker on FastAPI |
-| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, hand-written WebGL2 radar, MSW mock mode |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, SVG radar, MSW mock mode |
 | Observability | OpenTelemetry, Prometheus, Grafana, Tempo, Loki, structured ECS logs |
 | Delivery | Maven monorepo, Jib (multi-arch images), Docker Compose, Helm, Terraform (Oracle Always Free VM; AWS reference), GitHub Actions, GHCR, Trivy, CodeQL, Dependabot |
 | Testing | JUnit 5, Spring slice tests, ArchUnit, Testcontainers, WireMock, Vitest + Testing Library + MSW, pytest |
