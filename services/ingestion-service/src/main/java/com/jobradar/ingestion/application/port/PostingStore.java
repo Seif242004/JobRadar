@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Persistence of the posting catalog. */
@@ -42,6 +43,20 @@ public interface PostingStore {
      * {@code cutoff}, oldest first.
      */
     List<UUID> findOpenNotSeenSince(Instant cutoff, int limit);
+
+    /**
+     * Open postings found by a source (not added by a user) whose apply link is an http(s) address and
+     * whose source type is not in {@code skipSources}, due for an apply-link check: never checked, or
+     * last checked before {@code checkedBefore}, or before {@code retryBefore} when the last check found
+     * the page closed. Never-checked first, then the oldest check.
+     */
+    List<LinkToCheck> findLinksToCheck(Set<String> skipSources, Instant checkedBefore, Instant retryBefore, int limit);
+
+    /** Records one apply-link check and the number of checks in a row that found the page closed. */
+    void recordLinkCheck(UUID id, Instant checkedAt, int misses);
+
+    /** A posting due for an apply-link check. */
+    record LinkToCheck(UUID id, String applyUrl, int misses) {}
 
     /** One page plus one row (see {@link PostingSearch#limit()}). */
     List<Posting> search(PostingSearch search);

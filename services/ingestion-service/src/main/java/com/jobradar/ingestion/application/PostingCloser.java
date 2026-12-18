@@ -18,13 +18,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Closes postings that are gone: missing from their board for consecutive successful runs (two by
  * default, so one flaky response never closes anything), past their stated deadline, or not seen by
- * any source for {@link IngestionRules#staleAfter()} (30 days by default).
+ * any source for {@link IngestionRules#staleAfter()} (30 days by default), or whose apply page says
+ * the job is closed ({@link ApplyLinkChecker}).
  */
 @Service
 public class PostingCloser {
 
     static final String DISAPPEARED = "disappeared";
     static final String STALE = "stale";
+    static final String LINK_CLOSED = "link-closed";
     private static final int DEADLINE_BATCH = 500;
     private static final Logger log = LoggerFactory.getLogger(PostingCloser.class);
 
@@ -90,6 +92,12 @@ public class PostingCloser {
             log.info("Closed {} postings no source has seen for {}", closed, staleAfter);
         }
         return closed;
+    }
+
+    /** Closes a posting whose apply page says, check after check, that the job is closed. */
+    public boolean closeLinkClosed(UUID id) {
+        Instant now = clock.instant();
+        return Boolean.TRUE.equals(transaction.execute(status -> close(id, now, LINK_CLOSED)));
     }
 
     private boolean close(UUID id, Instant now, String reason) {

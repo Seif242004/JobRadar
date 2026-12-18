@@ -24,6 +24,7 @@ import com.jobradar.ingestion.infra.source.RemoteOkConnector;
 import com.jobradar.ingestion.infra.source.RemotiveConnector;
 import com.jobradar.ingestion.infra.source.WorkableBoardConnector;
 import com.jobradar.ingestion.infra.source.WorkableSearchConnector;
+import com.jobradar.ingestion.infra.web.HttpApplyLinkProbe;
 import com.jobradar.ingestion.infra.web.UrlGuard;
 import com.jobradar.ingestion.infra.web.UrlPostingReader;
 import java.time.Clock;
@@ -167,6 +168,14 @@ class ConnectorConfiguration {
         IngestionProperties.Gmail gmail = properties.gmail();
         return GmailAlertConnector.overHttp(new GmailSettings(gmail.clientId(), gmail.clientSecret(), gmail.refreshToken(),
                 gmail.label(), gmail.lookbackDays(), gmail.maxMessagesPerRun(), gmail.tokenUrl(), gmail.apiUrl()), json);
+    }
+
+    /** Looks at apply pages for the apply-link check, under the same rules as a pasted link. */
+    @Bean
+    HttpApplyLinkProbe applyLinkProbe(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock, IngestionProperties properties) {
+        return new HttpApplyLinkProbe(http, limiter, robots, UrlGuard.PUBLIC_ONLY, clock,
+                properties.linkCheck().perMinute());
     }
 
     @Bean

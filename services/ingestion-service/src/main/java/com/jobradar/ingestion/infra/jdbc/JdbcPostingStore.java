@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -181,6 +182,39 @@ class JdbcPostingStore implements PostingStore {
                 .param("limit", limit)
                 .query((rs, n) -> rs.getObject("id", UUID.class))
                 .list();
+    }
+
+    @Override
+    public List<LinkToCheck> findLinksToCheck(Set<String> skipSources, Instant checkedBefore, Instant retryBefore,
+            int limit) {
+        // An empty "not in" list is a syntax error, so a source name no connector uses stands in for it.
+        Set<String> skip = skipSources.isEmpty() ? Set.of("-") : skipSources;
+        return jdbc.sql("""
+                select id, apply_url, link_misses from posting
+                where closed_at is null and submitted_by is null and apply_url is not null
+                  and (apply_url like 'https://%' or apply_url like 'http://%')
+                  and source not in (:skip)
+                  and (link_checked_at is null
+                       or link_checked_at < :checkedBefore
+                       or (link_misses > 0 and link_checked_at < :retryBefore))
+                order by link_checked_at nulls first limit :limit
+                """)
+                .param("skip", skip)
+                .param("checkedBefore", ts(checkedBefore))
+                .param("retryBefore", ts(retryBefore))
+                .param("limit", limit)
+                .query((rs, n) -> new LinkToCheck(rs.getObject("id", UUID.class), rs.getString("apply_url"),
+                        rs.getInt("link_misses")))
+                .list();
+    }
+
+    @Override
+    public void recordLinkCheck(UUID id, Instant checkedAt, int misses) {
+        jdbc.sql("update posting set link_checked_at = :at, link_misses = :misses where id = :id")
+                .param("id", id)
+                .param("at", ts(checkedAt))
+                .param("misses", misses)
+                .update();
     }
 
     @Override

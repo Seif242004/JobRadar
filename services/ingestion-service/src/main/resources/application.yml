@@ -35,6 +35,12 @@ jobradar:
       # boards spread over the hour instead of all calling out in one tick.
       jitter: 0.1
       deadline-sweep: PT15M
+    # Hides jobs from search APIs and remote boards whose apply page has closed (404, or the page says
+    # so). Runs only with the dispatcher; a job is hidden after two checks at least 6 hours apart.
+    link-check:
+      enabled: ${INGESTION_LINK_CHECK_ENABLED:true}
+      every: PT15M
+      batch: 40
     http:
       connect-timeout: 5s
       read-timeout: 20s

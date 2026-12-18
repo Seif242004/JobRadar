@@ -197,6 +197,7 @@ services:
       # Off by default: the scheduler polls real job boards every tick. `make demo-seed` runs one
       # source by hand instead.
       INGESTION_SCHEDULING_ENABLED: ${INGESTION_SCHEDULING_ENABLED:-false}
+      INGESTION_LINK_CHECK_ENABLED: ${INGESTION_LINK_CHECK_ENABLED:-true}
       GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
       GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
       GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
