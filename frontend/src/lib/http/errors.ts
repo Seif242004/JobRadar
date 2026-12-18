@@ -48,6 +48,20 @@ export class SessionExpiredError extends Error {
   }
 }
 
+/**
+ * The session could not be refreshed because the server did not answer (asleep for too long, down,
+ * or the network dropped). The session is kept: the next request tries again, so a slow wake-up or
+ * a flaky connection never signs anyone out.
+ */
+export class ServerUnavailableError extends Error {
+  readonly status: number | undefined;
+  constructor(status?: number) {
+    super('JobRadar did not answer just now. You are still signed in, so try again in a moment.');
+    this.name = 'ServerUnavailableError';
+    this.status = status;
+  }
+}
+
 export function messageOf(error: unknown): string {
   if (error instanceof ApiError || error instanceof SessionExpiredError) return error.message;
   if (error instanceof ContractError) return 'The server sent something this app does not understand yet.';

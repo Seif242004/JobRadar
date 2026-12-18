@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { server } from '@/mocks/server';
 import { request, setSessionExpiredHandler } from './client';
-import { ApiError, ContractError, SessionExpiredError } from './errors';
+import { ApiError, ContractError, ServerUnavailableError, SessionExpiredError } from './errors';
 import { session } from './session';
 
 const okSchema = z.object({ ok: z.literal(true) });
@@ -79,6 +79,42 @@ describe('api client', () => {
     expect(counts.thing).toBe(1);
     expect(session.refreshToken).toBeNull();
     expect(expired).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the session when the server fails the refresh with a 5xx', async () => {
+    session.set({ accessToken: 'stale', refreshToken: 'r1' });
+    const counts = protectedApi(() => HttpResponse.json({ title: 'Boom' }, { status: 500 }));
+    const expired = vi.fn();
+    setSessionExpiredHandler(expired);
+    await expect(request('/thing')).rejects.toBeInstanceOf(ServerUnavailableError);
+    expect(counts.refresh).toBe(1);
+    expect(session.refreshToken).toBe('r1');
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session when the refresh cannot reach the server', async () => {
+    session.set({ accessToken: 'stale', refreshToken: 'r1' });
+    protectedApi(() => HttpResponse.error());
+    const expired = vi.fn();
+    setSessionExpiredHandler(expired);
+    await expect(request('/thing')).rejects.toBeInstanceOf(ServerUnavailableError);
+    expect(session.refreshToken).toBe('r1');
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  it('refreshes with the stored token after a failed try, so the next request recovers', async () => {
+    session.set({ accessToken: 'stale', refreshToken: 'r1' });
+    let fail = true;
+    const counts = protectedApi(() =>
+      fail
+        ? HttpResponse.json({ title: 'Down' }, { status: 502 })
+        : HttpResponse.json({ accessToken: 'fresh', refreshToken: 'r2' }),
+    );
+    await expect(request('/thing')).rejects.toBeInstanceOf(ServerUnavailableError);
+    fail = false;
+    await expect(request('/thing', { schema: okSchema })).resolves.toEqual({ ok: true });
+    expect(counts.refreshBodies).toEqual([{ refreshToken: 'r1' }, { refreshToken: 'r1' }]);
+    expect(session.refreshToken).toBe('r2');
   });
 
   it('does not try to refresh on public endpoints', async () => {

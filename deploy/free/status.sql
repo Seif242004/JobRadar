@@ -12,6 +12,22 @@ begin
         select count(*) into n from identity.app_user;
         raise notice 'status users: %', n;
     end if;
+    -- Sign-in health: a new signing key on every start, or many sessions ended early, means people
+    -- get signed out. A refresh rotates a token; a session ends early on sign-out or token reuse.
+    if to_regclass('identity.signing_key') is not null then
+        select count(*), count(*) filter (where created_at > now() - interval '24 hours')
+          into n, recent from identity.signing_key;
+        raise notice 'status signing keys: % (% made in the last 24 hours)', n, recent;
+    end if;
+    if to_regclass('identity.refresh_token') is not null then
+        select count(distinct family_id) filter (where revoked_at is null and expires_at > now()),
+               count(*) filter (where replaced_by is not null and revoked_at > now() - interval '24 hours')
+          into n, recent from identity.refresh_token;
+        raise notice 'status sessions: % open (% refreshes in the last 24 hours)', n, recent;
+        select count(distinct family_id) into n from identity.refresh_token
+         where replaced_by is null and revoked_at > now() - interval '24 hours';
+        raise notice 'status sessions ended by sign-out or token reuse in the last 24 hours: %', n;
+    end if;
     if to_regclass('ingestion.posting') is not null then
         select count(*), count(*) filter (where first_seen_at > now() - interval '3 hours')
           into n, recent from ingestion.posting;

@@ -27,7 +27,10 @@ export function appPath(url: URL): string {
   return path.startsWith('/') ? path : `/${path}`;
 }
 
-/** Restores the session from the refresh token after a reload; otherwise sends to the landing page or sign-in. */
+/**
+ * Restores the session from the refresh token after a reload; otherwise sends to the landing page or
+ * sign-in. When the server does not answer, the error page offers a retry and the session is kept.
+ */
 async function requireSession({ request }: LoaderFunctionArgs) {
   if (!session.isSignedIn && session.refreshToken) await refreshSession();
   if (!session.isSignedIn) {
@@ -62,7 +65,8 @@ async function restoreSession() {
 }
 
 async function guestOnly() {
-  if (!session.isSignedIn && session.refreshToken) await refreshSession();
+  // A server that does not answer yet still shows the sign-in page; the saved session stays for later.
+  if (!session.isSignedIn && session.refreshToken) await refreshSession().catch(() => false);
   if (session.isSignedIn) throw redirect('/');
   return null;
 }
