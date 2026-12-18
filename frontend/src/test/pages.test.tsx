@@ -263,7 +263,10 @@ describe('copilot', () => {
       'Propose an application for my best match',
     );
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByRole('link', { name: 'Review it in the queue' })).toBeInTheDocument();
+    // The reply re-renders as the stream finishes, so look the link up again until it settles.
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Review it in the queue' })).toBeInTheDocument();
+    });
     expect(db.applications.filter((a) => a.status === 'PROPOSED')).toHaveLength(before + 1);
   });
 });
