@@ -297,6 +297,16 @@
   .scope-afterglow {
     animation: scope-afterglow 6s linear infinite;
   }
+  /* A job first seen today sends out a soft ring now and then, so new arrivals catch the eye. */
+  .radar-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: radar-ping 2.8s var(--ease-out) infinite;
+  }
+  /* The picked job's text eases in when another dot is tapped. */
+  .radar-pick {
+    animation: rise 180ms var(--ease-out) both;
+  }
   /* The mark on the boot screen: one calm turn every 2.4s; the contact flares as the line passes. */
   .mark-sweep {
     transform-origin: 16px 16px;
@@ -325,6 +335,17 @@
   }
 }
 
+@keyframes radar-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
 @keyframes scope-spin {
   to {
     transform: rotate(360deg);

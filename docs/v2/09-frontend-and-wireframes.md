@@ -69,31 +69,30 @@ colour alone: each chip carries its label (HOT, WARM).
 
 ## The radar visualisation
 
-The home screen is a radar: each blip is a posting matched to the user in the last seven days.
+The home screen is a radar: each dot is a job matched to the user, inside their maximum posting age.
 
-- **Mapping.** Radius = posting age on a log scale (`log1p(age / 90 min)`, centre = just published,
-  rim = the user's maximum posting age, 21 days by default), so the first hours take most of the disc
-  and freshness literally reads as "closer". Bearing = the posting's track sector (each track owns a
-  slice of the disc) plus a stable hash of the posting ID, so a blip keeps its place across reloads.
-  Blip size and brightness follow fit on a power curve (a 90 stands out from a 70); colour = band.
-- **One geometry module.** `features/radar/geometry.ts` holds these pure functions; the WebGL renderer,
-  the SVG fallback and the DOM interaction layer all use it, so they agree on where a blip is, and it
-  is unit-tested without a GPU.
-- **Rendering.** WebGL2, two draw calls per frame. (1) One full-screen triangle whose fragment shader
-  draws the scope: for each pixel it computes polar coordinates, draws the age rings passed as a
-  uniform array, and the sweep trail from the angular distance to `u_sweep` (advanced each frame by
-  `requestAnimationFrame`), fading exponentially behind the beam. (2) `gl.POINTS` from one interleaved
-  vertex buffer (position, size, colour, intensity, bearing, highlight); the vertex shader sets
-  `gl_PointSize` from fit and device pixel ratio, the fragment shader draws a soft disc that flares
-  when the sweep has just passed its bearing.
-- **Interaction** is a DOM layer of invisible, focusable buttons positioned with the same geometry,
-  so hover, click and keyboard focus need no GPU picking or readback, and each blip has an accessible
-  name ("Backend Intern at Instabug, fit 91, 23 minutes ago").
-- **Cost.** A few hundred points at most; the buffer is rewritten only when the match query changes.
-  The loop stops when the tab is hidden or the canvas is off-screen (`IntersectionObserver`).
-- **Fallbacks.** No WebGL2: an SVG radar from the same geometry. `prefers-reduced-motion`: the sweep
-  stops (a `u_motion` uniform) and blips do not pulse. The same matches are always listed beside the
-  radar as "Top matches".
+- **Zones in words.** The disc is split into Today, This week and Earlier, named on the scope. A
+  busier zone gets more room (by the square root of its count) and a job sits inside its zone by
+  age, newest nearest the middle; inside Today a square root gives the first hours more room. The
+  scope zooms to just past the oldest job it shows (never under a day), so a quiet week still fills
+  the disc. The middle shows how many jobs are on it.
+- **Fit.** Colour is the fit level (Top, Good, Possible, the same labels as everywhere else) and size
+  grows with the fit score; the biggest dots carry the company's initial.
+- **Bearing.** A stable hash of the posting ID, so a dot keeps its place across reloads, kept out of a
+  narrow lane at north where the zone names sit. A relaxation pass nudges dots of a similar age apart
+  along their ring without changing their age.
+- **One geometry module.** `features/radar/geometry.ts` holds these pure functions; the SVG scope and
+  the DOM layer of buttons both use it, and it is unit-tested.
+- **Rendering.** One SVG in the theme's own colours (light and dark). The sweep turns with CSS, and
+  jobs first seen today send out a soft ring; with reduced motion both stop.
+- **Interaction.** A DOM layer of focusable buttons positioned with the same geometry. A tap picks a
+  job and shows it in a card under the scope (fit, title, company, place, age, the ranker's reason,
+  Open job and Save), with arrows to step through the rest by fit. A filter above the scope shows
+  all jobs or one fit level. Each dot has an accessible name ("Backend Intern at Instabug, Top
+  match, 23 min ago").
+- **Around it.** Three numbers you can tap (top matches, new today, closing soon), a row of top picks
+  from the last week, and short Just in and Closing soon lists, each with See all into Matches. A line
+  under the scope says when the sources were last checked.
 
 ## Wireframes
 

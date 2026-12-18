@@ -107,8 +107,8 @@ PR, and it keeps 16 honest because the fixtures are its examples.
 - **Network:** MSW handlers (the same ones that power mock mode) at the network boundary, so hooks and
   pages run their real TanStack Query code. Error handlers cover 401 refresh-and-replay, 409 cap
   reached and 503 AI unavailable.
-- **Radar:** the polar mapping and picking are pure TypeScript functions with unit tests; the WebGL
-  canvas is smoke-tested in Playwright (renders, no console errors) and falls back to SVG in jsdom.
+- **Radar:** the zones, polar mapping and spreading are pure TypeScript functions with unit tests;
+  a page test taps a dot and checks the picked job card.
 - **Accessibility:** `axe` checks in component tests for every page; keyboard paths in Playwright.
 
 ## Performance smoke tests

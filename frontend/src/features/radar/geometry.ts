@@ -1,53 +1,102 @@
-import { isShownBand, type Band } from '@/api/common';
-import type { MatchSummary } from '@/api/matching';
+import { isShownBand, type FitLevel } from '@/api/common';
+import { levelOf, type MatchSummary } from '@/api/matching';
 
 /**
- * Pure geometry for the radar, shared by the WebGL renderer, the SVG fallback and the DOM
- * interaction layer so all three agree on where a blip is.
+ * Pure geometry for the radar, shared by the SVG scope and the layer of buttons on top of it so
+ * both agree on where a job is.
  *
- * Coordinates are unit-disc: (0,0) is the centre, radius 1 is the rim, +y is north.
- * Angles are measured clockwise from north, like a real radar display.
+ * Coordinates are unit-disc: (0,0) is the centre, radius 1 is the rim, +y is north. Angles are
+ * measured clockwise from north.
+ *
+ * The disc is split into plain-word zones (Today, This week, Earlier) of equal width, and a job
+ * sits inside its zone by age. Each zone gets the same room however many jobs it holds, so a busy
+ * morning no longer squeezes into a sliver near the centre the way a log scale did.
  */
 
-/** Freshness scale (minutes). Log-shaped so the first hours get most of the disc. */
-const AGE_TAU_MINUTES = 90;
-/** Blips start just outside the centre mark and stop just inside the rim. */
-export const INNER_RADIUS = 0.07;
+const MINUTE_DAY = 24 * 60;
+const MINUTE_WEEK = 7 * MINUTE_DAY;
+
+/** Jobs start outside the count in the middle and stop just inside the rim. */
+export const INNER_RADIUS = 0.24;
 export const OUTER_RADIUS = 0.95;
 
-export const DEFAULT_MAX_AGE_MINUTES = 21 * 24 * 60;
+export const DEFAULT_MAX_AGE_MINUTES = 21 * MINUTE_DAY;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Posting age → distance from the centre. Fresh is close: 0 min sits at INNER_RADIUS. */
-export function ageToRadius(ageMinutes: number, maxAgeMinutes: number = DEFAULT_MAX_AGE_MINUTES): number {
-  const age = Math.max(0, ageMinutes);
-  const max = Math.max(1, maxAgeMinutes);
-  const t = clamp01(Math.log1p(age / AGE_TAU_MINUTES) / Math.log1p(max / AGE_TAU_MINUTES));
-  return INNER_RADIUS + t * (OUTER_RADIUS - INNER_RADIUS);
+export type ZoneKey = 'today' | 'week' | 'earlier';
+
+export interface Zone {
+  key: ZoneKey;
+  /** Ages this zone covers, in minutes: from inclusive, to exclusive. */
+  fromMinutes: number;
+  toMinutes: number;
+  /** Where it sits on the disc. */
+  inner: number;
+  outer: number;
 }
 
-/** Inverse of ageToRadius, for labelling rings. */
-export function radiusToAge(radius: number, maxAgeMinutes: number = DEFAULT_MAX_AGE_MINUTES): number {
-  const t = clamp01((radius - INNER_RADIUS) / (OUTER_RADIUS - INNER_RADIUS));
-  return AGE_TAU_MINUTES * Math.expm1(t * Math.log1p(Math.max(1, maxAgeMinutes) / AGE_TAU_MINUTES));
-}
+const ZONE_BOUNDS: [ZoneKey, number, number][] = [
+  ['today', 0, MINUTE_DAY],
+  ['week', MINUTE_DAY, MINUTE_WEEK],
+  ['earlier', MINUTE_WEEK, Number.POSITIVE_INFINITY],
+];
 
 /**
- * Fit (0-100) → brightness in [0.22, 1]. A power curve so that a 90 stands out clearly from a
- * 70, while weak fits stay visible but dim. Unscored postings get the floor.
+ * The zones a scope reaching back `windowMinutes` shows, the last one ending at the window.
+ * With `ages`, a busier zone gets more room (by the square root of its count, so one busy zone
+ * never squeezes the others to nothing); without, the zones share the disc equally.
  */
-export function fitToIntensity(fit: number | null | undefined): number {
-  if (fit === null || fit === undefined || Number.isNaN(fit)) return 0.22;
-  const t = clamp01(fit / 100);
-  return 0.22 + 0.78 * Math.pow(t, 1.6);
+export function zonesFor(windowMinutes: number = DEFAULT_MAX_AGE_MINUTES, ages?: number[]): Zone[] {
+  const window = Math.max(60, windowMinutes);
+  const shown = ZONE_BOUNDS.filter(([, from]) => from < window);
+  const weights = shown.map(([, from, to]) =>
+    ages ? 1 + Math.sqrt(ages.filter((a) => a >= from && a < Math.min(to, window + 1)).length) : 1,
+  );
+  const total = weights.reduce((a, b) => a + b, 0);
+  let inner = INNER_RADIUS;
+  return shown.map(([key, from, to], i) => {
+    const width = ((weights[i] ?? 1) / total) * (OUTER_RADIUS - INNER_RADIUS);
+    const zone = { key, fromMinutes: from, toMinutes: Math.min(to, window), inner, outer: inner + width };
+    inner += width;
+    return zone;
+  });
 }
 
-/** Fit → blip diameter in CSS pixels. */
-export function fitToSize(fit: number | null | undefined): number {
-  const t = fit === null || fit === undefined ? 0 : clamp01(fit / 100);
-  return 5 + 9 * Math.pow(t, 1.3);
+/** Posting age → distance from the centre: newer is closer, placed within its zone by age. */
+export function ageToRadius(ageMinutes: number, zones: Zone[]): number {
+  const age = Math.max(0, ageMinutes);
+  const zone = zones.find((z) => age < z.toMinutes) ?? zones[zones.length - 1];
+  if (!zone) return OUTER_RADIUS;
+  const t = clamp01((age - zone.fromMinutes) / Math.max(1, zone.toMinutes - zone.fromMinutes));
+  // Most of a day's jobs are only hours old; a square root gives those first hours more room.
+  const eased = zone.key === 'today' ? Math.sqrt(t) : t;
+  return zone.inner + eased * (zone.outer - zone.inner);
 }
+
+/** The shortest window the scope zooms to, so a quiet day still fills the disc. */
+const MIN_WINDOW_MINUTES = MINUTE_DAY;
+
+/**
+ * How far back the scope reaches: just past the oldest job it shows, never beyond the user's own
+ * limit and never under a day. With a fixed three-week window a handful of recent jobs all sat in
+ * the middle and the disc looked empty; zooming to the data spreads them out.
+ */
+export function fitWindow(matches: Pick<MatchSummary, 'ageMinutes'>[], maxAgeMinutes: number): number {
+  const ages = matches.map((m) => m.ageMinutes).filter((a) => a <= maxAgeMinutes);
+  if (ages.length === 0) return maxAgeMinutes;
+  const oldest = Math.max(...ages);
+  return Math.min(maxAgeMinutes, Math.max(MIN_WINDOW_MINUTES, Math.ceil(oldest * 1.1)));
+}
+
+/** Fit → dot diameter in CSS pixels. Strong fits are big enough to carry a company initial. */
+export function fitToSize(fit: number | null | undefined): number {
+  const t = fit === null || fit === undefined || Number.isNaN(fit) ? 0 : clamp01(fit / 100);
+  return 9 + 13 * Math.pow(t, 1.4);
+}
+
+/** Dots this size and up show the company's initial. */
+export const INITIAL_MIN_SIZE = 17;
 
 /** FNV-1a: a stable hash so a posting keeps its bearing across reloads. */
 export function hashUnit(id: string): number {
@@ -56,18 +105,31 @@ export function hashUnit(id: string): number {
     h ^= id.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
+  // Final mix (from MurmurHash3) so ids that differ in one character still land far apart.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return (h >>> 0) / 0x100000000;
 }
 
 /**
- * Bearing of a blip. With tracks, each track owns a sector of the disc (with a small gap at the
- * borders) so filtering by track reads as "looking in one direction".
+ * A narrow lane at north is kept clear so the zone names printed there never sit under a job.
+ * Half-width in radians (about 17 degrees).
+ */
+export const LABEL_LANE = 0.3;
+
+/**
+ * Bearing of a job. With tracks, each track owns a sector of the disc so filtering by track reads
+ * as "looking in one direction". Bearings never fall in the label lane at north.
  */
 export function bearingFor(postingId: string, sector?: { index: number; count: number }): number {
   const h = hashUnit(postingId);
-  if (!sector || sector.count <= 1) return h * Math.PI * 2;
-  const within = 0.08 + 0.84 * h;
-  return ((sector.index + within) / sector.count) * Math.PI * 2;
+  const usable = Math.PI * 2 - 2 * LABEL_LANE;
+  if (!sector || sector.count <= 1) return LABEL_LANE + h * usable;
+  const width = usable / sector.count;
+  return LABEL_LANE + (sector.index + 0.06 + 0.88 * h) * width;
 }
 
 export function polarToXY(radius: number, bearing: number): { x: number; y: number } {
@@ -79,10 +141,10 @@ export function toPercent(x: number, y: number): { left: number; top: number } {
   return { left: (x + 1) * 50, top: (1 - y) * 50 };
 }
 
-/** How far (0..1 of a turn) the sweep has travelled past a bearing. 0 = just lit. */
-export function sweepLag(bearing: number, sweep: number): number {
-  const turn = Math.PI * 2;
-  return ((((sweep - bearing) % turn) + turn) % turn) / turn;
+/** The company's first letter or digit, for the strong fits' dots. */
+export function initialOf(company: string | null | undefined): string {
+  const ch = /[\p{L}\p{N}]/u.exec(company ?? '')?.[0];
+  return ch ? ch.toLocaleUpperCase() : '';
 }
 
 export interface Blip {
@@ -91,76 +153,124 @@ export interface Blip {
   y: number;
   radius: number;
   bearing: number;
-  intensity: number;
+  /** Diameter in CSS pixels. */
   size: number;
-  band: Band;
+  /** Top, good or possible: the dot's colour. */
+  level: FitLevel;
+  /** Posted in the last day: the dot pulses. */
+  fresh: boolean;
+  /** The company initial, on dots big enough to hold it. */
+  initial: string;
   match: MatchSummary;
 }
 
 export interface BlipOptions {
-  maxAgeMinutes?: number;
+  windowMinutes?: number;
   /** Track ids in display order; postings are placed in their track's sector. */
   trackIds?: string[];
 }
 
+/** Distance (unit disc) two dot centres keep apart when there is room. */
+const MIN_GAP = 0.085;
+const SPREAD_ROUNDS = 40;
+
+function clampToUsable(bearing: number): number {
+  const turn = Math.PI * 2;
+  const b = ((bearing % turn) + turn) % turn;
+  return Math.min(turn - LABEL_LANE, Math.max(LABEL_LANE, b));
+}
+
+/**
+ * Nudges bearings so dots of a similar age don't cover each other. Radius (age) never changes and
+ * the label lane stays clear. Deterministic: the same jobs always give the same picture.
+ */
+export function spread(points: { radius: number; bearing: number }[]): void {
+  const turn = Math.PI * 2;
+  for (let round = 0; round < SPREAD_ROUNDS; round++) {
+    let moved = false;
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const a = points[i];
+        const b = points[j];
+        if (!a || !b) continue;
+        const pa = polarToXY(a.radius, a.bearing);
+        const pb = polarToXY(b.radius, b.bearing);
+        const d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+        if (d >= MIN_GAP) continue;
+        // Push apart along the ring by the missing gap, shared by both, as an angle at their radius.
+        const r = Math.max(0.1, (a.radius + b.radius) / 2);
+        let diff = (b.bearing - a.bearing) % turn;
+        if (diff > Math.PI) diff -= turn;
+        if (diff < -Math.PI) diff += turn;
+        const dir = diff >= 0 ? 1 : -1;
+        const push = ((MIN_GAP - d) / r / 2) * 0.6;
+        a.bearing -= dir * push;
+        b.bearing += dir * push;
+        moved = true;
+      }
+    }
+    for (const p of points) p.bearing = clampToUsable(p.bearing);
+    if (!moved) break;
+  }
+}
+
+/** The matches a scope reaching back `windowMinutes` draws. */
+function onScope(matches: MatchSummary[], windowMinutes: number): MatchSummary[] {
+  return matches.filter((m) => isShownBand(m.band) && m.ageMinutes <= windowMinutes);
+}
+
+/** The zones for these matches, sized by how many fall in each; the rings and the dots share it. */
+export function zonesForMatches(matches: MatchSummary[], windowMinutes: number): Zone[] {
+  return zonesFor(
+    windowMinutes,
+    onScope(matches, windowMinutes).map((m) => m.ageMinutes),
+  );
+}
+
+const LEVEL_ORDER: Record<FitLevel, number> = { POSSIBLE: 0, GOOD: 1, TOP: 2 };
+
 export function toBlips(matches: MatchSummary[], options: BlipOptions = {}): Blip[] {
-  const maxAge = options.maxAgeMinutes ?? DEFAULT_MAX_AGE_MINUTES;
+  const window = options.windowMinutes ?? DEFAULT_MAX_AGE_MINUTES;
+  const inWindow = onScope(matches, window);
+  const zones = zonesForMatches(matches, window);
   const tracks = options.trackIds ?? [];
+  // INELIGIBLE matches failed a hard filter; they have no place on the scope.
+  const points = inWindow.map((m) => {
+    const index = m.trackId ? tracks.indexOf(m.trackId) : -1;
+    return {
+      m,
+      radius: ageToRadius(m.ageMinutes, zones),
+      bearing: bearingFor(m.postingId, index >= 0 ? { index, count: tracks.length } : undefined),
+    };
+  });
+  spread(points);
   return (
-    matches
-      // INELIGIBLE matches failed a hard filter; they have no place on the scope.
-      .flatMap((m) => (isShownBand(m.band) && m.ageMinutes <= maxAge ? [{ m, band: m.band }] : []))
-      .map(({ m, band }) => {
-        const index = m.trackId ? tracks.indexOf(m.trackId) : -1;
-        const bearing = bearingFor(m.postingId, index >= 0 ? { index, count: tracks.length } : undefined);
-        const radius = ageToRadius(m.ageMinutes, maxAge);
+    points
+      .map(({ m, radius, bearing }) => {
         const { x, y } = polarToXY(radius, bearing);
+        const size = fitToSize(m.fitScore);
         return {
           id: m.postingId,
           x,
           y,
           radius,
           bearing,
-          intensity: fitToIntensity(m.fitScore),
-          size: fitToSize(m.fitScore),
-          band,
+          size,
+          level: levelOf(m),
+          fresh: m.ageMinutes < MINUTE_DAY,
+          initial: size >= INITIAL_MIN_SIZE ? initialOf(m.companyName) : '',
           match: m,
         };
       })
-      // Dim first, bright last: the renderers draw in this order so strong fits sit on top.
-      .sort((a, b) => a.intensity - b.intensity)
+      // Weak first, strong last: drawn in this order so the best fits sit on top.
+      .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.size - b.size)
   );
 }
 
-/** Rings at meaningful ages: 1 hour, 6 hours, 1 day, 1 week, 3 weeks. */
-export const RING_AGES_MINUTES = [60, 360, 1440, 10080, 30240] as const;
-
-export function rings(
-  maxAgeMinutes: number = DEFAULT_MAX_AGE_MINUTES,
-): { ageMinutes: number; radius: number; label: string }[] {
-  return RING_AGES_MINUTES.filter((a) => a <= maxAgeMinutes).map((ageMinutes) => ({
-    ageMinutes,
-    radius: ageToRadius(ageMinutes, maxAgeMinutes),
-    label: ringLabel(ageMinutes),
-  }));
-}
-
-export function ringLabel(ageMinutes: number): string {
-  if (ageMinutes < 1440) return `${Math.round(ageMinutes / 60)} h`;
-  if (ageMinutes < 10080) return `${Math.round(ageMinutes / 1440)} d`;
-  return `${Math.round(ageMinutes / 10080)} wk`;
-}
-
 /**
- * The scope is always a dark instrument panel (in both themes), so blips use one vivid palette
- * tuned for a dark background rather than the theme's text colours.
+ * The landing page's hero scope stays a dark instrument face in both themes; these colours are
+ * for it. The radar page itself takes its colours from the theme.
  */
-export const RADAR_COLORS: Record<Band, [number, number, number]> = {
-  HOT: hex('#ff6a4d'),
-  WARM: hex('#e8b04f'),
-  BACKLOG: hex('#a39c90'),
-  DEADLINE: hex('#93abe6'),
-};
 export const SCOPE_COLORS = {
   background: hex('#12100e'),
   ring: hex('#332d26'),
@@ -178,4 +288,3 @@ export const rgbCss = ([r, g, b]: [number, number, number], alpha = 1) =>
 
 /** One full sweep every 6 seconds. */
 export const SWEEP_PERIOD_MS = 6000;
-export const sweepAngleAt = (timeMs: number) => ((timeMs % SWEEP_PERIOD_MS) / SWEEP_PERIOD_MS) * Math.PI * 2;
