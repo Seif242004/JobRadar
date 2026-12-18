@@ -1,0 +1,2 @@
+import{j as e}from"./query-ar6LKRed.js";import{e as r,c as a}from"./index-yg_KjNlV.js";import{f as i}from"./bands-D9adGV0w.js";const n={TOP:"text-hot",GOOD:"text-warm",POSSIBLE:"text-backlog"};function x({level:t,className:s}){return e.jsxs("span",{className:a("inline-flex items-center gap-1.5 text-sm font-medium",n[t],s),children:[e.jsx("span",{"aria-hidden":!0,className:"size-2 rounded-full",style:{background:i[t]}}),r.fitLevels[t]]})}export{x as F};
+//# sourceMappingURL=FitMark-CLTTE_YI.js.map
