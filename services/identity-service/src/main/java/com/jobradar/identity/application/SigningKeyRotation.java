@@ -55,6 +55,10 @@ public class SigningKeyRotation {
      */
     @Transactional
     public void ensureUsableActiveKey() {
+        if (!settings.ownsStoredKeys()) {
+            log.info("this process does not own the stored signing keys; leaving them as they are");
+            return;
+        }
         Optional<SigningKey> active = repository.findActiveForUpdate();
         if (active.isEmpty()) {
             log.info("no signing key yet; generating the first one");
@@ -69,6 +73,9 @@ public class SigningKeyRotation {
     /** Replaces the active key if it is older than the rotation period; also purges long-retired keys. */
     @Transactional
     public boolean rotateIfDue() {
+        if (!settings.ownsStoredKeys()) {
+            return false;
+        }
         Instant now = clock.instant();
         int purged = repository.deleteRetiredBefore(now.minus(settings.retiredKeyGrace()));
         if (purged > 0) {

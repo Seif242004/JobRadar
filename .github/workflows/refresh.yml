@@ -98,7 +98,7 @@ jobs:
         # the gateway, all within the 512 MB that Render's free plan gives.
         run: |
           docker run -d --name lite --network host --memory=512m --memory-swap=512m \
-            -e DATABASE_URL -e PORT=8080 jobradar-lite:pr
+            -e DATABASE_URL -e PORT=8080 -e JOBRADAR_OWNS_SIGNING_KEYS=false jobradar-lite:pr
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health || true)
             [ "$code" = "200" ] && break

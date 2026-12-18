@@ -110,6 +110,7 @@ the API. Without them the app uses its built-in fallbacks.
 | `JSEARCH_API_KEY` | LinkedIn, Indeed and Glassdoor jobs through JSearch (refresh job only) |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, … | Real LLM answers for the agent, tailoring and embeddings (see [08](08-ai-agent.md)) |
 | `JOBRADAR_SECRET` | Root for the internal service secrets. By default it is derived from the database password, so Render and the refresh job agree without it. Set the same value in both places if you set it. |
+| `JOBRADAR_OWNS_SIGNING_KEYS` | Leave unset. Only the serving deployment creates and rotates the JWT signing keys; the refresh job never does, and the CI start-up check sets it to `false`, so neither replaces the key behind everyone's session. |
 
 ## Settings the process reads
 

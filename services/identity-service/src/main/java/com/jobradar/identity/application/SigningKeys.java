@@ -21,6 +21,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,9 +32,16 @@ import org.springframework.stereotype.Component;
  * signs and every authenticated request verifies; after a rotation {@link #invalidate()} drops the
  * cache, and other instances pick the new key up within the minute (the old one is still published,
  * so nothing they sign or receive in the meantime is rejected).
+ *
+ * <p>When the active key cannot be decrypted here (another deployment sharing the database stored it
+ * with a different secret), this process signs with a key held only in its own memory and publishes
+ * its public half next to the stored ones. Its own gateway and services verify against this JWKS, so
+ * logins and refreshes keep working instead of failing until the next restart.
  */
 @Component
 public class SigningKeys {
+
+    private static final Logger log = LoggerFactory.getLogger(SigningKeys.class);
 
     static final Duration CACHE_TTL = Duration.ofMinutes(1);
     /** An unknown kid forces a reload at most this often, so forged tokens cannot hammer the database. */
@@ -41,15 +51,19 @@ public class SigningKeys {
     private final KeyCipher cipher;
     private final Clock clock;
     private final Duration retiredKeyGrace;
+    private final boolean ownsStoredKeys;
 
     private volatile Snapshot snapshot;
     private volatile Instant lastForcedReload = Instant.EPOCH;
+    /** This process's own key, made only when no stored key can sign here; never stored. */
+    private RSAKey localKey;
 
     public SigningKeys(SigningKeyRepository repository, KeyCipher cipher, IdentityProperties properties, Clock clock) {
         this.repository = repository;
         this.cipher = cipher;
         this.clock = clock;
         this.retiredKeyGrace = properties.keys().retiredKeyGrace();
+        this.ownsStoredKeys = properties.keys().ownsStoredKeys();
     }
 
     /** The private key new tokens are signed with. */
@@ -109,11 +123,30 @@ public class SigningKeys {
         List<SigningKey> keys = repository.findPublished(now.minus(retiredKeyGrace));
         List<JWK> published = new ArrayList<>();
         RSAKey active = null;
+        String unreadableKid = null;
         for (SigningKey key : keys) {
             published.add(parsePublic(key));
             if (key.isActive()) {
-                active = toPrivateRsaKey(key);
+                try {
+                    active = toPrivateRsaKey(key);
+                } catch (KeyCipher.KeyDecryptionException e) {
+                    unreadableKid = key.kid();
+                }
             }
+        }
+        if (active == null && (unreadableKid != null || !ownsStoredKeys)) {
+            if (localKey == null) {
+                localKey = SigningKeyRotation.generate("local-" + UUID.randomUUID());
+                log.warn("no stored signing key can be decrypted here (active={}); signing with key {} held in "
+                        + "memory until restart. Set the same JOBRADAR_KEY_ENCRYPTION_SECRET wherever the "
+                        + "database is shared to avoid this.", unreadableKid, localKey.getKeyID());
+            }
+            active = localKey;
+        }
+        if (localKey != null) {
+            // Tokens it signed stay verifiable for the life of this process, even after a stored key
+            // becomes readable again.
+            published.add(localKey.toPublicJWK());
         }
         s = new Snapshot(active, new JWKSet(published), now);
         snapshot = s;
