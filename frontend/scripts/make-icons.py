@@ -7,10 +7,10 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-TILE = (11, 26, 31)
-GREEN = (44, 196, 180)  # the teal signal
-LINE = (95, 224, 210)
-BLIP = (232, 255, 251)
+TILE = (91, 10, 20)
+GREEN = (255, 71, 87)  # the ruby signal
+LINE = (255, 163, 174)
+BLIP = (255, 232, 235)
 OUTER, INNER, STROKE = 11.5, 6.25, 1.5
 SWEEP, TRAIL = 45, 80
 BLIP_AT = (22, 8.6, 1.6)
@@ -38,14 +38,14 @@ def svg():
 
     lx, ly = point(SWEEP, OUTER)
     bx, by = point(BLIP_AT[0], BLIP_AT[1])
-    parts = [f'<rect width="32" height="32" rx="7.5" fill="#0b1a1f"/>']
-    parts += [f'<path d="{sector(a, b, OUTER)}" fill="#2cc4b4" opacity="{o}"/>' for a, b, o in slices()]
+    parts = [f'<rect width="32" height="32" rx="7.5" fill="#5b0a14"/>']
+    parts += [f'<path d="{sector(a, b, OUTER)}" fill="#ff4757" opacity="{o}"/>' for a, b, o in slices()]
     parts += [
-        f'<circle cx="16" cy="16" r="{OUTER}" fill="none" stroke="#2cc4b4" stroke-opacity="0.5" stroke-width="{STROKE}"/>',
-        f'<circle cx="16" cy="16" r="{INNER}" fill="none" stroke="#2cc4b4" stroke-opacity="0.3" stroke-width="{STROKE}"/>',
-        f'<path d="M16 16L{lx:.2f} {ly:.2f}" stroke="#5fe0d2" stroke-width="{STROKE}" stroke-linecap="round"/>',
-        '<circle cx="16" cy="16" r="1.6" fill="#5fe0d2"/>',
-        f'<circle cx="{bx:.2f}" cy="{by:.2f}" r="{BLIP_AT[2]}" fill="#e8fffb"/>',
+        f'<circle cx="16" cy="16" r="{OUTER}" fill="none" stroke="#ff4757" stroke-opacity="0.5" stroke-width="{STROKE}"/>',
+        f'<circle cx="16" cy="16" r="{INNER}" fill="none" stroke="#ff4757" stroke-opacity="0.3" stroke-width="{STROKE}"/>',
+        f'<path d="M16 16L{lx:.2f} {ly:.2f}" stroke="#ffa3ae" stroke-width="{STROKE}" stroke-linecap="round"/>',
+        '<circle cx="16" cy="16" r="1.6" fill="#ffa3ae"/>',
+        f'<circle cx="{bx:.2f}" cy="{by:.2f}" r="{BLIP_AT[2]}" fill="#ffe8eb"/>',
     ]
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">\n  ' + "\n  ".join(parts) + "\n</svg>\n"
 

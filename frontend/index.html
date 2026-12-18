@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0d1418" />
+    <meta name="theme-color" content="#120709" />
     <meta
       name="description"
       content="JobRadar finds fresh postings that fit your CV and helps you apply while they are new."
@@ -26,8 +26,8 @@
         z-index: 100;
         display: grid;
         place-items: center;
-        background: #0d1418;
-        color: #e9f0f2;
+        background: #120709;
+        color: #ffe8eb;
         font-family: system-ui, 'Segoe UI', sans-serif;
         transition: opacity 240ms ease;
       }
@@ -48,7 +48,7 @@
       }
       #splash .line {
         font-size: 14px;
-        color: #8597a0;
+        color: #bf8e96;
       }
       #splash .sweep {
         transform-origin: 16px 16px;
@@ -61,19 +61,19 @@
       }
       /* Follows the theme theme-boot.js set from the saved choice; the media query is the fallback. */
       html[data-theme='light'] #splash {
-        background: #f3f6f8;
-        color: #0f1b24;
+        background: #fff6f7;
+        color: #2a0a0f;
       }
       html[data-theme='light'] #splash .line {
-        color: #5b6b77;
+        color: #7a5a60;
       }
       @media (prefers-color-scheme: light) {
         html:not([data-theme]) #splash {
-          background: #f3f6f8;
-          color: #0f1b24;
+          background: #fff6f7;
+          color: #2a0a0f;
         }
         html:not([data-theme]) #splash .line {
-          color: #5b6b77;
+          color: #7a5a60;
         }
       }
       @media (prefers-reduced-motion: no-preference) {
@@ -121,13 +121,13 @@
     <div id="splash" role="status" aria-label="Loading JobRadar">
       <div class="mark">
         <svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="7.5" fill="#0b1a1f" />
+          <rect width="32" height="32" rx="7.5" fill="#5b0a14" />
           <circle
             cx="16"
             cy="16"
             r="11.5"
             fill="none"
-            stroke="#2cc4b4"
+            stroke="#ff4757"
             stroke-opacity="0.5"
             stroke-width="1.5"
           />
@@ -136,23 +136,23 @@
             cy="16"
             r="6.25"
             fill="none"
-            stroke="#2cc4b4"
+            stroke="#ff4757"
             stroke-opacity="0.3"
             stroke-width="1.5"
           />
           <g class="sweep">
-            <path d="M16 16L9.40 6.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.044" />
-            <path d="M16 16L11.14 5.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.053" />
-            <path d="M16 16L13.02 4.89A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.061" />
-            <path d="M16 16L15.00 4.54A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.07" />
-            <path d="M16 16L17.00 4.54A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.079" />
-            <path d="M16 16L18.98 4.89A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.088" />
-            <path d="M16 16L20.86 5.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.096" />
-            <path d="M16 16L22.60 6.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#2cc4b4" opacity="0.105" />
-            <path d="M16 16L24.13 7.87" stroke="#5fe0d2" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M16 16L9.40 6.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.044" />
+            <path d="M16 16L11.14 5.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.053" />
+            <path d="M16 16L13.02 4.89A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.061" />
+            <path d="M16 16L15.00 4.54A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.07" />
+            <path d="M16 16L17.00 4.54A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.079" />
+            <path d="M16 16L18.98 4.89A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.088" />
+            <path d="M16 16L20.86 5.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.096" />
+            <path d="M16 16L22.60 6.58A11.5 11.5 0 0 1 24.13 7.87Z" fill="#ff4757" opacity="0.105" />
+            <path d="M16 16L24.13 7.87" stroke="#ffa3ae" stroke-width="1.5" stroke-linecap="round" />
           </g>
-          <circle cx="16" cy="16" r="1.6" fill="#5fe0d2" />
-          <circle cx="19.22" cy="8.03" r="1.6" fill="#e8fffb" class="blip" />
+          <circle cx="16" cy="16" r="1.6" fill="#ffa3ae" />
+          <circle cx="19.22" cy="8.03" r="1.6" fill="#ffe8eb" class="blip" />
         </svg>
         <div class="text">
           <span class="word">JobRadar</span>

@@ -105,7 +105,7 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-1.5 text-sm text-ink-3" title={t.savedLocallyHint}>
-            <Icon name="check" size={16} className="text-accent" />
+            <Icon name="check" size={16} className="text-success" />
             {t.savedLocally}
           </p>
           <Button variant="ghost" size="sm" onClick={() => setStarting(true)}>
@@ -159,7 +159,7 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-sm text-ink-3" title={t.savedLocallyHint}>
-          <Icon name="check" size={16} className="text-accent" />
+          <Icon name="check" size={16} className="text-success" />
           {t.savedLocally}
         </p>
         <Button variant="ghost" size="sm" onClick={() => setStarting(true)}>

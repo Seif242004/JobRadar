@@ -7,69 +7,71 @@
  * (data-theme) swaps the whole palette; @theme inline exposes them to Tailwind utilities
  * (bg-surface, text-ink-2, border-line, ...).
  *
- * Night shift: a cool slate desk at night and clean white paper by day. Neutrals carry a hint of
- * blue-green and step by lightness only; text is ink. One teal signal marks anything you can act
- * on (buttons, links, focus, the radar sweep). Hot postings are coral, so the jobs to act on today
- * stand out from the controls; the other bands are amber, slate and indigo and always mean the
- * same thing.
+ * Ruby: Seif's pick ("Ruby Red": #5B0A14, #8F0417, #E11D3A, #FF4757, #FFA3AE, #FFE8EB). At night
+ * the desk is near-black wine with pale pink ink; by day it is white paper with soft pink panels and
+ * dark wine text. The two bright reds are the signal for anything you can act on, the deep reds
+ * carry hover, links and the brand tile, and the pinks fill chips and panels. Because the signal is
+ * red, good news (a skill found, a strong ATS score) uses the success green, never the accent.
+ * Hot postings share the signal on purpose; the other bands are amber, slate and indigo. Every text
+ * colour here is at least 4.5:1 on canvas, surface and raised panels.
  */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #0d1418;
-  --surface: #131c21;
-  --raised: #1a252b;
-  --line: #24323a;
-  --line-strong: #36474f;
-  --ink: #e9f0f2;
-  --ink-2: #b3c1c7;
-  --ink-3: #8597a0;
-  --accent: #2cc4b4;
-  --accent-strong: #5fe0d2;
-  --accent-ink: #04201d;
-  --accent-soft: rgb(44 196 180 / 0.15);
-  --hot: #ff8a5b;
-  --warm: #f0b955;
-  --backlog: #94a3ad;
-  --deadline: #a3a8ff;
-  --danger: #ff7b7b;
-  --danger-soft: rgb(255 123 123 / 0.13);
+  --canvas: #120709;
+  --surface: #1b0b0f;
+  --raised: #261116;
+  --line: #3b1a21;
+  --line-strong: #5e2a33;
+  --ink: #ffe8eb;
+  --ink-2: #ebc3c9;
+  --ink-3: #bf8e96;
+  --accent: #ff4757;
+  --accent-strong: #ffa3ae;
+  --accent-ink: #2b0509;
+  --accent-soft: rgb(255 71 87 / 0.16);
+  --hot: #ff4757;
+  --warm: #f2b65a;
+  --backlog: #a89498;
+  --deadline: #9db4ff;
+  --danger: #ff7a85;
+  --danger-soft: rgb(255 122 133 / 0.14);
   --success: #6fd69a;
-  --focus: #5fe0d2;
-  --scope-bg: #081014;
-  --scope-ring: #1a2a31;
-  --scrim: rgb(4 8 10 / 0.62);
-  --edge: inset 0 1px 0 rgb(220 245 245 / 0.045);
-  --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(220 245 245 / 0.05);
+  --focus: #ffa3ae;
+  --scope-bg: #0b0405;
+  --scope-ring: #2a1116;
+  --scrim: rgb(8 2 3 / 0.65);
+  --edge: inset 0 1px 0 rgb(255 232 235 / 0.045);
+  --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 232 235 / 0.05);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --canvas: #f3f6f8;
+  --canvas: #fff6f7;
   --surface: #ffffff;
-  --raised: #e9eff3;
-  --line: #d9e2e8;
-  --line-strong: #b8c6cf;
-  --ink: #0f1b24;
-  --ink-2: #3b4b57;
-  --ink-3: #5b6b77;
-  --accent: #0b746c;
-  --accent-strong: #0a665f;
+  --raised: #ffe8eb;
+  --line: #f5d0d6;
+  --line-strong: #e3a7b0;
+  --ink: #2a0a0f;
+  --ink-2: #5c3a40;
+  --ink-3: #7a5a60;
+  --accent: #e11d3a;
+  --accent-strong: #8f0417;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(11 116 108 / 0.1);
-  --hot: #bb3a19;
+  --accent-soft: rgb(225 29 58 / 0.09);
+  --hot: #b5122c;
   --warm: #9a5800;
-  --backlog: #576773;
-  --deadline: #4338ca;
-  --danger: #c0262d;
-  --danger-soft: rgb(192 38 45 / 0.08);
+  --backlog: #6b5a5d;
+  --deadline: #3b47c4;
+  --danger: #b0101f;
+  --danger-soft: rgb(176 16 31 / 0.08);
   --success: #1c733a;
-  --focus: #0b746c;
-  --scope-bg: #0b1a1f;
-  --scope-ring: #1d3138;
-  --scrim: rgb(15 27 36 / 0.42);
-  --edge: 0 1px 2px rgb(15 27 36 / 0.05);
-  --shadow-overlay: 0 12px 32px rgb(15 27 36 / 0.08), 0 1px 3px rgb(15 27 36 / 0.06);
+  --focus: #e11d3a;
+  --scope-bg: #1a080b;
+  --scope-ring: #3a1820;
+  --scrim: rgb(42 10 15 / 0.42);
+  --edge: 0 1px 2px rgb(42 10 15 / 0.05);
+  --shadow-overlay: 0 12px 32px rgb(42 10 15 / 0.08), 0 1px 3px rgb(42 10 15 / 0.06);
 }
 
 @theme inline {

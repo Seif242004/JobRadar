@@ -17,7 +17,7 @@ import { useResume } from './storage';
 const t = en.resume.ats;
 
 const band = (score: number) => (score >= 80 ? 'strong' : score >= 60 ? 'fair' : 'weak');
-const bandTone = { strong: 'text-accent', fair: 'text-warm', weak: 'text-hot' } as const;
+const bandTone = { strong: 'text-success', fair: 'text-warm', weak: 'text-hot' } as const;
 
 /** Checks the CV against a job, on this device: keywords first, then layout and writing. */
 export function AtsTab({
@@ -204,7 +204,7 @@ function KeywordList({ title, items, found }: { title: string; items: string[]; 
         <ul className="flex flex-col gap-1">
           {items.map((k) => (
             <li key={k} className="flex items-center gap-2 text-sm">
-              <Icon name={found ? 'check' : 'x'} size={14} className={found ? 'text-accent' : 'text-hot'} />
+              <Icon name={found ? 'check' : 'x'} size={14} className={found ? 'text-success' : 'text-hot'} />
               {k}
             </li>
           ))}
