@@ -275,9 +275,9 @@ export function toBlips(matches: MatchSummary[], options: BlipOptions = {}): Bli
  * for it. The radar page itself takes its colours from the theme.
  */
 export const SCOPE_COLORS = {
-  background: hex('#12100e'),
-  ring: hex('#332d26'),
-  sweep: hex('#f0684a'),
+  background: hex('#081014'),
+  ring: hex('#1d3138'),
+  sweep: hex('#2cc4b4'),
 };
 
 export function hex(value: string): [number, number, number] {

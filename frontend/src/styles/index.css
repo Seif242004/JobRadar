@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/figtree/index.css';
-@import '@fontsource-variable/fraunces/opsz.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
 
 /*
@@ -8,68 +7,69 @@
  * (data-theme) swaps the whole palette; @theme inline exposes them to Tailwind utilities
  * (bg-surface, text-ink-2, border-line, ...).
  *
- * Signal desk: a newsroom desk at night and a sheet of paper by day. Warm neutrals step by
- * lightness only, text is ink, and one vermilion signal marks anything you can act on. Hot
- * postings share the signal colour on purpose (they are what to act on today); the other bands
- * are ochre, slate and ink-blue, and always mean the same thing.
+ * Night shift: a cool slate desk at night and clean white paper by day. Neutrals carry a hint of
+ * blue-green and step by lightness only; text is ink. One teal signal marks anything you can act
+ * on (buttons, links, focus, the radar sweep). Hot postings are coral, so the jobs to act on today
+ * stand out from the controls; the other bands are amber, slate and indigo and always mean the
+ * same thing.
  */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #161411;
-  --surface: #1e1b17;
-  --raised: #27231e;
-  --line: #342f28;
-  --line-strong: #4b443a;
-  --ink: #f2ece2;
-  --ink-2: #c2b9ab;
-  --ink-3: #9a9184;
-  --accent: #f0684a;
-  --accent-strong: #ff8b70;
-  --accent-ink: #1c0904;
-  --accent-soft: rgb(240 104 74 / 0.14);
-  --hot: #ff7559;
-  --warm: #e5ae4f;
-  --backlog: #a39c90;
-  --deadline: #93abe6;
-  --danger: #ff7a6b;
-  --danger-soft: rgb(255 122 107 / 0.13);
-  --success: #8cc79a;
-  --focus: #ffb199;
-  --scope-bg: #12100e;
-  --scope-ring: #2d2822;
-  --scrim: rgb(10 8 6 / 0.62);
-  --edge: inset 0 1px 0 rgb(255 240 220 / 0.045);
-  --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 240 220 / 0.05);
+  --canvas: #0d1418;
+  --surface: #131c21;
+  --raised: #1a252b;
+  --line: #24323a;
+  --line-strong: #36474f;
+  --ink: #e9f0f2;
+  --ink-2: #b3c1c7;
+  --ink-3: #8597a0;
+  --accent: #2cc4b4;
+  --accent-strong: #5fe0d2;
+  --accent-ink: #04201d;
+  --accent-soft: rgb(44 196 180 / 0.15);
+  --hot: #ff8a5b;
+  --warm: #f0b955;
+  --backlog: #94a3ad;
+  --deadline: #a3a8ff;
+  --danger: #ff7b7b;
+  --danger-soft: rgb(255 123 123 / 0.13);
+  --success: #6fd69a;
+  --focus: #5fe0d2;
+  --scope-bg: #081014;
+  --scope-ring: #1a2a31;
+  --scrim: rgb(4 8 10 / 0.62);
+  --edge: inset 0 1px 0 rgb(220 245 245 / 0.045);
+  --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(220 245 245 / 0.05);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --canvas: #f3eee4;
-  --surface: #fbf8f2;
-  --raised: #ece5d8;
-  --line: #ddd4c3;
-  --line-strong: #c4b8a2;
-  --ink: #1d1a16;
-  --ink-2: #4a443b;
-  --ink-3: #6b6458;
-  --accent: #b3331a;
-  --accent-strong: #9e2d17;
-  --accent-ink: #fff8f1;
-  --accent-soft: rgb(179 51 26 / 0.09);
-  --hot: #b3331a;
-  --warm: #8a5a00;
-  --backlog: #5f5a52;
-  --deadline: #2f4f99;
-  --danger: #b0261b;
-  --danger-soft: rgb(176 38 27 / 0.08);
-  --success: #2c6e3f;
-  --focus: #b3331a;
-  --scope-bg: #171512;
-  --scope-ring: #2f2a24;
-  --scrim: rgb(29 26 22 / 0.42);
-  --edge: 0 1px 2px rgb(29 26 22 / 0.05);
-  --shadow-overlay: 0 12px 32px rgb(29 26 22 / 0.07), 0 1px 3px rgb(29 26 22 / 0.06);
+  --canvas: #f3f6f8;
+  --surface: #ffffff;
+  --raised: #e9eff3;
+  --line: #d9e2e8;
+  --line-strong: #b8c6cf;
+  --ink: #0f1b24;
+  --ink-2: #3b4b57;
+  --ink-3: #5b6b77;
+  --accent: #0d7c74;
+  --accent-strong: #0a665f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(13 124 116 / 0.1);
+  --hot: #c93f1c;
+  --warm: #9a5800;
+  --backlog: #5f6f7b;
+  --deadline: #4338ca;
+  --danger: #c0262d;
+  --danger-soft: rgb(192 38 45 / 0.08);
+  --success: #1f7a3e;
+  --focus: #0d7c74;
+  --scope-bg: #0b1a1f;
+  --scope-ring: #1d3138;
+  --scrim: rgb(15 27 36 / 0.42);
+  --edge: 0 1px 2px rgb(15 27 36 / 0.05);
+  --shadow-overlay: 0 12px 32px rgb(15 27 36 / 0.08), 0 1px 3px rgb(15 27 36 / 0.06);
 }
 
 @theme inline {
@@ -97,7 +97,7 @@
 }
 
 @theme {
-  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-display: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
   --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
@@ -164,9 +164,8 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-optical-sizing: auto;
-    font-weight: 560;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   p {

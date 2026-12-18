@@ -22,9 +22,9 @@ const REPO = 'https://github.com/Seif242004/JobRadar';
  * label goes. Bearings are derived so each contact flares as the sweep passes it.
  */
 const BLIP_AT = [
-  { x: 0.24, y: -0.3, color: '#ff6a4d', label: 'right-[2%] top-[18%]' },
-  { x: -0.24, y: 0.14, color: '#ff6a4d', label: 'left-[0%] top-[54%]' },
-  { x: 0.36, y: 0.4, color: '#e8b04f', label: 'right-[0%] bottom-[10%]' },
+  { x: 0.24, y: -0.3, color: '#ff8a5b', label: 'right-[2%] top-[18%]' },
+  { x: -0.24, y: 0.14, color: '#ff8a5b', label: 'left-[0%] top-[54%]' },
+  { x: 0.36, y: 0.4, color: '#f0b955', label: 'right-[0%] bottom-[10%]' },
 ] as const;
 
 /** Range rings on the hero, matching the radar's 1 h, 6 h, 1 d and 1 wk rings in spirit. */
