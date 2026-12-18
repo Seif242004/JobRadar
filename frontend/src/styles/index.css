@@ -7,71 +7,70 @@
  * (data-theme) swaps the whole palette; @theme inline exposes them to Tailwind utilities
  * (bg-surface, text-ink-2, border-line, ...).
  *
- * Ruby: Seif's pick ("Ruby Red": #5B0A14, #8F0417, #E11D3A, #FF4757, #FFA3AE, #FFE8EB). At night
- * the desk is near-black wine with pale pink ink; by day it is white paper with soft pink panels and
- * dark wine text. The two bright reds are the signal for anything you can act on, the deep reds
- * carry hover, links and the brand tile, and the pinks fill chips and panels. Because the signal is
- * red, good news (a skill found, a strong ATS score) uses the success green, never the accent.
- * Hot postings share the signal on purpose; the other bands are amber, slate and indigo. Every text
- * colour here is at least 4.5:1 on canvas, surface and raised panels.
+ * Ruby on graphite: Seif's pick. Neutral graphite at night and clean white by day, so the page
+ * itself carries no tint. His Ruby Red (#E11D3A, #FF4757, with #8F0417 and #FFA3AE for hover and
+ * links) appears only where something calls for action: buttons, the active tab, top matches and
+ * the radar sweep. Because the signal is red, good news (a skill found, a strong ATS band) uses the
+ * success green. Every text colour is at least 4.5:1 on canvas, surface and raised panels; the
+ * bright light-mode red is kept to fills and icons, where 3:1 applies.
  */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #120709;
-  --surface: #1b0b0f;
-  --raised: #261116;
-  --line: #3b1a21;
-  --line-strong: #5e2a33;
-  --ink: #ffe8eb;
-  --ink-2: #ebc3c9;
-  --ink-3: #bf8e96;
+  --canvas: #0e0e10;
+  --surface: #16161a;
+  --raised: #1e1e23;
+  --line: #2a2a31;
+  --line-strong: #3d3d46;
+  --ink: #f2f2f4;
+  --ink-2: #c4c4cc;
+  --ink-3: #9a9aa5;
   --accent: #ff4757;
   --accent-strong: #ffa3ae;
   --accent-ink: #2b0509;
-  --accent-soft: rgb(255 71 87 / 0.16);
+  --accent-soft: rgb(255 71 87 / 0.15);
   --hot: #ff4757;
   --warm: #f2b65a;
-  --backlog: #a89498;
+  --backlog: #a1a1aa;
   --deadline: #9db4ff;
   --danger: #ff7a85;
   --danger-soft: rgb(255 122 133 / 0.14);
   --success: #6fd69a;
   --focus: #ffa3ae;
-  --scope-bg: #0b0405;
-  --scope-ring: #2a1116;
-  --scrim: rgb(8 2 3 / 0.65);
-  --edge: inset 0 1px 0 rgb(255 232 235 / 0.045);
-  --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 232 235 / 0.05);
+  --scope-bg: #0a0a0c;
+  --scope-ring: #26262c;
+  --scrim: rgb(4 4 6 / 0.62);
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --canvas: #fff6f7;
+  --canvas: #f6f6f7;
   --surface: #ffffff;
-  --raised: #ffe8eb;
-  --line: #f5d0d6;
-  --line-strong: #e3a7b0;
-  --ink: #2a0a0f;
-  --ink-2: #5c3a40;
-  --ink-3: #7a5a60;
+  --raised: #efeff1;
+  --line: #e2e2e6;
+  --line-strong: #c7c7ce;
+  --ink: #161618;
+  --ink-2: #45454d;
+  --ink-3: #63636d;
   --accent: #e11d3a;
   --accent-strong: #8f0417;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(225 29 58 / 0.09);
-  --hot: #b5122c;
+  --accent-soft: rgb(225 29 58 / 0.08);
+  --hot: #c8102e;
   --warm: #9a5800;
-  --backlog: #6b5a5d;
+  --backlog: #5f5f69;
   --deadline: #3b47c4;
   --danger: #b0101f;
   --danger-soft: rgb(176 16 31 / 0.08);
   --success: #1c733a;
   --focus: #e11d3a;
-  --scope-bg: #1a080b;
-  --scope-ring: #3a1820;
-  --scrim: rgb(42 10 15 / 0.42);
-  --edge: 0 1px 2px rgb(42 10 15 / 0.05);
-  --shadow-overlay: 0 12px 32px rgb(42 10 15 / 0.08), 0 1px 3px rgb(42 10 15 / 0.06);
+  --scope-bg: #121214;
+  --scope-ring: #2a2a30;
+  --scrim: rgb(22 22 24 / 0.42);
+  --edge: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
 }
 
 @theme inline {

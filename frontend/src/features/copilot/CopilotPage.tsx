@@ -130,7 +130,7 @@ export function CopilotPage() {
   const suggestions = mode === 'CV_BUILDER' ? t.cvBuilderSuggestions : t.suggestions;
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--chrome-h,3.5rem)-4.5rem-env(safe-area-inset-bottom))] w-full max-w-7xl md:h-[calc(100dvh-var(--chrome-h,3.5rem))]">
+    <div className="mx-auto flex h-[calc(100dvh-var(--chrome-h,3.5rem)-4.5rem-env(safe-area-inset-bottom)-var(--vv-lift,0px))] w-full max-w-7xl md:h-[calc(100dvh-var(--chrome-h,3.5rem))]">
       <aside
         aria-label={t.conversations}
         className="hidden w-64 shrink-0 flex-col border-r border-line lg:flex"
@@ -212,7 +212,11 @@ export function CopilotPage() {
           </p>
         )}
 
-        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-6" aria-live="polite" aria-busy={streaming}>
+        <div
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:py-6 md:px-6"
+          aria-live="polite"
+          aria-busy={streaming}
+        >
           {conversation.isError ? (
             <ErrorState error={conversation.error} onRetry={() => void conversation.refetch()} />
           ) : conversationId && conversation.isPending ? (
@@ -221,16 +225,18 @@ export function CopilotPage() {
               <Skeleton className="h-24 w-5/6" />
             </div>
           ) : turns.length === 0 ? (
-            <div className="mx-auto flex max-w-2xl flex-col gap-5 pt-6">
-              <Logo size={40} />
-              <p className="text-lg text-ink">{mode === 'CV_BUILDER' ? t.cvBuilderLede : t.welcome}</p>
+            <div className="mx-auto flex max-w-2xl flex-col gap-4 sm:gap-5 sm:pt-6">
+              <span className="hidden sm:block">
+                <Logo size={40} />
+              </span>
+              <p className="text-ink sm:text-lg">{mode === 'CV_BUILDER' ? t.cvBuilderLede : t.welcome}</p>
               <ul className="flex flex-col gap-2" aria-label="Suggested prompts">
                 {suggestions.map((s) => (
                   <li key={s}>
                     <button
                       type="button"
                       onClick={() => void submit(s)}
-                      className="w-full rounded-md border border-line bg-surface px-4 py-3 text-left text-ink-2 hover:border-line-strong hover:text-ink"
+                      className="w-full rounded-md border border-line bg-surface px-4 py-2.5 text-left text-ink-2 hover:border-line-strong hover:text-ink sm:py-3"
                     >
                       {s}
                     </button>
@@ -277,15 +283,22 @@ export function CopilotPage() {
               }}
               onKeyDown={onKeyDown}
               placeholder={t.placeholder}
-              className="max-h-40 min-h-10 flex-1 resize-none rounded-md border border-line-strong bg-surface px-3 py-2 text-ink placeholder:text-ink-3 focus-visible:border-accent [field-sizing:content]"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-md border border-line-strong bg-surface px-3 py-2 leading-6 text-ink placeholder:text-ink-3 focus-visible:border-accent [field-sizing:content]"
             />
+            {/* The buttons are icon only on a phone, so the message box gets the width. */}
             {streaming ? (
-              <Button variant="secondary" icon="stop" onClick={stop}>
-                {t.stop}
+              <Button variant="secondary" icon="stop" onClick={stop} className="pointer-coarse:px-3">
+                <span className="sr-only sm:not-sr-only">{t.stop}</span>
               </Button>
             ) : (
-              <Button type="submit" variant="primary" icon="send" disabled={!draft.trim()}>
-                {t.send}
+              <Button
+                type="submit"
+                variant="primary"
+                icon="send"
+                disabled={!draft.trim()}
+                className="pointer-coarse:px-3"
+              >
+                <span className="sr-only sm:not-sr-only">{t.send}</span>
               </Button>
             )}
           </div>

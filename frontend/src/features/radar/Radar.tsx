@@ -33,6 +33,15 @@ interface RadarProps {
 }
 
 /**
+ * Where to put the baseline so a capital or digit sits in the middle of its circle. SVG's
+ * dominant-baseline "central" centres the font's em box, which has room for descenders below, so
+ * capitals end up high (most visibly in Safari and Chrome on iPhone). Figtree's and JetBrains
+ * Mono's capitals are about 0.7 em tall, so the baseline goes 0.35 em below the centre.
+ */
+const CAP_HEIGHT = 0.7;
+const capCentre = (fontSize: number) => r4((fontSize * CAP_HEIGHT) / 2);
+
+/**
  * Unit-disc length of one CSS pixel at the phone size the scope is drawn for. Dots are sized in
  * pixels there and grow a little with the scope on wider screens.
  */
@@ -290,7 +299,7 @@ function Scope({
             {b.initial && (
               <text
                 textAnchor="middle"
-                dominantBaseline="central"
+                y={capCentre(drawn * 1.1)}
                 style={{ fill: 'var(--accent-ink)', fontSize: r4(drawn * 1.1), fontWeight: 700 }}
               >
                 {b.initial}
@@ -317,9 +326,8 @@ function Scope({
         vectorEffect="non-scaling-stroke"
       />
       <text
-        y={-0.015}
+        y={r4(-0.015 + capCentre(0.13))}
         textAnchor="middle"
-        dominantBaseline="middle"
         className="figure"
         style={{ fill: 'var(--ink)', fontSize: 0.13, fontWeight: 600 }}
       >

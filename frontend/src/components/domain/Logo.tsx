@@ -13,7 +13,7 @@ const [blipX, blipY] = markPoint(MARK.blip.bearing, MARK.blip.radius);
 export function Logo({ size = 28, animated = false }: { size?: number; animated?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden focusable="false">
-      <rect width="32" height="32" rx={MARK.tileRadius} fill="#5b0a14" />
+      <rect width="32" height="32" rx={MARK.tileRadius} fill="#16161a" />
       <circle
         cx="16"
         cy="16"
