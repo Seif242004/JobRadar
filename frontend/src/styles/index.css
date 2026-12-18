@@ -447,13 +447,27 @@
   font-size: 0.88em;
   font-style: italic;
 }
+/*
+ * Bullets as small as LaTeX's in Jake's template (a \small bullet, not the browser's big disc). Drawn
+ * with a border rather than a background so they still print when "background graphics" is off.
+ */
 .resume-paper ul {
-  list-style: disc;
-  margin: 0.15em 0 0.1em 1.6em;
+  list-style: none;
+  margin: 0.15em 0 0.1em 1.1em;
   font-size: 0.88em;
 }
 .resume-paper li {
+  position: relative;
+  padding-left: 0.85em;
   margin-bottom: 0.12em;
+}
+.resume-paper li::before {
+  content: '';
+  position: absolute;
+  left: 0.15em;
+  top: 0.46em; /* centred on the first line (line-height 1.2) */
+  border: 0.14em solid currentColor;
+  border-radius: 50%;
 }
 .resume-paper .rp-skills {
   font-size: 0.88em;

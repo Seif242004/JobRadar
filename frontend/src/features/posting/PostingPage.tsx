@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
-import { ingestionApi } from '@/api/ingestion';
+import { ingestionApi, type Posting } from '@/api/ingestion';
 import { matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi, type CvVersion } from '@/api/tailoring';
@@ -20,12 +20,17 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useTailor } from '@/features/cv-studio/useTailor';
+import { useCanTailorLocally } from '@/features/resume/library';
+import { TailorDialog } from '@/features/resume/TailorDialog';
 import { ApplyPanel } from './ApplyPanel';
+import { JobDescription } from './JobDescription';
+import { JobSkills } from './JobSkills';
 import { ScoreBreakdown } from './ScoreBreakdown';
 
 const t = en.posting;
@@ -103,6 +108,9 @@ export function PostingPage() {
   const [viewing, setViewing] = useState<CvVersion | null>(null);
   const tailor = useTailor(setViewing);
   const tailorProgress = useWorkProgress(tailor.isPending);
+  // With a one-page CV in the library, tailoring runs on this device: light, shown, and reversible.
+  const tailorLocally = useCanTailorLocally();
+  const [tailoringHere, setTailoringHere] = useState(false);
 
   if (posting.isError) {
     const gone = posting.error instanceof ApiError && posting.error.status === 404;
@@ -118,6 +126,13 @@ export function PostingPage() {
   }
 
   const p = posting.data;
+  const job = p
+    ? {
+        title: p.title,
+        company: p.companyName ?? '',
+        text: [p.title, p.description].filter(Boolean).join('\n'),
+      }
+    : null;
   const m = match.data;
   const channelLabel = labelOf(t.channels, p?.applyChannel);
   const saved = m?.feedback === 'SAVED';
@@ -139,7 +154,7 @@ export function PostingPage() {
           icon="file"
           progress={tailorProgress}
           disabled={tailor.isPending}
-          onClick={() => tailor.mutate(postingId)}
+          onClick={() => (tailorLocally ? setTailoringHere(true) : tailor.mutate(postingId))}
         >
           {tailor.isPending ? t.tailoring : t.tailor}
         </Button>
@@ -194,23 +209,11 @@ export function PostingPage() {
                 >
                   {p.title}
                 </h1>
-                <p className="handoff flex flex-wrap gap-x-4 gap-y-1 text-ink-2">
+                <p className="handoff flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2">
                   <span className="font-medium text-ink">{p.companyName}</span>
-                  {p.location && <span>{p.location}</span>}
-                  {p.remotePolicy && p.remotePolicy !== 'UNKNOWN' && (
-                    <span>{labelOf(en.remote, p.remotePolicy)}</span>
-                  )}
-                  {p.level && p.level !== 'UNKNOWN' && <span>{labelOf(en.levels, p.level)}</span>}
-                  {p.jobType && p.jobType !== 'UNKNOWN' && <span>{labelOf(en.jobTypes, p.jobType)}</span>}
-                </p>
-                <p className="handoff figure flex flex-wrap gap-x-4 text-xs text-ink-3">
-                  {p.firstSeenAt && <span>{fmt(t.firstSeen, { age: formatAgeSince(p.firstSeenAt) })}</span>}
-                  {p.postedAt && <span>{fmt(t.postedAt, { age: formatAgeSince(p.postedAt) })}</span>}
-                  {p.deadline && (
-                    <span className="text-deadline">{fmt(t.deadline, { date: formatDate(p.deadline) })}</span>
-                  )}
                   {m && <BandMark band={m.band} />}
                 </p>
+                <JobFacts posting={p} />
               </>
             ) : (
               <>
@@ -243,13 +246,15 @@ export function PostingPage() {
             </div>
           ) : null}
 
+          {job && <JobSkills job={job} />}
+
           <section aria-labelledby="desc" className="flex flex-col gap-2">
             <h2 id="desc" className="text-xl font-semibold">
               {t.description}
             </h2>
             {p ? (
-              <div className="handoff max-w-prose leading-7 whitespace-pre-line text-ink-2">
-                {p.description}
+              <div className="handoff">
+                <JobDescription text={p.description ?? ''} />
               </div>
             ) : (
               <Skeleton className="h-40" />
@@ -348,6 +353,7 @@ export function PostingPage() {
         </aside>
       </div>
 
+      <TailorDialog postingId={tailoringHere ? postingId : null} onClose={() => setTailoringHere(false)} />
       <TailoredCvDialog
         cv={viewing}
         onClose={() => {
@@ -362,5 +368,44 @@ export function PostingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The facts people check first (where, how, what level, how fresh), as a grid that scans on a phone. */
+function JobFacts({ posting: p }: { posting: Posting }) {
+  const f = en.posting.facts;
+  const known = (v: string | null | undefined) => (v && v !== 'UNKNOWN' ? v : null);
+  const remote = known(p.remotePolicy);
+  const level = known(p.level);
+  const type = known(p.jobType);
+  const facts: [string, string, string?][] = [];
+  if (p.location) facts.push([f.location, p.location]);
+  if (remote) facts.push([f.workStyle, labelOf(en.remote, remote) ?? remote]);
+  if (level) facts.push([f.level, labelOf(en.levels, level) ?? level]);
+  if (type) facts.push([f.type, labelOf(en.jobTypes, type) ?? type]);
+  const posted = p.postedAt ?? p.firstSeenAt;
+  if (posted) facts.push([f.posted, formatAgeSince(posted)]);
+  if (p.deadline) facts.push([f.deadline, formatDate(p.deadline), 'text-deadline']);
+  if (facts.length === 0) return null;
+  // The last fact fills the rest of its row, so the grid never ends in an empty grey cell.
+  const lastSpan = cn(
+    facts.length % 2 === 1 && 'col-span-2',
+    ['sm:col-span-1', 'sm:col-span-3', 'sm:col-span-2'][facts.length % 3],
+  );
+  return (
+    <dl
+      aria-label={f.label}
+      className="handoff mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-line bg-line sm:grid-cols-3"
+    >
+      {facts.map(([label, value, tone], i) => (
+        <div
+          key={label}
+          className={cn('flex flex-col gap-0.5 bg-surface px-3 py-2', i === facts.length - 1 && lastSpan)}
+        >
+          <dt className="text-xs text-ink-3">{label}</dt>
+          <dd className={cn('text-sm font-medium text-ink', tone)}>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

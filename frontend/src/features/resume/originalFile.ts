@@ -88,6 +88,28 @@ export async function clearOriginal(): Promise<void> {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+/**
+ * Swaps files when the CV being edited changes version: the active file is put away under the
+ * outgoing version's id, and the incoming version's file (if it has one) becomes the active file.
+ */
+export async function stashOriginal(fromId: string, toId: string): Promise<void> {
+  const active = await run<unknown>('readonly', (s) => s.get(KEY));
+  const incoming = await run<unknown>('readonly', (s) => s.get(`${KEY}:${toId}`));
+  if (active) await run('readwrite', (s) => s.put(active, `${KEY}:${fromId}`));
+  else await run('readwrite', (s) => s.delete(`${KEY}:${fromId}`));
+  if (incoming) await run('readwrite', (s) => s.put(incoming, KEY));
+  else await run('readwrite', (s) => s.delete(KEY));
+  await run('readwrite', (s) => s.delete(`${KEY}:${toId}`));
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** The kept file of any version: the active one's sits under the plain key. */
+export async function loadOriginalOf(id: string, active: boolean): Promise<OriginalFile | null> {
+  const value = await run<unknown>('readonly', (s) => s.get(active ? KEY : `${KEY}:${id}`));
+  if (!value || typeof value !== 'object' || !('bytes' in value)) return null;
+  return value as OriginalFile;
+}
+
 export const onOriginalChange = (fn: () => void) => {
   window.addEventListener(CHANGE_EVENT, fn);
   return () => window.removeEventListener(CHANGE_EVENT, fn);
