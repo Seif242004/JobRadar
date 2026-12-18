@@ -2,9 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { qk } from '@/api/queryKeys';
-import { tailoringApi } from '@/api/tailoring';
+import { tailoringApi, type CvVersion } from '@/api/tailoring';
 import { AtsComparison } from '@/components/domain/AtsComparison';
-import { PdfLink } from '@/components/domain/PdfLink';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -15,7 +14,8 @@ import { formatAgeSince } from '@/lib/time';
 
 const t = en.cv;
 
-export function VersionsTab() {
+/** The tailored CVs already made, newest first. Phone first: the job's title gets the full width. */
+export function VersionsTab({ onView }: { onView: (cv: CvVersion) => void }) {
   const versions = useQuery({
     queryKey: qk.cv.list(),
     queryFn: ({ signal }) => tailoringApi.list({}, signal),
@@ -35,17 +35,21 @@ export function VersionsTab() {
         <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
           {items.map((v) => (
             <li key={v.id} className="flex flex-col gap-3 p-4">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1">
-                  <Link to={`/postings/${v.postingId}`} className="font-medium text-ink hover:underline">
-                    {v.postingTitle ?? t.openPosting}
-                  </Link>
-                  <p className="text-sm text-ink-3">
-                    {v.companyName}
-                    {v.createdAt && <span className="ml-3">{formatAgeSince(v.createdAt)}</span>}
-                  </p>
-                  {v.headline && <p className="mt-1 text-sm text-ink-2">{v.headline}</p>}
-                </div>
+              <div className="min-w-0">
+                <Link
+                  to={`/postings/${v.postingId}`}
+                  className="font-medium break-words text-ink hover:underline"
+                >
+                  {v.postingTitle ?? t.openPosting}
+                </Link>
+                <p className="text-sm text-ink-3">
+                  {[v.companyName, v.createdAt ? formatAgeSince(v.createdAt) : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {v.headline && <p className="mt-1 text-sm text-ink-2">{v.headline}</p>}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {v.status === 'PENDING' ? (
                   <span className="text-sm text-ink-3" role="status">
                     {en.posting.tailoring}
@@ -53,13 +57,24 @@ export function VersionsTab() {
                 ) : v.status === 'FAILED' ? (
                   <span className="text-sm text-danger">{t.failed}</span>
                 ) : (
-                  v.atsScore != null && (
-                    <span className="font-display text-lg font-semibold figure">
-                      {fmt(t.ats, { n: Math.round(v.atsScore) })}
-                    </span>
-                  )
+                  <>
+                    {v.atsScore != null && (
+                      <span className="mr-2 font-display text-lg font-semibold figure">
+                        {fmt(t.ats, { n: Math.round(v.atsScore) })}
+                      </span>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon="file"
+                      onClick={() => {
+                        onView(v);
+                      }}
+                    >
+                      {t.view.action}
+                    </Button>
+                  </>
                 )}
-                {v.status === 'READY' && <PdfLink cv={v} label={t.pdf} />}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -74,7 +89,7 @@ export function VersionsTab() {
               {v.status === 'FAILED' && v.error && <p className="text-sm text-ink-2">{v.error}</p>}
               {v.status === 'READY' && v.missingKeywords.length > 0 && (
                 <p className="text-sm text-ink-3">
-                  {en.posting.missing}: {v.missingKeywords.slice(0, 8).join(', ')}
+                  {t.view.notYet}: {v.missingKeywords.slice(0, 8).join(', ')}
                 </p>
               )}
               {compare === v.id && (

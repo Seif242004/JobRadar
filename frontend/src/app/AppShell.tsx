@@ -21,6 +21,8 @@ interface NavItem {
   label: string;
   icon: IconName;
   mobile: boolean;
+  /** A shorter label for the five-wide bar on a phone, where the full one would be cut off. */
+  short?: string;
   /** Anchor for the guided tour. */
   tour?: string;
 }
@@ -28,8 +30,15 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/', tour: 'radar', label: en.nav.radar, icon: 'radar', mobile: true },
   { to: '/matches', tour: 'matches', label: en.nav.matches, icon: 'list', mobile: true },
-  { to: '/applications', tour: 'applications', label: en.nav.applications, icon: 'briefcase', mobile: true },
-  { to: '/cv', tour: 'cv', label: en.nav.cv, icon: 'file', mobile: true },
+  {
+    to: '/applications',
+    tour: 'applications',
+    label: en.nav.applications,
+    short: en.nav.short.applications,
+    icon: 'briefcase',
+    mobile: true,
+  },
+  { to: '/cv', tour: 'cv', label: en.nav.cv, short: en.nav.short.cv, icon: 'file', mobile: true },
   { to: '/copilot', tour: 'copilot', label: en.nav.copilot, icon: 'chat', mobile: true },
   { to: '/settings', label: en.nav.settings, icon: 'gear', mobile: false },
 ];
@@ -189,13 +198,16 @@ export function AppShell() {
                   data-tour={item.tour}
                   className={({ isActive }) =>
                     cn(
-                      'flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium',
+                      'flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-xs font-medium',
                       isActive ? 'text-accent-strong' : 'text-ink-3',
                     )
                   }
                 >
                   <Icon name={item.icon} size={20} />
-                  {item.label}
+                  <span className="max-w-full truncate" aria-hidden={item.short ? true : undefined}>
+                    {item.short ?? item.label}
+                  </span>
+                  {item.short && <span className="sr-only">{item.label}</span>}
                 </NavLink>
               </li>
             ))}

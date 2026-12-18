@@ -37,7 +37,12 @@ public record PostingKeywords(List<Keyword> keywords) {
             "intern", "internship", "junior", "jr", "mid", "senior", "sr", "principal", "staff", "entry",
             "graduate", "fresh", "hybrid", "remote", "onsite", "office", "fulltime", "parttime",
             "permanent", "temporary", "urgent", "urgently", "immediate", "immediately", "salary",
-            "competitive", "egypt", "cairo", "giza", "alexandria");
+            "competitive", "egypt", "cairo", "giza", "alexandria",
+            // Words every posting repeats that no reader looks for in a CV.
+            "technical", "graduated", "graduates", "computer", "science", "bachelor", "bachelors",
+            "development", "level", "operations", "assistant", "support", "services", "solutions",
+            "technologies", "duties", "tasks", "daily", "business", "clients", "client", "customer",
+            "customers", "department", "members", "member", "excellent", "communication");
 
     private static final Pattern EMAIL_OR_LINK = Pattern.compile("(?i)\\S+@\\S+|https?://\\S+|www\\.\\S+");
 

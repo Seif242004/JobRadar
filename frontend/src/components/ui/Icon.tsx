@@ -27,6 +27,7 @@ const paths = {
   search: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   flag: 'M5 21V4h11l-2 4 2 4H5',
   bookmark: 'M7 4h10v17l-5-4-5 4z',

@@ -1,7 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { en } from '@/i18n/en';
 import { renderRoute, signInDemo } from '@/test/render';
 import { sampleResume } from './model';
 import { RESUME_KEY, saveResume } from './storage';
@@ -107,15 +106,18 @@ describe('CV studio: three steps', () => {
     expect(await screen.findByRole('heading', { name: 'Base CVs' })).toBeInTheDocument();
   });
 
-  it('checks a picked match and offers to tailor the CV for it, with tailored CVs underneath', async () => {
+  it('offers Tailor CV on each match and opens the tailored CV when it is ready', async () => {
     signInDemo();
     saveResume(sampleResume());
     const user = userEvent.setup();
     renderRoute('/cv?tab=versions');
-    expect(await screen.findByRole('heading', { name: 'Tailored CVs' })).toBeInTheDocument();
-    const picker = await screen.findByLabelText(en.resume.ats.pickMatch);
-    const first = within(picker).getAllByRole('option')[1]!;
-    await user.selectOptions(picker, first);
-    expect(await screen.findByRole('button', { name: 'Tailor my CV for this job' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tailor for a job' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tailored CVs' })).toBeInTheDocument();
+    const tailor = await screen.findAllByRole('button', { name: /^(Tailor CV|Tailor again)$/ });
+    await user.click(tailor[0]!);
+    expect(
+      await screen.findByRole('heading', { name: 'Tailored CV' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('download');
   });
 });

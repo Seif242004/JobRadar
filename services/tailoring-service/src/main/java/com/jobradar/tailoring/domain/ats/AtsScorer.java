@@ -66,10 +66,13 @@ public final class AtsScorer {
         double sections = (SECTIONS.size() + 1 - sectionsMissing.size()) * 100.0 / (SECTIONS.size() + 1);
         double score = round1(KEYWORD_SHARE * coverage + SECTION_SHARE * sections);
 
-        // Skills first: those are what a reader can act on (by surfacing a bullet that already says it).
-        List<String> missingTexts = new ArrayList<>();
-        missing.stream().filter(k -> k.kind() == Keyword.Kind.SKILL).forEach(k -> missingTexts.add(k.text()));
-        missing.stream().filter(k -> k.kind() != Keyword.Kind.SKILL).forEach(k -> missingTexts.add(k.text()));
+        // Only named skills are reported as missing: those are what a reader can act on (by surfacing a
+        // bullet that already says it). Title words, phrases and repeated words still count toward the
+        // score, but listed on their own they read as noise ("graduated", "coalition technologies").
+        List<String> missingTexts = missing.stream()
+                .filter(k -> k.kind() == Keyword.Kind.SKILL)
+                .map(Keyword::text)
+                .toList();
         return new AtsResult(score, round1(coverage), matched.stream().map(Keyword::text).toList(), missingTexts,
                 sectionsMissing);
     }

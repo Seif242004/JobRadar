@@ -16,6 +16,11 @@ interface PageView {
  * on top. pdf.js loads only when a CV from a file is shown.
  */
 export function OriginalPdf({ file }: { file: OriginalFile }) {
+  return <PdfPages bytes={file.bytes} label={t.label} />;
+}
+
+/** Any PDF drawn page by page (the uploaded CV, a tailored CV), links clickable on top. */
+export function PdfPages({ bytes, label }: { bytes: ArrayBuffer; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<PageView[]>([]);
   const [failed, setFailed] = useState(false);
@@ -46,7 +51,7 @@ export function OriginalPdf({ file }: { file: OriginalFile }) {
           import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
         ]);
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-        const task = pdfjs.getDocument({ data: file.bytes.slice(0) });
+        const task = pdfjs.getDocument({ data: bytes.slice(0) });
         destroy = () => void task.destroy();
         const doc = await task.promise;
         const views: PageView[] = [];
@@ -92,10 +97,10 @@ export function OriginalPdf({ file }: { file: OriginalFile }) {
       live.cancelled = true;
       destroy?.();
     };
-  }, [file, width]);
+  }, [bytes, width]);
 
   return (
-    <div ref={box} className="flex flex-col gap-3" aria-label={t.label} role="document">
+    <div ref={box} className="flex flex-col gap-3" aria-label={label} role="document">
       {failed && <p className="text-sm text-ink-3">{t.failed}</p>}
       {pages.map((p, i) => (
         <div

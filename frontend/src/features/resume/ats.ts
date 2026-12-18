@@ -33,6 +33,8 @@ export interface KeywordResult {
   term: string;
   /** 2 for a known skill or tool, 1 for a word the posting repeats. */
   weight: number;
+  /** A known skill or tool (the only kind listed as missing). */
+  skill: boolean;
   found: boolean;
 }
 
@@ -254,9 +256,10 @@ const STOPWORDS = new Set(
   per day days week weeks month months time full part etc e.g i.e we're you'll you're it's apply software
   engineer engineers engineering developer developers development intern interns internship internships
   position positions student students university degree offer offers benefits salary location office
-  hybrid remote onsite click today please equal employer applicants applicant description summary`.split(
-    /\s+/,
-  ),
+  hybrid remote onsite click today please equal employer applicants applicant description summary
+  technical graduated graduate graduates computer science bachelor bachelors level operations assistant
+  services solutions technologies duties tasks daily business clients client customer customers department
+  members member communication`.split(/\s+/),
 );
 
 const ACTION_VERBS = new Set(
@@ -554,7 +557,11 @@ export function analyze(resume: Resume, jobText = ''): AtsReport {
 
   const haystack = normalize(resumeToText(resume));
   const keywords = jobText.trim()
-    ? extractKeywords(jobText).map((k) => ({ ...k, found: mentionsAny(haystack, k.term) }))
+    ? extractKeywords(jobText).map((k) => ({
+        ...k,
+        skill: k.weight === 2,
+        found: mentionsAny(haystack, k.term),
+      }))
     : [];
   const kwWeight = keywords.reduce((s, k) => s + k.weight, 0);
   const keywordScore = keywords.length
