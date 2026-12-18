@@ -4,11 +4,13 @@ import com.jobradar.contracts.events.ApplyChannel;
 import com.jobradar.contracts.events.RemotePolicy;
 import com.jobradar.ingestion.domain.HtmlText;
 import com.jobradar.ingestion.domain.RawPosting;
+import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.infra.http.JsonFetch;
 import com.jobradar.ingestion.infra.http.JsonText;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -45,11 +47,23 @@ public class SmartRecruitersConnector extends BoardConnector {
 
     @Override
     List<RawPosting> fetchBoard(String token, String companyName, int perMinute) {
+        return fetchBoard(token, companyName, perMinute, SourceConfig.EMPTY);
+    }
+
+    /**
+     * {@code country} (ISO code, e.g. {@code eg}) keeps a large employer's board to one country, so
+     * its page and detail budget goes on jobs that can match instead of other continents.
+     */
+    @Override
+    List<RawPosting> fetchBoard(String token, String companyName, int perMinute, SourceConfig config) {
         String company = GreenhouseConnector.encode(token);
+        String country = config.string("country", "").trim().toLowerCase(Locale.ROOT);
+        String filter = country.matches("[a-z]{2}") ? "&country=" + country : "";
         List<RawPosting> postings = new ArrayList<>();
         int details = 0;
         for (int page = 0; page < MAX_PAGES; page++) {
-            URI uri = URI.create(BASE_URL + company + "/postings?limit=" + PAGE_SIZE + "&offset=" + page * PAGE_SIZE);
+            URI uri = URI.create(BASE_URL + company + "/postings?limit=" + PAGE_SIZE + "&offset=" + page * PAGE_SIZE
+                    + filter);
             JsonNode body = json.get(TYPE, uri, perMinute);
             JsonNode content = body.path("content");
             for (JsonNode job : content) {

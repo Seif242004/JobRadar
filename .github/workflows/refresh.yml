@@ -1,4 +1,4 @@
-# The free split deploy's source refresh (docs/v2/21-free-split-deploy.md): every 2 hours, one run of the
+# The free split deploy's source refresh (docs/v2/21-free-split-deploy.md): every hour, one run of the
 # whole backend in refresh mode against the Supabase database. It fetches every source that is due (or
 # due within 20 minutes), lets matching and alerts catch up, and exits. The website's API on Render
 # serves what this run stores.
@@ -14,8 +14,10 @@ name: Refresh sources
 
 on:
   schedule:
-    # Minute 17, not 0: on-the-hour schedules are the ones GitHub delays most.
-    - cron: "17 */2 * * *"
+    # Minute 17, not 0: on-the-hour schedules are the ones GitHub delays most. Hourly, because GitHub
+    # drops some scheduled runs at busy times; each source still runs only when its own schedule says
+    # it is due, so the extra passes cost no JSearch requests. A pass takes 20 to 30 minutes.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       mode:

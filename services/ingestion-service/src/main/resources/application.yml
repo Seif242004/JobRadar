@@ -192,6 +192,126 @@ jobradar:
         config:
           boardToken: getyourguide
           companyName: GetYourGuide
+      # Added 2026-12-18 from public board pages that listed Cairo, Egypt-based or remote MENA tech
+      # roles (search results of each board's own job pages), plus German employers whose boards list
+      # working-student (Werkstudent) roles. A token that stops answering fails only its own source.
+      - key: lever:incorta
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: incorta
+          companyName: Incorta
+      - key: lever:klivvr
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: klivvr
+          companyName: Klivvr
+      - key: lever:yassir
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: Yassir
+          companyName: Yassir
+      - key: greenhouse:speechify
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: speechify
+          companyName: Speechify
+      - key: greenhouse:decimainternational
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: decimainternational
+          companyName: Decima International
+      - key: ashby:kyra
+        type: ashby
+        schedule: PT1H
+        config:
+          boardToken: kyra
+          companyName: Kyra
+      - key: ashby:chatbase
+        type: ashby
+        schedule: PT1H
+        config:
+          boardToken: chatbase
+          companyName: Chatbase
+      - key: workable-board:blabs
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: blabs
+          companyName: b_labs
+      - key: workable-board:infomineo
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: infomineo
+          companyName: Infomineo
+      - key: workable-board:petroapp
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: petroapp
+          companyName: PetroApp
+      - key: workable-board:arpu-telecommunication-services
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: arpu-telecommunication-services
+          companyName: Arpu Telecommunication Services
+      # Large employers on SmartRecruiters list thousands of jobs worldwide: country keeps each board
+      # to the country that can match, and a slower schedule keeps the job-ad requests few.
+      - key: smartrecruiters:procore-egypt
+        type: smartrecruiters
+        schedule: PT6H
+        rate-limit-per-minute: 20
+        config:
+          boardToken: ProcoreTechnologies
+          companyName: Procore Technologies
+          country: eg
+      - key: smartrecruiters:bosch-egypt
+        type: smartrecruiters
+        schedule: PT6H
+        rate-limit-per-minute: 20
+        config:
+          boardToken: BoschGroup
+          companyName: Bosch
+          country: eg
+      - key: smartrecruiters:teamviewer-de
+        type: smartrecruiters
+        schedule: PT6H
+        rate-limit-per-minute: 20
+        config:
+          boardToken: TeamViewer1
+          companyName: TeamViewer
+          country: de
+      # Greenhouse's EU instance (job-boards.eu.greenhouse.io) answers only on its own API.
+      - key: greenhouse:raisin
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: raisin
+          companyName: Raisin
+          region: eu
+      - key: greenhouse:ionos
+        type: greenhouse
+        schedule: PT1H
+        config:
+          boardToken: ionos2
+          companyName: IONOS
+          region: eu
+      - key: lever:quantco
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: quantco-
+          companyName: QuantCo
       # Public job boards, read logged out like a search engine: listing pages and job pages that
       # robots.txt allows, a few pages a minute, paused for 12 hours on any block or human check.
       # JOBRADAR_PUBLIC_BOARDS=false turns both off. See docs/v2/18-job-sources.md for the risks.

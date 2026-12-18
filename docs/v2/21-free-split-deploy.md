@@ -6,7 +6,7 @@ JobRadar runs online for $0 with no card, on four free services that each do one
 |---|---|---|
 | Database | Supabase free project | One Postgres with pgvector. Each service keeps its own schema (`identity`, `profile`, `ingestion`, …). |
 | API | Render free web service | All ten Spring Boot services and the gateway in one Java process (`jobradar-lite`), on one public HTTPS address. |
-| Source refresh | GitHub Actions, every 2 hours | The same process in refresh mode: fetches every source that is due, lets matching and alerts catch up, and exits. |
+| Source refresh | GitHub Actions, every hour | The same process in refresh mode: fetches every source that is due, lets matching and alerts catch up, and exits. |
 | Website | GitHub Pages | The React site, pointed at the Render address. |
 
 The full microservice setup (Kafka, one container per service) is still in `deploy/` for a host
@@ -22,7 +22,7 @@ with more memory; see [19](19-oracle-free-deploy.md) and [11](11-ci-cd.md).
   the service sleep again, run `select cron.unschedule('jobradar-keep-awake');` in Supabase's SQL
   editor and drop the step from `refresh.yml`.
 - **Supabase free:** 500 MB of database, 60 database connections. The project pauses after a week
-  with no activity; the 2-hour refresh is regular activity, so it stays awake.
+  with no activity; the hourly refresh is regular activity, so it stays awake.
   To stay well inside 500 MB, delivered events are deleted rather than kept, and after each refresh
   `deploy/free/housekeeping.sql` deletes old duplicate-check ids and matches for postings closed over
   30 days ago (matches the user saved or rated stay). The refresh log prints the database size and

@@ -5,6 +5,7 @@ import com.jobradar.contracts.events.RemotePolicy;
 import com.jobradar.ingestion.domain.AtsJobRef;
 import com.jobradar.ingestion.domain.HtmlText;
 import com.jobradar.ingestion.domain.RawPosting;
+import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.infra.http.JsonFetch;
 import com.jobradar.ingestion.infra.http.JsonText;
 import java.net.URI;
@@ -19,21 +20,32 @@ import tools.jackson.databind.JsonNode;
 /**
  * Greenhouse Job Board API: public, no authentication for reading jobs.
  * {@code GET https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true}
+ *
+ * <p>Boards hosted on Greenhouse's EU instance (job-boards.eu.greenhouse.io, used by many German
+ * employers) answer only on the EU API, so such a source sets {@code region: eu}.
  */
 public class GreenhouseConnector extends BoardConnector {
 
     public static final String TYPE = "greenhouse";
+    static final String US_API = "https://boards-api.greenhouse.io/v1/boards/";
+    static final String EU_API = "https://boards-api.eu.greenhouse.io/v1/boards/";
     private final String baseUrl;
+    private final String euBaseUrl;
     private final JsonFetch json;
 
     public GreenhouseConnector(JsonFetch json) {
-        this(json, "https://boards-api.greenhouse.io/v1/boards/");
+        this(json, US_API, EU_API);
     }
 
     /** @param baseUrl overridable so the integration test can point at a local stub board */
     public GreenhouseConnector(JsonFetch json, String baseUrl) {
+        this(json, baseUrl, baseUrl);
+    }
+
+    GreenhouseConnector(JsonFetch json, String baseUrl, String euBaseUrl) {
         this.json = json;
         this.baseUrl = baseUrl;
+        this.euBaseUrl = euBaseUrl;
     }
 
     @Override
@@ -48,7 +60,17 @@ public class GreenhouseConnector extends BoardConnector {
 
     @Override
     List<RawPosting> fetchBoard(String token, String companyName, int perMinute) {
-        URI uri = URI.create(baseUrl + encode(token) + "/jobs?content=true");
+        return fetchBoard(token, companyName, perMinute, baseUrl);
+    }
+
+    @Override
+    List<RawPosting> fetchBoard(String token, String companyName, int perMinute, SourceConfig config) {
+        boolean eu = "eu".equalsIgnoreCase(config.string("region", "us"));
+        return fetchBoard(token, companyName, perMinute, eu ? euBaseUrl : baseUrl);
+    }
+
+    private List<RawPosting> fetchBoard(String token, String companyName, int perMinute, String base) {
+        URI uri = URI.create(base + encode(token) + "/jobs?content=true");
         List<RawPosting> postings = new ArrayList<>();
         for (JsonNode job : json.get(TYPE, uri, perMinute).path("jobs")) {
             map(job, token, companyName).ifPresent(postings::add);
