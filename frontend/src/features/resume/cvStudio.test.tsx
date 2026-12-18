@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
 import { renderRoute, signInDemo } from '@/test/render';
 import { sampleResume } from './model';
 import { RESUME_KEY, saveResume } from './storage';
@@ -119,5 +120,28 @@ describe('CV studio: three steps', () => {
       await screen.findByRole('heading', { name: 'Tailored CV' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('download');
+  });
+  it('says why the last tailoring failed and offers to try again', async () => {
+    signInDemo();
+    // A newer FAILED version on top for every posting: each row's latest CV is the failed one.
+    const failed = db.postings.map((p, i) => ({
+      id: `cv-failed-${i}`,
+      bulletIds: [],
+      matchedKeywords: [],
+      missingKeywords: [],
+      postingId: p.id,
+      status: 'FAILED' as const,
+      error: 'Your bullets could not fill a page for this job.',
+      pdfUrl: null,
+      pageCount: null,
+    }));
+    db.cvVersions.unshift(...failed);
+    renderRoute('/cv?tab=tailor');
+    expect(await screen.findByRole('heading', { name: 'Tailor for a job' })).toBeInTheDocument();
+    const reasons = await screen.findAllByText(
+      'The last try did not work: Your bullets could not fill a page for this job.',
+    );
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(reasons.length);
   });
 });

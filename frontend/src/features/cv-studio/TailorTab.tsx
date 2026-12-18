@@ -137,6 +137,7 @@ function JobRow({
   const progress = useWorkProgress(tailor.isPending);
   const ready = cv?.status === 'READY';
   const pending = tailor.isPending || cv?.status === 'PENDING';
+  const failed = !pending && cv?.status === 'FAILED';
   const meta = [
     company,
     fit != null ? fmt(en.matches.fit, { n: Math.round(fit) }) : null,
@@ -149,6 +150,9 @@ function JobRow({
           {title}
         </Link>
         {meta.length > 0 && <p className="text-sm text-ink-3">{meta.join(' · ')}</p>}
+        {failed && (
+          <p className="text-sm text-danger">{fmt(t.forJob.lastFailed, { reason: cv.error ?? t.failed })}</p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         {ready && (
@@ -173,7 +177,13 @@ function JobRow({
             tailor.mutate(postingId);
           }}
         >
-          {pending ? en.posting.tailoring : ready ? t.forJob.again : t.forJob.tailor}
+          {pending
+            ? en.posting.tailoring
+            : ready
+              ? t.forJob.again
+              : failed
+                ? t.forJob.retry
+                : t.forJob.tailor}
         </Button>
       </div>
     </li>

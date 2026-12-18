@@ -597,6 +597,8 @@ export const en = {
       none: 'No matches yet. Once the radar finds jobs for you, they show here.',
       tailor: 'Tailor CV',
       again: 'Tailor again',
+      retry: 'Try again',
+      lastFailed: 'The last try did not work: {reason}',
       more: 'Show {n} more',
       ready: 'Your CV for {job} is ready.',
     },
