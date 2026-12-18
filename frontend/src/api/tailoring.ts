@@ -65,6 +65,24 @@ export interface CvPlanRequest {
   };
 }
 
+/** POST /api/cv-render: a CV laid out as sections, drawn as a PDF the same way tailored CVs are. */
+export type CvRenderSection =
+  | {
+      kind: 'entries';
+      title: string;
+      entries: { title: string; dates?: string; subtitle?: string; bullets: string[] }[];
+    }
+  | { kind: 'skills'; title: string; rows: string[] }
+  | { kind: 'lines'; title: string; lines: string[] };
+
+export interface CvRenderRequest {
+  name: string;
+  headline?: string;
+  contacts: { text: string; url?: string }[];
+  sections: CvRenderSection[];
+  filename?: string;
+}
+
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 120_000;
 
@@ -109,6 +127,8 @@ export const tailoringApi = {
   get: (id: string, signal?: AbortSignal) =>
     request(`/cv/${encodeURIComponent(id)}`, { schema: cvVersionSchema, signal }),
   pdf: (id: string) => requestBlob(`/cv/${encodeURIComponent(id)}/pdf`),
+  /** Draws a CV the browser holds as a PDF; the server stores nothing. */
+  renderPdf: (body: CvRenderRequest, signal?: AbortSignal) => requestBlob('/cv-render', { body, signal }),
   /** Reads the CV that is sent and stores nothing. */
   cvPlan: (body: CvPlanRequest, signal?: AbortSignal) =>
     request('/cv-plan', { method: 'POST', body, schema: cvPlanSchema, signal }),

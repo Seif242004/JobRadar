@@ -12,6 +12,7 @@ The web app only talks to the gateway. The gateway strips the `/api/<service>` p
 | `/api/postings/**`, `/api/sources/**` | ingestion-service | JWT (`POST /sources/*/run` and `PUT /sources/*/paused` need ADMIN) |
 | `/api/matches/**`, `/api/search/**` | matching-service | JWT |
 | `/api/cv/**`, `/api/ats/**` | tailoring-service `/cv-versions/**`, `/ats/**` | JWT |
+| `/api/cv-plan`, `/api/cv-render` | tailoring-service `/cv-plan` (AI plan for a CV the browser holds), `/cv-render` (draws such a CV as a PDF; stores nothing) | JWT |
 | `/api/applications/**` | application-service | JWT |
 | `/api/notifications/**`, `/api/channels/**` | notification-service | JWT |
 | `/api/agent/**` | agent-service `/conversations/**`, `/tools` | JWT |

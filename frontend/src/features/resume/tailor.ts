@@ -136,10 +136,11 @@ function separatorOf(items: string): string {
   return ', ';
 }
 
+/** The items of a skills line. A full stop that ends the line is dropped, so it never lands mid-list. */
 function splitItems(items: string): string[] {
   return items
     .split(/\s*[;,|•]\s*/)
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\.$/, ''))
     .filter(Boolean);
 }
 

@@ -115,18 +115,6 @@ export const onOriginalChange = (fn: () => void) => {
   return () => window.removeEventListener(CHANGE_EVENT, fn);
 };
 
-/** Starts a download of the kept file under its own name. */
-export function downloadOriginal(f: OriginalFile) {
-  const url = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = f.name || 'cv.pdf';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /** The kept file, reloaded whenever a new one is saved. Undefined while it is being read. */
 export function useOriginal(): OriginalFile | null | undefined {
   const [value, setValue] = useState<OriginalFile | null | undefined>(undefined);

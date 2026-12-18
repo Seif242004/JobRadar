@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import { tailoringApi, type CvVersion } from '@/api/tailoring';
 import { Dialog } from '@/components/ui/Dialog';
@@ -7,14 +6,15 @@ import { Icon } from '@/components/ui/Icon';
 import { PdfPages } from '@/features/resume/OriginalPdf';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { PdfButton } from './PdfButton';
 import { pdfName } from './pdfName';
 
 const t = en.cv.view;
 
 /**
  * A tailored CV, shown as the page an employer gets: drawn from the stored PDF, with what it covers
- * and which skills the job names that the CV does not. The download is a plain link to bytes already
- * here, so it works on phones that block a new tab opened after a wait.
+ * and which skills the job names that the CV does not. The bytes are already here when the person
+ * taps download, so an iPhone opens its share sheet ("Save to Files") instead of doing nothing.
  */
 export function TailoredCvDialog({ cv, onClose }: { cv: CvVersion | null; onClose: () => void }) {
   const ready = cv?.status === 'READY';
@@ -27,14 +27,6 @@ export function TailoredCvDialog({ cv, onClose }: { cv: CvVersion | null; onClos
     enabled: Boolean(cv && ready),
     staleTime: Infinity,
   });
-  const href = useMemo(() => (pdf.data ? URL.createObjectURL(pdf.data.blob) : null), [pdf.data]);
-  useEffect(
-    () => () => {
-      if (href) URL.revokeObjectURL(href);
-    },
-    [href],
-  );
-
   const title = cv?.postingTitle ?? en.cv.openPosting;
   return (
     <Dialog
@@ -44,15 +36,10 @@ export function TailoredCvDialog({ cv, onClose }: { cv: CvVersion | null; onClos
       wide
       footer={
         <>
-          {href && cv && (
-            <a
-              href={href}
-              download={pdfName(cv)}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-sm bg-accent px-4 font-medium text-accent-ink hover:bg-accent-strong pointer-coarse:h-11"
-            >
-              <Icon name="download" size={16} />
+          {pdf.data && cv && (
+            <PdfButton variant="primary" icon="download" filename={pdfName(cv)} blob={pdf.data.blob}>
               {t.download}
-            </a>
+            </PdfButton>
           )}
         </>
       }

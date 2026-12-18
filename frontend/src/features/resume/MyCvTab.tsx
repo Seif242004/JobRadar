@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Profile } from '@/api/profile';
+import { tailoringApi } from '@/api/tailoring';
+import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toastContext';
@@ -11,9 +13,10 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { analyze } from './ats';
 import { CvVersionsBar } from './CvVersionsBar';
 import type { Resume } from './model';
-import { downloadOriginal, useOriginal, type OriginalFile } from './originalFile';
+import { useOriginal, type OriginalFile } from './originalFile';
 import { OriginalPdf } from './OriginalPdf';
 import { ResumeEditor } from './ResumeEditor';
+import { cvFileName, toRenderRequest } from './renderPdf';
 import { ResumePreview } from './ResumePreview';
 import { StartCv } from './StartCv';
 import { useResume } from './storage';
@@ -41,6 +44,10 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
   const wide = useMediaQuery('(min-width: 64rem)');
   const bank = useSaveToBank(resume, profile);
   const original = useOriginal();
+  const originalBlob = useMemo(
+    () => (original ? new Blob([original.bytes], { type: original.type || 'application/pdf' }) : null),
+    [original],
+  );
   // The layout and writing part of the ATS check needs no job, so it can sit on the button itself.
   const formatScore = useMemo(() => (resume ? analyze(resume, '').score : null), [resume]);
   const checkLabel = formatScore === null ? t.checkAts : fmt(t.checkAtsScore, { n: formatScore });
@@ -108,9 +115,15 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
         <p className="text-ink-2">{t.original.lede}</p>
         <div className="flex flex-wrap items-center gap-2">
           {original && (
-            <Button size="sm" variant="primary" icon="file" onClick={() => downloadOriginal(original)}>
+            <PdfButton
+              size="sm"
+              variant="primary"
+              icon="file"
+              filename={original.name || 'CV.pdf'}
+              blob={originalBlob}
+            >
               {t.original.download}
-            </Button>
+            </PdfButton>
           )}
           <Button size="sm" icon="search" onClick={onCheck}>
             {checkLabel}
@@ -154,9 +167,16 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="primary" icon="file" title={t.downloadHint} onClick={() => window.print()}>
+        <PdfButton
+          size="sm"
+          variant="primary"
+          icon="file"
+          filename={cvFileName(resume.name, 'CV')}
+          load={() => tailoringApi.renderPdf(toRenderRequest(resume, cvFileName(resume.name, 'CV')))}
+          onFailed={() => window.print()}
+        >
           {t.download}
-        </Button>
+        </PdfButton>
         <Button size="sm" icon="search" onClick={onCheck}>
           {checkLabel}
         </Button>

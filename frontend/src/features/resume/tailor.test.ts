@@ -132,6 +132,15 @@ describe('light tailoring', () => {
     expect(pageLines(resume)).toBeLessThanOrEqual(pageLines(base));
   });
 
+  it("never leaves a line's closing full stop in the middle of the reordered list", () => {
+    const base = backendCv();
+    base.skills = [{ id: 'skl-2', label: 'Tools', items: 'Figma, Git, Docker.' }];
+    const { resume } = tailorResume(base, null, job);
+    const tools = resume.skills[0]!.items;
+    expect(tools.startsWith('Docker, ')).toBe(true);
+    expect(tools).not.toContain('.');
+  });
+
   it('puts the skills the job asks for first, and the lines with them higher', () => {
     const { resume } = tailorResume(backendCv(), mainCv(), job);
     const languages = resume.skills.find((s) => s.label === 'Languages')!;

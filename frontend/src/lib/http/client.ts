@@ -185,8 +185,12 @@ export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
 
-/** Downloads a binary (e.g. a CV PDF) with the same auth rules; returns a Blob. */
-export async function requestBlob(path: string, signal?: AbortSignal): Promise<Blob> {
-  const res = await send(path, { signal }, 'application/pdf, application/octet-stream');
+/** Downloads a binary (e.g. a CV PDF) with the same auth rules; returns a Blob. A body makes it a POST. */
+export async function requestBlob(
+  path: string,
+  options: Pick<RequestOptions<unknown>, 'signal' | 'body'> = {},
+): Promise<Blob> {
+  const init: RequestOptions<unknown> = options.body === undefined ? options : { ...options, method: 'POST' };
+  const res = await send(path, init, 'application/pdf, application/octet-stream');
   return res.blob();
 }

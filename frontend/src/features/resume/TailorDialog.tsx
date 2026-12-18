@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { ingestionApi } from '@/api/ingestion';
 import { tailoringApi } from '@/api/tailoring';
 import { qk } from '@/api/queryKeys';
+import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Select } from '@/components/ui/Field';
@@ -12,8 +13,9 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useCvLibrary, versionName, type CvVersionEntry } from './library';
-import { downloadOriginal, loadOriginalOf, onOriginalChange, type OriginalFile } from './originalFile';
+import { loadOriginalOf, onOriginalChange, type OriginalFile } from './originalFile';
 import { OriginalPdf } from './OriginalPdf';
+import { cvFileName, useRenderedPdf } from './renderPdf';
 import { ResumePreview } from './ResumePreview';
 import {
   asWritten,
@@ -105,12 +107,24 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
     window.addEventListener('afterprint', restore);
     window.print();
   };
-  const useOriginal = () => {
-    if (original) downloadOriginal(original);
-    else {
-      setView('original');
-      print();
-    }
+  const printOriginal = () => {
+    setView('original');
+    // The print copy follows the view, so wait for it to switch before printing.
+    requestAnimationFrame(() => print());
+  };
+  // Both PDFs are made as soon as the CV is on screen, so a tap can open the iPhone share sheet.
+  const tailoredName = cvFileName(tailored?.resume.name, p?.companyName);
+  const tailoredPdf = useRenderedPdf(tailored?.resume, tailoredName);
+  const baseName = cvFileName(base?.resume.name, 'CV');
+  const basePdf = useRenderedPdf(original ? null : base?.resume, baseName);
+  const originalBlob = useMemo(
+    () => (original ? new Blob([original.bytes], { type: original.type || 'application/pdf' }) : null),
+    [original],
+  );
+  const loadFrom = (q: typeof tailoredPdf) => async () => {
+    const r = await q.refetch();
+    if (!r.data) throw r.error ?? new Error('no PDF');
+    return r.data;
   };
 
   const open = postingId !== null;
@@ -123,12 +137,27 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
       footer={
         tailored && (
           <>
-            <Button variant="ghost" icon="file" title={t.useOriginalHint} onClick={useOriginal}>
+            <PdfButton
+              variant="ghost"
+              icon="file"
+              title={t.useOriginalHint}
+              filename={original?.name ?? baseName}
+              blob={originalBlob ?? basePdf.data}
+              load={originalBlob ? undefined : loadFrom(basePdf)}
+              onFailed={printOriginal}
+            >
               {t.useOriginal}
-            </Button>
-            <Button variant="primary" icon="download" onClick={print}>
+            </PdfButton>
+            <PdfButton
+              variant="primary"
+              icon="download"
+              filename={tailoredName}
+              blob={tailoredPdf.data}
+              load={loadFrom(tailoredPdf)}
+              onFailed={print}
+            >
               {t.download}
-            </Button>
+            </PdfButton>
           </>
         )
       }
