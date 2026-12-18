@@ -74,4 +74,14 @@ class LiteSettingsTest {
                 "jdbc:postgresql://host:5432/postgres?sslmode=require&currentSchema=llm_gateway,extensions,public"
                         + "&ApplicationName=jobradar-llm-gateway");
     }
+
+    @Test
+    void onlyTheServingDeploymentOwnsTheSigningKeys() {
+        String url = "postgresql://u:p@db.example:5432/postgres";
+        LiteSettings serve = LiteSettings.from(Map.of("DATABASE_URL", url));
+        LiteSettings refresh = LiteSettings.from(Map.of("DATABASE_URL", url, "JOBRADAR_MODE", "refresh"));
+        assertThat(LiteLauncher.ownsSigningKeys(serve, Map.of())).isTrue();
+        assertThat(LiteLauncher.ownsSigningKeys(refresh, Map.of())).isFalse();
+        assertThat(LiteLauncher.ownsSigningKeys(serve, Map.of("JOBRADAR_OWNS_SIGNING_KEYS", "false"))).isFalse();
+    }
 }

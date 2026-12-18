@@ -41,7 +41,7 @@ public record IdentityProperties(
         serviceTokenTtl = Objects.requireNonNullElse(serviceTokenTtl, Duration.ofMinutes(10));
         inviteTtl = Objects.requireNonNullElse(inviteTtl, Duration.ofDays(7));
         passwordHashStrength = Objects.requireNonNullElse(passwordHashStrength, 12);
-        keys = Objects.requireNonNullElse(keys, new Keys(null, null, null));
+        keys = Objects.requireNonNullElse(keys, new Keys(null, null, null, null));
         loginThrottle = Objects.requireNonNullElse(loginThrottle, new LoginThrottle(null, null, null, null));
         bootstrapAdmin = Objects.requireNonNullElse(bootstrapAdmin, new BootstrapAdmin(null, null, null));
         serviceClients = serviceClients == null ? List.of() : List.copyOf(serviceClients);
@@ -54,11 +54,18 @@ public record IdentityProperties(
      *                         generated per boot, which is only acceptable on a laptop
      * @param rotationPeriod   how long a key signs before it is replaced
      * @param retiredKeyGrace  how long a retired key stays in the JWKS
+     * @param ownsStoredKeys   whether this process creates, replaces and rotates the stored keys. A
+     *                         process that shares the database with the real deployment but is not
+     *                         it (the free deploy's refresh job, a CI start-up check) sets false: it
+     *                         leaves the stored keys alone and, when it cannot decrypt the active one,
+     *                         signs with a key held only in its own memory
      */
-    public record Keys(String encryptionSecret, Duration rotationPeriod, Duration retiredKeyGrace) {
+    public record Keys(String encryptionSecret, Duration rotationPeriod, Duration retiredKeyGrace,
+            Boolean ownsStoredKeys) {
         public Keys {
             rotationPeriod = Objects.requireNonNullElse(rotationPeriod, Duration.ofDays(30));
             retiredKeyGrace = Objects.requireNonNullElse(retiredKeyGrace, Duration.ofDays(30));
+            ownsStoredKeys = Objects.requireNonNullElse(ownsStoredKeys, Boolean.TRUE);
         }
 
         public boolean hasEncryptionSecret() {

@@ -2,12 +2,14 @@ package com.jobradar.identity.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jobradar.identity.config.IdentityProperties;
 import com.jobradar.identity.domain.KeyStatus;
 import com.jobradar.identity.domain.SigningKey;
 import com.jobradar.identity.infra.crypto.AesGcmKeyCipher;
 import com.jobradar.identity.support.TestIdentity;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -104,5 +106,56 @@ class SigningKeysTest {
         // ...but the cache expires.
         identity.clock.advance(SigningKeys.CACHE_TTL);
         assertThat(otherInstance.activeKey().getKeyID()).isEqualTo(rotated);
+    }
+
+    @Test
+    void aProcessThatDoesNotOwnTheKeysLeavesThemAndSignsWithAKeyInMemory() {
+        String storedKid = identity.signingKeys.activeKey().getKeyID();
+        // The refresh job: same database, a different key encryption secret.
+        AesGcmKeyCipher otherCipher = AesGcmKeyCipher.fromSecret("another deployment's secret");
+        IdentityProperties notOwner = notOwner();
+        SigningKeys refreshJob = new SigningKeys(identity.keyRepository, otherCipher, notOwner, identity.clock);
+        SigningKeyRotation refreshRotation = new SigningKeyRotation(identity.keyRepository, refreshJob, otherCipher,
+                notOwner, identity.clock);
+
+        refreshRotation.ensureUsableActiveKey();
+        identity.clock.advance(Duration.ofDays(30));
+        assertThat(refreshRotation.rotateIfDue()).isFalse();
+
+        assertThat(identity.keyRepository.all()).singleElement()
+                .satisfies(key -> assertThat(key.kid()).isEqualTo(storedKid));
+        String localKid = refreshJob.activeKey().getKeyID();
+        assertThat(localKid).startsWith("local-");
+        assertThat(refreshJob.publicKeys().getKeys()).extracting(JWK::getKeyID).containsExactly(storedKid, localKid);
+        // The site itself is untouched.
+        identity.signingKeys.invalidate();
+        assertThat(identity.signingKeys.activeKey().getKeyID()).isEqualTo(storedKid);
+    }
+
+    @Test
+    void aRunningInstanceKeepsSigningWhenAnotherDeploymentReplacesTheKey() {
+        String before = identity.signingKeys.activeKey().getKeyID();
+        AesGcmKeyCipher otherCipher = AesGcmKeyCipher.fromSecret("another deployment's secret");
+        SigningKeys other = new SigningKeys(identity.keyRepository, otherCipher, identity.properties, identity.clock);
+        new SigningKeyRotation(identity.keyRepository, other, otherCipher, identity.properties, identity.clock)
+                .ensureUsableActiveKey();
+
+        identity.clock.advance(SigningKeys.CACHE_TTL);
+        RSAKey signing = identity.signingKeys.activeKey();
+
+        assertThat(signing.getKeyID()).startsWith("local-").isNotEqualTo(before);
+        assertThat(identity.signingKeys.publicKeys().getKeys()).extracting(JWK::getKeyID)
+                .contains(before, signing.getKeyID());
+        // The same in-memory key is reused, not a new one per reload.
+        identity.clock.advance(SigningKeys.CACHE_TTL);
+        assertThat(identity.signingKeys.activeKey().getKeyID()).isEqualTo(signing.getKeyID());
+    }
+
+    private IdentityProperties notOwner() {
+        IdentityProperties p = identity.properties;
+        return new IdentityProperties(p.openRegistration(), p.accessTokenTtl(), p.refreshTokenTtl(),
+                p.serviceTokenTtl(), p.inviteTtl(), p.passwordHashStrength(),
+                new IdentityProperties.Keys(null, p.keys().rotationPeriod(), p.keys().retiredKeyGrace(), false),
+                p.loginThrottle(), p.bootstrapAdmin(), p.serviceClients(), p.deletionReplay());
     }
 }

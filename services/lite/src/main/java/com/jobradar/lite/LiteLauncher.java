@@ -259,6 +259,11 @@ public final class LiteLauncher {
                 if (blank(env.get("JOBRADAR_KEY_ENCRYPTION_SECRET"))) {
                     a.add("--JOBRADAR_KEY_ENCRYPTION_SECRET=" + settings.derive("signing-key-encryption"));
                 }
+                if (!ownsSigningKeys(settings, env)) {
+                    // The refresh job and CI checks share the database with the real site: they must not
+                    // replace its signing key, or everyone signed in there loses the key behind their session.
+                    a.add("--jobradar.identity.keys.owns-stored-keys=false");
+                }
                 if (blank(env.get("JOBRADAR_OPEN_REGISTRATION"))) {
                     // A public demo: anyone can create an account unless the host says otherwise.
                     a.add("--JOBRADAR_OPEN_REGISTRATION=true");
@@ -286,6 +291,15 @@ public final class LiteLauncher {
             }
         }
         return a.toArray(String[]::new);
+    }
+
+    /**
+     * Only the serving deployment creates and rotates the stored JWT signing keys. A refresh pass never
+     * does, and JOBRADAR_OWNS_SIGNING_KEYS=false keeps a serving start-up check (CI) from doing it either.
+     */
+    static boolean ownsSigningKeys(LiteSettings settings, Map<String, String> env) {
+        return settings.mode() == LiteSettings.Mode.SERVE
+                && !"false".equalsIgnoreCase(String.valueOf(env.get("JOBRADAR_OWNS_SIGNING_KEYS")).trim());
     }
 
     static ConfigurableApplicationContext startGateway(LiteSettings settings, StartingPage starting) {
