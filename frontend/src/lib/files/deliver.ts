@@ -42,7 +42,8 @@ export async function deliverFile(blob: Blob, filename: string): Promise<Deliver
     const file = new File([blob], filename, { type: blob.type || 'application/pdf' });
     if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: filename });
+        // Files only: iOS saves any title or text next to the file as a separate .txt in Save to Files.
+        await navigator.share({ files: [file] });
         return 'shared';
       } catch (error) {
         const name = errorName(error);

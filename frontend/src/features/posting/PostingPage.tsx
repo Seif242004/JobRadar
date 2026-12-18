@@ -370,7 +370,7 @@ export function PostingPage() {
 
       {/* Fitts's law on phones: the apply action stays under the thumb, above the bottom bar. */}
       {!wide && (
-        <div className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8">
+        <div className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8">
           {apply}
         </div>
       )}

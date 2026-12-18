@@ -33,7 +33,10 @@ describe('deliverFile', () => {
     const share = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined);
     pretend(IPHONE, 5, share);
     await expect(deliverFile(pdf(), 'Seif - Acme.pdf')).resolves.toBe('shared');
-    const files = share.mock.calls[0]?.[0].files ?? [];
+    const data = share.mock.calls[0]?.[0];
+    // Only the file: a title or text would land next to it as a stray .txt in Save to Files.
+    expect(data && Object.keys(data)).toEqual(['files']);
+    const files = data?.files ?? [];
     expect(files[0]?.name).toBe('Seif - Acme.pdf');
     expect(files[0]?.type).toBe('application/pdf');
   });

@@ -29,7 +29,7 @@ export function HelpPage() {
                 aria-hidden
                 className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-strong"
               >
-                {i + 1}
+                <span className="glyph-center">{i + 1}</span>
               </span>
               <div>
                 <p className="font-medium">{step.title}</p>

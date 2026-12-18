@@ -67,7 +67,7 @@ export function OnboardingPage() {
                       : 'border-line-strong',
                 )}
               >
-                {i < index ? <Icon name="check" size={12} /> : i + 1}
+                {i < index ? <Icon name="check" size={12} /> : <span className="glyph-center">{i + 1}</span>}
               </span>
               {t.steps[s]}
             </li>

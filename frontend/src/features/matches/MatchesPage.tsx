@@ -10,7 +10,7 @@ import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
-import { Page, Panel } from '@/components/ui/Page';
+import { Page } from '@/components/ui/Page';
 import { PullIndicator } from '@/components/ui/PullIndicator';
 import { Sheet } from '@/components/ui/Sheet';
 import { SkeletonList } from '@/components/ui/Skeleton';
@@ -296,9 +296,9 @@ export function MatchesPage() {
               />
             )
           ) : (
-            <Panel as="div" className="handoff overflow-hidden">
+            <div className="handoff flex flex-col gap-3">
               {swipeTip && touch && (
-                <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-sm text-ink-2">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-raised px-4 py-2 text-sm text-ink-2">
                   <span>{t.swipeHint}</span>
                   <button
                     type="button"
@@ -311,9 +311,12 @@ export function MatchesPage() {
                   </button>
                 </div>
               )}
-              <ul ref={tilt} className="tilt-list divide-y divide-line">
+              <ul ref={tilt} className="tilt-list flex flex-col gap-3">
                 {items.map((m) => (
-                  <li key={m.postingId}>
+                  <li
+                    key={m.postingId}
+                    className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--edge)]"
+                  >
                     <SwipeCard
                       saveLabel={m.feedback === 'SAVED' ? t.swipeUnsave : t.swipeSave}
                       hideLabel={t.swipeHide}
@@ -336,7 +339,7 @@ export function MatchesPage() {
                   </li>
                 ))}
               </ul>
-              <div ref={sentinel} className="flex justify-center border-t border-line p-3">
+              <div ref={sentinel} className="flex justify-center p-3">
                 {hasNextPage ? (
                   <Button
                     size="sm"
@@ -350,7 +353,7 @@ export function MatchesPage() {
                   <span className="text-sm text-ink-3">{t.endOfList}</span>
                 )}
               </div>
-            </Panel>
+            </div>
           )}
         </div>
       </div>

@@ -478,15 +478,16 @@ function ListSection({
   return (
     <section className="flex flex-col gap-3" aria-labelledby={id}>
       <SectionHead id={id} title={title} hint={hint} more={more} />
-      <Panel as="div">
-        <ul className="divide-y divide-line">
-          {items.map((m) => (
-            <li key={m.postingId}>
-              <MatchRow match={m} onSave={actions.toggleSave} onHide={actions.hide} />
-            </li>
-          ))}
-        </ul>
-      </Panel>
+      <ul className="flex flex-col gap-3">
+        {items.map((m) => (
+          <li
+            key={m.postingId}
+            className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--edge)]"
+          >
+            <MatchRow match={m} onSave={actions.toggleSave} onHide={actions.hide} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

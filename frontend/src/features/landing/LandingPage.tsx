@@ -198,7 +198,7 @@ export function LandingPage() {
                   aria-hidden
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display font-semibold text-accent-strong"
                 >
-                  {i + 1}
+                  <span className="glyph-center">{i + 1}</span>
                 </span>
                 <div>
                   <h3 className="font-semibold">{s.title}</h3>

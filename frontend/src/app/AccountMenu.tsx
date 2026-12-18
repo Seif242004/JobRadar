@@ -70,7 +70,7 @@ export function AccountMenu({
           aria-hidden
           className="inline-flex size-8 items-center justify-center rounded-full border border-line-strong bg-raised text-sm font-semibold text-ink"
         >
-          {initial}
+          <span className="glyph-center">{initial}</span>
         </span>
       </button>
       {open && (

@@ -56,6 +56,8 @@ export const matchSummarySchema = z.object({
   forStudents: z.boolean().default(false),
   salary: z.string().nullish(),
   country: z.string().nullish(),
+  /** The opening of the description in plain text, for the card; older servers leave it out. */
+  brief: z.string().nullish(),
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 

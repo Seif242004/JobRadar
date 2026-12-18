@@ -12,6 +12,7 @@ import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { useHideOnScroll } from '@/lib/useHideOnScroll';
 import { useOnline } from '@/lib/useOnline';
+import { useViewportLift } from '@/lib/useViewportLift';
 import { GuidedTour } from '@/features/tour/GuidedTour';
 import { useFirstRunTour } from '@/features/tour/tourStore';
 import { AccountMenu } from './AccountMenu';
@@ -46,6 +47,9 @@ const NAV: NavItem[] = [
 
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
 
+/** The first part of a path: "/copilot/abc" is in "/copilot". */
+const section = (pathname: string) => `/${pathname.split('/')[1] ?? ''}`;
+
 export function AppShell() {
   const location = useLocation();
   const navigation = useNavigation();
@@ -58,10 +62,11 @@ export function AppShell() {
   useFirstRunTour(!onboarding);
   const chrome = useRef<HTMLDivElement>(null);
   const barHidden = useHideOnScroll(!onboarding);
+  useViewportLift(!onboarding);
   // Bars that stick above the bottom bar (Apply, Save settings) follow it down when it tucks away.
   useEffect(() => {
     const root = document.documentElement;
-    if (barHidden) root.style.setProperty('--bar-h', '0px');
+    if (barHidden) root.style.setProperty('--bar-h', 'var(--vv-lift, 0px)');
     else root.style.removeProperty('--bar-h');
   }, [barHidden]);
 
@@ -184,10 +189,15 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
+          className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom)+var(--vv-lift,0px))] outline-none md:pb-0"
         >
           <ErrorBoundary resetKey={location.pathname}>
-            <Outlet />
+            {/* Keyed by section (/matches, /copilot), so moving to another page fades it in quickly
+                instead of snapping. Not by the whole path: the copilot adds the chat's id to its own
+                address mid-answer, and a fresh mount there would drop the answer. */}
+            <div key={section(location.pathname)} className="page-enter">
+              <Outlet />
+            </div>
           </ErrorBoundary>
         </main>
       </div>
@@ -196,7 +206,7 @@ export function AppShell() {
         <nav
           aria-label={en.nav.primary}
           data-hidden={barHidden}
-          className="bar-slide fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="bar-slide fixed inset-x-0 bottom-[var(--vv-lift,0px)] z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           <ul className="grid grid-cols-5">
             {NAV.filter((n) => n.mobile).map((item) => (

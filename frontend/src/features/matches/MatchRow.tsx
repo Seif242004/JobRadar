@@ -34,7 +34,8 @@ function facetTags(m: MatchSummary): { label: string; student: boolean }[] {
 }
 
 /**
- * One match in a list: fit, title, where, how fresh, and the one-line reason from the ranker, with
+ * One match as a card: fit, title, where, a short brief of the job, how fresh, and the reason from
+ * the ranker, with
  * Save and Hide on the card itself so the common actions never need the job page.
  */
 export function MatchRow({
@@ -80,15 +81,15 @@ export function MatchRow({
     <div
       onPointerEnter={prefetch}
       onTouchStart={prefetch}
-      className="group relative flex gap-3 py-4 pr-2 pl-4 hover:bg-raised sm:gap-4 md:pl-5"
+      className="group relative flex gap-3 p-4 hover:bg-raised sm:gap-4 sm:p-5"
     >
-      <FitScore fit={match.fitScore} className="mt-0.5 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <FitScore fit={match.fitScore} className="mt-1 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="min-w-0">
           {/* Expand the same element: this title becomes the posting page's heading. The link
             stretches over the whole card, so a tap anywhere opens the job; the buttons sit above it. */}
           <h3
-            className="truncate font-sans text-base font-semibold tracking-normal text-ink"
+            className="line-clamp-2 font-sans text-lg leading-snug font-semibold tracking-normal text-ink"
             style={{ viewTransitionName: `posting-${match.postingId}` }}
           >
             <Link
@@ -101,10 +102,13 @@ export function MatchRow({
             </Link>
           </h3>
           {/* One line, as job apps do: company, place and arrangement joined, cut at the edge. */}
-          <p className="truncate text-sm text-ink-2">
+          <p className="mt-0.5 truncate text-sm text-ink-2">
             <Joined parts={[match.companyName, match.location, remote]} />
           </p>
         </div>
+        {/* A taste of the job itself, as job boards show under the title, so a card can be judged
+            without opening it. */}
+        {match.brief && <p className="line-clamp-2 text-sm text-ink-2 sm:line-clamp-3">{match.brief}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <FitMark level={levelOf(match)} />
           {isNewJob(match.ageMinutes) && (
@@ -116,7 +120,9 @@ export function MatchRow({
             {formatAge(match.ageMinutes)}
           </time>
         </div>
-        {match.reason && <p className="line-clamp-2 text-sm text-ink-2">{match.reason}</p>}
+        {match.reason && (
+          <p className="line-clamp-2 border-l-2 border-accent-soft pl-2.5 text-sm text-ink">{match.reason}</p>
+        )}
         {tags.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
             {tags.map((tag) => (
@@ -124,8 +130,8 @@ export function MatchRow({
                 key={tag.label}
                 className={
                   tag.student
-                    ? 'rounded-full bg-accent-soft px-2 py-0.5 text-xs text-ink'
-                    : 'rounded-full border border-line px-2 py-0.5 text-xs text-ink-2'
+                    ? 'rounded-full bg-accent-soft px-2.5 py-0.5 text-xs text-ink'
+                    : 'rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-2'
                 }
               >
                 {tag.label}
