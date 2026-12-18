@@ -10,6 +10,7 @@ import { FitScore } from '@/components/domain/FitScore';
 import { Icon } from '@/components/ui/Icon';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { cn } from '@/lib/cn';
 import { formatAge, formatDate } from '@/lib/time';
 
 const STUDENT_KINDS = ['INTERNSHIP', 'WORKING_STUDENT', 'GRADUATE_PROGRAM'];
@@ -31,14 +32,23 @@ function facetTags(m: MatchSummary): { label: string; student: boolean }[] {
   return out;
 }
 
-/** One match in a list: fit, title, where, how fresh, and the one-line reason from the ranker. */
+/**
+ * One match in a list: fit, title, where, how fresh, and the one-line reason from the ranker, with
+ * Save and Hide on the card itself so the common actions never need the job page.
+ */
 export function MatchRow({
   match,
   cvReady = false,
+  onSave,
+  onHide,
 }: {
   match: MatchSummary;
   /** A READY tailored CV exists for this posting (from the CV versions list). */
   cvReady?: boolean;
+  /** Save or unsave from the card's bookmark. */
+  onSave: (match: MatchSummary) => void;
+  /** Hide from the card's eye button. */
+  onHide: (match: MatchSummary) => void;
 }) {
   const saved = match.feedback === 'SAVED';
   const remote = labelOf(en.remote, match.remotePolicy);
@@ -64,81 +74,114 @@ export function MatchRow({
       })
       .catch(() => undefined);
   };
+  const title = match.title;
   return (
-    <Link
-      to={`/postings/${match.postingId}`}
-      viewTransition
+    <div
       onPointerEnter={prefetch}
       onTouchStart={prefetch}
-      onFocus={prefetch}
-      className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-4 py-4 hover:bg-raised sm:grid-cols-[auto_1fr_auto] md:px-5"
+      className="group relative flex gap-3 py-4 pr-2 pl-4 hover:bg-raised sm:gap-4 md:pl-5"
     >
-      <FitScore fit={match.fitScore} className="row-span-2 mt-0.5" />
-      <div className="min-w-0">
-        {/* Expand the same element: this title becomes the posting page's heading. */}
-        <h3
-          className="truncate font-sans text-base font-semibold tracking-normal text-ink"
-          style={{ viewTransitionName: `posting-${match.postingId}` }}
-        >
-          {match.title}
-        </h3>
-        <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
-          <span>{match.companyName}</span>
-          {match.location && <span>{match.location}</span>}
-          {remote && <span>{remote}</span>}
-        </p>
-      </div>
-      <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-start-3 sm:row-start-1 sm:justify-end">
-        <FitMark level={levelOf(match)} />
-        {isNewJob(match.ageMinutes) && (
-          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-ink">
-            {en.newJob}
-          </span>
-        )}
-        <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
-          {formatAge(match.ageMinutes)}
-        </time>
-      </div>
-      {match.reason && (
-        <p className="col-start-2 line-clamp-2 text-sm text-ink-2 sm:col-span-2">{match.reason}</p>
-      )}
-      {tags.length > 0 && (
-        <ul className="col-start-2 flex flex-wrap gap-1.5 sm:col-span-2">
-          {tags.map((tag) => (
-            <li
-              key={tag.label}
-              className={
-                tag.student
-                  ? 'rounded-full bg-accent-soft px-2 py-0.5 text-xs text-ink'
-                  : 'rounded-full border border-line px-2 py-0.5 text-xs text-ink-2'
-              }
+      <FitScore fit={match.fitScore} className="mt-0.5 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="min-w-0">
+          {/* Expand the same element: this title becomes the posting page's heading. The link
+            stretches over the whole card, so a tap anywhere opens the job; the buttons sit above it. */}
+          <h3
+            className="truncate font-sans text-base font-semibold tracking-normal text-ink"
+            style={{ viewTransitionName: `posting-${match.postingId}` }}
+          >
+            <Link
+              to={`/postings/${match.postingId}`}
+              viewTransition
+              onFocus={prefetch}
+              className="outline-none after:absolute after:inset-0 focus-visible:after:shadow-[inset_0_0_0_2px_var(--accent)]"
             >
-              {tag.label}
-            </li>
-          ))}
-        </ul>
-      )}
-      {(saved || cvReady || match.deadline) && (
-        <div className="col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-sm sm:col-span-2">
-          {match.deadline && (
-            <span className="inline-flex items-center gap-1 text-deadline">
-              {fmt(en.posting.deadline, { date: formatDate(match.deadline) })}
-            </span>
-          )}
-          {saved && (
-            <span className="inline-flex items-center gap-1 text-ink-2">
-              <Icon name="bookmark" size={14} />
-              {en.matches.saved}
-            </span>
-          )}
-          {cvReady && (
-            <span className="inline-flex items-center gap-1 text-ink-2">
-              <Icon name="file" size={14} />
-              {en.matches.cvReady}
-            </span>
-          )}
+              {title}
+            </Link>
+          </h3>
+          {/* One line, as job apps do: company, place and arrangement joined, cut at the edge. */}
+          <p className="truncate text-sm text-ink-2">
+            {[match.companyName, match.location, remote].filter(Boolean).join(' · ')}
+          </p>
         </div>
-      )}
-    </Link>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <FitMark level={levelOf(match)} />
+          {isNewJob(match.ageMinutes) && (
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-ink">
+              {en.newJob}
+            </span>
+          )}
+          <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
+            {formatAge(match.ageMinutes)}
+          </time>
+        </div>
+        {match.reason && <p className="line-clamp-2 text-sm text-ink-2">{match.reason}</p>}
+        {tags.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <li
+                key={tag.label}
+                className={
+                  tag.student
+                    ? 'rounded-full bg-accent-soft px-2 py-0.5 text-xs text-ink'
+                    : 'rounded-full border border-line px-2 py-0.5 text-xs text-ink-2'
+                }
+              >
+                {tag.label}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(cvReady || match.deadline) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {match.deadline && (
+              <span className="inline-flex items-center gap-1 text-deadline">
+                {fmt(en.posting.deadline, { date: formatDate(match.deadline) })}
+              </span>
+            )}
+            {cvReady && (
+              <span className="inline-flex items-center gap-1 text-ink-2">
+                <Icon name="file" size={14} />
+                {en.matches.cvReady}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="relative z-10 -my-1.5 flex shrink-0 flex-col items-center gap-0.5">
+        <button
+          type="button"
+          aria-pressed={saved}
+          aria-label={fmt(en.matches.saveJob, { title })}
+          title={saved ? en.posting.unsave : en.posting.save}
+          onClick={() => {
+            onSave(match);
+          }}
+          className={cn(
+            'press inline-flex size-11 items-center justify-center rounded-full hover:bg-surface',
+            saved ? 'text-accent-strong' : 'text-ink-3 hover:text-ink',
+          )}
+        >
+          <Icon
+            key={saved ? 'on' : 'off'}
+            name="bookmark"
+            size={20}
+            fill={saved ? 'currentColor' : 'none'}
+            className={saved ? 'save-pop' : undefined}
+          />
+        </button>
+        <button
+          type="button"
+          aria-label={fmt(en.matches.hideJob, { title })}
+          title={en.posting.hide}
+          onClick={() => {
+            onHide(match);
+          }}
+          className="press inline-flex size-11 items-center justify-center rounded-full text-ink-3 hover:bg-surface hover:text-ink"
+        >
+          <Icon name="eyeOff" size={20} />
+        </button>
+      </div>
+    </div>
   );
 }

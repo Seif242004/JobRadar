@@ -62,6 +62,7 @@ class MatchController {
             @RequestParam(required = false) List<String> field, @RequestParam(required = false) String company,
             @RequestParam(required = false) Integer postedWithinDays,
             @RequestParam(defaultValue = "false") boolean students, @RequestParam(defaultValue = "false") boolean salary,
+            @RequestParam(defaultValue = "false") boolean saved,
             @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit) {
         if (postedWithinDays != null && (postedWithinDays < 1 || postedWithinDays > 365)) {
             throw ApiException.badRequest("invalid-filter", "Invalid filter", "postedWithinDays must be 1 to 365");
@@ -71,7 +72,7 @@ class MatchController {
                 allowed(seniority, PostingFacets.SENIORITIES, "seniority"), allowed(field, PostingFacets.FIELDS, "field"),
                 limited(company, "company"),
                 postedWithinDays == null ? null : clock.instant().minus(Duration.ofDays(postedWithinDays)),
-                students, salary);
+                students, salary, saved);
         var page = queries.list(user.id(), filters, cursor, CursorPage.limit(limit));
         return CursorPage.of(page.items().stream().map(MatchResponses::summary).toList(), page.nextCursor());
     }

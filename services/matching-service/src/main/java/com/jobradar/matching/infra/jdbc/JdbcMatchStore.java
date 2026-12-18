@@ -253,6 +253,9 @@ class JdbcMatchStore implements MatchStore {
         if (f.withSalary()) {
             sql.append(" and p.salary_text is not null");
         }
+        if (f.saved()) {
+            sql.append(" and m.last_feedback = 'SAVED'");
+        }
     }
 
     private static String likeEscape(String s) {

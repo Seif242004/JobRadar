@@ -24,10 +24,11 @@ import java.util.UUID;
  * @param postedSince  only postings dated on or after this instant; null for any age
  * @param forStudents  only postings open to students
  * @param withSalary   only postings that publish their pay
+ * @param saved        only postings the user saved
  */
 public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, List<String> countries, List<String> remote,
         boolean includeRemoteAnywhere, List<String> kinds, List<String> seniorities, List<String> fields,
-        String company, Instant postedSince, boolean forStudents, boolean withSalary) {
+        String company, Instant postedSince, boolean forStudents, boolean withSalary, boolean saved) {
 
     public MatchFilters {
         countries = countries == null ? List.of() : List.copyOf(countries);
@@ -42,7 +43,7 @@ public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, L
     /** Only a band and a track, as the list took before the filters. */
     public static MatchFilters of(Band band, UUID trackId) {
         return new MatchFilters(band, null, trackId, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
-                null, null, false, false);
+                null, null, false, false, false);
     }
 
     private static String blankToNull(String s) {

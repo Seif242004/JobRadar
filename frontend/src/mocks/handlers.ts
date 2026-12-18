@@ -597,6 +597,7 @@ function matchesFilter(url: URL): (m: MockMatch) => boolean {
   const days = Number(sp.get('postedWithinDays') ?? 0);
   const students = sp.get('students') === 'true';
   const salary = sp.get('salary') === 'true';
+  const saved = sp.get('saved') === 'true';
   return (m) =>
     (!band || m.band === band) &&
     (!fit || levelOf(m) === fit) &&
@@ -612,7 +613,8 @@ function matchesFilter(url: URL): (m: MockMatch) => boolean {
     (!fields.length || fields.includes(m.field ?? '')) &&
     (!days || m.ageMinutes <= days * 24 * 60) &&
     (!students || m.forStudents) &&
-    (!salary || Boolean(m.salary));
+    (!salary || Boolean(m.salary)) &&
+    (!saved || m.feedback === 'SAVED');
 }
 
 function countBy(matches: MockMatch[], key: (m: MockMatch) => string | null | undefined) {

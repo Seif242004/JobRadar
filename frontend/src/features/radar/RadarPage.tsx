@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { BANDS } from '@/api/common';
 import { matchingApi } from '@/api/matching';
@@ -12,11 +12,14 @@ import { GlidePills } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Page, Panel } from '@/components/ui/Page';
+import { PullIndicator } from '@/components/ui/PullIndicator';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { useLastVisit } from '@/lib/motion';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { formatAge, formatAgeSince } from '@/lib/time';
 import { DEFAULT_MAX_AGE_MINUTES } from './geometry';
 import { Radar } from './Radar';
@@ -42,6 +45,13 @@ export function RadarPage() {
     queryFn: ({ signal }) => matchingApi.stats(signal),
     refetchInterval: 60_000,
   });
+
+  const { refetch: refetchRadar } = radar;
+  const { refetch: refetchStats } = stats;
+  const pull = usePullToRefresh(
+    useCallback(() => Promise.all([refetchRadar(), refetchStats()]), [refetchRadar, refetchStats]),
+    !useMediaQuery('(min-width: 48rem)'),
+  );
 
   const items = useMemo(() => radar.data?.items ?? [], [radar.data]);
   const hot = useMemo(
@@ -72,6 +82,7 @@ export function RadarPage() {
       lede={<span className="mask-reveal inline-block">{lede}</span>}
       wide
     >
+      <PullIndicator pull={pull} />
       {tracks.length > 1 && (
         <GlidePills
           label={t.trackFilter}
