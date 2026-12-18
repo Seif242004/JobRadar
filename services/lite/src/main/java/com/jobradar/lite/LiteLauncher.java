@@ -108,6 +108,39 @@ public final class LiteLauncher {
             "org.springframework.modulith.events.config.EventExternalizationAutoConfiguration",
             JPA_AUTOCONFIG);
 
+    /**
+     * Metrics, observations, tracing and the OpenTelemetry SDK. Export is off here and nothing reads them, yet
+     * each of the ten contexts still built its own registries, two OpenTelemetry worker threads and a
+     * per-request timer, which a 512 MB host can't afford ten times over.
+     */
+    static final String OBSERVABILITY_AUTOCONFIG = String.join(",",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAspectsAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsEndpointAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.export.otlp.OtlpMetricsExportAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.export.prometheus.PrometheusMetricsExportAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.export.simple.SimpleMetricsExportAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.jvm.JvmMetricsAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.logging.logback.LogbackMetricsAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.ssl.SslMetricsAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.startup.StartupTimeMetricsListenerAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.system.SystemMetricsAutoConfiguration",
+            "org.springframework.boot.micrometer.metrics.autoconfigure.task.TaskExecutorMetricsAutoConfiguration",
+            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration",
+            "org.springframework.boot.micrometer.observation.autoconfigure.ScheduledTasksObservationAutoConfiguration",
+            "org.springframework.boot.micrometer.tracing.autoconfigure.MicrometerTracingAutoConfiguration",
+            "org.springframework.boot.micrometer.tracing.autoconfigure.otlp.OtlpExemplarsAutoConfiguration",
+            "org.springframework.boot.micrometer.tracing.autoconfigure.prometheus.PrometheusExemplarsAutoConfiguration",
+            "org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.OpenTelemetryTracingAutoConfiguration",
+            "org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.otlp.OtlpTracingAutoConfiguration",
+            "org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration",
+            "org.springframework.boot.opentelemetry.autoconfigure.logging.OpenTelemetryLoggingAutoConfiguration",
+            "org.springframework.boot.opentelemetry.autoconfigure.logging.otlp.OtlpLoggingAutoConfiguration");
+
+    /** Request threads per service; see {@link #LEAN}. */
+    static final int TOMCAT_MAX_THREADS = 12;
+
     /** Observability extras each service carries, which a 512 MB host can't afford ten times over. */
     static final List<String> LEAN = List.of(
             "--management.endpoints.web.exposure.include=health",
@@ -118,6 +151,11 @@ public final class LiteLauncher {
             "--springdoc.api-docs.enabled=false",
             "--springdoc.swagger-ui.enabled=false",
             "--server.tomcat.threads.min-spare=1",
+            // A tenth of a CPU can't use 200 threads per service; capping them caps the memory a burst of
+            // requests can take. Requests beyond the cap wait in the accept queue instead.
+            "--server.tomcat.threads.max=" + TOMCAT_MAX_THREADS,
+            // Hibernate keeps up to 2,048 parsed queries per service by default; these services run a few dozen.
+            "--spring.jpa.properties.hibernate.query.plan_cache_max_size=128",
             "--server.tomcat.accept-count=50");
 
     private LiteLauncher() {
@@ -224,7 +262,7 @@ public final class LiteLauncher {
         a.add("--spring.flyway.schemas=" + service.schema());
         a.add("--spring.flyway.default-schema=" + service.schema());
         a.add("--spring.flyway.create-schemas=true");
-        List<String> excluded = new ArrayList<>(List.of(GATEWAY_AUTOCONFIG));
+        List<String> excluded = new ArrayList<>(List.of(GATEWAY_AUTOCONFIG, OBSERVABILITY_AUTOCONFIG));
         if (!service.jpa()) {
             excluded.add(JPA_AUTOCONFIG);
         }
