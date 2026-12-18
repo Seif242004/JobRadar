@@ -4,11 +4,10 @@ The JobRadar v2 single-page app: a radar of fresh, well-fitting postings, the ma
 detail with score explanations, the CV studio, the application review queue and tracker, the
 copilot chat, notifications and settings. Every request goes through the gateway under `/api/...`.
 
-The app is built around one image: a **radar**. Postings close to the centre are fresh; brighter,
-larger blips fit better; colour is the band (hot, warm, backlog, deadline). The scope is drawn
-with hand-written WebGL2 shaders (sweep, rings, glow, point-sprite blips) and falls back to an SVG
-scope when WebGL2 is not available. Both renderers sit under the same DOM layer of buttons, so the
-radar works with a keyboard and a screen reader either way.
+The app is built around one image: a **radar**. The disc is split into Today, This week and
+Earlier; newer jobs sit closer to the middle, colour is the fit (top, good, possible) and bigger
+dots fit better. The scope is one SVG in the theme's colours under a DOM layer of buttons, so the
+radar works with touch, a keyboard and a screen reader. Tapping a dot shows the job under it.
 
 ## Quick start
 
