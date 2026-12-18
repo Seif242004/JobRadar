@@ -237,6 +237,17 @@ each new posting within hours of Google indexing it.
   (Wuzzuf, Bayt, JSearch) never list everything, so a posting none of them has shown for 30 days
   (`INGESTION_RULES_STALE_AFTER`) is closed as stale. Jobs you added yourself are never closed this
   way.
+- **Closed when its apply page closes.** For every source that is not a company board (JSearch,
+  Wuzzuf, Bayt, the remote boards, alert emails), the apply link is looked at about every 3 days, 40
+  links per 15-minute sweep while the dispatcher runs. A page counts as closed when it answers 404 or
+  410, when Greenhouse sends the link back with `error=true`, when its JobPosting data ended more than
+  a day ago, or when the top of the page says so in plain words ("no longer accepting applications",
+  "this job has expired", "this position has been filled", and their German forms). Words inside
+  scripts never count. The job is hidden (closed as `link-closed`) only after two checks in a row, at
+  least 6 hours apart, find it closed. The check follows the same rules as everything else here:
+  robots.txt first, every redirect vetted, never LinkedIn, Indeed or Glassdoor, 6 requests a minute
+  per site, and a 403, 429, 5xx or timeout changes nothing. `INGESTION_LINK_CHECK_ENABLED=false`
+  turns it off.
 
 ## Risk note
 

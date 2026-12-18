@@ -189,6 +189,7 @@ services:
     port: 8083
     env:
       INGESTION_SCHEDULING_ENABLED: "true"
+      INGESTION_LINK_CHECK_ENABLED: "true"
       GMAIL_LABEL: JobRadar
       JOBRADAR_PUBLIC_BOARDS: "true"
     # GMAIL_*, HIMALAYAS_API_KEY and JSEARCH_API_KEY are optional keys of the same Secret.

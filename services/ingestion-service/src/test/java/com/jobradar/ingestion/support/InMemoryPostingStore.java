@@ -118,6 +118,37 @@ public class InMemoryPostingStore implements PostingStore {
                 .toList();
     }
 
+    private final Map<UUID, Instant> linkCheckedAt = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, Integer> linkMisses = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    public List<LinkToCheck> findLinksToCheck(java.util.Set<String> skipSources, Instant checkedBefore,
+            Instant retryBefore, int limit) {
+        return rows.values().stream()
+                .filter(p -> p.open() && p.submittedBy() == null && p.applyUrl() != null
+                        && (p.applyUrl().startsWith("https://") || p.applyUrl().startsWith("http://"))
+                        && !skipSources.contains(p.source()))
+                .filter(p -> {
+                    Instant at = linkCheckedAt.get(p.id());
+                    int misses = linkMisses.getOrDefault(p.id(), 0);
+                    return at == null || at.isBefore(checkedBefore) || (misses > 0 && at.isBefore(retryBefore));
+                })
+                .sorted(Comparator.comparing((Posting p) -> linkCheckedAt.getOrDefault(p.id(), Instant.MIN)))
+                .limit(limit)
+                .map(p -> new LinkToCheck(p.id(), p.applyUrl(), linkMisses.getOrDefault(p.id(), 0)))
+                .toList();
+    }
+
+    @Override
+    public void recordLinkCheck(UUID id, Instant checkedAt, int misses) {
+        linkCheckedAt.put(id, checkedAt);
+        linkMisses.put(id, misses);
+    }
+
+    public int linkMisses(UUID id) {
+        return linkMisses.getOrDefault(id, 0);
+    }
+
     @Override
     public List<Posting> search(PostingSearch search) {
         return rows.values().stream()

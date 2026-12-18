@@ -22,6 +22,7 @@ public record IngestionProperties(
         @DefaultValue Gmail gmail,
         @DefaultValue Himalayas himalayas,
         @DefaultValue JSearch jsearch,
+        @DefaultValue LinkCheck linkCheck,
         @DefaultValue("true") boolean seedSources,
         List<Source> sources) {
 
@@ -48,6 +49,27 @@ public record IngestionProperties(
             @DefaultValue("20s") Duration readTimeout,
             @DefaultValue("20") int manualRatePerMinute,
             @DefaultValue("12h") Duration robotsTtl) {}
+
+    /**
+     * The apply-link check, which hides jobs from search APIs and remote boards whose apply page has
+     * closed. It runs with the dispatcher (only where scheduling is on).
+     *
+     * @param enabled       off to never look at apply pages
+     * @param every         time between sweeps
+     * @param batch         apply links looked at per sweep
+     * @param recheckAfter  how long an apply link that looked open is left alone
+     * @param retryAfter    how soon a page that looked closed is looked at again
+     * @param missesToClose checks in a row that must find the page closed before the job is hidden
+     * @param perMinute     requests per minute to any one host
+     */
+    public record LinkCheck(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("PT15M") Duration every,
+            @DefaultValue("40") int batch,
+            @DefaultValue("3d") Duration recheckAfter,
+            @DefaultValue("6h") Duration retryAfter,
+            @DefaultValue("2") int missesToClose,
+            @DefaultValue("6") int perMinute) {}
 
     public record Rules(
             @DefaultValue("14d") Duration dedupeWindow,

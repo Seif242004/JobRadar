@@ -12,6 +12,7 @@ import com.jobradar.contracts.Topics;
 import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.contracts.events.PostingIngested;
 import com.jobradar.ingestion.application.SourceService;
+import com.jobradar.ingestion.application.port.PostingStore;
 import com.jobradar.ingestion.application.port.SourceStore;
 import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
@@ -28,9 +29,11 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -95,6 +98,9 @@ class IngestionFlowIT {
     SourceStore sources;
 
     @Autowired
+    PostingStore postings;
+
+    @Autowired
     SourceService sourceService;
 
     static GreenhouseConnector stubbedGreenhouse() {
@@ -127,6 +133,18 @@ class IngestionFlowIT {
                     .query(Long.class).single()).isEqualTo(jobs);
             assertThat(jdbc.sql("select count(*) from company where normalized_name = 'gitlab'")
                     .query(Long.class).single()).isEqualTo(1);
+
+            // The apply-link check's queries: a complete-listing type is skipped, a recorded check waits.
+            Instant now = Instant.now();
+            assertThat(postings.findLinksToCheck(Set.of("greenhouse"), now, now, 5)).isEmpty();
+            List<PostingStore.LinkToCheck> due = postings.findLinksToCheck(Set.of(), now, now, 5);
+            assertThat(due).hasSize(Math.min(5, jobs)).allSatisfy(l -> assertThat(l.misses()).isZero());
+            postings.recordLinkCheck(due.getFirst().id(), now, 1);
+            assertThat(postings.findLinksToCheck(Set.of(), now.minusSeconds(60), now.minusSeconds(60), jobs))
+                    .extracting(PostingStore.LinkToCheck::id).doesNotContain(due.getFirst().id());
+            assertThat(postings.findLinksToCheck(Set.of(), now.minusSeconds(60), now.plusSeconds(60), jobs))
+                    .filteredOn(l -> l.id().equals(due.getFirst().id()))
+                    .singleElement().extracting(PostingStore.LinkToCheck::misses).isEqualTo(1);
 
             List<ConsumerRecord<String, String>> ingested = awaitEvents(consumer, PostingIngested.TYPE, jobs);
             ConsumerRecord<String, String> first = ingested.getFirst();
