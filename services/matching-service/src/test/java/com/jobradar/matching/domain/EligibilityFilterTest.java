@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 
 /** Hard filters: v1's tests ported unchanged in intent, then the rules v2 adds. */
 class EligibilityFilterTest {
@@ -203,6 +205,22 @@ class EligibilityFilterTest {
 
             assertThat(result.eligible()).isFalse();
             assertThat(result.reason()).isEqualTo("Not a software or tech role");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"Administrative Assistant", "Office Assistant Intern", "Data Entry Clerk",
+                "Junior Bookkeeper", "Call Center Agent (Fresh Graduates)", "Executive Assistant to the CEO",
+                "Civil Engineer - Fresh Graduate"})
+        void officeAdminAndServiceTitlesAreNotTechRoles(String title) {
+            Eligibility result = check(title, "Cairo", null);
+
+            assertThat(result.eligible()).isFalse();
+            assertThat(result.reason()).isEqualTo("Not a software or tech role");
+        }
+
+        @Test
+        void aTechWordStillKeepsAMixedTitle() {
+            assertThat(check("Insurance Software Engineer Intern", "Cairo", null).eligible()).isTrue();
         }
 
         @Test

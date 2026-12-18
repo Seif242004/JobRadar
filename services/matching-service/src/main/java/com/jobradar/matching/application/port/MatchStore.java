@@ -33,6 +33,9 @@ public interface MatchStore {
     /** Counts of eligible, open, not hidden matches per current band, and today's new hot ones. */
     Counts counts(UUID userId, BandWindow window, Instant startOfDay);
 
+    /** Every match the user can see (eligible, open, not hidden), for re-checking under newer rules. */
+    List<StoredMatch> visible(UUID userId);
+
     void setFeedback(UUID userId, UUID postingId, FeedbackKind kind);
 
     /** Takes back the user's last action on a match (an unsave). The feedback log keeps it. */

@@ -135,6 +135,14 @@ class JdbcMatchStore implements MatchStore {
     }
 
     @Override
+    public List<StoredMatch> visible(UUID userId) {
+        return jdbc.sql(SELECT + " where " + VISIBLE)
+                .param("user", userId)
+                .query((rs, n) -> map(rs))
+                .list();
+    }
+
+    @Override
     public Counts counts(UUID userId, BandWindow window, Instant startOfDay) {
         return jdbc.sql("""
                 select count(*) filter (where %s) as hot, count(*) filter (where %s) as warm,
