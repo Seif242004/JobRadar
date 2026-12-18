@@ -90,7 +90,13 @@ export function useAgentChat(initial: ChatTurn[]) {
           } else if (event.event === 'error') {
             const p = streamEventSchemas.error.safeParse(data);
             const detail = p.success ? (p.data.detail ?? p.data.title ?? '') : '';
-            updateLast((t) => ({ ...t, status: 'error', error: fmt(en.copilot.error, { detail }) }));
+            // No AI model behind the copilot (no key set, or every provider is down): say that plainly.
+            const noModel = p.success && /no-provider-available|gateway-unreachable/.test(p.data.type ?? '');
+            updateLast((t) => ({
+              ...t,
+              status: 'error',
+              error: noModel ? en.copilot.noModel : fmt(en.copilot.error, { detail }),
+            }));
           }
         }
         updateLast((t) =>

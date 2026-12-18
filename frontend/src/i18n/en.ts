@@ -930,6 +930,8 @@ export const en = {
     tailoredCard: 'Tailored CV, ATS {n}',
     showDetails: 'Details',
     error: 'The copilot stopped: {detail}',
+    noModel:
+      "The copilot can't answer right now because no AI model is connected. Your matches, CV studio and tracker still work without it.",
     maxSteps: 'I stopped after the most steps one answer may take. Ask me to continue if you need more.',
     budgetExceeded: 'I stopped because today’s AI budget is used up. It resets tomorrow.',
     deleteChat: 'Delete conversation',
