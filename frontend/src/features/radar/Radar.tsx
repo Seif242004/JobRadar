@@ -32,7 +32,6 @@ interface RadarProps {
   className?: string;
 }
 
-
 /**
  * Where to put the baseline so a capital or digit sits in the middle of its circle. SVG's
  * dominant-baseline "central" centres the font's em box, which has room for descenders below, so

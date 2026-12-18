@@ -7,7 +7,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-TILE = (91, 10, 20)
+TILE = (22, 22, 26)
 GREEN = (255, 71, 87)  # the ruby signal
 LINE = (255, 163, 174)
 BLIP = (255, 232, 235)
@@ -38,7 +38,7 @@ def svg():
 
     lx, ly = point(SWEEP, OUTER)
     bx, by = point(BLIP_AT[0], BLIP_AT[1])
-    parts = [f'<rect width="32" height="32" rx="7.5" fill="#5b0a14"/>']
+    parts = [f'<rect width="32" height="32" rx="7.5" fill="#16161a"/>']
     parts += [f'<path d="{sector(a, b, OUTER)}" fill="#ff4757" opacity="{o}"/>' for a, b, o in slices()]
     parts += [
         f'<circle cx="16" cy="16" r="{OUTER}" fill="none" stroke="#ff4757" stroke-opacity="0.5" stroke-width="{STROKE}"/>',
