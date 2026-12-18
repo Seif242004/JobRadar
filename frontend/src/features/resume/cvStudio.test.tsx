@@ -30,6 +30,27 @@ describe('CV studio: My CV', () => {
     expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument();
   });
 
+  it('keeps several CVs: adding one asks for its file, and switching back brings the first one', async () => {
+    signInDemo();
+    saveResume(sampleResume());
+    const user = userEvent.setup();
+    renderRoute('/cv');
+    await user.click(await screen.findByRole('button', { name: 'Add a CV' }));
+    await user.type(screen.getByLabelText('Name'), 'Backend');
+    await user.click(screen.getByRole('radio', { name: 'One-page CV, sent to jobs' }));
+    await user.click(screen.getByRole('button', { name: 'Add and upload' }));
+
+    expect(await screen.findByRole('button', { name: 'Start from the template' })).toBeInTheDocument();
+    const library = screen.getByRole('tablist', { name: 'Your CVs' });
+    expect(within(library).getByRole('tab', { name: /Backend/ })).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(within(library).getByRole('tab', { name: /My CV/ }));
+    expect(
+      await screen.findByRole('button', { name: 'Edit Software Engineering Intern' }),
+    ).toBeInTheDocument();
+    expect(stored()?.name).toBe(sampleResume().name);
+  });
+
   it('opens an entry to edit its bullets, and removing it can be undone', async () => {
     signInDemo();
     saveResume(sampleResume());
@@ -107,9 +128,8 @@ describe('CV studio: three steps', () => {
     expect(await screen.findByRole('heading', { name: 'Base CVs' })).toBeInTheDocument();
   });
 
-  it('offers Tailor CV on each match and opens the tailored CV when it is ready', async () => {
+  it('tailors on the server when there is no CV in this browser, and opens it when ready', async () => {
     signInDemo();
-    saveResume(sampleResume());
     const user = userEvent.setup();
     renderRoute('/cv?tab=versions');
     expect(await screen.findByRole('heading', { name: 'Tailor for a job' })).toBeInTheDocument();
@@ -120,6 +140,21 @@ describe('CV studio: three steps', () => {
       await screen.findByRole('heading', { name: 'Tailored CV' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('download');
+  });
+
+  it('tailors the CV in this browser lightly, shows what changed and keeps the original one tap away', async () => {
+    signInDemo();
+    saveResume(sampleResume());
+    const user = userEvent.setup();
+    renderRoute('/cv?tab=versions');
+    const tailor = await screen.findAllByRole('button', { name: 'Tailor CV' });
+    await user.click(tailor[0]!);
+    expect(await screen.findByRole('heading', { name: 'Tailored CV' })).toBeInTheDocument();
+    expect(await screen.findByText(/of the job’s keywords/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download tailored PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use original' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Original' }));
+    expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
   });
   it('says why the last tailoring failed and offers to try again', async () => {
     signInDemo();

@@ -12,6 +12,8 @@ import { AtsTab } from '@/features/resume/AtsTab';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { useWorkProgress } from '@/lib/motion';
+import { useCanTailorLocally } from '@/features/resume/library';
+import { TailorDialog } from '@/features/resume/TailorDialog';
 import { useTailor } from './useTailor';
 import { VersionsTab } from './VersionsTab';
 
@@ -135,7 +137,10 @@ function JobRow({
 }) {
   const tailor = useTailor(onView);
   const progress = useWorkProgress(tailor.isPending);
-  const ready = cv?.status === 'READY';
+  // With a one-page CV in the library, tailoring runs here on the person's own CV, light and shown.
+  const local = useCanTailorLocally();
+  const [tailoring, setTailoring] = useState(false);
+  const ready = !local && cv?.status === 'READY';
   const pending = tailor.isPending || cv?.status === 'PENDING';
   const failed = !pending && cv?.status === 'FAILED';
   const meta = [
@@ -174,7 +179,8 @@ function JobRow({
           progress={progress}
           disabled={pending}
           onClick={() => {
-            tailor.mutate(postingId);
+            if (local) setTailoring(true);
+            else tailor.mutate(postingId);
           }}
         >
           {pending
@@ -186,6 +192,7 @@ function JobRow({
                 : t.forJob.tailor}
         </Button>
       </div>
+      {local && <TailorDialog postingId={tailoring ? postingId : null} onClose={() => setTailoring(false)} />}
     </li>
   );
 }

@@ -9,6 +9,7 @@ import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { analyze } from './ats';
+import { CvVersionsBar } from './CvVersionsBar';
 import type { Resume } from './model';
 import { downloadOriginal, useOriginal, type OriginalFile } from './originalFile';
 import { OriginalPdf } from './OriginalPdf';
@@ -20,8 +21,18 @@ import { useSaveToBank } from './useSaveToBank';
 
 const t = en.resume;
 
-/** CV studio's main tab: the CV as a form next to the page it makes. */
-export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; onCheck: () => void }) {
+/** CV studio's main tab: the row of CV versions, then the active one as a form next to its page. */
+export function MyCvTab(props: { profile?: Profile | undefined; onCheck: () => void }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <CvVersionsBar />
+      <ActiveCv {...props} />
+    </div>
+  );
+}
+
+/** The CV being edited: the uploaded file, or the form next to the page it makes. */
+function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck: () => void }) {
   const toast = useToast();
   const [resume, setResume] = useResume();
   const [starting, setStarting] = useState(false);

@@ -93,14 +93,14 @@ describe('matches', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/matches');
     const tabs = await screen.findByRole('tablist');
-    const hot = within(tabs).getByRole('tab', { name: /Hot/ });
+    const hot = within(tabs).getByRole('tab', { name: /Top match/ });
     expect(hot).toHaveAttribute('aria-selected', 'true');
 
-    await user.click(within(tabs).getByRole('tab', { name: /Warm/ }));
+    await user.click(within(tabs).getByRole('tab', { name: /Good match/ }));
     await waitFor(() => {
       expect(router.state.location.search).toContain('band=WARM');
     });
-    expect(within(tabs).getByRole('tab', { name: /Warm/ })).toHaveAttribute('aria-selected', 'true');
+    expect(within(tabs).getByRole('tab', { name: /Good match/ })).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('tabpanel');
     expect(await within(panel).findAllByRole('link')).not.toHaveLength(0);
   });

@@ -330,7 +330,7 @@ export function mentions(haystack: string, term: string): boolean {
   return re.test(haystack);
 }
 
-function mentionsAny(haystack: string, term: string): boolean {
+export function mentionsAny(haystack: string, term: string): boolean {
   if (mentions(haystack, term)) return true;
   return (ALIASES[term] ?? []).some((a) => mentions(haystack, a));
 }
