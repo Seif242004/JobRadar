@@ -28,6 +28,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useTailor } from '@/features/cv-studio/useTailor';
 import { useCanTailorLocally } from '@/features/resume/library';
 import { TailorDialog } from '@/features/resume/TailorDialog';
+import { ColdEmailDialog } from '@/features/coldEmail/ColdEmailDialog';
 import { ApplyPanel } from './ApplyPanel';
 import { JobDescription } from './JobDescription';
 import { JobSkills } from './JobSkills';
@@ -111,6 +112,7 @@ export function PostingPage() {
   // With a one-page CV in the library, tailoring runs on this device: light, shown, and reversible.
   const tailorLocally = useCanTailorLocally();
   const [tailoringHere, setTailoringHere] = useState(false);
+  const [emailing, setEmailing] = useState(false);
 
   if (posting.isError) {
     const gone = posting.error instanceof ApiError && posting.error.status === 404;
@@ -178,6 +180,7 @@ export function PostingPage() {
               icon: 'chat',
               onSelect: () => void navigate(`/copilot?postingId=${encodeURIComponent(postingId)}`),
             },
+            { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
           ]}
@@ -282,6 +285,9 @@ export function PostingPage() {
                   </li>
                 ))}
               </ul>
+              <Button variant="secondary" icon="pen" className="mt-1 w-fit" onClick={() => setEmailing(true)}>
+                {t.coldEmail}
+              </Button>
             </Panel>
           )}
 
@@ -354,6 +360,7 @@ export function PostingPage() {
       </div>
 
       <TailorDialog postingId={tailoringHere ? postingId : null} onClose={() => setTailoringHere(false)} />
+      {p && <ColdEmailDialog posting={p} open={emailing} onClose={() => setEmailing(false)} />}
       <TailoredCvDialog
         cv={viewing}
         onClose={() => {

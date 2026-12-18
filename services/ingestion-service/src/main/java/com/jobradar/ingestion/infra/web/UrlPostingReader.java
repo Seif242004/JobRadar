@@ -2,6 +2,7 @@ package com.jobradar.ingestion.infra.web;
 
 import com.jobradar.ingestion.application.port.CareersBoard;
 import com.jobradar.ingestion.application.port.CareersPage;
+import com.jobradar.ingestion.application.port.CompanySite;
 import com.jobradar.ingestion.application.port.PageReadException;
 import com.jobradar.ingestion.application.port.PageReadException.Reason;
 import com.jobradar.ingestion.application.port.PostingPageReader;
@@ -100,6 +101,22 @@ public class UrlPostingReader implements PostingPageReader {
         }
         return new CareersPage(AtsDetector.detect(page.body()).flatMap(this::trackable),
                 ContactEmails.inHtml(page.body()));
+    }
+
+    /**
+     * Reads a company's own site once, through the same guard, robots.txt check and rate limit as a
+     * pasted job link. Job boards that shut crawlers out are never fetched.
+     */
+    @Override
+    public CompanySite readCompanySite(URI site) {
+        if (blocked(site)) {
+            throw new PageReadException(Reason.BLOCKED_HOST, site.getHost() + " does not allow automated reading");
+        }
+        FetchResponse page = fetchFollowingRedirects(site);
+        if (!page.isSuccess()) {
+            throw new PageReadException(Reason.UNREACHABLE, site.getHost() + " answered HTTP " + page.status());
+        }
+        return CompanySiteExtractor.extract(site.toString(), page.body());
     }
 
     /** Only boards a connector can read; a Workday site, for one, has no connector yet. */

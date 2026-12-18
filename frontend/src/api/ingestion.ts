@@ -104,6 +104,15 @@ export const UNREADABLE_HOSTS = [
   'forasna.com',
 ];
 
+/** POST /api/postings/company-site: what a company's own site says about it. Nothing is stored. */
+export const companySiteSchema = z.object({
+  url: z.string(),
+  name: z.string().nullish(),
+  description: z.string().nullish(),
+  contactEmails: z.array(z.string()).default([]),
+});
+export type CompanySite = z.infer<typeof companySiteSchema>;
+
 export const ingestionApi = {
   /** 201 new, 200 already in the catalog; the same key replays the first answer for 24 hours. */
   addManual: (input: ManualPostingInput, idempotencyKey = newIdempotencyKey()) =>
@@ -115,6 +124,8 @@ export const ingestionApi = {
   /** 201 when the board is new, 200 when the server already reads it. */
   track: (url: string, companyName?: string) =>
     request('/sources/track', { method: 'POST', body: { url, companyName }, schema: sourceSchema }),
+  companySite: (url: string, signal?: AbortSignal) =>
+    request('/postings/company-site', { method: 'POST', body: { url }, schema: companySiteSchema, signal }),
   /** Admin only: the gateway and ingestion-service both answer 403 to anyone else. */
   setPaused: (key: string, paused: boolean) =>
     request(`/sources/${encodeURIComponent(key)}/paused`, { method: 'PUT', body: { paused } }),

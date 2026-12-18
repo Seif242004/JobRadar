@@ -2,6 +2,7 @@ package com.jobradar.tailoring.config;
 
 import com.jobradar.tailoring.application.AtsService;
 import com.jobradar.tailoring.application.AutoTailoring;
+import com.jobradar.tailoring.application.ColdEmailWriter;
 import com.jobradar.tailoring.application.CvPlanner;
 import com.jobradar.tailoring.application.CvVersionQueries;
 import com.jobradar.tailoring.application.LlmBulletSelector;
@@ -122,6 +123,13 @@ public class TailoringConfig {
     CvPlanner cvPlanner(ChatGateway chat, SkillDictionary skills, JsonMapper json, TailoringProperties properties) {
         // The plan answers with every skill and bullet reference and a summary: more than a bullet pick.
         return new CvPlanner(chat, skills, json, Math.max(1_200, properties.llm().maxTokens()),
+                properties.llm().maxPostingChars());
+    }
+
+    @Bean
+    ColdEmailWriter coldEmailWriter(ChatGateway chat, SkillDictionary skills, JsonMapper json,
+            TailoringProperties properties) {
+        return new ColdEmailWriter(chat, skills, json, Math.max(600, properties.llm().maxTokens()),
                 properties.llm().maxPostingChars());
     }
 

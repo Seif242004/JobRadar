@@ -65,6 +65,20 @@ export interface CvPlanRequest {
   };
 }
 
+/** POST /api/cold-email: an AI draft of a cold e-mail about one job. 503 when no AI model is set up. */
+export const coldEmailSchema = z.object({
+  subject: z.string(),
+  body: z.string(),
+  model: z.string().nullish(),
+});
+export type ColdEmail = z.infer<typeof coldEmailSchema>;
+
+export interface ColdEmailRequest {
+  job: { title: string; company: string; text: string };
+  sender: { name: string; headline: string; summary: string; skills: string[]; highlights: string[] };
+  company: { note: string } | null;
+}
+
 /** POST /api/cv-render: a CV laid out as sections, drawn as a PDF the same way tailored CVs are. */
 export type CvRenderSection =
   | {
@@ -132,6 +146,8 @@ export const tailoringApi = {
   /** Reads the CV that is sent and stores nothing. */
   cvPlan: (body: CvPlanRequest, signal?: AbortSignal) =>
     request('/cv-plan', { method: 'POST', body, schema: cvPlanSchema, signal }),
+  coldEmail: (body: ColdEmailRequest, signal?: AbortSignal) =>
+    request('/cold-email', { method: 'POST', body, schema: coldEmailSchema, signal }),
   ats: (postingId: string, signal?: AbortSignal) =>
     request(`/ats/${encodeURIComponent(postingId)}`, { schema: atsComparisonSchema, signal }),
 };

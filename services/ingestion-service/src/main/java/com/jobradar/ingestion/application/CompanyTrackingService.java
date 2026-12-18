@@ -86,7 +86,7 @@ public class CompanyTrackingService {
         }
     }
 
-    private static URI parse(String value) {
+    static URI parse(String value) {
         if (value == null || value.isBlank()) {
             throw ApiException.badRequest("invalid-request", "Invalid request", "url is required");
         }

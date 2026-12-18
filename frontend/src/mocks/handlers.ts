@@ -912,6 +912,13 @@ const tailoring: HttpHandler[] = [
     api('/cv-plan'),
     authed(() => problem(503, 'no-ai', 'No AI model is set up, so the CV is fitted by the built-in rules.')),
   ),
+  // Nor for cold e-mails: the dialog writes its own draft from the template.
+  http.post(
+    api('/cold-email'),
+    authed(() =>
+      problem(503, 'no-ai', 'No AI model is set up, so the draft comes from the built-in template.'),
+    ),
+  ),
   http.get(
     api('/ats/:postingId'),
     authed<{ postingId: string }>(({ params, userId }) => {
@@ -1652,6 +1659,26 @@ const MOCK_BOARDS: [RegExp, string][] = [
 ];
 
 const ingestionSources: HttpHandler[] = [
+  // The demo cannot fetch pages, so a company site answers with what a typical home page says.
+  http.post(
+    api('/postings/company-site'),
+    authed(async ({ request }) => {
+      const body = await readJson(request);
+      const url = str(body.url).trim();
+      if (!/^https?:\/\//i.test(url)) return problem(400, 'invalid-request', 'url must be an http(s) link');
+      const host = new URL(url).hostname.replace(/^www\./, '');
+      if (/linkedin|indeed|glassdoor/.test(host)) {
+        return problem(422, 'host-not-fetched', `${host} does not allow automated reading`);
+      }
+      const name = (host.split('.')[0] ?? host).replace(/^./, (c) => c.toUpperCase());
+      return HttpResponse.json({
+        url,
+        name,
+        description: `${name} builds software for businesses across Egypt and the Gulf.`,
+        contactEmails: [`careers@${host}`],
+      });
+    }),
+  ),
   http.post(
     api('/sources/track'),
     authed(async ({ request }) => {

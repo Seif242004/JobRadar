@@ -148,3 +148,20 @@ export function ExternalButtonLink({
     </a>
   );
 }
+
+/** A mailto: link that looks like a button. It stays in this tab, so the person's mail app opens. */
+export function MailButtonLink({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  className,
+  children,
+  ...rest
+}: ExternalButtonLinkProps) {
+  return (
+    <a className={buttonClass(variant, size, className)} {...rest}>
+      {icon && <Icon name={icon} size={16} />}
+      {children}
+    </a>
+  );
+}

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.jobradar.contracts.events.ApplyChannel;
 import com.jobradar.ingestion.application.port.CareersBoard;
 import com.jobradar.ingestion.application.port.CareersPage;
+import com.jobradar.ingestion.application.port.CompanySite;
 import com.jobradar.ingestion.application.port.PageReadException;
 import com.jobradar.ingestion.application.port.PageReadException.Reason;
 import com.jobradar.ingestion.domain.AtsJobRef;
@@ -86,6 +87,22 @@ class UrlPostingReaderTests {
 
         assertThat(page.board()).isEmpty();
         assertThat(page.contactEmails()).containsExactly("careers@acme.com");
+    }
+
+    @Test
+    void aCompanySiteIsReadOnceThroughRobotsAndJobBoardsAreNot() {
+        http.on("https://acme.com/robots.txt", FetchResponse.status(404));
+        http.on("https://acme.com", FetchResponse.ok(
+                "<title>Acme</title><meta name=\"description\" content=\"Clinic software.\">"));
+
+        CompanySite site = reader.readCompanySite(URI.create("https://acme.com"));
+
+        assertThat(site.name()).isEqualTo("Acme");
+        assertThat(site.description()).isEqualTo("Clinic software.");
+        assertReason(() -> reader.readCompanySite(URI.create("https://www.linkedin.com/company/acme")),
+                Reason.BLOCKED_HOST);
+        http.on("https://closed.com/robots.txt", FetchResponse.ok("User-agent: *\nDisallow: /"));
+        assertReason(() -> reader.readCompanySite(URI.create("https://closed.com/")), Reason.ROBOTS_DISALLOWED);
     }
 
     @Test
