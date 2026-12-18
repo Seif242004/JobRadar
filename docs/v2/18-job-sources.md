@@ -134,6 +134,13 @@ make the large ones usable:
 - `country: eg` (any two-letter code) on a SmartRecruiters source keeps a worldwide employer's board
   to that country. These boards also refresh every 6 hours, since each run reads up to 60 job ads.
 
+A second round the same day added five Cairo employers whose own board pages listed open Cairo or
+Maadi roles: Sylndr (Lever, including software intern roles), Finaira and Integrant (Workable boards),
+and Synapse Analytics and Si-Ware Systems (Recruitee, read through `https://{company}.recruitee.com/api/offers/`).
+`wuzzuf:egypt-internships` reads Wuzzuf's public internship listings for software roles in Egypt under
+the same rules as `wuzzuf:egypt-tech` (robots.txt first, 4 pages a minute, at most 15 job pages a run,
+paused for 12 hours on a 403). The candidate check now also tries Recruitee boards.
+
 Arbeitnow's free public API (no key) was added the same day as `arbeitnow:germany-tech`: jobs in
 Germany and Europe, many of them working-student (Werkstudent) and internship roles. Most of that board
 is not software work, so a job is kept only when a word of its title or tags starts with one of the
