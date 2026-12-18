@@ -24,7 +24,7 @@ import { ApiError, messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
-import { useTailor } from '@/features/cv-studio/TailorTab';
+import { useTailor } from '@/features/cv-studio/useTailor';
 import { ApplyPanel } from './ApplyPanel';
 import { ScoreBreakdown } from './ScoreBreakdown';
 

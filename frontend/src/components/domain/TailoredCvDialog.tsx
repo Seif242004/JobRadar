@@ -7,20 +7,9 @@ import { Icon } from '@/components/ui/Icon';
 import { PdfPages } from '@/features/resume/OriginalPdf';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { pdfName } from './pdfName';
 
 const t = en.cv.view;
-
-/** File name for the download: the job's title, so several tailored CVs stay apart in Downloads. */
-export function pdfName(cv: Pick<CvVersion, 'postingTitle' | 'companyName'>): string {
-  const job = [cv.postingTitle, cv.companyName].filter(Boolean).join(' - ') || 'tailored';
-  return (
-    `CV - ${job}`
-      .replace(/[\\/:*?"<>|]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 90) + '.pdf'
-  );
-}
 
 /**
  * A tailored CV, shown as the page an employer gets: drawn from the stored PDF, with what it covers

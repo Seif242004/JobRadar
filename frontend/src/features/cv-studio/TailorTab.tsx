@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { matchingApi } from '@/api/matching';
@@ -8,15 +8,11 @@ import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
-import { useToast } from '@/components/ui/toastContext';
-import { useProfile } from '@/features/matches/useProfile';
 import { AtsTab } from '@/features/resume/AtsTab';
-import { useResume } from '@/features/resume/storage';
-import { useSaveToBank } from '@/features/resume/useSaveToBank';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
-import { messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
+import { useTailor } from './useTailor';
 import { VersionsTab } from './VersionsTab';
 
 const t = en.cv;
@@ -182,30 +178,4 @@ function JobRow({
       </div>
     </li>
   );
-}
-
-/**
- * Tailors a CV for a posting and opens it when it is ready. Tailoring picks from the bullet bank, so
- * lines of the CV the bank lacks are copied there first. 202 PENDING is polled until READY or FAILED.
- */
-export function useTailor(onReady: (cv: CvVersion) => void) {
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const [resume] = useResume();
-  const profile = useProfile();
-  const bank = useSaveToBank(resume, profile.data);
-  const copyFirst = bank.pending > 0 && !bank.blocked;
-  return useMutation({
-    mutationFn: async (postingId: string) => {
-      if (copyFirst) await bank.save.mutateAsync();
-      return tailoringApi.tailorAndWait(postingId);
-    },
-    onSuccess: (cv) => {
-      void queryClient.invalidateQueries({ queryKey: qk.cv.all });
-      if (cv.status === 'READY') onReady(cv);
-      else if (cv.status === 'FAILED') toast.show(cv.error ?? t.failed, 'error');
-      else toast.show(en.posting.tailorStillRunning, 'info');
-    },
-    onError: (error) => toast.show(messageOf(error), 'error'),
-  });
 }
