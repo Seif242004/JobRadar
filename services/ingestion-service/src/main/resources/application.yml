@@ -265,6 +265,40 @@ jobradar:
         config:
           boardToken: arpu-telecommunication-services
           companyName: Arpu Telecommunication Services
+      # Added 2026-12-18 (second round): Cairo employers whose own public board pages listed open
+      # Cairo or Maadi roles, including software intern roles at Sylndr.
+      - key: lever:sylndr
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: sylndr
+          companyName: Sylndr
+      - key: workable-board:finaira
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: finaira
+          companyName: Finaira
+      - key: workable-board:integrant
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: integrant
+          companyName: Integrant
+      - key: recruitee:synapseanalytics
+        type: recruitee
+        schedule: PT1H
+        config:
+          boardToken: synapseanalytics
+          companyName: Synapse Analytics
+      - key: recruitee:siwaresystems
+        type: recruitee
+        schedule: PT1H
+        config:
+          boardToken: siwaresystems
+          companyName: Si-Ware Systems
       # Large employers on SmartRecruiters list thousands of jobs worldwide: country keeps each board
       # to the country that can match, and a slower schedule keeps the job-ad requests few.
       - key: smartrecruiters:procore-egypt
@@ -338,6 +372,19 @@ jobradar:
           idPattern: -(\d+)/?$
           keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
           maxJobsPerRun: 25
+      # Wuzzuf's public internship listings for software roles in Egypt: same rules as the tech
+      # listing above (robots.txt, 4 pages a minute, at most 15 job pages a run).
+      - key: wuzzuf:egypt-internships
+        type: wuzzuf
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT3H
+        rate-limit-per-minute: 4
+        config:
+          listingUrls: https://wuzzuf.net/a/Software-Developer-Internship-Jobs-in-Egypt, https://wuzzuf.net/a/Software-Engineer-Intern-Internship-Jobs-in-Egypt, https://wuzzuf.net/a/Internship-Program-Jobs-in-Egypt
+          jobUrlPattern: ^https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-
+          idPattern: /jobs/p/([A-Za-z0-9]+)-
+          keywords: software, developer, engineer, backend, frontend, full-stack, data, devops, java, python, react, machine-learning, ai-, cloud, qa
+          maxJobsPerRun: 15
       # Arbeitnow: jobs in Germany and Europe, many of them working-student and internship roles.
       # Free public API, no key; Arbeitnow asks for no more than a light read, so one page an hour.
       - key: arbeitnow:germany-tech

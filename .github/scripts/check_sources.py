@@ -89,6 +89,11 @@ SOURCES = [
     ("greenhouse:careem", "https://boards-api.greenhouse.io/v1/boards/careem/jobs", count_greenhouse, False),
     ("greenhouse:tamara", "https://boards-api.greenhouse.io/v1/boards/tamara/jobs", count_greenhouse, False),
     ("workable-board:robusta", "https://apply.workable.com/api/v1/widget/accounts/robusta?details=true", count_json("jobs"), False),
+    ("lever:sylndr", "https://api.lever.co/v0/postings/sylndr?mode=json", count_json(""), False),
+    ("workable-board:finaira", "https://apply.workable.com/api/v1/widget/accounts/finaira?details=true", count_json("jobs"), False),
+    ("workable-board:integrant", "https://apply.workable.com/api/v1/widget/accounts/integrant?details=true", count_json("jobs"), False),
+    ("recruitee:synapseanalytics", "https://synapseanalytics.recruitee.com/api/offers/", count_json("offers"), False),
+    ("recruitee:siwaresystems", "https://siwaresystems.recruitee.com/api/offers/", count_json("offers"), False),
     ("greenhouse:n26", "https://boards-api.greenhouse.io/v1/boards/n26/jobs", count_greenhouse, False),
     ("greenhouse:celonis", "https://boards-api.greenhouse.io/v1/boards/celonis/jobs", count_greenhouse, False),
     ("greenhouse:hellofresh", "https://boards-api.greenhouse.io/v1/boards/hellofresh/jobs", count_greenhouse, False),
@@ -100,6 +105,8 @@ SOURCES = [
      count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
     ("bayt:egypt-uae-tech", "https://www.bayt.com/en/egypt/jobs/",
      count_links(r"/en/[a-z-]+/jobs/[a-z0-9-]+-\d+/"), True),
+    ("wuzzuf:egypt-internships", "https://wuzzuf.net/a/Software-Developer-Internship-Jobs-in-Egypt",
+     count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
 ]
 
 
@@ -111,12 +118,15 @@ CANDIDATES = [
     "valeo", "siemens", "dell", "ibm", "microsoft", "deliveryhero", "zalando", "n26", "celonis",
     "personio", "trade-republic", "getyourguide", "hellofresh", "gitlab", "datadog", "cloudflare",
     "stripe", "figma", "anyvision", "robusta", "andela", "toptal", "brightskies", "sumerge",
+    "econstruct", "soum", "talent3600", "bravo", "swypex", "mylo", "valu-egypt", "fawry", "raya",
+    "dsquares", "andalusia", "trufla", "orange", "vodafone",
 ]
 ATS = {
     "greenhouse": ("https://boards-api.greenhouse.io/v1/boards/{t}/jobs", count_greenhouse),
     "lever": ("https://api.lever.co/v0/postings/{t}?mode=json", count_json("")),
     "ashby": ("https://api.ashbyhq.com/posting-api/job-board/{t}", count_json("jobs")),
     "workable-board": ("https://apply.workable.com/api/v1/widget/accounts/{t}", count_json("jobs")),
+    "recruitee": ("https://{t}.recruitee.com/api/offers/", count_json("offers")),
 }
 STUDENT = re.compile(r"\b(?:intern|internship|werkstudent|working student|graduate|trainee)\b", re.I)
 
