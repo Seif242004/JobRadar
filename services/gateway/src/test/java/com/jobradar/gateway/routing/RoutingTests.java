@@ -41,6 +41,7 @@ class RoutingTests extends GatewayTestSupport {
         "/api/cv/7/pdf,                    TAILORING,    /cv-versions/7/pdf",
         "/api/ats/score,                   TAILORING,    /ats/score",
         "/api/cv-plan,                     TAILORING,    /cv-plan",
+        "/api/cold-email,                  TAILORING,    /cold-email",
         "/api/cv-render,                   TAILORING,    /cv-render",
         "/api/applications/9/events,       APPLICATION,  /applications/9/events",
         "/api/notifications,               NOTIFICATION, /notifications",

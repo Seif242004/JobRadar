@@ -32,4 +32,14 @@ public interface PostingPageReader {
     default CareersPage inspectCareersPage(URI careersPage) {
         return new CareersPage(findBoard(careersPage), List.of());
     }
+
+    /**
+     * What a company's own site says about it. A reader that does not look at pages (a test
+     * double) knows nothing beyond the link.
+     *
+     * @throws PageReadException when the page may not or cannot be read
+     */
+    default CompanySite readCompanySite(URI site) {
+        return new CompanySite(site.toString(), null, null, List.of());
+    }
 }

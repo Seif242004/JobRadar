@@ -49,7 +49,7 @@ export interface Tailored {
   coverageAfter: number;
 }
 
-interface Keyword {
+export interface Keyword {
   term: string;
   weight: number;
 }
@@ -107,7 +107,7 @@ export function skillsFor(resume: Resume, job: JobForTailoring): { have: string[
 }
 
 /** How strongly one line of text speaks to the job: the weights of the job keywords it names. */
-function relevance(line: string, keywords: Keyword[]): number {
+export function relevance(line: string, keywords: Keyword[]): number {
   const hay = normalize(line);
   return keywords.reduce((s, k) => s + (mentionsAny(hay, k.term) ? k.weight : 0), 0);
 }
@@ -137,7 +137,7 @@ function separatorOf(items: string): string {
 }
 
 /** The items of a skills line. A full stop that ends the line is dropped, so it never lands mid-list. */
-function splitItems(items: string): string[] {
+export function splitItems(items: string): string[] {
   return items
     .split(/\s*[;,|•]\s*/)
     .map((s) => s.trim().replace(/\.$/, ''))

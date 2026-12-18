@@ -138,6 +138,20 @@ the answer excerpt attached. The CV studio shows the drafts beside the chat; the
 or rejects each one. A figure or skill the user did not say is exactly what the `NEW_NUMBER` and
 `NEW_SKILL` checks catch, so drafts get the same flags as suggestions.
 
+### Cold e-mail drafts
+
+"Draft a cold email" on a job opens a dialog that only drafts; JobRadar never sends it. The person can
+first check the company's own site (`POST /api/postings/company-site`): ingestion-service reads the
+page once through the same URL guard, robots.txt check, blocked-host list and rate limit as a pasted
+job link, and returns the site's own description and the addresses it lists. Nothing is stored. The
+draft is written from one of the person's one-page CVs, never the Main CV. With AI on,
+`POST /api/cold-email` asks the model for a short e-mail (who they are, what they can give, the role
+named exactly, CV attached, a short call welcome) and checks it: no link, no part-time, full-time or
+hours, no "what opportunities do you have", nothing needy, the role named, and no skill or number the
+CV does not state. A failed draft is sent back once with the problems; a second failure, or no AI key,
+answers 503 and the web app writes the draft from its own template under the same rules. Copy and
+"Open in mail app" hand the draft to the person's own mail app.
+
 ### Prompts
 
 Prompts are versioned resource files (`prompts/agent-system.v3.st`) rendered with a small template
