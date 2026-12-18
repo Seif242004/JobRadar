@@ -154,16 +154,31 @@ class JdbcPostingStore implements PostingStore {
     }
 
     @Override
-    public List<SimilarPosting> nearestOpen(float[] query, int limit) {
+    public List<PostingSnapshot> staleOpen(String model, int limit) {
+        return jdbc.sql("""
+                select %s from posting_embedding p
+                where p.closed_at is null and (p.embedding is null or p.embedding_model is distinct from :model)
+                order by coalesce(p.posted_at, p.first_seen_at) desc
+                limit :limit
+                """.formatted(COLUMNS))
+                .param("model", model)
+                .param("limit", limit)
+                .query((rs, n) -> map(rs))
+                .list();
+    }
+
+    @Override
+    public List<SimilarPosting> nearestOpen(float[] query, String model, int limit) {
         // <=> is cosine distance; ordering by it lets the HNSW index serve the query.
         return jdbc.sql("""
                 select posting_id, title, company_name, 1 - (embedding <=> cast(:q as vector)) as similarity
                 from posting_embedding
-                where closed_at is null and embedding is not null
+                where closed_at is null and embedding is not null and embedding_model = :model
                 order by embedding <=> cast(:q as vector)
                 limit :limit
                 """)
                 .param("q", PgVector.literal(query))
+                .param("model", model)
                 .param("limit", limit)
                 .query((rs, n) -> new SimilarPosting(rs.getObject("posting_id", UUID.class), rs.getString("title"),
                         rs.getString("company_name"), rs.getDouble("similarity")))

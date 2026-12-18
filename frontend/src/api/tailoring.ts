@@ -46,6 +46,25 @@ export type AtsComparison = z.infer<typeof atsComparisonSchema>;
 
 export const cvVersionsPage = cursorPage(cvVersionSchema);
 
+/** POST /api/cv-plan: the AI's plan for one CV and one job. 503 when no AI model is set up. */
+export const cvPlanSchema = z.object({
+  skills: z.array(z.object({ label: z.string(), items: z.array(z.string()) })),
+  entries: z.array(z.object({ key: z.string(), order: z.array(z.number().int()) })),
+  summary: z.string().nullish(),
+  model: z.string().nullish(),
+  notes: z.array(z.string()).default([]),
+});
+export type CvPlan = z.infer<typeof cvPlanSchema>;
+
+export interface CvPlanRequest {
+  job: { title: string; company: string; text: string };
+  cv: {
+    summary: string;
+    skills: { label: string; items: string[] }[];
+    entries: { key: string; heading: string; bullets: string[] }[];
+  };
+}
+
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 120_000;
 
@@ -90,6 +109,9 @@ export const tailoringApi = {
   get: (id: string, signal?: AbortSignal) =>
     request(`/cv/${encodeURIComponent(id)}`, { schema: cvVersionSchema, signal }),
   pdf: (id: string) => requestBlob(`/cv/${encodeURIComponent(id)}/pdf`),
+  /** Reads the CV that is sent and stores nothing. */
+  cvPlan: (body: CvPlanRequest, signal?: AbortSignal) =>
+    request('/cv-plan', { method: 'POST', body, schema: cvPlanSchema, signal }),
   ats: (postingId: string, signal?: AbortSignal) =>
     request(`/ats/${encodeURIComponent(postingId)}`, { schema: atsComparisonSchema, signal }),
 };

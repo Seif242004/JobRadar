@@ -67,8 +67,11 @@ public record MatchingProperties(
     /**
      * @param profile   llm-gateway profile (fast, smart, cheap, local or provider/model)
      * @param maxTokens reply budget; the verdict is a short JSON object
+     * @param perMinute most reranks started per minute, to stay inside a free provider's rate limit;
+     *                  matches over it keep the other signals and get their verdict on a later rescore
      */
-    public record Rerank(@DefaultValue("fast") String profile, @DefaultValue("200") int maxTokens) {}
+    public record Rerank(@DefaultValue("fast") String profile, @DefaultValue("200") int maxTokens,
+            @DefaultValue("15") int perMinute) {}
 
     /**
      * Timeouts follow docs/v2/06-api-contracts.md: connect 1 s, read 5 s, LLM calls 60 s.

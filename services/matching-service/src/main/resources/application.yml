@@ -40,6 +40,8 @@ jobradar:
     rerank:
       profile: ${MATCHING_RERANK_PROFILE:fast}
       max-tokens: 200
+      # Free providers allow about 40 calls a minute in all; reranks get part of that.
+      per-minute: ${MATCHING_RERANK_PER_MINUTE:15}
     # Ranker feature: how good each source's postings have been (0 to 1).
     default-source-prior: 0.5
     source-priors:

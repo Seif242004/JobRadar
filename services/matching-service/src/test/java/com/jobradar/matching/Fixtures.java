@@ -40,7 +40,7 @@ public final class Fixtures {
         return new MatchingProperties(
                 new MatchingProperties.Fit(0.30, 0.70, 5, 55),
                 new MatchingProperties.Weights(0.4, 0.2, 0.4),
-                new MatchingProperties.Rerank("fast", 200),
+                new MatchingProperties.Rerank("fast", 200, 1000),
                 Map.of("greenhouse", 0.7),
                 0.5,
                 new MatchingProperties.Clients(URI.create("http://profile"), URI.create("http://ingestion"),

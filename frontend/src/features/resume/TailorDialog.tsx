@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { ingestionApi } from '@/api/ingestion';
+import { tailoringApi } from '@/api/tailoring';
 import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -14,9 +15,33 @@ import { useCvLibrary, versionName, type CvVersionEntry } from './library';
 import { downloadOriginal, loadOriginalOf, onOriginalChange, type OriginalFile } from './originalFile';
 import { OriginalPdf } from './OriginalPdf';
 import { ResumePreview } from './ResumePreview';
-import { asWritten, rankVersions, tailorResume, type JobForTailoring, type TailorChange } from './tailor';
+import {
+  asWritten,
+  planRequestOf,
+  rankVersions,
+  tailorResume,
+  type JobForTailoring,
+  type TailorChange,
+} from './tailor';
 
 const t = en.resume.tailor;
+
+/** The person's choice to let the AI read the CV being tailored, remembered on this device. */
+const AI_KEY = 'jobradar.tailor.ai';
+const aiChosen = () => {
+  try {
+    return localStorage.getItem(AI_KEY) === 'on';
+  } catch {
+    return false;
+  }
+};
+const rememberAi = (on: boolean) => {
+  try {
+    localStorage.setItem(AI_KEY, on ? 'on' : 'off');
+  } catch {
+    // A browser that will not store it simply asks again next time.
+  }
+};
 
 /**
  * Tailors one of the person's own one-page CVs to a job, on this device. It picks the CV that fits
@@ -46,10 +71,25 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
   const [chosen, setChosen] = useState<string | null>(null);
   const base = (pages.find((r) => r.version.id === chosen) ?? pages[0])?.version;
   const main = versions.find((v) => v.kind === 'main')?.resume ?? null;
+  const [ai, setAi] = useState(aiChosen);
+  const planBody = useMemo(() => (base?.resume && job ? planRequestOf(base.resume, job) : null), [base, job]);
+  const plan = useQuery({
+    queryKey: ['cv-plan', base?.id ?? '', postingId ?? '', JSON.stringify(planBody)],
+    queryFn: ({ signal }) =>
+      planBody ? tailoringApi.cvPlan(planBody, signal) : Promise.reject(new Error('no CV')),
+    enabled: ai && planBody !== null,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const planData = ai ? (plan.data ?? null) : null;
   const tailored = useMemo(
-    () => (base?.resume && job ? tailorResume(base.resume, main, job) : null),
-    [base, main, job],
+    () => (base?.resume && job ? tailorResume(base.resume, main, job, planData) : null),
+    [base, main, job, planData],
   );
+  const chooseAi = (on: boolean) => {
+    rememberAi(on);
+    setAi(on);
+  };
   const [view, setView] = useState<'tailored' | 'original'>('tailored');
   const original = useVersionFile(base);
   const nameOf = (v: CvVersionEntry) => versionName(v, versions.indexOf(v), en.resume.library.first);
@@ -126,6 +166,14 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
             </label>
           )}
 
+          <AiRow
+            on={ai}
+            state={plan.isFetching ? 'working' : plan.isError ? 'unavailable' : plan.data ? 'done' : 'idle'}
+            model={plan.data?.model ?? null}
+            summaryKept={plan.data?.notes.includes('summary-rejected') ?? false}
+            onChange={chooseAi}
+          />
+
           <Changes changes={tailored.changes} />
 
           {tailored.missing.length > 0 && (
@@ -187,6 +235,53 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
           document.body,
         )}
     </Dialog>
+  );
+}
+
+/**
+ * The AI's part, chosen by the person: off until they turn it on, because it sends this CV (never
+ * the Main CV) to the AI model. The rules always run, and alone when the AI is off or unavailable.
+ */
+function AiRow({
+  on,
+  state,
+  model,
+  summaryKept,
+  onChange,
+}: {
+  on: boolean;
+  state: 'idle' | 'working' | 'unavailable' | 'done';
+  model: string | null;
+  summaryKept: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  if (!on) {
+    return (
+      <div className="flex flex-col gap-2 rounded-sm border border-line bg-raised px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-ink-2">{t.ai.offHint}</p>
+        <Button variant="secondary" className="shrink-0" onClick={() => onChange(true)}>
+          {t.ai.turnOn}
+        </Button>
+      </div>
+    );
+  }
+  const line =
+    state === 'working'
+      ? t.ai.working
+      : state === 'unavailable'
+        ? t.ai.unavailable
+        : state === 'done'
+          ? fmt(t.ai.done, { model: model ?? 'AI' }) + (summaryKept ? ` ${t.ai.summaryKept}` : '')
+          : t.ai.working;
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <p className="text-ink-2" role="status">
+        {line}
+      </p>
+      <Button variant="ghost" className="shrink-0" onClick={() => onChange(false)}>
+        {t.ai.turnOff}
+      </Button>
+    </div>
   );
 }
 

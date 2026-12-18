@@ -436,18 +436,18 @@ jobradar:
 
     routes:
       smart: [anthropic/claude-sonnet, openai/gpt-4.1, gemini/gemini-2.5-pro, openrouter/claude-sonnet,
-              nvidia/gpt-oss-120b, cerebras/gpt-oss-120b, groq/llama-3.3-70b-versatile, azure-openai/chat,
-              ollama/qwen3, mock/echo]
-      fast: [groq/llama-3.3-70b-versatile, gemini/gemini-2.5-flash, cerebras/gpt-oss-120b, nvidia/gpt-oss-20b,
-             openrouter/gpt-oss-20b-free, mistral/mistral-small-latest, ollama/qwen3, mock/echo]
+              nvidia/nemotron-lightning, nvidia/gpt-oss-120b, cerebras/gpt-oss-120b, groq/llama-3.3-70b-versatile,
+              azure-openai/chat, ollama/qwen3, mock/echo]
+      fast: [groq/llama-3.3-70b-versatile, gemini/gemini-2.5-flash, cerebras/gpt-oss-120b, nvidia/nemotron-lightning,
+             nvidia/gpt-oss-20b, openrouter/gpt-oss-20b-free, mistral/mistral-small-latest, ollama/qwen3, mock/echo]
       # The copilot's route: real models only, with no mock at the end, so a deployment without an AI key
       # says that it has no model instead of echoing the question back. Any one key is enough; with
       # several, the strongest model comes first and the rest take over when it fails or hits a limit.
       assistant: [anthropic/claude-sonnet, openai/gpt-4.1, gemini/gemini-2.5-flash, groq/llama-3.3-70b-versatile,
-                  cerebras/gpt-oss-120b, nvidia/gpt-oss-120b, openrouter/gpt-oss-20b-free,
+                  cerebras/gpt-oss-120b, nvidia/nemotron-lightning, nvidia/gpt-oss-120b, openrouter/gpt-oss-20b-free,
                   mistral/mistral-small-latest, azure-openai/chat, ollama/qwen3]
-      cheap: [nvidia/gpt-oss-20b, openrouter/gpt-oss-20b-free, gemini/gemini-2.5-flash-lite, groq/llama-3.1-8b-instant,
-              deepseek/deepseek-chat, ollama/llama3.2, mock/echo]
+      cheap: [nvidia/nemotron-lightning, nvidia/gpt-oss-20b, openrouter/gpt-oss-20b-free, gemini/gemini-2.5-flash-lite,
+              groq/llama-3.1-8b-instant, deepseek/deepseek-chat, ollama/llama3.2, mock/echo]
       local: [ollama/qwen3, ollama/llama3.2, ollama-openai/default, vllm/default, lmstudio/default, mock/echo]
       embedding: [nvidia/nemotron-embed, openai/text-embedding-3-small, gemini/gemini-embedding-001, cohere/embed-v4.0,
                   mistral/mistral-embed, azure-openai/embedding, ollama/nomic-embed-text, mock/embed]

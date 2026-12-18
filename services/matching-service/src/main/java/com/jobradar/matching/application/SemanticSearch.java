@@ -1,6 +1,7 @@
 package com.jobradar.matching.application;
 
 import com.jobradar.matching.application.port.DownstreamException;
+import com.jobradar.matching.application.port.EmbeddingGateway.Embeddings;
 import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.PostingStore.SimilarPosting;
 import com.jobradar.starter.web.ApiException;
@@ -21,7 +22,7 @@ public class SemanticSearch {
     }
 
     public List<SimilarPosting> search(UUID userId, String query, int limit) {
-        float[] vector;
+        Embeddings vector;
         try {
             vector = embeddings.embedQuery(query.strip(), userId);
         } catch (DownstreamException e) {
@@ -33,6 +34,6 @@ public class SemanticSearch {
             throw ApiException.unavailable("search-unavailable", "Semantic search unavailable",
                     "The embedding service is unavailable; try again later.");
         }
-        return postings.nearestOpen(vector, limit);
+        return postings.nearestOpen(vector.vectors().getFirst(), vector.model(), limit);
     }
 }

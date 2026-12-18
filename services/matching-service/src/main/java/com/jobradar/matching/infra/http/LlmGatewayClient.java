@@ -41,7 +41,7 @@ public class LlmGatewayClient implements EmbeddingGateway, ChatGateway {
                 throw new DownstreamException(SERVICE, DownstreamException.ERROR, "expected " + DIMENSIONS + " dimensions");
             }
         }
-        return new Embeddings(body.model(), body.vectors());
+        return new Embeddings(body.model(), body.vectors(), "mock".equals(body.provider()));
     }
 
     @Override

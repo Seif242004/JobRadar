@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.jobradar.matching.Fixtures;
+import com.jobradar.matching.config.MatchingProperties;
 import com.jobradar.matching.application.port.ChatGateway;
 import com.jobradar.matching.application.port.ChatGateway.Prompt;
 import com.jobradar.matching.application.port.ChatGateway.Reply;
@@ -17,6 +18,8 @@ import com.jobradar.matching.domain.RerankVerdict;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,6 +30,26 @@ class LlmRerankerTest {
     private final LlmReranker reranker = new LlmReranker(chat, Fixtures.properties(), JsonMapper.builder().build());
     private final UUID userId = UUID.randomUUID();
     private final List<NearBullet> nearest = List.of(new NearBullet(UUID.randomUUID(), "Built a Spring Boot API", 0.6));
+
+    @Test
+    void overThePerMinuteLimitTheRerankIsSkippedUntilTheWindowMoves() {
+        var base = Fixtures.properties();
+        var properties = new MatchingProperties(base.fit(), base.weights(),
+                new MatchingProperties.Rerank("fast", 200, 2), base.sourcePriors(), base.defaultSourcePrior(),
+                base.clients());
+        AtomicLong now = new AtomicLong();
+        var limited = new LlmReranker(chat, properties, JsonMapper.builder().build(), now::get);
+        when(chat.complete(any())).thenReturn(new Reply("{\"fit\": 70, \"reason\": \"ok\"}", "m"));
+        var posting = Fixtures.internship(Duration.ZERO);
+
+        assertThat(limited.rerank(userId, posting, nearest).degraded()).isNull();
+        assertThat(limited.rerank(userId, posting, nearest).degraded()).isNull();
+        assertThat(limited.rerank(userId, posting, nearest).degraded()).isEqualTo("llm:rate-limited");
+        verify(chat, times(2)).complete(any());
+
+        now.addAndGet(TimeUnit.SECONDS.toNanos(61));
+        assertThat(limited.rerank(userId, posting, nearest).degraded()).isNull();
+    }
 
     @Test
     void aValidReplyIsAcceptedOnTheFirstCall() {

@@ -31,8 +31,12 @@ public interface PostingStore {
     /** Open postings dated on or after {@code since} (their own date when known, else first seen). */
     List<PostingSnapshot> findOpenSince(Instant since);
 
+    /** Up to {@code limit} open postings whose vector is missing or of another model than {@code model}, newest first. */
+    List<PostingSnapshot> staleOpen(String model, int limit);
+
     /** Open postings nearest to the vector by cosine distance. */
-    List<SimilarPosting> nearestOpen(float[] query, int limit);
+    /** Open postings nearest to the query vector, among those embedded by the same model. */
+    List<SimilarPosting> nearestOpen(float[] query, String model, int limit);
 
     /**
      * Reads the facets of up to {@code batch} rows stored before them (or under older rules).

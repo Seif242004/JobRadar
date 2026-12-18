@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyResume, filled, resumeToText, type Resume } from './model';
-import { cleanTitle, pageLines, rankVersions, skillsFor, tailorResume } from './tailor';
+import { cleanTitle, pageLines, planRequestOf, rankVersions, skillsFor, tailorResume } from './tailor';
 
 // Invented people and jobs: real-looking, but nobody's actual CV.
 function backendCv(): Resume {
@@ -183,6 +183,51 @@ describe('light tailoring', () => {
   it('raises keyword coverage', () => {
     const r = tailorResume(backendCv(), mainCv(), job);
     expect(r.coverageAfter).toBeGreaterThanOrEqual(r.coverageBefore);
+  });
+});
+
+describe('with an AI plan', () => {
+  it('sends only the CV being tailored, with every bullet under a key the plan refers back to', () => {
+    const body = planRequestOf(backendCv(), job);
+    expect(body.cv.skills[0]).toEqual({ label: 'Languages', items: ['Python', 'C++', 'Java', 'SQL'] });
+    expect(body.cv.entries.map((e) => e.key)).toEqual(['exp:exp-1', 'exp:exp-2', 'proj:prj-1']);
+    expect(body.cv.entries[0]?.heading).toBe('Software Engineering Intern, Delta Pay');
+    expect(body.job.title).toBe(job.title);
+  });
+
+  it('applies the order and checked summary, and keeps every word from the CV', () => {
+    const base = backendCv();
+    const plan = {
+      skills: [
+        { label: 'Frameworks', items: ['Spring Boot', 'React', 'FastAPI'] },
+        { label: 'Languages', items: ['Java', 'SQL', 'Python', 'C++'] },
+        { label: 'Tools', items: ['Docker', 'Git', 'Figma'] },
+      ],
+      entries: [{ key: 'exp:exp-1', order: [1, 0, 2] }],
+      summary: 'Computer engineering student who builds reliable backend services in Java and Spring Boot.',
+      model: 'nvidia/nemotron',
+      notes: [],
+    };
+    const { resume, changes } = tailorResume(base, null, job, plan);
+    expect(resume.skills.map((g) => g.label)).toEqual(['Frameworks', 'Languages', 'Tools']);
+    expect(resume.skills[1]?.items).toBe('Java, SQL, Python, C++');
+    expect(resume.experience[0]?.bullets[0]).toBe(base.experience[0]?.bullets[1]);
+    expect(resume.summary).toBe(plan.summary);
+    expect(changes.map((c) => c.kind)).toEqual(expect.arrayContaining(['skills', 'order', 'summary']));
+  });
+
+  it('ignores a planned line whose items are not exactly the CV’s, and a bad bullet order', () => {
+    const base = backendCv();
+    const plan = {
+      skills: [{ label: 'Languages', items: ['Java', 'Kotlin'] }],
+      entries: [{ key: 'exp:exp-1', order: [0, 0, 1] }],
+      summary: null,
+      notes: [],
+    };
+    const { resume } = tailorResume(base, null, job, plan);
+    expect(resume.skills.map((g) => g.items)).toEqual(base.skills.map((g) => g.items));
+    expect(resume.experience[0]?.bullets).toEqual(base.experience[0]?.bullets);
+    expect(resumeToText(resume)).not.toContain('Kotlin');
   });
 });
 

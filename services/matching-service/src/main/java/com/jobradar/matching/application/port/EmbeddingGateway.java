@@ -14,5 +14,14 @@ public interface EmbeddingGateway {
      */
     Embeddings embed(List<String> inputs, UUID userId);
 
-    record Embeddings(String model, List<float[]> vectors) {}
+    /**
+     * @param model    the model that produced the vectors; vectors of different models never compare
+     * @param fromMock whether only the gateway's offline mock (a hashed bag of words) answered
+     */
+    record Embeddings(String model, List<float[]> vectors, boolean fromMock) {
+
+        public Embeddings(String model, List<float[]> vectors) {
+            this(model, vectors, false);
+        }
+    }
 }
