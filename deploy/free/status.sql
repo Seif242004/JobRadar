@@ -47,6 +47,23 @@ begin
           into n, recent from matching.match;
         raise notice 'status matches: % (% scored in the last 3 hours)', n, recent;
     end if;
+    -- Tailored CVs of the last 7 days: how many finished, how the bullets were chosen and which renderer
+    -- drew the PDF, and the reasons of the failed ones (fixed sentences written by tailoring-service).
+    if to_regclass('tailoring.cv_version') is not null then
+        for r in select status, coalesce(selection_method, '-') as method, coalesce(renderer, '-') as renderer,
+                        count(*) as cvs
+                 from tailoring.cv_version where created_at > now() - interval '7 days'
+                 group by 1, 2, 3 order by 4 desc loop
+            raise notice 'status tailored CVs in the last 7 days: % %, chosen by %, drawn by %',
+                r.cvs, r.status, r.method, r.renderer;
+        end loop;
+        for r in select left(coalesce(error, 'no reason'), 80) as reason, count(*) as cvs
+                 from tailoring.cv_version
+                 where status = 'FAILED' and created_at > now() - interval '7 days'
+                 group by 1 order by 2 desc limit 5 loop
+            raise notice 'status tailored CVs failed in the last 7 days: % x %', r.cvs, r.reason;
+        end loop;
+    end if;
 
     -- The keep-awake job (deploy/free/keep-awake.sql) and how the website answered its pings.
     if to_regclass('cron.job') is not null then
