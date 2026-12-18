@@ -347,6 +347,28 @@ jobradar:
         config:
           pages: 1
           keywords: software, developer, entwickler, engineer, data, machine learning, ai, backend, frontend, fullstack, java, python, it, technology, werkstudent, working student, internship, praktik
+      # Jobicy: remote jobs open worldwide or to EMEA. Free public API, no key. Their terms: keep Jobicy as the
+      # source and its job URL as the apply link, and start a new pass at most once an hour. EMEA also holds
+      # jobs open to one European country only, so `places` keeps the ones a candidate in Egypt can take.
+      - key: jobicy:remote-tech
+        type: jobicy
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          geos: anywhere, emea
+          industries: engineering, data-science
+          count: 50
+          places: anywhere, worldwide, emea, mena, middle east, africa, egypt
+      # Remote OK: one JSON feed of the newest remote jobs. Free, no key. Their terms: a followed link back to
+      # the Remote OK job page and the name Remote OK as the source, no logo. Most of the feed is US- or
+      # UK-only, so only software jobs open worldwide or to the region are kept.
+      - key: remoteok:remote-tech
+        type: remoteok
+        schedule: PT6H
+        rate-limit-per-minute: 2
+        config:
+          keywords: software, developer, engineer, backend, frontend, full stack, full-stack, data, devops, java, python, react, machine learning, ai, ml, cloud, qa, mobile, android, ios, programming, dev
+          places: worldwide, anywhere, emea, mena, middle east, africa, egypt
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days
       # and run on schedules that add up to 6 a day (about 180 a month), student searches most often:

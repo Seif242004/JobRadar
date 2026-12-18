@@ -52,6 +52,8 @@ jobradar:
       remotive: 0.5
       himalayas: 0.5
       arbeitnow: 0.5
+      jobicy: 0.5
+      remoteok: 0.5
       gmail-alerts: 0.4
       manual: 0.8
     clients:

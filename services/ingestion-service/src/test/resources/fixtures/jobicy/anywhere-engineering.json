@@ -1,0 +1,50 @@
+{
+  "apiVersion": "2.4.1",
+  "friendlyNotice": "Thanks for using Jobicy API! Please ensure Jobicy is clearly credited with a direct link to the source, and all application buttons redirect to the original job URL provided in this feed.",
+  "jobCount": 2,
+  "lastUpdate": "2026-12-18T08:08:24+00:00",
+  "hasMore": false,
+  "appliedFilters": {"count": 50, "geo": "anywhere", "industry": "engineering"},
+  "jobs": [
+    {
+      "id": 900001,
+      "url": "https://jobicy.com/jobs/900001-junior-backend-engineer-java",
+      "jobSlug": "900001-junior-backend-engineer-java",
+      "jobTitle": "Junior Backend Engineer (Java &amp; Spring)",
+      "companySlug": "example-cloud",
+      "companyName": "Example Cloud",
+      "companyLogo": "https://jobicy.com/data/example.jpg",
+      "jobIndustry": ["Software Engineering"],
+      "jobType": ["Full-Time"],
+      "jobGeo": "Anywhere",
+      "jobLevel": "Any",
+      "jobExcerpt": "Build Spring Boot services.",
+      "jobDescription": "<p>Build <strong>Spring Boot</strong> services on PostgreSQL.</p><ul><li>Java 21</li><li>Kafka</li></ul>",
+      "pubDate": "2026-12-18T07:00:00+00:00",
+      "expiryDate": "2027-01-17T23:59:59+00:00"
+    },
+    {
+      "id": 900002,
+      "url": "https://jobicy.com/jobs/900002-ml-engineer-intern",
+      "jobSlug": "900002-ml-engineer-intern",
+      "jobTitle": "Machine Learning Engineer Intern",
+      "companySlug": "example-ai",
+      "companyName": "Example AI",
+      "companyLogo": "https://jobicy.com/data/example-ai.jpg",
+      "jobIndustry": ["Software Engineering"],
+      "jobType": ["Internship"],
+      "jobGeo": "Anywhere",
+      "jobLevel": "Entry",
+      "jobExcerpt": "PyTorch internship.",
+      "jobDescription": "<p>Train models in PyTorch.</p>",
+      "pubDate": "2026-12-17T12:00:00+00:00",
+      "expiryDate": "2027-01-16T23:59:59+00:00",
+      "salaryMin": 1500,
+      "salaryMax": 2000,
+      "salaryCurrency": "USD",
+      "salaryPeriod": "monthly"
+    }
+  ],
+  "statusCode": 200,
+  "success": true
+}

@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -53,10 +52,7 @@ public class ArbeitnowConnector implements SourceConnector {
     @Override
     public List<RawPosting> fetch(SourceDefinition source) {
         int pages = Math.max(1, Math.min(MAX_PAGES, source.config().integer("pages", DEFAULT_PAGES)));
-        List<String> keywords = source.config().strings("keywords").stream()
-                .map(k -> k.strip().toLowerCase(Locale.ROOT))
-                .filter(k -> !k.isEmpty())
-                .toList();
+        List<String> keywords = TextFilters.normalised(source.config().strings("keywords"));
         List<RawPosting> postings = new ArrayList<>();
         for (int page = 1; page <= pages; page++) {
             JsonNode root = json.get(TYPE, pageUrl(baseUrl, page), source.rateLimitPerMinute());
@@ -81,24 +77,11 @@ public class ArbeitnowConnector implements SourceConnector {
         return URI.create(baseUrl + "?page=" + page);
     }
 
-    /**
-     * True when a word of the title or tags starts with a keyword (so {@code software} finds the German
-     * compound {@code Softwareentwicklung}), or when there are no keywords. Keywords of three letters or
-     * fewer ({@code ai}, {@code it}) must be whole words, or they would match half the board.
-     */
+    /** True when the title or tags name a keyword; see {@link TextFilters#anyKeyword}. */
     static boolean matches(JsonNode job, List<String> keywords) {
-        if (keywords.isEmpty()) {
-            return true;
-        }
         StringBuilder text = new StringBuilder(String.valueOf(JsonText.text(job, "title")));
         job.path("tags").forEach(tag -> text.append(' ').append(tag.asString()));
-        String lower = text.toString().toLowerCase(Locale.ROOT);
-        return keywords.stream().anyMatch(k -> keywordPattern(k).matcher(lower).find());
-    }
-
-    private static Pattern keywordPattern(String keyword) {
-        String tail = keyword.length() <= 3 ? "\\b" : "";
-        return Pattern.compile("\\b" + Pattern.quote(keyword) + tail, Pattern.UNICODE_CHARACTER_CLASS);
+        return TextFilters.anyKeyword(text.toString(), keywords);
     }
 
     private static RawPosting map(JsonNode job) {

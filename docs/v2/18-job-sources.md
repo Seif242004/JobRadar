@@ -10,7 +10,7 @@ and records its outcome so the Sources page can show which ones are healthy.
 | Wuzzuf | Public listing page and the job sitemap, then each job's own page (JSON-LD `JobPosting`) | Yes | Nothing |
 | Bayt | Public listing pages, then each job's own page | Yes | Nothing |
 | Google for Jobs (covers LinkedIn, Indeed, Glassdoor and company sites) | JSearch API | Only once a key is set | Free `JSEARCH_API_KEY` |
-| Remote boards (Remotive, Himalayas, Arbeitnow, …) | Their public APIs | Yes | Nothing |
+| Remote boards (Remotive, Himalayas, Arbeitnow, Jobicy, Remote OK) | Their public APIs | Yes | Nothing |
 | Share button and bookmarklet | You send JobRadar a link from any site, LinkedIn included | Always | Nothing |
 | Gmail job alerts | One read-only label | No | Optional Google OAuth client |
 
@@ -139,6 +139,37 @@ Germany and Europe, many of them working-student (Werkstudent) and internship ro
 is not software work, so a job is kept only when a word of its title or tags starts with one of the
 source's `keywords` (software, developer, data, werkstudent, praktik, …); one page an hour. German
 labels such as Praktikum and Werkstudent are read as internship and part-time.
+
+Two remote boards were added on 2026-12-18 for remote work open to Egypt, each read through its free public
+API within its published terms:
+
+- **Jobicy** (`jobicy:remote-tech`): `GET https://jobicy.com/api/jobs`, engineering and data-science jobs
+  listed as open *Anywhere* or in *EMEA*, 50 per request. Jobicy's terms ask that it stays named as the
+  source, that applicants go to the Jobicy job URL, and that a new pass starts at most once an hour, so the
+  source runs hourly, the apply link is the Jobicy page and the description ends with "Source: Jobicy".
+  Jobicy's EMEA list also holds jobs open to one European country only, so `places` keeps the ones whose
+  stated region is worldwide, EMEA, MENA, the Middle East, Africa or Egypt.
+- **Remote OK** (`remoteok:remote-tech`): `GET https://remoteok.com/api`, one feed of the newest remote jobs.
+  Remote OK's terms, sent with every response, ask for a followed link back to the job's Remote OK page and
+  the name Remote OK as the source, and no use of its logo. The apply link is the Remote OK page (the
+  posting page's apply button carries no `nofollow`), the description ends with "Source: Remote OK", and no
+  logo is stored. Most of the feed is US- or UK-only, so only software jobs (`keywords`) open worldwide or to
+  the region (`places`) are kept; a job with no stated location counts as open. Read every 6 hours. The
+  feed's per-reader "please mention the word" line is dropped, because its tag identifies the server that
+  read the feed, not the user.
+
+Looked at and left out:
+
+| Source | Why |
+| --- | --- |
+| We Work Remotely | Its API terms forbid saving or storing its data, and JobRadar keeps postings. |
+| Working Nomads | Its JSON feed publishes no terms of use, so there is nothing to stay within. |
+| Forasna | Wuzzuf's sister site for non-office jobs; it refuses cloud servers the same way and adds no software roles. |
+| LinkedIn | Its terms forbid automated reading. Its jobs still arrive through Google for Jobs (JSearch) and the share button. |
+| Paymob, Breadfast, Rabbit | No public job board that JobRadar can read: Breadfast lists its jobs only on LinkedIn, Rabbit on its own site, and Paymob through an investor's job portal. Their jobs reach JobRadar through Wuzzuf, Bayt and Google for Jobs. |
+
+Egypt companies on Workable need no seed of their own: `workable:egypt` already searches every Workable
+board for jobs in Egypt.
 
 A token that stops answering fails only its own source, and its run shows in the refresh log
 ("Source ... run failed"), so a dead board is easy to spot and remove.
