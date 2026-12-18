@@ -154,6 +154,18 @@ class MatchingFlowIT {
                             .param("postedWithinDays", "7").param("students", "true"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].postingId").value(POSTING.toString()));
+            // The fit level follows the fit score alone (above 85 here), with its own filter and count.
+            mvc.perform(get("/matches").with(user()).param("fit", "TOP"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].postingId").value(POSTING.toString()))
+                    .andExpect(jsonPath("$.items[0].fitLevel").value("TOP"));
+            mvc.perform(get("/matches").with(user()).param("fit", "GOOD"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(get("/matches/stats").with(user()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.perFit.TOP").value(1))
+                    .andExpect(jsonPath("$.perFit.POSSIBLE").value(0));
             mvc.perform(get("/matches").with(user()).param("kind", "FULL_TIME"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items").isEmpty());

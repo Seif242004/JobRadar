@@ -2,10 +2,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
-import { matchingApi } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
-import type { MatchSummary } from '@/api/matching';
-import { BandMark } from '@/components/domain/BandMark';
+import { levelOf, matchingApi, type MatchSummary } from '@/api/matching';
+import { isNewJob } from '@/components/domain/bands';
+import { FitMark } from '@/components/domain/FitMark';
 import { FitScore } from '@/components/domain/FitScore';
 import { Icon } from '@/components/ui/Icon';
 import { en } from '@/i18n/en';
@@ -34,11 +34,9 @@ function facetTags(m: MatchSummary): { label: string; student: boolean }[] {
 /** One match in a list: fit, title, where, how fresh, and the one-line reason from the ranker. */
 export function MatchRow({
   match,
-  showBand = false,
   cvReady = false,
 }: {
   match: MatchSummary;
-  showBand?: boolean;
   /** A READY tailored CV exists for this posting (from the CV versions list). */
   cvReady?: boolean;
 }) {
@@ -91,10 +89,15 @@ export function MatchRow({
         </p>
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-start-3 sm:row-start-1 sm:justify-end">
+        <FitMark level={levelOf(match)} />
+        {isNewJob(match.ageMinutes) && (
+          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-ink">
+            {en.newJob}
+          </span>
+        )}
         <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
           {formatAge(match.ageMinutes)}
         </time>
-        {showBand && <BandMark band={match.band} />}
       </div>
       {match.reason && (
         <p className="col-start-2 line-clamp-2 text-sm text-ink-2 sm:col-span-2">{match.reason}</p>

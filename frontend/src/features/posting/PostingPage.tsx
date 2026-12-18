@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi, type Posting } from '@/api/ingestion';
-import { matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
+import { levelOf, matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi, type CvVersion } from '@/api/tailoring';
 import { AtsComparison } from '@/components/domain/AtsComparison';
-import { BandMark } from '@/components/domain/BandMark';
+import { FitMark } from '@/components/domain/FitMark';
 import { FitScore } from '@/components/domain/FitScore';
 import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -211,7 +211,7 @@ export function PostingPage() {
                 </h1>
                 <p className="handoff flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2">
                   <span className="font-medium text-ink">{p.companyName}</span>
-                  {m && <BandMark band={m.band} />}
+                  {m && <FitMark level={levelOf(m)} />}
                 </p>
                 <JobFacts posting={p} />
               </>

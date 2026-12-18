@@ -1,6 +1,6 @@
 import type { Source } from '@/api/ingestion';
 import type { Application, DueFollowUp } from '@/api/applications';
-import type { MatchBand } from '@/api/common';
+import { fitLevelOf, type MatchBand } from '@/api/common';
 import type { Posting } from '@/api/ingestion';
 import type { MatchDetail } from '@/api/matching';
 import type { Channel, Notification, NotificationPrefs } from '@/api/notifications';
@@ -399,6 +399,7 @@ export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDet
     location: p.location,
     remotePolicy: p.remotePolicy,
     band,
+    fitLevel: fitLevelOf(fitScore),
     fitScore,
     priority: fitScore * Math.exp(-ageMinutes / (60 * 24 * 3)),
     reason: p.reason,
@@ -912,7 +913,7 @@ export function seedNotifications(postings: MockPosting[]): Notification[] {
       kind: 'DIGEST',
       title: 'Warm matches: 6 new since this morning',
       body: null,
-      deepLink: '/matches?band=WARM',
+      deepLink: '/matches?band=GOOD',
       postingId: null,
       sentAt: iso(5 * 60 * MIN),
       readAt: iso(4 * 60 * MIN),

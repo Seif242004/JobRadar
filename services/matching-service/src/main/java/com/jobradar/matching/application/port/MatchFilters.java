@@ -1,6 +1,7 @@
 package com.jobradar.matching.application.port;
 
 import com.jobradar.contracts.events.Band;
+import com.jobradar.matching.domain.FitLevel;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -10,6 +11,7 @@ import java.util.UUID;
  * list the values are alternatives (internship OR working student); across lists they all apply.
  *
  * @param band         one band, decided with the band window; null for all
+ * @param fit          one fit level (top, good or possible match), decided by the fit score; null for all
  * @param trackId      one of the user's tracks; null for all
  * @param text         words that must appear in the title or company, case ignored; null for none
  * @param countries    country names as {@code PostingFacets.country} writes them, such as "Egypt"
@@ -23,7 +25,7 @@ import java.util.UUID;
  * @param forStudents  only postings open to students
  * @param withSalary   only postings that publish their pay
  */
-public record MatchFilters(Band band, UUID trackId, String text, List<String> countries, List<String> remote,
+public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, List<String> countries, List<String> remote,
         boolean includeRemoteAnywhere, List<String> kinds, List<String> seniorities, List<String> fields,
         String company, Instant postedSince, boolean forStudents, boolean withSalary) {
 
@@ -39,7 +41,7 @@ public record MatchFilters(Band band, UUID trackId, String text, List<String> co
 
     /** Only a band and a track, as the list took before the filters. */
     public static MatchFilters of(Band band, UUID trackId) {
-        return new MatchFilters(band, trackId, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
+        return new MatchFilters(band, null, trackId, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
                 null, null, false, false);
     }
 

@@ -1,10 +1,20 @@
 import { useSearchParams } from 'react-router';
-import { bandSchema, type Band } from '@/api/common';
+import { fitLevelSchema, type FitLevel } from '@/api/common';
 import { FIELDS, JOB_KINDS, REMOTE_POLICIES, SENIORITIES, type MatchFilters } from '@/api/matching';
 import type { en } from '@/i18n/en';
 
-/** The band tab, or every band at once. */
-export type BandView = Band | 'ALL';
+/** The list tab: one fit level, the jobs with a closing date, or everything. */
+export type BandView = FitLevel | 'DEADLINE' | 'ALL';
+export const LIST_VIEWS: BandView[] = ['TOP', 'GOOD', 'POSSIBLE', 'DEADLINE', 'ALL'];
+
+/** Links from before fit levels (notifications, bookmarks) used the freshness bands. */
+const LEGACY: Record<string, BandView> = { HOT: 'TOP', WARM: 'GOOD', BACKLOG: 'POSSIBLE' };
+
+function viewOf(raw: string | null): BandView | undefined {
+  if (!raw) return undefined;
+  if (raw === 'ALL' || raw === 'DEADLINE') return raw;
+  return fitLevelSchema.safeParse(raw).data ?? LEGACY[raw];
+}
 
 /** Days the "Date posted" filter offers. */
 export const POSTED_DAYS = ['1', '3', '7', '30'] as const;
@@ -27,7 +37,7 @@ export const FILTER_KEYS = [
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type FilterPatch = Partial<Record<FilterKey | 'band', string | undefined>>;
 
-/** One-tap filters for the searches students make most. Each also widens the list to every band. */
+/** One-tap filters for the searches students make most. Each also widens the list to every match. */
 export const PRESETS: { id: keyof typeof en.matches.presets; patch: FilterPatch }[] = [
   { id: 'students', patch: { kind: 'INTERNSHIP,WORKING_STUDENT' } },
   { id: 'graduate', patch: { kind: 'GRADUATE_PROGRAM' } },
@@ -49,16 +59,16 @@ export function readFilters(params: URLSearchParams): {
   bandChosen: boolean;
   filters: MatchFilters;
 } {
-  const raw = params.get('band');
-  const chosen = raw === 'ALL' ? 'ALL' : bandSchema.safeParse(raw).data;
-  const view: BandView = chosen ?? 'HOT';
+  const chosen = viewOf(params.get('band'));
+  const view: BandView = chosen ?? 'TOP';
   const days = params.get('days');
   const country = params.get('country')?.trim();
   return {
     view,
     bandChosen: chosen !== undefined,
     filters: {
-      band: view === 'ALL' ? undefined : view,
+      band: view === 'DEADLINE' ? 'DEADLINE' : undefined,
+      fit: view === 'DEADLINE' || view === 'ALL' ? undefined : view,
       trackId: params.get('track') ?? undefined,
       q: params.get('q') ?? undefined,
       country: country ? [country] : [],
@@ -75,7 +85,7 @@ export function readFilters(params: URLSearchParams): {
   };
 }
 
-/** How many filters are on, not counting the band; shown on the mobile Filters button. */
+/** How many filters are on, not counting the tab; shown on the mobile Filters button. */
 export function activeCount(params: URLSearchParams): number {
   return FILTER_KEYS.filter((k) => k !== 'anywhere' && params.get(k)).length;
 }

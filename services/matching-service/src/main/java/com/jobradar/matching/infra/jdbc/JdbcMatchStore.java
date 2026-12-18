@@ -13,6 +13,7 @@ import com.jobradar.matching.application.MatchRecord;
 import com.jobradar.matching.application.port.MatchFilters;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.domain.BandWindow;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.sql.Array;
 import java.sql.ResultSet;
@@ -42,6 +43,11 @@ class JdbcMatchStore implements MatchStore {
     private static final String WARM = "(p.deadline is null and " + REFERENCE + " > :warmSince and not " + HOT + ")";
     private static final String BACKLOG = "(p.deadline is null and " + REFERENCE + " <= :warmSince)";
     private static final String DEADLINE = "(p.deadline is not null)";
+
+    /** Fit levels compare the stored fit score with {@link FitLevel}'s thresholds, passed as parameters. */
+    private static final String TOP = "(m.fit_score >= :topMinFit)";
+    private static final String GOOD = "(m.fit_score >= :goodMinFit and m.fit_score < :topMinFit)";
+    private static final String POSSIBLE = "(m.fit_score is null or m.fit_score < :goodMinFit)";
 
     /** What every list and count shows: eligible matches of open postings the user did not hide. */
     private static final String VISIBLE = """
@@ -119,6 +125,10 @@ class JdbcMatchStore implements MatchStore {
         if (f.band() != null) {
             sql.append(" and ").append(condition(f.band()));
         }
+        if (f.fit() != null) {
+            sql.append(" and ").append(condition(f.fit()));
+            params.putAll(fitParams());
+        }
         if (f.trackId() != null) {
             sql.append(" and m.track_id = :trackId");
             params.put("trackId", f.trackId());
@@ -147,11 +157,14 @@ class JdbcMatchStore implements MatchStore {
         return jdbc.sql("""
                 select count(*) filter (where %s) as hot, count(*) filter (where %s) as warm,
                        count(*) filter (where %s) as backlog, count(*) filter (where %s) as deadline,
+                       count(*) filter (where %s) as top, count(*) filter (where %s) as good,
+                       count(*) filter (where %s) as possible,
                        count(*) filter (where m.scored_band = 'HOT' and m.scored_at >= :startOfDay) as new_hot_today
                 from match m join posting_embedding p on p.posting_id = m.posting_id
                 where %s
-                """.formatted(HOT, WARM, BACKLOG, DEADLINE, VISIBLE))
+                """.formatted(HOT, WARM, BACKLOG, DEADLINE, TOP, GOOD, POSSIBLE, VISIBLE))
                 .params(windowParams(window))
+                .params(fitParams())
                 .param("user", userId)
                 .param("startOfDay", ts(startOfDay))
                 .query((rs, n) -> {
@@ -160,7 +173,11 @@ class JdbcMatchStore implements MatchStore {
                     perBand.put(Band.WARM, rs.getLong("warm"));
                     perBand.put(Band.BACKLOG, rs.getLong("backlog"));
                     perBand.put(Band.DEADLINE, rs.getLong("deadline"));
-                    return new Counts(perBand, rs.getLong("new_hot_today"));
+                    Map<FitLevel, Long> perFit = new EnumMap<>(FitLevel.class);
+                    perFit.put(FitLevel.TOP, rs.getLong("top"));
+                    perFit.put(FitLevel.GOOD, rs.getLong("good"));
+                    perFit.put(FitLevel.POSSIBLE, rs.getLong("possible"));
+                    return new Counts(perBand, perFit, rs.getLong("new_hot_today"));
                 })
                 .single();
     }
@@ -277,6 +294,18 @@ class JdbcMatchStore implements MatchStore {
             case DEADLINE -> DEADLINE;
             case INELIGIBLE -> "false";
         };
+    }
+
+    static String condition(FitLevel fit) {
+        return switch (fit) {
+            case TOP -> TOP;
+            case GOOD -> GOOD;
+            case POSSIBLE -> POSSIBLE;
+        };
+    }
+
+    private static Map<String, Object> fitParams() {
+        return Map.of("topMinFit", FitLevel.TOP_MIN_FIT, "goodMinFit", FitLevel.GOOD_MIN_FIT);
     }
 
     private static Map<String, Object> windowParams(BandWindow window) {

@@ -44,7 +44,7 @@ public final class NotificationTexts {
 
     public static NotificationDraft hotMatch(UUID postingId, PostingInfo info, Double fit, long ageMinutes) {
         String body = (fit == null ? "New" : "Fit " + round(fit)) + " · posted " + age(ageMinutes) + ".";
-        return new NotificationDraft(NotificationKind.MATCH, "Hot match: " + headline(info), body,
+        return new NotificationDraft(NotificationKind.MATCH, "New top match: " + headline(info), body,
                 postingLink(postingId), postingId, "MATCH:" + postingId);
     }
 
@@ -53,7 +53,7 @@ public final class NotificationTexts {
         if (items.isEmpty()) {
             throw new IllegalArgumentException("a warm batch needs at least one posting");
         }
-        String title = items.size() == 1 ? "1 new warm match" : items.size() + " new warm matches";
+        String title = items.size() == 1 ? "1 new match" : items.size() + " new matches";
         StringBuilder body = new StringBuilder();
         for (BatchItem item : items.subList(0, Math.min(items.size(), MAX_BATCH_LINES))) {
             body.append("• ").append(headline(item.info()));
@@ -65,15 +65,15 @@ public final class NotificationTexts {
         if (items.size() > MAX_BATCH_LINES) {
             body.append("…and ").append(items.size() - MAX_BATCH_LINES).append(" more.");
         }
-        return new NotificationDraft(NotificationKind.WARM_BATCH, title, body.toString().strip(), "/matches?band=WARM",
+        return new NotificationDraft(NotificationKind.WARM_BATCH, title, body.toString().strip(), "/matches?band=ALL",
                 null, "WARM_BATCH:" + batchKey);
     }
 
     public static NotificationDraft digest(DigestSummary s, LocalDate day) {
         List<String> lines = new ArrayList<>();
         if (s.newHot() > 0 || s.newWarm() > 0) {
-            lines.add(plural(s.newHot(), "new hot match", "new hot matches") + " and "
-                    + plural(s.newWarm(), "warm match", "warm matches") + " since yesterday");
+            lines.add(plural(s.newHot(), "new top match", "new top matches") + " and "
+                    + plural(s.newWarm(), "other new match", "other new matches") + " since yesterday");
         }
         if (s.pendingApprovals() > 0) {
             lines.add(plural(s.pendingApprovals(), "application", "applications") + " waiting for your approval");

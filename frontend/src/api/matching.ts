@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { request } from '@/lib/http/client';
-import { cursorPage, matchBandSchema, qs, type Band } from './common';
+import {
+  cursorPage,
+  fitLevelOf,
+  fitLevelSchema,
+  matchBandSchema,
+  qs,
+  type Band,
+  type FitLevel,
+} from './common';
 
 /** matching-service via /api/matches/** and /api/search/**. */
 export const FEEDBACK_KINDS = ['APPLIED', 'SKIPPED', 'SAVED', 'HIDDEN'] as const;
@@ -15,6 +23,8 @@ export const matchSummarySchema = z.object({
   location: z.string().nullish(),
   remotePolicy: z.string().nullish(),
   band: matchBandSchema,
+  /** Top, good or possible match; older servers leave it out, so read it through levelOf. */
+  fitLevel: fitLevelSchema.nullish(),
   priority: z.number().default(0),
   /** 0-100; null while unscored. */
   fitScore: z.number().nullish(),
@@ -32,6 +42,10 @@ export const matchSummarySchema = z.object({
   country: z.string().nullish(),
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
+
+/** A match's fit level: the server's when it sends one, otherwise from the score with the same rule. */
+export const levelOf = (m: Pick<MatchSummary, 'fitLevel' | 'fitScore'>): FitLevel =>
+  m.fitLevel ?? fitLevelOf(m.fitScore);
 
 const signals = z.object({
   embedding: z.number().nullish(),
@@ -74,6 +88,8 @@ export type MatchDetail = z.infer<typeof matchDetailSchema>;
 
 export const matchStatsSchema = z.object({
   perBand: z.partialRecord(matchBandSchema, z.number()).default({}),
+  /** Matches per fit level; missing from a server that predates fit levels. */
+  perFit: z.partialRecord(fitLevelSchema, z.number()).optional(),
   newHotToday: z.number().default(0),
   total: z.number().default(0),
 });
@@ -110,6 +126,8 @@ export type RemotePolicy = (typeof REMOTE_POLICIES)[number];
 export interface MatchFilters {
   /** Undefined lists every band. */
   band?: Band | undefined;
+  /** Undefined lists every fit level. */
+  fit?: FitLevel | undefined;
   trackId?: string | undefined;
   q?: string | undefined;
   country?: string[];
@@ -133,6 +151,7 @@ const flag = (on: boolean | undefined) => (on ? 'true' : undefined);
 export function matchQuery(f: MatchFilters, cursor?: string | null) {
   return qs({
     band: f.band,
+    fit: f.fit,
     trackId: f.trackId,
     q: f.q?.trim(),
     country: csv(f.country),

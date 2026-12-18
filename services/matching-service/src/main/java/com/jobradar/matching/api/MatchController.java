@@ -10,6 +10,7 @@ import com.jobradar.matching.api.MatchResponses.Stats;
 import com.jobradar.matching.application.FeedbackService;
 import com.jobradar.matching.application.MatchQueries;
 import com.jobradar.matching.application.port.MatchFilters;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.security.CurrentUser;
@@ -53,6 +54,7 @@ class MatchController {
      */
     @GetMapping
     CursorPage<MatchSummary> list(CurrentUser user, @RequestParam(required = false) Band band,
+            @RequestParam(required = false) FitLevel fit,
             @RequestParam(required = false) UUID trackId, @RequestParam(required = false) String q,
             @RequestParam(required = false) List<String> country, @RequestParam(required = false) List<String> remote,
             @RequestParam(defaultValue = "false") boolean remoteAnywhere,
@@ -64,7 +66,7 @@ class MatchController {
         if (postedWithinDays != null && (postedWithinDays < 1 || postedWithinDays > 365)) {
             throw ApiException.badRequest("invalid-filter", "Invalid filter", "postedWithinDays must be 1 to 365");
         }
-        var filters = new MatchFilters(band, trackId, limited(q, "q"), limited(country, "country"),
+        var filters = new MatchFilters(band, fit, trackId, limited(q, "q"), limited(country, "country"),
                 allowed(remote, REMOTE, "remote"), remoteAnywhere, allowed(kind, PostingFacets.KINDS, "kind"),
                 allowed(seniority, PostingFacets.SENIORITIES, "seniority"), allowed(field, PostingFacets.FIELDS, "field"),
                 limited(company, "company"),
