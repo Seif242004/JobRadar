@@ -10,6 +10,7 @@ import com.jobradar.matching.application.MatchView;
 import com.jobradar.matching.domain.BlendWeights;
 import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.application.port.MatchStore;
+import com.jobradar.matching.domain.PostingBrief;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.time.Instant;
@@ -26,7 +27,7 @@ final class MatchResponses {
     record MatchSummary(UUID postingId, String title, String companyName, String location, String remotePolicy,
             Band band, FitLevel fitLevel, double priority, Double fitScore, String reason, long ageMinutes, Instant deadline,
             UUID trackId, FeedbackKind feedback, String kind, String seniority, String field, boolean forStudents,
-            String salary, String country) {}
+            String salary, String country, String brief) {}
 
     /** {@code GET /matches/facets}: value to count per filter, most common first. */
     record Facets(Map<String, Long> countries, Map<String, Long> kinds, Map<String, Long> seniorities,
@@ -65,7 +66,8 @@ final class MatchResponses {
         PostingFacets f = view.stored().facets();
         return new MatchSummary(p.id(), p.title(), p.companyName(), p.location(), p.remotePolicy(), view.band(),
                 view.fitLevel(), round(view.priority()), m.fitScore(), reason(m), view.ageMinutes(), p.deadline(), m.trackId(),
-                feedback(m), f.kind(), f.seniority(), f.field(), f.forStudents(), f.salary(), f.country());
+                feedback(m), f.kind(), f.seniority(), f.field(), f.forStudents(), f.salary(), f.country(),
+                PostingBrief.of(p.description()));
     }
 
     static Facets facets(MatchStore.FacetCounts c) {

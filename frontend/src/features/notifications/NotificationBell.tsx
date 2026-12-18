@@ -166,9 +166,9 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-full bg-hot px-1 text-[10px] leading-4 font-semibold text-canvas figure"
+            className="absolute top-1 right-1 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-hot px-1 text-[11px] font-semibold text-canvas figure"
           >
-            {unread > 9 ? '9+' : unread}
+            <span className="glyph-center">{unread > 9 ? '9+' : unread}</span>
           </span>
         )}
       </button>

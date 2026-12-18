@@ -380,6 +380,15 @@ function studentPostings(start: number): MockPosting[] {
 }
 
 /** A posting as matching-service would score it: signals 0-100 blended by weights. */
+/** The mock's version of matching's PostingBrief: the description's opening, cut at a word. */
+function briefOf(description: string | null | undefined): string | null {
+  const text = (description ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  if (text.length <= 220) return text;
+  const head = text.slice(0, 220);
+  return `${head.slice(0, head.lastIndexOf(' '))}…`;
+}
+
 export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDetail {
   const ageMinutes = (Date.now() - new Date(p.firstSeenAt ?? Date.now()).getTime()) / MIN;
   const band = bandOf(p.fit, ageMinutes, p.deadline ?? null);
@@ -408,6 +417,7 @@ export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDet
     trackId: track?.id ?? null,
     feedback: (kind as MatchDetail['feedback']) ?? null,
     ...facetsOf(p),
+    brief: briefOf(p.description),
     level: p.level,
     jobType: p.jobType,
     postedAt: p.postedAt,

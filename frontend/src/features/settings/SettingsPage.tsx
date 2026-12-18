@@ -520,7 +520,7 @@ function PreferencesSection() {
           <div
             className={cn(
               form &&
-                'bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)))] z-20 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:mx-0 md:px-0',
+                'bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:mx-0 md:px-0',
             )}
           >
             <Button type="submit" variant="primary" disabled={!form} loading={save.isPending}>
