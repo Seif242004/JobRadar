@@ -89,7 +89,7 @@ describe('radar', () => {
 });
 
 describe('matches', () => {
-  it('pages through a band and switches bands with the tabs', async () => {
+  it('pages through a fit level and switches levels with the tabs', async () => {
     signInDemo();
     const user = userEvent.setup();
     const { router } = renderRoute('/matches');
@@ -99,30 +99,47 @@ describe('matches', () => {
 
     await user.click(within(tabs).getByRole('tab', { name: /Good match/ }));
     await waitFor(() => {
-      expect(router.state.location.search).toContain('band=WARM');
+      expect(router.state.location.search).toContain('band=GOOD');
     });
     expect(within(tabs).getByRole('tab', { name: /Good match/ })).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('tabpanel');
     expect(await within(panel).findAllByRole('link')).not.toHaveLength(0);
   });
 
-  it('opens on the first band with matches when nothing is hot', async () => {
+  it('opens on the best fit level that has matches when there are no top matches', async () => {
     signInDemo();
     server.use(
       http.get('/api/matches/stats', () =>
         HttpResponse.json({
-          perBand: { HOT: 0, WARM: 0, BACKLOG: 0, DEADLINE: 1 },
+          perBand: { HOT: 0, WARM: 2, BACKLOG: 0, DEADLINE: 1 },
+          perFit: { TOP: 0, GOOD: 0, POSSIBLE: 3 },
           newHotToday: 0,
-          total: 1,
+          total: 3,
         }),
       ),
     );
     const { router } = renderRoute('/matches');
-    // The band lands in the URL first and the tabs render again from it, so both are checked together.
+    // The tab lands in the URL first and the tabs render again from it, so both are checked together.
     await waitFor(() => {
-      expect(router.state.location.search).toContain('band=DEADLINE');
+      expect(router.state.location.search).toContain('band=POSSIBLE');
       const tabs = screen.getByRole('tablist');
-      expect(within(tabs).getByRole('tab', { name: /Deadline/ })).toHaveAttribute('aria-selected', 'true');
+      expect(within(tabs).getByRole('tab', { name: /Possible match/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+  });
+
+  it('opens on every match when the server sends no fit counts', async () => {
+    signInDemo();
+    server.use(
+      http.get('/api/matches/stats', () =>
+        HttpResponse.json({ perBand: { HOT: 0, WARM: 2 }, newHotToday: 0, total: 2 }),
+      ),
+    );
+    const { router } = renderRoute('/matches');
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('band=ALL');
     });
   });
 });

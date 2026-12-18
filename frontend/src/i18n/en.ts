@@ -168,20 +168,32 @@ export const en = {
     dayAgo: '1 day ago',
     daysAgo: '{n} days ago',
   },
+  /** How new a job is (the server's freshness bands); the fit is a separate label. */
   bands: {
-    HOT: 'Top match',
-    WARM: 'Good match',
-    BACKLOG: 'Possible match',
-    DEADLINE: 'Deadline',
+    HOT: 'Just posted',
+    WARM: 'This week',
+    BACKLOG: 'Older',
+    DEADLINE: 'Closing soon',
     INELIGIBLE: 'Not eligible',
   },
   bandHints: {
-    HOT: 'Your CV fits most of what this job asks, and it is fresh. Apply today.',
-    WARM: 'Your CV fits a good part of it, or it is a few days old. Worth a look this week.',
-    BACKLOG: 'A partial fit or an older posting, kept in case you want it.',
-    DEADLINE: 'Postings with a closing date coming up.',
+    HOT: 'Posted in the last two hours with a strong fit. Early applicants get read first.',
+    WARM: 'Posted in the last week.',
+    BACKLOG: 'Posted more than a week ago and still open.',
+    DEADLINE: 'Jobs with a closing date coming up.',
     ALL: 'Every match, best fit first.',
   } as Record<string, string>,
+  /** How well a job fits, from the fit score alone, as job sites label it. */
+  fitLevels: { TOP: 'Top match', GOOD: 'Good match', POSSIBLE: 'Possible match' },
+  fitHints: {
+    TOP: 'Your CV covers most of what these jobs ask for.',
+    GOOD: 'Your CV covers a good part of what these jobs ask for.',
+    POSSIBLE: 'A partial fit, kept in case one is worth a try.',
+    DEADLINE: 'Jobs with a closing date coming up.',
+    ALL: 'Every match. Fresh jobs that fit well come first.',
+  } as Record<string, string>,
+  /** A job posted in the last day. */
+  newJob: 'New',
   remote: { REMOTE: 'Remote', HYBRID: 'Hybrid', ONSITE: 'On-site', UNKNOWN: 'Arrangement not stated' },
   levels: { INTERN: 'Intern', JUNIOR: 'Junior', MID: 'Mid-level', SENIOR: 'Senior', LEAD: 'Lead' },
   jobTypes: {

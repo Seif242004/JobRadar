@@ -10,6 +10,7 @@ import com.jobradar.matching.application.port.MatchStore.StoredMatch;
 import com.jobradar.matching.application.port.UserProfileStore;
 import com.jobradar.matching.domain.BandWindow;
 import com.jobradar.matching.domain.Bands;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
 import java.time.Clock;
@@ -94,7 +95,11 @@ public class MatchQueries {
             perBand.put(band, counts.perBand().getOrDefault(band, 0L));
         }
         long total = perBand.values().stream().mapToLong(Long::longValue).sum();
-        return new MatchStats(perBand, counts.newHotToday(), total);
+        Map<FitLevel, Long> perFit = new EnumMap<>(FitLevel.class);
+        for (FitLevel level : FitLevel.values()) {
+            perFit.put(level, counts.perFit() == null ? 0L : counts.perFit().getOrDefault(level, 0L));
+        }
+        return new MatchStats(perBand, perFit, counts.newHotToday(), total);
     }
 
     static MatchView view(StoredMatch stored, Instant now, List<BulletView> best) {
@@ -130,5 +135,5 @@ public class MatchQueries {
     }
 
     /** Current counts per band, the hot ones that arrived today (user's time zone), and the total. */
-    public record MatchStats(Map<Band, Long> perBand, long newHotToday, long total) {}
+    public record MatchStats(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total) {}
 }

@@ -1,10 +1,10 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BANDS } from '@/api/common';
+import { FIT_LEVELS } from '@/api/common';
 import { matchingApi } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi } from '@/api/tailoring';
-import { bandColor } from '@/components/domain/bands';
+import { bandColor, fitColor } from '@/components/domain/bands';
 import { Button } from '@/components/ui/Button';
 import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -23,6 +23,11 @@ import { useProfile } from './useProfile';
 
 const t = en.matches;
 
+function viewName(view: BandView): string {
+  if (view === 'ALL') return '';
+  return view === 'DEADLINE' ? en.bands.DEADLINE : en.fitLevels[view];
+}
+
 export function MatchesPage() {
   const { filters, params, set, clear, view, bandChosen } = useMatchFilters();
   const profile = useProfile();
@@ -35,15 +40,17 @@ export function MatchesPage() {
   // On small screens the panel folds away behind a button so the list comes first.
   const [panelOpen, setPanelOpen] = useState(false);
 
-  // Opening the page with no band picked: start on the first band that has matches, not on an empty Hot.
-  const perBand = stats.data?.perBand;
+  // Opening the page with no tab picked: start on the best fit level that has matches, not on an
+  // empty Top. A server without fit levels sends no counts for them, so the list opens on All.
+  const perFit = stats.data?.perFit;
+  const statsLoaded = stats.data !== undefined;
   useEffect(() => {
-    if (bandChosen || !perBand || (perBand.HOT ?? 0) > 0) return;
-    const first = BANDS.find((b) => (perBand[b] ?? 0) > 0);
-    if (first) set({ band: first });
-    // `set` changes with every render; the band only needs choosing once the counts arrive.
+    if (bandChosen || !statsLoaded || (perFit?.TOP ?? 0) > 0) return;
+    const first = perFit ? FIT_LEVELS.find((l) => (perFit[l] ?? 0) > 0) : undefined;
+    set({ band: first ?? 'ALL' });
+    // `set` changes with every render; the tab only needs choosing once the counts arrive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bandChosen, perBand]);
+  }, [bandChosen, statsLoaded, perFit]);
   const list = useInfiniteQuery({
     queryKey: qk.matches.list(filters),
     queryFn: ({ pageParam, signal }) => matchingApi.list(filters, pageParam, signal),
@@ -91,12 +98,18 @@ export function MatchesPage() {
           set({ band });
         }}
         tabs={[
-          ...BANDS.map((b) => ({
-            id: b,
-            label: en.bands[b],
-            count: stats.data?.perBand[b],
-            mark: bandColor[b],
+          ...FIT_LEVELS.map((l) => ({
+            id: l,
+            label: en.fitLevels[l],
+            count: stats.data?.perFit?.[l],
+            mark: fitColor[l],
           })),
+          {
+            id: 'DEADLINE',
+            label: en.bands.DEADLINE,
+            count: stats.data?.perBand.DEADLINE,
+            mark: bandColor.DEADLINE,
+          },
           { id: 'ALL', label: t.allBands, count: stats.data?.total },
         ]}
       />
@@ -137,7 +150,7 @@ export function MatchesPage() {
         </div>
 
         <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${view}`} className="min-w-0">
-          <p className="mb-3 text-sm text-ink-3">{en.bandHints[view]}</p>
+          <p className="mb-3 text-sm text-ink-3">{en.fitHints[view]}</p>
           {list.isPending ? (
             <SkeletonList />
           ) : list.isError ? (
@@ -145,11 +158,7 @@ export function MatchesPage() {
           ) : items.length === 0 ? (
             <EmptyState
               icon="list"
-              body={
-                filtered
-                  ? t.emptyFiltered
-                  : fmt(t.emptyBand, { band: (view === 'ALL' ? '' : en.bands[view]).toLowerCase() })
-              }
+              body={filtered ? t.emptyFiltered : fmt(t.emptyBand, { band: viewName(view).toLowerCase() })}
               action={
                 filtered ? (
                   <div className="flex flex-wrap justify-center gap-2">
@@ -176,7 +185,7 @@ export function MatchesPage() {
               <ul ref={tilt} className="tilt-list divide-y divide-line">
                 {items.map((m) => (
                   <li key={m.postingId}>
-                    <MatchRow match={m} cvReady={ready.has(m.postingId)} showBand={view === 'ALL'} />
+                    <MatchRow match={m} cvReady={ready.has(m.postingId)} />
                   </li>
                 ))}
               </ul>

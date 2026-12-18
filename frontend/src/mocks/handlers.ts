@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpHandler, type PathParams } from 'msw';
 import type { Application, ApplicationStatus, ApproveResult, BulkApprove } from '@/api/applications';
-import type { MatchBand } from '@/api/common';
+import type { FitLevel, MatchBand } from '@/api/common';
+import { levelOf } from '@/api/matching';
 import type { Bullet, CvHeader, PreferencesInput, Profile, TrackInput } from '@/api/profile';
 import type { Channel, ChannelKind, Notification, NotificationPrefs } from '@/api/notifications';
 import type { CvVersion } from '@/api/tailoring';
@@ -556,6 +557,7 @@ const SUMMARY_KEYS = [
   'location',
   'remotePolicy',
   'band',
+  'fitLevel',
   'priority',
   'fitScore',
   'reason',
@@ -582,6 +584,7 @@ function matchesFilter(url: URL): (m: MockMatch) => boolean {
       .map((v) => v.trim())
       .filter(Boolean);
   const band = sp.get('band');
+  const fit = sp.get('fit');
   const trackId = sp.get('trackId');
   const q = (sp.get('q') ?? '').trim().toLowerCase();
   const company = (sp.get('company') ?? '').trim().toLowerCase();
@@ -596,6 +599,7 @@ function matchesFilter(url: URL): (m: MockMatch) => boolean {
   const salary = sp.get('salary') === 'true';
   return (m) =>
     (!band || m.band === band) &&
+    (!fit || levelOf(m) === fit) &&
     (!trackId || m.trackId === trackId) &&
     (!q || `${m.title} ${m.companyName ?? ''}`.toLowerCase().includes(q)) &&
     (!company || (m.companyName ?? '').toLowerCase().includes(company)) &&
@@ -625,13 +629,16 @@ const matching: HttpHandler[] = [
     api('/matches/stats'),
     authed(() => {
       const perBand: Partial<Record<MatchBand, number>> = {};
+      const perFit: Partial<Record<FitLevel, number>> = {};
       let newHotToday = 0;
       const matches = allMatches();
       for (const m of matches) {
         perBand[m.band] = (perBand[m.band] ?? 0) + 1;
+        const level = levelOf(m);
+        perFit[level] = (perFit[level] ?? 0) + 1;
         if (m.band === 'HOT' && m.ageMinutes < 24 * 60) newHotToday += 1;
       }
-      return HttpResponse.json({ perBand, newHotToday, total: matches.length });
+      return HttpResponse.json({ perBand, perFit, newHotToday, total: matches.length });
     }),
   ),
   http.get(
@@ -1348,7 +1355,7 @@ const notifications: HttpHandler[] = [
                 kind,
                 title: LIVE_TITLES[n % LIVE_TITLES.length] ?? 'New match',
                 body: kind === 'APPLY_NOW' ? 'Fit 88, posted 3 minutes ago.' : null,
-                deepLink: kind === 'REPLY' ? '/applications?tab=tracker' : '/matches?band=HOT',
+                deepLink: kind === 'REPLY' ? '/applications?tab=tracker' : '/matches?band=TOP',
                 postingId: null,
                 sentAt: now(),
                 readAt: null,

@@ -22,6 +22,7 @@ import com.jobradar.matching.Fixtures;
 import com.jobradar.matching.application.FeedbackService;
 import com.jobradar.matching.application.MatchQueries;
 import com.jobradar.matching.application.MatchQueries.MatchStats;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
 import java.time.Clock;
@@ -80,10 +81,11 @@ class MatchControllerTests {
                         .param("q", "backend")
                         .param("postedWithinDays", "7")
                         .param("students", "true")
-                        .param("salary", "true"))
+                        .param("salary", "true")
+                        .param("fit", "TOP"))
                 .andExpect(status().isOk());
 
-        then(queries).should().list(USER, new MatchFilters(null, null, "backend", List.of("Egypt", "Germany"),
+        then(queries).should().list(USER, new MatchFilters(null, FitLevel.TOP, null, "backend", List.of("Egypt", "Germany"),
                 List.of("REMOTE"), true, List.of("INTERNSHIP", "WORKING_STUDENT"), List.of("STUDENT"),
                 List.of("SOFTWARE"), "Instabug", NOW.minus(Duration.ofDays(7)), true, true), null, 20);
     }
@@ -210,11 +212,13 @@ class MatchControllerTests {
 
     @Test
     void statsCountEachBand() throws Exception {
-        given(queries.stats(USER)).willReturn(new MatchStats(Map.of(Band.HOT, 2L, Band.WARM, 3L), 1, 5));
+        given(queries.stats(USER)).willReturn(new MatchStats(Map.of(Band.HOT, 2L, Band.WARM, 3L),
+                Map.of(FitLevel.TOP, 1L, FitLevel.GOOD, 4L), 1, 5));
 
         mvc.perform(get("/matches/stats").with(user()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.perBand.HOT").value(2))
+                .andExpect(jsonPath("$.perFit.TOP").value(1))
                 .andExpect(jsonPath("$.newHotToday").value(1))
                 .andExpect(jsonPath("$.total").value(5));
     }

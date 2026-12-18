@@ -1,6 +1,7 @@
 package com.jobradar.matching.application.port;
 
 import com.jobradar.contracts.events.Band;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.contracts.events.FeedbackKind;
 import com.jobradar.matching.application.MatchRecord;
 import com.jobradar.matching.domain.BandWindow;
@@ -60,5 +61,5 @@ public interface MatchStore {
     /** Keyset position: the last row of the previous page. */
     record Position(double rankKey, UUID postingId) {}
 
-    record Counts(Map<Band, Long> perBand, long newHotToday) {}
+    record Counts(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday) {}
 }

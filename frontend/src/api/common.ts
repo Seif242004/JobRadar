@@ -23,6 +23,22 @@ export const matchBandSchema = z.enum(MATCH_BANDS);
 export type MatchBand = z.infer<typeof matchBandSchema>;
 export const isShownBand = (b: MatchBand): b is Band => b !== 'INELIGIBLE';
 
+/**
+ * How well a job fits, as job sites label it: from the fit score alone (FitLevel in matching-service).
+ * How new the job is is shown on its own, so an older job that fits well is still a top match.
+ */
+export const FIT_LEVELS = ['TOP', 'GOOD', 'POSSIBLE'] as const;
+export const fitLevelSchema = z.enum(FIT_LEVELS);
+export type FitLevel = z.infer<typeof fitLevelSchema>;
+/** The same thresholds as the server, for a reply from a server that does not send the level yet. */
+export const TOP_MIN_FIT = 75;
+export const GOOD_MIN_FIT = 55;
+export function fitLevelOf(fitScore: number | null | undefined): FitLevel {
+  if (fitScore == null) return 'POSSIBLE';
+  if (fitScore >= TOP_MIN_FIT) return 'TOP';
+  return fitScore >= GOOD_MIN_FIT ? 'GOOD' : 'POSSIBLE';
+}
+
 /** What the user can ask for in preferences (profile-service RemotePolicy without UNKNOWN). */
 export const REMOTE_POLICIES = ['REMOTE', 'HYBRID', 'ONSITE'] as const;
 export const remotePolicySchema = z.enum(REMOTE_POLICIES);

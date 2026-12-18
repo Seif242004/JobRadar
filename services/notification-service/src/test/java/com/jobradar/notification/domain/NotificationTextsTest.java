@@ -29,7 +29,7 @@ class NotificationTextsTest {
 
     @Test
     void aMissingPostingStillReads() {
-        assertThat(NotificationTexts.hotMatch(POSTING, null, null, 0).title()).isEqualTo("Hot match: a new posting");
+        assertThat(NotificationTexts.hotMatch(POSTING, null, null, 0).title()).isEqualTo("New top match: a new posting");
         assertThat(new PostingInfo(POSTING, "Engineer", " ", null).headline()).isEqualTo("Engineer");
     }
 
@@ -50,10 +50,10 @@ class NotificationTextsTest {
 
         NotificationDraft d = NotificationTexts.warmBatch(items, "2026-12-16T09:00:00Z");
 
-        assertThat(d.title()).isEqualTo("7 new warm matches");
+        assertThat(d.title()).isEqualTo("7 new matches");
         assertThat(d.body().lines()).hasSize(6);
         assertThat(d.body()).endsWith("…and 2 more.");
-        assertThat(d.link()).isEqualTo("/matches?band=WARM");
+        assertThat(d.link()).isEqualTo("/matches?band=ALL");
         assertThatThrownBy(() -> NotificationTexts.warmBatch(List.of(), "k")).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -62,7 +62,7 @@ class NotificationTextsTest {
         NotificationDraft d = NotificationTexts.digest(new DigestSummary(2, 1, 0, 1), LocalDate.of(2026, 12, 16));
 
         assertThat(d.title()).isEqualTo("Your morning digest · Wed 16 Dec");
-        assertThat(d.body()).isEqualTo("2 new hot matches and 1 warm match since yesterday\n1 follow-up due");
+        assertThat(d.body()).isEqualTo("2 new top matches and 1 other new match since yesterday\n1 follow-up due");
         assertThat(d.dedupeKey()).isEqualTo("DIGEST:2026-12-16");
         assertThat(NotificationTexts.digest(new DigestSummary(0, 0, 3, 0), LocalDate.of(2026, 12, 16)).link())
                 .isEqualTo("/applications");

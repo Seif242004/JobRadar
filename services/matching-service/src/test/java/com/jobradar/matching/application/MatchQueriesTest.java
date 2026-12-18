@@ -24,6 +24,7 @@ import com.jobradar.matching.application.port.UserProfileStore;
 import com.jobradar.matching.domain.BandWindow;
 import com.jobradar.matching.domain.Bands;
 import com.jobradar.matching.domain.BlendWeights;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.UserMatchingProfile;
 import com.jobradar.starter.web.ApiException;
@@ -140,7 +141,7 @@ class MatchQueriesTest {
     void todayStartsAtMidnightInTheUsersTimeZone() {
         when(users.find(userId)).thenReturn(Optional.of(new UserMatchingProfile(userId, Fixtures.student(), List.of(), List.of())));
         when(matches.counts(eq(userId), any(), any())).thenReturn(new MatchStore.Counts(
-                Map.of(Band.HOT, 2L, Band.WARM, 5L, Band.BACKLOG, 1L), 1));
+                Map.of(Band.HOT, 2L, Band.WARM, 5L, Band.BACKLOG, 1L), Map.of(FitLevel.TOP, 3L), 1));
 
         var stats = at(NOW).stats(userId);
 
@@ -149,6 +150,7 @@ class MatchQueriesTest {
         assertThat(stats.perBand()).containsEntry(Band.HOT, 2L).containsEntry(Band.DEADLINE, 0L);
         assertThat(stats.total()).isEqualTo(8);
         assertThat(stats.newHotToday()).isEqualTo(1);
+        assertThat(stats.perFit()).containsEntry(FitLevel.TOP, 3L).containsEntry(FitLevel.POSSIBLE, 0L);
     }
 
     private StoredMatch stored(PostingSnapshot posting, double fit) {

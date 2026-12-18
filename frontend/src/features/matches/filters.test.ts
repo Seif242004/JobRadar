@@ -10,17 +10,32 @@ describe('match filters in the URL', () => {
     const { view, filters } = readFilters(sp);
     expect(view).toBe('ALL');
     expect(filters.band).toBeUndefined();
+    expect(filters.fit).toBeUndefined();
     expect(filters.kind).toEqual(['INTERNSHIP', 'WORKING_STUDENT']);
     expect(filters.remote).toEqual(['REMOTE']);
     expect(filters.postedWithinDays).toBe(7);
     expect(activeCount(sp)).toBe(10);
   });
 
-  it('ignores a made-up date range and defaults to the Hot band', () => {
+  it('ignores a made-up date range and defaults to top matches', () => {
     const { view, filters, bandChosen } = readFilters(new URLSearchParams('days=999'));
-    expect(view).toBe('HOT');
+    expect(view).toBe('TOP');
+    expect(filters.fit).toBe('TOP');
+    expect(filters.band).toBeUndefined();
     expect(bandChosen).toBe(false);
     expect(filters.postedWithinDays).toBeUndefined();
+  });
+
+  it('reads a fit level, the closing-soon tab and links from before fit levels', () => {
+    expect(readFilters(new URLSearchParams('band=GOOD')).filters).toMatchObject({ fit: 'GOOD' });
+    expect(readFilters(new URLSearchParams('band=DEADLINE')).filters).toMatchObject({
+      band: 'DEADLINE',
+      fit: undefined,
+    });
+    expect(readFilters(new URLSearchParams('band=HOT')).view).toBe('TOP');
+    expect(readFilters(new URLSearchParams('band=WARM')).view).toBe('GOOD');
+    expect(readFilters(new URLSearchParams('band=BACKLOG')).view).toBe('POSSIBLE');
+    expect(matchQuery({ fit: 'TOP' })).toContain('fit=TOP');
   });
 
   it('builds the query the server reads, sending remoteAnywhere only with a country', () => {

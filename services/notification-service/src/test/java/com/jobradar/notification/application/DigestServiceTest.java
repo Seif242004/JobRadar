@@ -77,7 +77,7 @@ class DigestServiceTest {
                 .containsExactly(NotificationKind.FOLLOW_UP, NotificationKind.DIGEST);
         assertThat(drafts.getAllValues().get(0).body()).startsWith("Sent 9 days ago");
         assertThat(drafts.getAllValues().get(1).body())
-                .contains("2 new hot matches and 5 warm matches", "1 application waiting", "1 follow-up due");
+                .contains("2 new top matches and 5 other new matches", "1 application waiting", "1 follow-up due");
         then(applications).should().markFollowUpNotified(stale.applicationId(), clock.instant());
         then(runs).should().finish(eq(USER), eq(TODAY), eq(new DigestSummary(2, 5, 1, 1)), any());
     }
