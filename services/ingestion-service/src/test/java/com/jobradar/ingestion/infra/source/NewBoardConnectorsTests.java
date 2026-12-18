@@ -46,6 +46,23 @@ class NewBoardConnectorsTests {
     }
 
     @Test
+    void smartRecruitersCanKeepABoardToOneCountry() {
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp()
+                .fixture("https://api.smartrecruiters.com/v1/companies/examplecorp/postings?limit=100&offset=0&country=eg",
+                        "smartrecruiters/postings-page.json")
+                .fixture("https://api.smartrecruiters.com/v1/companies/examplecorp/postings/744000012345678",
+                        "smartrecruiters/posting-detail.json")
+                .on("https://api.smartrecruiters.com/v1/companies/examplecorp/postings/744000012345679",
+                        com.jobradar.ingestion.infra.http.FetchResponse.status(404));
+        var connector = new SmartRecruitersConnector(Fixtures.jsonFetch(http));
+
+        List<RawPosting> postings = connector.fetch(Sources.of("smartrecruiters:examplecorp", "smartrecruiters",
+                java.util.Map.of("boardToken", "examplecorp", "companyName", "Example Corp", "country", "EG")));
+
+        assertThat(postings).hasSize(2);
+    }
+
+    @Test
     void recruiteeSkipsUnpublishedOffers() {
         Fixtures.FakeHttp http = new Fixtures.FakeHttp()
                 .fixture("https://samplelabs.recruitee.com/api/offers/", "recruitee/offers.json");

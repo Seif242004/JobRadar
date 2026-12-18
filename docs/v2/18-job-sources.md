@@ -122,6 +122,27 @@ Seven company boards were added from the candidate run, each of which answered w
 Tamara and Robusta for Egypt and the Gulf, and N26, Celonis, HelloFresh and GetYourGuide, which post
 many working-student and intern roles in Germany.
 
+Seventeen more were added on 2026-12-18, taken from each board's own job pages that listed Cairo,
+Egypt-based or remote MENA tech roles, or German working-student roles: Incorta (Cairo internships),
+Klivvr, Yassir, Speechify, Decima International, Kyra, Chatbase, b_labs, Infomineo, PetroApp and Arpu
+Telecommunication Services for Egypt; Procore Technologies and Bosch, both limited to their Egypt jobs;
+and TeamViewer (Germany only), Raisin, IONOS and QuantCo for working-student roles. Two board options
+make the large ones usable:
+
+- `region: eu` on a Greenhouse source reads Greenhouse's EU instance (job-boards.eu.greenhouse.io),
+  which German employers often use and which the main API does not serve.
+- `country: eg` (any two-letter code) on a SmartRecruiters source keeps a worldwide employer's board
+  to that country. These boards also refresh every 6 hours, since each run reads up to 60 job ads.
+
+Arbeitnow's free public API (no key) was added the same day as `arbeitnow:germany-tech`: jobs in
+Germany and Europe, many of them working-student (Werkstudent) and internship roles. Most of that board
+is not software work, so a job is kept only when a word of its title or tags starts with one of the
+source's `keywords` (software, developer, data, werkstudent, praktik, …); one page an hour. German
+labels such as Praktikum and Werkstudent are read as internship and part-time.
+
+A token that stops answering fails only its own source, and its run shows in the refresh log
+("Source ... run failed"), so a dead board is easy to spot and remove.
+
 **Wuzzuf and Bayt from a cloud server.** Both sites turn away requests from data-centre addresses
 such as GitHub's runners. JobRadar does not try to get round that: no proxies, no browser
 disguises. When the connector meets a refusal it pauses that source for 12 hours and the Sources
@@ -141,7 +162,8 @@ Postings older than a day get few reads, so in production (the Oracle VM sets
 
 | Sources | Every | Why |
 |---|---|---|
-| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt | 1 hour | public APIs with no stated limit; one request each |
+| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt, Arbeitnow | 1 hour | public APIs with no stated limit; one request each |
+| SmartRecruiters boards | 6 hours | one list request plus up to 60 job-ad requests a run |
 | Workable UAE, Wuzzuf, Bayt | 2 hours | busier search pages; Wuzzuf and Bayt at 4 pages a minute at most |
 | Gmail job alerts | 5 minutes | your own mailbox |
 | Remotive | 6 hours | its terms allow 4 requests a day |

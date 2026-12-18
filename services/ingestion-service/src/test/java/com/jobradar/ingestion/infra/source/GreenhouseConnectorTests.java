@@ -126,4 +126,17 @@ class GreenhouseConnectorTests {
         var jobs = json.readTree(board).path("jobs");
         return jobs.get(jobs.size() - 1).toString();
     }
+
+    @Test
+    void aBoardOnTheEuInstanceIsReadFromTheEuApi() {
+        Fixtures.FakeHttp euHttp = new Fixtures.FakeHttp()
+                .fixture("https://boards-api.eu.greenhouse.io/v1/boards/gitlab/jobs?content=true", "greenhouse/gitlab.json");
+        var eu = new GreenhouseConnector(Fixtures.jsonFetch(euHttp));
+
+        List<RawPosting> postings = eu.fetch(Sources.of("greenhouse:gitlab", "greenhouse",
+                java.util.Map.of("boardToken", "gitlab", "companyName", "GitLab", "region", "eu")));
+
+        assertThat(postings).hasSize(3);
+        assertThat(postings.get(2).externalId()).isEqualTo("gitlab:8771512002");
+    }
 }

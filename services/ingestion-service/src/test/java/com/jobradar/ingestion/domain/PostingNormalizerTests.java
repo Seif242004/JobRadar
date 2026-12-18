@@ -105,6 +105,8 @@ class PostingNormalizerTests {
         assertThat(PostingNormalizer.jobType(null, "Summer Intern")).isEqualTo(JobType.INTERNSHIP);
         assertThat(PostingNormalizer.jobType("PART_TIME", null)).isEqualTo(JobType.PART_TIME);
         assertThat(PostingNormalizer.jobType("Contractor", null)).isEqualTo(JobType.CONTRACT);
+        assertThat(PostingNormalizer.jobType(null, "Praktikum Data Engineering")).isEqualTo(JobType.INTERNSHIP);
+        assertThat(PostingNormalizer.jobType(null, "Werkstudent Softwareentwicklung")).isEqualTo(JobType.PART_TIME);
         assertThat(PostingNormalizer.jobType(null, "Engineer")).isEqualTo(JobType.UNKNOWN);
     }
 }

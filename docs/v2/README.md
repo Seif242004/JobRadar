@@ -27,7 +27,7 @@ the options that lost.
 | 18 | [Job sources](18-job-sources.md) | Where jobs come from, the rules each connector follows, risks and the free JSearch key |
 | 19 | [Free Oracle deploy](19-oracle-free-deploy.md) | Put the app online on an Always Free VM, with automatic deploys and the rules that keep it free |
 | 20 | [Heuristic evaluation](20-heuristic-evaluation.md) | Nielsen's 10 heuristics across every page, with severities, fixes and the regression checks |
-| 21 | [Free split deploy](21-free-split-deploy.md) | Supabase database, one-process API on Render, 2-hour refresh on GitHub Actions, site on Pages; no card |
+| 21 | [Free split deploy](21-free-split-deploy.md) | Supabase database, one-process API on Render, hourly refresh on GitHub Actions, site on Pages; no card |
 | ADR | [Decision records](adr/README.md) | The 15 decisions behind the design, with the options that lost |
 
 ## Reading order for an interview

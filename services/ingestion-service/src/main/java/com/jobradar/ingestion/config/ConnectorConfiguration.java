@@ -7,6 +7,7 @@ import com.jobradar.ingestion.infra.http.HttpFetcher;
 import com.jobradar.ingestion.infra.http.JdkHttpFetcher;
 import com.jobradar.ingestion.infra.http.JsonFetch;
 import com.jobradar.ingestion.infra.http.RobotsCache;
+import com.jobradar.ingestion.infra.source.ArbeitnowConnector;
 import com.jobradar.ingestion.infra.source.AshbyConnector;
 import com.jobradar.ingestion.infra.source.BreezyConnector;
 import com.jobradar.ingestion.infra.source.PersonioConnector;
@@ -116,6 +117,11 @@ class ConnectorConfiguration {
     @Bean
     RemotiveConnector remotiveConnector(JsonFetch json) {
         return new RemotiveConnector(json);
+    }
+
+    @Bean
+    ArbeitnowConnector arbeitnowConnector(JsonFetch json) {
+        return new ArbeitnowConnector(json);
     }
 
     @Bean

@@ -19,6 +19,14 @@ The only edit: the `jobs` array (the top-level array for Lever) is cut down to a
 keep the repository small. Every remaining entry is byte-for-byte what the source returned apart
 from JSON re-indentation. `remotive/remote-jobs.json` is complete.
 
+### Arbeitnow (`arbeitnow/*.json`) — hand-written in the recorded shape
+
+Written on 2026-12-18 from `GET https://www.arbeitnow.com/api/job-board-api` as read in a browser: the
+`data` array with `slug`, `company_name`, `title`, `description` (HTML), `remote`, `url`, `tags`,
+`job_types`, `location` and `created_at`, and `links.next` (null on the last page). The first two jobs
+of `page-1.json` are real entries with their descriptions shortened; the working-student and
+internship jobs are invented to pin the keyword filter and the job-type labels.
+
 ### Gmail alert emails (`gmail/*.eml`) — synthetic, unverified against real mail
 
 No real Wuzzuf, Bayt or LinkedIn job-alert email could be obtained: none is published, and the

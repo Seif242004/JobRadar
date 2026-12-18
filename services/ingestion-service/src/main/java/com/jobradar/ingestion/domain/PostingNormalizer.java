@@ -224,10 +224,10 @@ public final class PostingNormalizer {
                 continue;
             }
             String lower = text.toLowerCase(Locale.ROOT);
-            if (lower.contains("intern") || lower.contains("trainee")) {
+            if (lower.contains("intern") || lower.contains("trainee") || lower.contains("praktik")) {
                 return JobType.INTERNSHIP;
             }
-            if (lower.matches(".*\\bpart[ _-]?time\\b.*")) {
+            if (lower.matches(".*\\bpart[ _-]?time\\b.*") || lower.contains("werkstudent")) {
                 return JobType.PART_TIME;
             }
             if (lower.matches(".*\\b(contract|contractor|freelance|temporary|temp)\\b.*")) {

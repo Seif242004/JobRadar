@@ -3,6 +3,7 @@ package com.jobradar.ingestion.infra.source;
 import com.jobradar.ingestion.application.port.SourceConnector;
 import com.jobradar.ingestion.domain.AtsJobRef;
 import com.jobradar.ingestion.domain.RawPosting;
+import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
 import java.util.List;
 import java.util.Optional;
@@ -25,11 +26,20 @@ abstract class BoardConnector implements SourceConnector, AtsJobSource {
     @Override
     public final List<RawPosting> fetch(SourceDefinition source) {
         String token = source.config().require("boardToken");
-        return fetchBoard(token, source.config().string("companyName", token), source.rateLimitPerMinute());
+        return fetchBoard(token, source.config().string("companyName", token), source.rateLimitPerMinute(),
+                source.config());
     }
 
     /** Reads every open posting of one board. */
     abstract List<RawPosting> fetchBoard(String token, String companyName, int perMinute);
+
+    /**
+     * Reads one board with the source's other settings. Connectors with board options (a regional
+     * host, a country filter) override this; the rest ignore the extra settings.
+     */
+    List<RawPosting> fetchBoard(String token, String companyName, int perMinute, SourceConfig config) {
+        return fetchBoard(token, companyName, perMinute);
+    }
 
     /** Default: read the board and pick the job, for ATSs without a single-job endpoint. */
     @Override
