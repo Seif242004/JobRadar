@@ -37,11 +37,15 @@ on:
 permissions:
   contents: read
   packages: read
+  actions: read
 
 concurrency:
-  # Never two passes at once; a late scheduled run waits for the one before it.
-  group: refresh-sources
-  cancel-in-progress: false
+  # Never two passes at once; a late scheduled run waits for the one before it. Pull requests get a
+  # group of their own: GitHub keeps one waiting run per group and cancels the older one, so a pull
+  # request's check queued behind a pass used to cancel the next scheduled pass. A pull request's
+  # check waits for a running pass in its first step instead.
+  group: ${{ github.event_name == 'pull_request' && format('refresh-check-{0}', github.head_ref) || 'refresh-sources' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MAVEN_ARGS: -s .github/maven/settings.xml
@@ -52,10 +56,27 @@ jobs:
     # Forks get no secrets, so their pull requests skip this job.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A pull request's check may first wait up to 25 minutes for a running pass.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 30 }}
     env:
       DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
+      - name: Wait for a running refresh pass
+        if: github.event_name == 'pull_request'
+        # The check starts the API against the same database; waiting keeps the two from competing
+        # for its connections. Gives up waiting after 25 minutes and checks anyway.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 50); do
+            running=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh.yml/runs?status=in_progress&per_page=20" \
+              --jq '[.workflow_runs[] | select(.event != "pull_request")] | length')
+            [ "$running" = "0" ] && exit 0
+            echo "A refresh pass is running; waiting ($i)"
+            sleep 30
+          done
+          echo "Still running after 25 minutes; checking anyway."
+
       - name: Check the database connection
         run: |
           if [ -z "$DATABASE_URL" ]; then
