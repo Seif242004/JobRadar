@@ -72,7 +72,9 @@ export function AtsTab({
   const toFix = ranked.filter((c) => c.fixes.length > 0);
   const passed = ranked.filter((c) => c.fixes.length === 0);
   const found = report.keywords.filter((k) => k.found);
-  const missing = report.keywords.filter((k) => !k.found).sort((a, b) => b.weight - a.weight);
+  // Only named skills are listed as missing; repeated plain words still count in the score but read
+  // as noise on their own ("graduated", "technical").
+  const missing = report.keywords.filter((k) => !k.found && k.skill);
   const scoreBand = band(report.score);
 
   return (

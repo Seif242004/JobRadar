@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
 import { matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
-import { tailoringApi } from '@/api/tailoring';
+import { tailoringApi, type CvVersion } from '@/api/tailoring';
 import { AtsComparison } from '@/components/domain/AtsComparison';
 import { BandMark } from '@/components/domain/BandMark';
 import { FitScore } from '@/components/domain/FitScore';
-import { PdfLink } from '@/components/domain/PdfLink';
+import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { LiquidMark, OverflowMenu } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -23,6 +24,7 @@ import { ApiError, messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useTailor } from '@/features/cv-studio/useTailor';
 import { ApplyPanel } from './ApplyPanel';
 import { ScoreBreakdown } from './ScoreBreakdown';
 
@@ -97,17 +99,9 @@ export function PostingPage() {
     });
   };
 
-  const tailor = useMutation({
-    // 202 PENDING is polled until the version is READY or FAILED.
-    mutationFn: () => tailoringApi.tailorAndWait(postingId),
-    onSuccess: (cv) => {
-      void queryClient.invalidateQueries({ queryKey: qk.cv.all });
-      if (cv.status === 'READY') toast.show(fmt(t.tailored, { n: Math.round(cv.atsScore ?? 0) }), 'success');
-      else if (cv.status === 'FAILED') toast.show(cv.error ?? en.cv.failed, 'error');
-      else toast.show(t.tailorStillRunning, 'info');
-    },
-    onError: (error) => toast.show(messageOf(error), 'error'),
-  });
+  // A tailored CV opens as soon as it is ready, so the person sees what an employer would get.
+  const [viewing, setViewing] = useState<CvVersion | null>(null);
+  const tailor = useTailor(setViewing);
   const tailorProgress = useWorkProgress(tailor.isPending);
 
   if (posting.isError) {
@@ -145,7 +139,7 @@ export function PostingPage() {
           icon="file"
           progress={tailorProgress}
           disabled={tailor.isPending}
-          onClick={() => tailor.mutate()}
+          onClick={() => tailor.mutate(postingId)}
         >
           {tailor.isPending ? t.tailoring : t.tailor}
         </Button>
@@ -334,7 +328,18 @@ export function PostingPage() {
                         </>
                       )}
                     </span>
-                    {v.status === 'READY' && <PdfLink cv={v} label={t.downloadPdf} />}
+                    {v.status === 'READY' && (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-accent-strong hover:underline"
+                        onClick={() => {
+                          setViewing(v);
+                        }}
+                      >
+                        <Icon name="file" size={14} />
+                        {en.cv.view.action}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -342,6 +347,13 @@ export function PostingPage() {
           )}
         </aside>
       </div>
+
+      <TailoredCvDialog
+        cv={viewing}
+        onClose={() => {
+          setViewing(null);
+        }}
+      />
 
       {/* Fitts's law on phones: the apply action stays under the thumb, above the bottom bar. */}
       {!wide && (

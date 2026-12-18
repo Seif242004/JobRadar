@@ -39,14 +39,24 @@ class AtsScorerTest {
         assertThat(result.sectionsMissing()).isEmpty();
         assertThat(result.score()).isEqualTo(78.8);
         assertThat(result.matched()).containsExactly("Java", "Docker", "backend");
-        assertThat(result.missing()).containsExactly("engineer");
+        // "engineer" still lowers the score but is not listed: only named skills are.
+        assertThat(result.missing()).isEmpty();
     }
 
     @Test
-    void missingSkillsAreListedBeforeOtherMissingWords() {
+    void onlyMissingSkillsAreListed() {
         PostingKeywords keywords = scorer.keywords("Platform Engineer", "Kubernetes clusters. Kubernetes clusters.");
         AtsResult result = scorer.score(keywords, "nothing relevant");
-        assertThat(result.missing().getFirst()).isEqualTo("Kubernetes");
+        assertThat(result.missing()).containsExactly("Kubernetes");
+    }
+
+    @Test
+    void genericPostingWordsAreNotKeywords() {
+        PostingKeywords keywords = scorer.keywords("Software Engineer",
+                "Graduated in computer science. Technical development. Graduated in computer science. "
+                        + "Technical development of business solutions. Business solutions.");
+        assertThat(keywords.texts()).doesNotContain("graduated", "computer science", "technical", "development",
+                "business solutions");
     }
 
     @Test

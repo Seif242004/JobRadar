@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { en } from '@/i18n/en';
+import { cn } from '@/lib/cn';
 import { IconButton } from './Button';
 
 interface DialogProps {
@@ -8,13 +9,15 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Room for a document (a CV page) instead of a short message. */
+  wide?: boolean;
 }
 
 /**
  * Modal built on the native <dialog>: showModal() gives the focus trap, Escape, inert background
  * and top layer for free. Focus returns to the opener when it closes.
  */
-export function Dialog({ open, onClose, title, children, footer }: DialogProps) {
+export function Dialog({ open, onClose, title, children, footer, wide = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
 
@@ -44,7 +47,10 @@ export function Dialog({ open, onClose, title, children, footer }: DialogProps) 
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto w-[min(92vw,32rem)] rounded-lg border border-line-strong bg-surface p-0 text-ink shadow-[var(--shadow-overlay)]"
+      className={cn(
+        'm-auto rounded-lg border border-line-strong bg-surface p-0 text-ink shadow-[var(--shadow-overlay)]',
+        wide ? 'w-[min(96vw,46rem)]' : 'w-[min(92vw,32rem)]',
+      )}
     >
       {open && (
         <div className="flex flex-col gap-4 p-5">
