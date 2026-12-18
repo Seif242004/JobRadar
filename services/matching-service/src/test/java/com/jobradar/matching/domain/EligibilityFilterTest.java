@@ -209,6 +209,7 @@ class EligibilityFilterTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"Administrative Assistant", "Office Assistant Intern", "Data Entry Clerk",
+                "Account Management Intern", "Key Account Executive", "Customer Success Associate", "Payroll Specialist",
                 "Junior Bookkeeper", "Call Center Agent (Fresh Graduates)", "Executive Assistant to the CEO",
                 "Civil Engineer - Fresh Graduate"})
         void officeAdminAndServiceTitlesAreNotTechRoles(String title) {

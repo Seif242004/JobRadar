@@ -80,7 +80,11 @@ public final class EligibilityFilter {
                     + "|copywriter|content writer|translator|interpreter|chef|cook|waiter|barista|housekeep\\w*"
                     + "|security guard|real estate|insurance|bank teller|merchandis\\w*|retail|store keeper"
                     + "|storekeeper|logistics|civil engineer|mechanical engineer|site engineer|quantity surveyor"
-                    + "|interior design\\w*|fashion|beauty|tutor)\\b");
+                    + "|interior design\\w*|fashion|beauty|tutor"
+                    // Business-side roles: account, client and partner work, PR and money admin.
+                    + "|account manage\\w*|account executive|key account|customer success|client (relations|services)"
+                    + "|relationship manager|public relations|partnerships?|community manager|social media"
+                    + "|brand (manager|ambassador)|payroll|tax|treasury|audit\\w*)\\b");
 
     /** Words that make a title tech even next to a non-tech word ("Marketing & Mobile Flutter Development"). */
     private static final Pattern STRONG_TECH_TITLE = Pattern.compile(
