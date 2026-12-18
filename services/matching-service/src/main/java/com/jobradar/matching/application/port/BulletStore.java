@@ -19,11 +19,16 @@ public interface BulletStore {
     /** Removes the user's bullets that are not in {@code keep}. */
     void deleteOthers(UUID userId, Collection<UUID> keep);
 
-    List<PendingBullet> withoutEmbedding(UUID userId);
+    /**
+     * Bullets that have no vector, or, when {@code model} is given, a vector of another model.
+     *
+     * @param model the embedding model in use, or null while only the offline mock answers
+     */
+    List<PendingBullet> pending(UUID userId, String model);
 
     void saveEmbedding(UUID bulletId, float[] vector, String model, Instant now);
 
-    /** The user's {@code limit} bullets nearest to the posting's vector; empty when either side has none. */
+    /** The user's {@code limit} bullets nearest to the posting's vector, of the same model; empty when either side has none. */
     List<NearBullet> nearest(UUID userId, UUID postingId, int limit);
 
     /** Texts of the given bullets, for explanations; missing ids are skipped. */

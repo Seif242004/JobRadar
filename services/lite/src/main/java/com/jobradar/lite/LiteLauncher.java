@@ -276,7 +276,12 @@ public final class LiteLauncher {
             }
             // No ranker-service here, so its heuristic runs in-process; with no AI key it and the
             // text similarity are the only signals, and only the heuristic knows titles and levels.
-            case "matching" -> a.add("--jobradar.matching.weights.ranker=0.6");
+            // The website moves stored vectors to the real embedding model once an AI key is set; the
+            // short refresh runs leave that to it, so the two do not spend the provider's rate limit twice.
+            case "matching" -> {
+                a.add("--jobradar.matching.weights.ranker=0.6");
+                a.add("--jobradar.matching.embedding-refresh.enabled=" + (settings.mode() == LiteSettings.Mode.SERVE));
+            }
             // The copilot asks for real models only. With no AI key it then says it has no model,
             // instead of the offline mock echoing every question back as its answer.
             case "agent" -> {

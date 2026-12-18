@@ -105,6 +105,9 @@ public class LlmBulletSelector {
                 log.info("LLM not available for tailoring user={} reason={}", profile.userId(), e.reason());
                 return new Outcome.Unusable("llm:" + e.reason());
             }
+            if (reply.fromMock()) {
+                return new Outcome.Unusable("llm:mock");
+            }
             Answer answer = parse(reply.content(), catalog);
             List<String> problems = new ArrayList<>(answer.problems());
             if (problems.isEmpty()) {

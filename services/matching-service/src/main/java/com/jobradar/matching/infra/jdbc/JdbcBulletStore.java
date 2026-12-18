@@ -64,9 +64,15 @@ class JdbcBulletStore implements BulletStore {
     }
 
     @Override
-    public List<PendingBullet> withoutEmbedding(UUID userId) {
-        return jdbc.sql("select bullet_id, text from bullet_embedding where user_id = :user and embedding is null order by bullet_id")
+    public List<PendingBullet> pending(UUID userId, String model) {
+        return jdbc.sql("""
+                select bullet_id, text from bullet_embedding
+                where user_id = :user
+                  and (embedding is null or (cast(:model as text) is not null and embedding_model is distinct from :model))
+                order by bullet_id
+                """)
                 .param("user", userId)
+                .param("model", model)
                 .query((rs, n) -> new PendingBullet(rs.getObject("bullet_id", UUID.class), rs.getString("text")))
                 .list();
     }
@@ -92,6 +98,7 @@ class JdbcBulletStore implements BulletStore {
                 from bullet_embedding b
                 join posting_embedding p on p.posting_id = :posting
                 where b.user_id = :user and b.embedding is not null and p.embedding is not null
+                  and b.embedding_model = p.embedding_model
                 order by b.embedding <=> p.embedding
                 limit :limit
                 """)

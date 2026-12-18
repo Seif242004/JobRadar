@@ -1,4 +1,5 @@
 import { extractKeywords, mentions, mentionsAny, normalize } from './ats';
+import type { CvPlan, CvPlanRequest } from '@/api/tailoring';
 import { filled, resumeToText, type Resume, type SkillGroup } from './model';
 
 /**
@@ -26,7 +27,7 @@ export interface JobForTailoring {
   text: string;
 }
 
-export type ChangeKind = 'skills' | 'summary' | 'bullet' | 'added';
+export type ChangeKind = 'skills' | 'summary' | 'bullet' | 'added' | 'order';
 
 export interface TailorChange {
   kind: ChangeKind;
@@ -274,7 +275,100 @@ function bestSwap(
 // The whole pass
 // ---------------------------------------------------------------------------------------------
 
-export function tailorResume(base: Resume, main: Resume | null, job: JobForTailoring): Tailored {
+// ---------------------------------------------------------------------------------------------
+// AI plan
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What the AI reads: the one CV being tailored and the job. The Main CV never goes, and nothing
+ * comes back but an order of what is already there and, maybe, a summary the server has checked.
+ */
+export function planRequestOf(base: Resume, job: JobForTailoring): CvPlanRequest {
+  return {
+    job: { title: job.title, company: job.company, text: job.text.slice(0, 20_000) },
+    cv: {
+      summary: base.summary.trim(),
+      skills: base.skills
+        .map((g) => ({ label: g.label, items: splitItems(g.items) }))
+        .filter((g) => g.items.length > 0)
+        .slice(0, 12),
+      entries: [
+        ...base.experience.map((e) => ({
+          key: `exp:${e.id}`,
+          heading: [e.role, e.company].filter(Boolean).join(', '),
+          bullets: filled(e.bullets),
+        })),
+        ...base.projects.map((p) => ({ key: `proj:${p.id}`, heading: p.name, bullets: filled(p.bullets) })),
+      ]
+        .filter((e) => e.bullets.length > 0)
+        .slice(0, 20),
+    },
+  };
+}
+
+const sameItems = (a: string[], b: string[]) =>
+  a.length === b.length && [...a].sort().join('\u0000') === [...b].sort().join('\u0000');
+
+const isOrderOf = (order: number[], size: number) =>
+  order.length === size && new Set(order).size === size && order.every((i) => i >= 0 && i < size);
+
+/**
+ * Applies the AI's order to the CV, checking it again here: a line whose items are not exactly the
+ * CV's own, or an order that is not a reordering, is left as it was.
+ */
+function applyPlan(base: Resume, plan: CvPlan, changes: TailorChange[]): Resume {
+  // Skills: match each planned line to an unused line of the CV with the same label and items.
+  const used = new Set<number>();
+  const planned: SkillGroup[] = [];
+  for (const line of plan.skills) {
+    const index = base.skills.findIndex(
+      (g, i) => !used.has(i) && g.label === line.label && sameItems(splitItems(g.items), line.items),
+    );
+    const group = base.skills[index];
+    if (index < 0 || !group) continue;
+    used.add(index);
+    const next = line.items.join(separatorOf(group.items));
+    if (next !== splitItems(group.items).join(separatorOf(group.items))) {
+      changes.push({ kind: 'skills', where: group.label || 'Skills', before: group.items, after: next });
+      planned.push({ ...group, items: next });
+    } else planned.push(group);
+  }
+  // Lines the plan did not cover (a one-item sentence, a mismatch) keep their place after the rest.
+  base.skills.forEach((g, i) => !used.has(i) && planned.push(g));
+  const oldOrder = base.skills.map((g) => g.label || '…').join(', ');
+  const newOrder = planned.map((g) => g.label || '…').join(', ');
+  if (oldOrder !== newOrder) {
+    changes.push({ kind: 'skills', where: 'Skills order', before: oldOrder, after: newOrder });
+  }
+
+  const orders = new Map(plan.entries.map((e) => [e.key, e.order]));
+  const reorder = (key: string, where: string, bullets: string[]): string[] => {
+    const kept = filled(bullets);
+    const order = orders.get(key);
+    if (!order || kept.length !== bullets.length || !isOrderOf(order, bullets.length)) return bullets;
+    const next = order.map((i) => bullets[i] ?? '');
+    if (next[0] !== bullets[0]) {
+      changes.push({ kind: 'order', where, before: bullets[0] ?? '', after: next[0] ?? '' });
+    }
+    return next;
+  };
+  return {
+    ...base,
+    skills: planned,
+    experience: base.experience.map((e) => ({
+      ...e,
+      bullets: reorder(`exp:${e.id}`, e.role || e.company, e.bullets),
+    })),
+    projects: base.projects.map((p) => ({ ...p, bullets: reorder(`proj:${p.id}`, p.name, p.bullets) })),
+  };
+}
+
+export function tailorResume(
+  base: Resume,
+  main: Resume | null,
+  job: JobForTailoring,
+  plan: CvPlan | null = null,
+): Tailored {
   const keywords = jobKeywords(job);
   const jobHay = normalize(`${job.title}\n${job.text}`);
   const changes: TailorChange[] = [];
@@ -282,10 +376,13 @@ export function tailorResume(base: Resume, main: Resume | null, job: JobForTailo
   const originalLines = pageLines(base);
   const fits = (r: Resume) => pageLines(r) <= originalLines;
 
-  let out: Resume = { ...base, skills: reorderSkills(base.skills, jobHay, keywords, changes) };
+  let out: Resume = plan
+    ? applyPlan(base, plan, changes)
+    : { ...base, skills: reorderSkills(base.skills, jobHay, keywords, changes) };
 
-  // The summary, when there is one, names the target.
-  const summary = retargetSummary(out.summary, job);
+  // The summary, when there is one, names the target: the AI's, which the server checked against
+  // the CV, or the rules' one sentence.
+  const summary = plan?.summary && base.summary.trim() ? plan.summary : retargetSummary(out.summary, job);
   if (summary !== out.summary) {
     const next = { ...out, summary };
     if (fits(next)) {

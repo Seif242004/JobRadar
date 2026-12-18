@@ -9,16 +9,21 @@ import com.jobradar.matching.config.MatchingProperties;
 import com.jobradar.matching.domain.NearBullet;
 import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.RerankVerdict;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -59,14 +64,26 @@ public class LlmReranker {
     private final ChatGateway chat;
     private final MatchingProperties properties;
     private final JsonMapper json;
+    private final LongSupplier nanoTime;
+    /** Start times of the reranks in the last minute, oldest first. */
+    private final Deque<Long> recent = new ArrayDeque<>();
 
+    @Autowired
     public LlmReranker(ChatGateway chat, MatchingProperties properties, JsonMapper json) {
+        this(chat, properties, json, System::nanoTime);
+    }
+
+    LlmReranker(ChatGateway chat, MatchingProperties properties, JsonMapper json, LongSupplier nanoTime) {
         this.chat = chat;
         this.properties = properties;
         this.json = json;
+        this.nanoTime = nanoTime;
     }
 
     public Outcome rerank(UUID userId, PostingSnapshot posting, List<NearBullet> nearest) {
+        if (!takeSlot()) {
+            return new Outcome(Optional.empty(), null, "llm:rate-limited");
+        }
         List<Message> messages = new ArrayList<>(List.of(
                 new Message("system", SYSTEM_PROMPT),
                 new Message("user", userPrompt(posting, nearest))));
@@ -92,6 +109,20 @@ public class LlmReranker {
             log.info("LLM rerank skipped for posting {}: {}", posting.id(), e.getMessage());
             return new Outcome(Optional.empty(), model, "llm:" + e.reason());
         }
+    }
+
+    /** A sliding one-minute window; false when {@code perMinute} reranks already started in it. */
+    private synchronized boolean takeSlot() {
+        long now = nanoTime.getAsLong();
+        long windowStart = now - TimeUnit.MINUTES.toNanos(1);
+        while (!recent.isEmpty() && recent.peekFirst() <= windowStart) {
+            recent.pollFirst();
+        }
+        if (recent.size() >= properties.rerank().perMinute()) {
+            return false;
+        }
+        recent.addLast(now);
+        return true;
     }
 
     private Prompt prompt(UUID userId, List<Message> messages) {

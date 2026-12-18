@@ -104,6 +104,7 @@ class MatchingFlowIT {
         registry.add("jobradar.matching.clients.llm-gateway", () -> base);
         registry.add("jobradar.matching.clients.ranker-service", () -> base);
         registry.add("jobradar.security.jwks-uri", () -> base + "/jwks");
+        registry.add("jobradar.matching.embedding-refresh.enabled", () -> "false");
     }
 
     @AfterAll

@@ -893,6 +893,11 @@ const tailoring: HttpHandler[] = [
       return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
+  // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
+  http.post(
+    api('/cv-plan'),
+    authed(() => problem(503, 'no-ai', 'No AI model is set up, so the CV is fitted by the built-in rules.')),
+  ),
   http.get(
     api('/ats/:postingId'),
     authed<{ postingId: string }>(({ params, userId }) => {

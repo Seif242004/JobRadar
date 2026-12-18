@@ -39,7 +39,7 @@ public class LlmGatewayClient implements ChatGateway {
         if (body == null || body.message() == null) {
             throw new DownstreamException(SERVICE, DownstreamException.ERROR, "chat response without a message");
         }
-        return new Reply(body.message().content(), body.model());
+        return new Reply(body.message().content(), body.model(), body.provider());
     }
 
     record ChatRequest(String profile, UUID userId, String purpose, List<ChatMessage> messages,
