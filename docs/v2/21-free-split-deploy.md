@@ -16,8 +16,11 @@ with more memory; see [19](19-oracle-free-deploy.md) and [11](11-ci-cd.md).
 
 - **Render free:** 512 MB of memory and 0.1 CPU. The service sleeps after 15 minutes with no
   requests; the next visitor wakes it. 750 free hours a month, which covers one service all month.
-  `keep-awake.yml` asks its health endpoint every 10 minutes so it stays awake; disable that
-  workflow in the Actions tab to let it sleep again.
+  The database keeps it awake: each refresh pass schedules a pg_cron job in Supabase
+  (`deploy/free/keep-awake.sql`) that asks its health endpoint every 10 minutes through pg_net.
+  GitHub's own `keep-awake.yml` does the same but GitHub skips most of its 10-minute runs. To let
+  the service sleep again, run `select cron.unschedule('jobradar-keep-awake');` in Supabase's SQL
+  editor and drop the step from `refresh.yml`.
 - **Supabase free:** 500 MB of database, 60 database connections. The project pauses after a week
   with no activity; the 2-hour refresh is regular activity, so it stays awake.
   To stay well inside 500 MB, delivered events are deleted rather than kept, and after each refresh
