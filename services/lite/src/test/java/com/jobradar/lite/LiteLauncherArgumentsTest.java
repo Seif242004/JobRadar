@@ -33,4 +33,17 @@ class LiteLauncherArgumentsTest {
     void otherServicesAreLeftAlone() {
         assertThat(argsFor("matching", ENV)).noneMatch(a -> a.startsWith("--AGENT_"));
     }
+
+    @Test
+    void everyServiceLeavesOutTheUnreadMetricsAndCapsItsRequestThreads() {
+        for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
+            List<String> args = argsFor(service.name(), ENV);
+            assertThat(args).filteredOn(a -> a.startsWith("--spring.autoconfigure.exclude="))
+                    .singleElement()
+                    .satisfies(a -> assertThat(a).contains(
+                            "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration",
+                            "org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration"));
+            assertThat(args).contains("--server.tomcat.threads.max=" + LiteLauncher.TOMCAT_MAX_THREADS);
+        }
+    }
 }
