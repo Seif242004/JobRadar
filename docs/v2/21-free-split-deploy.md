@@ -27,8 +27,13 @@ with more memory; see [19](19-oracle-free-deploy.md) and [11](11-ci-cd.md).
   `deploy/free/housekeeping.sql` deletes old duplicate-check ids and matches for postings closed over
   30 days ago (matches the user saved or rated stay). The refresh log prints the database size and
   who holds its connections: `serve` is the website's API, `refresh` the refresh job, `other` Supabase.
-- **GitHub Actions:** a scheduled run can start some minutes late, and GitHub turns a schedule off
-  after 60 days with no activity in the repository. A push or a manual run turns it back on.
+- **GitHub Actions:** a scheduled run can start some minutes late, GitHub skips many of them (on
+  Dec 18 the hourly schedule started 2 passes in 11 hours), and it turns a schedule off after 60 days
+  with no activity in the repository. So each pass starts the next one itself: its "Start the next
+  pass" job waits until an hour after the pass began, or 2 minutes when the pass stopped at its time
+  budget with work left (at most 6 in a row), then starts a manual run. The schedule stays as a backup
+  that restarts the chain. To stop the chain, cancel the waiting "Start the next pass" job and disable
+  the workflow in the Actions tab.
 
 ## How one process fits in 512 MB
 

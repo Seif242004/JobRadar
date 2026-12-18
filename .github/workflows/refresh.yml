@@ -25,6 +25,10 @@ on:
         type: choice
         options: [refresh, check]
         default: refresh
+      chain:
+        description: "Set by the pass before: how many passes in a row ran back to back to clear work left over"
+        type: string
+        default: "0"
   # On pull requests that touch the one-process build: test the database connection and start the
   # API from this branch against it, without fetching anything.
   pull_request:
@@ -39,14 +43,6 @@ permissions:
   packages: read
   actions: read
 
-concurrency:
-  # Never two passes at once; a late scheduled run waits for the one before it. Pull requests get a
-  # group of their own: GitHub keeps one waiting run per group and cancels the older one, so a pull
-  # request's check queued behind a pass used to cancel the next scheduled pass. A pull request's
-  # check waits for a running pass in its first step instead.
-  group: ${{ github.event_name == 'pull_request' && format('refresh-check-{0}', github.head_ref) || 'refresh-sources' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
   MAVEN_ARGS: -s .github/maven/settings.xml
 
@@ -56,21 +52,38 @@ jobs:
     # Forks get no secrets, so their pull requests skip this job.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    concurrency:
+      # Never two passes at once; a late scheduled run waits for the one before it. Set on this job, not
+      # the workflow, so the next-pass job's wait below holds nothing up. Pull requests get a group of
+      # their own: GitHub keeps one waiting run per group and cancels the older one, so a pull request's
+      # check queued behind a pass used to cancel the next scheduled pass. A pull request's check waits
+      # for a running pass in its first step instead.
+      group: ${{ github.event_name == 'pull_request' && format('refresh-check-{0}', github.head_ref) || 'refresh-sources' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # A pull request's check may first wait up to 25 minutes for a running pass.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 30 }}
+    outputs:
+      unfinished: ${{ steps.pass.outputs.unfinished }}
     env:
       DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Wait for a running refresh pass
         if: github.event_name == 'pull_request'
         # The check starts the API against the same database; waiting keeps the two from competing
-        # for its connections. Gives up waiting after 25 minutes and checks anyway.
+        # for its connections. Only a running "Refresh pass" job counts: a run whose pass has ended
+        # may still be waiting to start the next one. Gives up waiting after 25 minutes and checks anyway.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          repo="${{ github.repository }}"
           for i in $(seq 1 50); do
-            running=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh.yml/runs?status=in_progress&per_page=20" \
-              --jq '[.workflow_runs[] | select(.event != "pull_request")] | length')
+            running=0
+            for run in $(gh api "repos/$repo/actions/workflows/refresh.yml/runs?status=in_progress&per_page=20" \
+                --jq '.workflow_runs[] | select(.event != "pull_request") | .id'); do
+              n=$(gh api "repos/$repo/actions/runs/$run/jobs" \
+                --jq '[.jobs[] | select(.name == "Refresh pass" and .status == "in_progress")] | length')
+              running=$((running + n))
+            done
             [ "$running" = "0" ] && exit 0
             echo "A refresh pass is running; waiting ($i)"
             sleep 30
@@ -157,6 +170,7 @@ jobs:
           docker stop -t 30 lite
 
       - name: Run one refresh pass
+        id: pass
         if: github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/jobradar/jobradar-lite:latest
@@ -187,6 +201,10 @@ jobs:
             | awk '{ print substr($0, 1, 300); fflush() }'
           # Printed as it happens, so a run that GitHub cancels still shows how far it got.
           status=${PIPESTATUS[0]}
+          # Tells the next-pass job below to start again soon rather than in an hour.
+          if grep -q "Refresh stopped at its .* budget" refresh.log; then
+            echo "unfinished=true" >> "$GITHUB_OUTPUT"
+          fi
           exit "$status"
 
       # Deletes delivered events, old duplicate-check ids and matches for postings closed over 30 days
@@ -210,3 +228,51 @@ jobs:
           else
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/housekeeping.sql
           fi
+
+  # GitHub skips many scheduled runs: on Dec 18 the hourly schedule started 2 passes in 11 hours. So each
+  # pass starts the next one itself: an hour after it began, or 2 minutes after it ends when it stopped at
+  # its time budget with work left (at most 6 such passes in a row). The schedule above stays as a backup
+  # that restarts the chain if it ever breaks. A workflow_dispatch made with the run's own token is one of
+  # the two events that GitHub lets start another run.
+  next-pass:
+    name: Start the next pass
+    needs: refresh
+    # Only on main, so a pass started by hand on another branch doesn't keep repeating.
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      actions: write
+    concurrency:
+      # One waiting job at a time: a newer pass's job replaces an older one still waiting.
+      group: refresh-next-pass
+      cancel-in-progress: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UNFINISHED: ${{ needs.refresh.outputs.unfinished }}
+      CHAIN: ${{ inputs.chain }}
+    steps:
+      - name: Wait, then start the next pass
+        run: |
+          chain=${CHAIN:-0}
+          case "$chain" in ''|*[!0-9]*) chain=0 ;; esac
+          started=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq '.run_started_at')
+          if [ "$UNFINISHED" = "true" ] && [ "$chain" -lt 6 ]; then
+            next=$((chain + 1)); wait=120
+            echo "The pass stopped with work left; starting pass $next in a row in 2 minutes."
+          else
+            next=0
+            wait=$(( $(date -d "$started" +%s) + 3600 - $(date +%s) ))
+            [ "$wait" -lt 120 ] && wait=120
+            echo "Starting the next pass in $((wait / 60)) minutes, an hour after this one began."
+          fi
+          sleep "$wait"
+          # When the schedule has started a pass since this one began, that pass starts the next one instead.
+          newer=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.event != \"pull_request\" and .id != ${{ github.run_id }} and .created_at > \"$started\")] | length")
+          if [ "$newer" != "0" ]; then
+            echo "Another pass started while this one waited; leaving the next start to it."
+            exit 0
+          fi
+          gh workflow run refresh.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" \
+            -f mode=refresh -f chain="$next"
