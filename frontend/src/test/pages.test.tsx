@@ -144,12 +144,20 @@ describe('matches', () => {
   });
 });
 
+/** The card around a job's title link: the link covers the card but only holds the title. */
+function rowOf(link: HTMLElement): HTMLElement {
+  const row = link.closest('li');
+  if (!row) throw new Error('no list item around the link');
+  return row;
+}
+
 describe('match filters', () => {
   it('lists internships and working-student jobs from every band with one tap', async () => {
     signInDemo();
     const user = userEvent.setup();
     const { router } = renderRoute('/matches');
-    await user.click(await screen.findByRole('button', { name: 'Internships and working student' }));
+    // Tests run at phone width, where the quick picks are chips in a sideways strip.
+    await user.click(await screen.findByRole('button', { name: 'Internships' }));
     await waitFor(() => {
       const sp = new URLSearchParams(router.state.location.search);
       expect(sp.get('band')).toBe('ALL');
@@ -161,17 +169,17 @@ describe('match filters', () => {
     ).toBeInTheDocument();
     expect(within(panel).queryByRole('link', { name: /Senior Backend Engineer/ })).not.toBeInTheDocument();
     expect(within(panel).queryByRole('link', { name: /Graduate Program/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Internships and working student' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Internships' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('filters by country and can keep remote jobs in', async () => {
     signInDemo();
     const user = userEvent.setup();
     const { router } = renderRoute('/matches?band=ALL');
-    const country = await screen.findByLabelText('Country');
+    // On a phone the full filters open in a bottom sheet.
+    await user.click(await screen.findByRole('button', { name: 'Filters' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filter matches' });
+    const country = within(sheet).getByLabelText('Country');
     await waitFor(() => {
       expect(within(country).getByRole('option', { name: /^Germany \(\d+\)$/ })).toBeInTheDocument();
     });
@@ -183,9 +191,9 @@ describe('match filters', () => {
     await waitFor(() => {
       const links = within(panel).getAllByRole('link');
       expect(links.length).toBeGreaterThan(0);
-      for (const link of links) expect(link).toHaveTextContent(/Germany/);
+      for (const link of links) expect(rowOf(link)).toHaveTextContent(/Germany/);
     });
-    await user.click(screen.getByLabelText('Also show remote jobs'));
+    await user.click(within(sheet).getByLabelText('Also show remote jobs'));
     expect(
       await within(panel).findByRole('link', { name: /Part-time Frontend Developer/ }),
     ).toBeInTheDocument();
@@ -202,13 +210,17 @@ describe('match filters', () => {
     await waitFor(() => {
       expect(router.state.location.search).toContain('band=ALL');
     });
-    const row = await within(screen.getByRole('tabpanel')).findByRole('link', {
-      name: /Graduate Programme, Software Engineering/,
-    });
+    const row = rowOf(
+      await within(screen.getByRole('tabpanel')).findByRole('link', {
+        name: /Graduate Programme, Software Engineering/,
+      }),
+    );
     expect(within(row).getByText('Graduate program')).toBeInTheDocument();
     expect(within(row).getByText('Entry level')).toBeInTheDocument();
 
-    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Filters (1)' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filter matches' });
+    await user.click(within(sheet).getAllByRole('button', { name: 'Clear filters' })[0]!);
     await waitFor(() => {
       expect(router.state.location.search).not.toContain('kind=');
     });
@@ -218,7 +230,9 @@ describe('match filters', () => {
     signInDemo();
     renderRoute('/matches?band=ALL&salary=1');
     const panel = await screen.findByRole('tabpanel');
-    const row = await within(panel).findByRole('link', { name: /Software Engineering Intern, Summer 2027/ });
+    const row = rowOf(
+      await within(panel).findByRole('link', { name: /Software Engineering Intern, Summer 2027/ }),
+    );
     expect(within(row).getByText('Pays EGP 9,000 per month')).toBeInTheDocument();
     expect(within(panel).queryByRole('link', { name: /Mid-level QA Engineer/ })).not.toBeInTheDocument();
   });

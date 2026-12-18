@@ -221,13 +221,17 @@ export function ExpandingSearch({
   onCommit,
   label,
   className,
+  alwaysOpen = false,
 }: {
   value: string;
   onCommit: (value: string) => void;
   label: string;
   className?: string;
+  /** Stay a full search bar, as at the top of a phone app, instead of folding to an icon. */
+  alwaysOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(value !== '');
+  const [opened, setOpen] = useState(value !== '');
+  const open = alwaysOpen || opened;
   const [draft, setDraft] = useState(value);
   const input = useRef<HTMLInputElement>(null);
   const commit = useRef(onCommit);
@@ -252,7 +256,8 @@ export function ExpandingSearch({
   return (
     <div
       className={cn(
-        'search-expand flex h-11 items-center overflow-hidden rounded-sm border border-line-strong bg-surface',
+        'search-expand flex h-11 items-center overflow-hidden border border-line-strong bg-surface',
+        alwaysOpen ? 'rounded-full pl-1' : 'rounded-sm',
         open ? 'w-full' : 'w-11',
         className,
       )}

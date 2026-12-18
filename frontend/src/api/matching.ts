@@ -141,6 +141,8 @@ export interface MatchFilters {
   postedWithinDays?: number | undefined;
   students?: boolean;
   salary?: boolean;
+  /** Only the jobs the user saved. */
+  saved?: boolean;
   limit?: number;
 }
 
@@ -164,6 +166,7 @@ export function matchQuery(f: MatchFilters, cursor?: string | null) {
     postedWithinDays: f.postedWithinDays,
     students: flag(f.students),
     salary: flag(f.salary),
+    saved: flag(f.saved),
     limit: f.limit ?? 20,
     cursor,
   });

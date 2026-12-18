@@ -3,16 +3,16 @@ import { fitLevelSchema, type FitLevel } from '@/api/common';
 import { FIELDS, JOB_KINDS, REMOTE_POLICIES, SENIORITIES, type MatchFilters } from '@/api/matching';
 import type { en } from '@/i18n/en';
 
-/** The list tab: one fit level, the jobs with a closing date, or everything. */
-export type BandView = FitLevel | 'DEADLINE' | 'ALL';
-export const LIST_VIEWS: BandView[] = ['TOP', 'GOOD', 'POSSIBLE', 'DEADLINE', 'ALL'];
+/** The list tab: one fit level, the jobs with a closing date, the saved jobs, or everything. */
+export type BandView = FitLevel | 'DEADLINE' | 'SAVED' | 'ALL';
+export const LIST_VIEWS: BandView[] = ['TOP', 'GOOD', 'POSSIBLE', 'DEADLINE', 'SAVED', 'ALL'];
 
 /** Links from before fit levels (notifications, bookmarks) used the freshness bands. */
 const LEGACY: Record<string, BandView> = { HOT: 'TOP', WARM: 'GOOD', BACKLOG: 'POSSIBLE' };
 
 function viewOf(raw: string | null): BandView | undefined {
   if (!raw) return undefined;
-  if (raw === 'ALL' || raw === 'DEADLINE') return raw;
+  if (raw === 'ALL' || raw === 'DEADLINE' || raw === 'SAVED') return raw;
   return fitLevelSchema.safeParse(raw).data ?? LEGACY[raw];
 }
 
@@ -68,7 +68,7 @@ export function readFilters(params: URLSearchParams): {
     bandChosen: chosen !== undefined,
     filters: {
       band: view === 'DEADLINE' ? 'DEADLINE' : undefined,
-      fit: view === 'DEADLINE' || view === 'ALL' ? undefined : view,
+      fit: view === 'DEADLINE' || view === 'ALL' || view === 'SAVED' ? undefined : view,
       trackId: params.get('track') ?? undefined,
       q: params.get('q') ?? undefined,
       country: country ? [country] : [],
@@ -81,6 +81,7 @@ export function readFilters(params: URLSearchParams): {
       postedWithinDays: days && (POSTED_DAYS as readonly string[]).includes(days) ? Number(days) : undefined,
       students: params.get('students') === '1',
       salary: params.get('salary') === '1',
+      saved: view === 'SAVED',
     },
   };
 }

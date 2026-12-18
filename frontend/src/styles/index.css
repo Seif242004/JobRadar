@@ -756,3 +756,73 @@ dialog[open]::backdrop {
     animation: none !important;
   }
 }
+
+/* ---- Phone feel: press, swipe, bottom bar, saved pop ---- */
+
+/* A press sinks a touch, the way a native button does, and springs back on release. */
+.press {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* The bottom bar tucks away while scrolling down and slides back on the way up. */
+.bar-slide {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+.bar-slide[data-hidden='true'] {
+  transform: translateY(100%);
+}
+
+/* The active tab's icon sits on a soft pill that grows in from the centre. */
+@keyframes nav-pill-in {
+  from {
+    transform: scaleX(0.4);
+    opacity: 0;
+  }
+}
+.nav-pill {
+  animation: nav-pill-in var(--duration-base) var(--ease-spring) backwards;
+}
+
+/* Saving a job: the bookmark pops once. */
+@keyframes save-pop {
+  40% {
+    transform: scale(1.3);
+  }
+}
+.save-pop {
+  animation: save-pop 320ms var(--ease-spring);
+}
+
+/* A card being swiped follows the finger; once let go it glides home or off the edge. */
+.swipe-card {
+  touch-action: pan-y;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+.swipe-card[data-dragging='true'] {
+  transition: none;
+}
+
+/* A sideways strip of chips: the right edge fades so it is plain there is more to scroll. */
+.chip-strip {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+  .save-pop,
+  .nav-pill {
+    animation: none;
+  }
+}
+.scrim-in {
+  animation: scrim-in 200ms var(--ease-out) both;
+}
+/* A bar stuck above the bottom bar slides with it as it tucks away. */
+.bar-follow {
+  transition: bottom var(--duration-base) var(--ease-out);
+}

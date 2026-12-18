@@ -82,12 +82,13 @@ class MatchControllerTests {
                         .param("postedWithinDays", "7")
                         .param("students", "true")
                         .param("salary", "true")
+                        .param("saved", "true")
                         .param("fit", "TOP"))
                 .andExpect(status().isOk());
 
         then(queries).should().list(USER, new MatchFilters(null, FitLevel.TOP, null, "backend", List.of("Egypt", "Germany"),
                 List.of("REMOTE"), true, List.of("INTERNSHIP", "WORKING_STUDENT"), List.of("STUDENT"),
-                List.of("SOFTWARE"), "Instabug", NOW.minus(Duration.ofDays(7)), true, true), null, 20);
+                List.of("SOFTWARE"), "Instabug", NOW.minus(Duration.ofDays(7)), true, true, true), null, 20);
     }
 
     @Test

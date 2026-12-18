@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FIT_LEVELS } from '@/api/common';
 import { matchingApi } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
@@ -9,23 +9,55 @@ import { Button } from '@/components/ui/Button';
 import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
+import { PullIndicator } from '@/components/ui/PullIndicator';
+import { Sheet } from '@/components/ui/Sheet';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useVelocityTilt } from '@/lib/motion';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { FilterPanel } from './FilterPanel';
-import { activeCount, useMatchFilters, type BandView } from './filters';
+import { activeCount, PRESETS, presetOn, useMatchFilters, type BandView } from './filters';
 import { MatchRow } from './MatchRow';
+import { SwipeCard } from './SwipeCard';
+import { useMatchActions } from './useMatchActions';
 import { useProfile } from './useProfile';
 
 const t = en.matches;
 
 function viewName(view: BandView): string {
   if (view === 'ALL') return '';
+  if (view === 'SAVED') return t.savedTab;
   return view === 'DEADLINE' ? en.bands.DEADLINE : en.fitLevels[view];
+}
+
+const SWIPE_TIP_KEY = 'jobradar.swipe-tip-seen';
+
+/** The one-time "swipe right to save" tip, gone for good once dismissed or once a swipe is used. */
+function useSwipeTip(): [boolean, (show: boolean) => void] {
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(SWIPE_TIP_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const update = useCallback((next: boolean) => {
+    setShow(next);
+    if (!next) {
+      try {
+        localStorage.setItem(SWIPE_TIP_KEY, '1');
+      } catch {
+        // Private mode can refuse storage; the tip just comes back next visit.
+      }
+    }
+  }, []);
+  return [show, update];
 }
 
 export function MatchesPage() {
@@ -37,8 +69,16 @@ export function MatchesPage() {
     queryFn: ({ signal }) => matchingApi.facets(signal),
   });
   const active = activeCount(params);
-  // On small screens the panel folds away behind a button so the list comes first.
-  const [panelOpen, setPanelOpen] = useState(false);
+  // Below the wide layout the filters live in a bottom sheet, so the list comes first.
+  const wide = useMediaQuery('(min-width: 64rem)');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+  }, []);
+  const actions = useMatchActions();
+  const [swipeTip, setSwipeTip] = useSwipeTip();
+  // Swiping only exists for a finger, so only a touch screen gets the tip.
+  const touch = useMediaQuery('(hover: none) and (pointer: coarse)');
 
   // Opening the page with no tab picked: start on the best fit level that has matches, not on an
   // empty Top. A server without fit levels sends no counts for them, so the list opens on All.
@@ -69,6 +109,24 @@ export function MatchesPage() {
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const filtered = active > 0;
   const tilt = useVelocityTilt<HTMLUListElement>();
+  const { refetch: refetchList } = list;
+  const { refetch: refetchStats } = stats;
+  const pull = usePullToRefresh(
+    useCallback(() => Promise.all([refetchList(), refetchStats()]), [refetchList, refetchStats]),
+    !wide,
+  );
+
+  const panel = (
+    <FilterPanel
+      filters={filters}
+      params={params}
+      facets={facets.data}
+      tracks={profile.data?.tracks}
+      set={set}
+      clear={clear}
+      active={active}
+    />
+  );
 
   // Infinite scroll: fetch the next page when the sentinel scrolls into view.
   const sentinel = useRef<HTMLDivElement>(null);
@@ -110,44 +168,83 @@ export function MatchesPage() {
             count: stats.data?.perBand.DEADLINE,
             mark: bandColor.DEADLINE,
           },
+          { id: 'SAVED', label: t.savedTab },
           { id: 'ALL', label: t.allBands, count: stats.data?.total },
         ]}
       />
 
+      <PullIndicator pull={pull} />
       <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
-        <div className="flex flex-col gap-3 lg:block">
-          {/* On phones the filters fold away, so search gets its own control above the list. */}
-          <ExpandingSearch
-            className="lg:hidden"
-            label={t.search}
-            value={filters.q ?? ''}
-            onCommit={(q) => {
-              set({ q: q.trim() || undefined });
-            }}
-          />
-          <Button
-            className="w-full lg:hidden"
-            icon="filter"
-            aria-expanded={panelOpen}
-            aria-controls="match-filters"
-            onClick={() => {
-              setPanelOpen((o) => !o);
-            }}
-          >
-            {panelOpen ? t.hideFilters : active ? fmt(t.showFiltersCount, { n: active }) : t.showFilters}
-          </Button>
-          <div id="match-filters" className={cn('mt-1 lg:mt-0 lg:block', panelOpen ? 'block' : 'hidden')}>
-            <FilterPanel
-              filters={filters}
-              params={params}
-              facets={facets.data}
-              tracks={profile.data?.tracks}
-              set={set}
-              clear={clear}
-              active={active}
+        {wide ? (
+          <div>{panel}</div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {/* On phones search gets its own control, and the quick filters ride in a sideways
+                strip of chips, as job apps do; the full set opens in a bottom sheet. */}
+            <ExpandingSearch
+              alwaysOpen
+              label={t.search}
+              value={filters.q ?? ''}
+              onCommit={(q) => {
+                set({ q: q.trim() || undefined });
+              }}
             />
+            <div
+              role="group"
+              aria-label={t.quickFilters}
+              data-no-pull
+              className="scrollbar-none chip-strip -mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+            >
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setSheetOpen(true);
+                }}
+                className={cn(
+                  'press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium',
+                  active ? 'border-accent bg-accent-soft text-ink' : 'border-line-strong text-ink',
+                )}
+              >
+                <Icon name="filter" size={16} />
+                {active ? fmt(t.showFiltersCount, { n: active }) : t.showFilters}
+              </button>
+              {PRESETS.map((p) => {
+                const on = presetOn(params, p.patch);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const off = Object.fromEntries(Object.keys(p.patch).map((k) => [k, undefined]));
+                      set(on ? off : { ...p.patch, band: 'ALL' });
+                    }}
+                    className={cn(
+                      'press inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm',
+                      on ? 'border-accent bg-accent-soft text-ink' : 'border-line-strong text-ink-2',
+                    )}
+                  >
+                    {on && <Icon name="check" size={14} />}
+                    {t.presetChips[p.id]}
+                  </button>
+                );
+              })}
+            </div>
+            <Sheet
+              open={sheetOpen}
+              onClose={closeSheet}
+              title={t.filtersTitle}
+              footer={
+                <Button variant="primary" className="w-full" onClick={closeSheet}>
+                  {t.showResults}
+                </Button>
+              }
+            >
+              {panel}
+            </Sheet>
           </div>
-        </div>
+        )}
 
         <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${view}`} className="min-w-0">
           <p className="mb-3 text-sm text-ink-3">{en.fitHints[view]}</p>
@@ -156,36 +253,86 @@ export function MatchesPage() {
           ) : list.isError ? (
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : items.length === 0 ? (
-            <EmptyState
-              icon="list"
-              body={filtered ? t.emptyFiltered : fmt(t.emptyBand, { band: viewName(view).toLowerCase() })}
-              action={
-                filtered ? (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {view !== 'ALL' && (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => {
-                          set({ band: 'ALL' });
-                        }}
-                      >
-                        {t.lookEverywhere}
+            view === 'SAVED' && !filtered ? (
+              <EmptyState
+                icon="bookmark"
+                body={t.emptySaved}
+                action={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      set({ band: 'TOP' });
+                    }}
+                  >
+                    {t.browseMatches}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon="list"
+                body={filtered ? t.emptyFiltered : fmt(t.emptyBand, { band: viewName(view).toLowerCase() })}
+                action={
+                  filtered ? (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {view !== 'ALL' && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => {
+                            set({ band: 'ALL' });
+                          }}
+                        >
+                          {t.lookEverywhere}
+                        </Button>
+                      )}
+                      <Button size="sm" onClick={clear}>
+                        {t.clearFilters}
                       </Button>
-                    )}
-                    <Button size="sm" onClick={clear}>
-                      {t.clearFilters}
-                    </Button>
-                  </div>
-                ) : undefined
-              }
-            />
+                    </div>
+                  ) : undefined
+                }
+              />
+            )
           ) : (
-            <Panel as="div" className="handoff">
+            <Panel as="div" className="handoff overflow-hidden">
+              {swipeTip && touch && (
+                <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-sm text-ink-2">
+                  <span>{t.swipeHint}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSwipeTip(false);
+                    }}
+                    className="press -my-1 inline-flex min-h-10 shrink-0 items-center rounded-sm px-2 font-medium text-accent-strong"
+                  >
+                    {t.gotIt}
+                  </button>
+                </div>
+              )}
               <ul ref={tilt} className="tilt-list divide-y divide-line">
                 {items.map((m) => (
                   <li key={m.postingId}>
-                    <MatchRow match={m} cvReady={ready.has(m.postingId)} />
+                    <SwipeCard
+                      saveLabel={m.feedback === 'SAVED' ? t.swipeUnsave : t.swipeSave}
+                      hideLabel={t.swipeHide}
+                      onSave={() => {
+                        actions.toggleSave(m);
+                        setSwipeTip(false);
+                      }}
+                      onHide={() => {
+                        actions.hide(m);
+                        setSwipeTip(false);
+                      }}
+                    >
+                      <MatchRow
+                        match={m}
+                        cvReady={ready.has(m.postingId)}
+                        onSave={actions.toggleSave}
+                        onHide={actions.hide}
+                      />
+                    </SwipeCard>
                   </li>
                 ))}
               </ul>

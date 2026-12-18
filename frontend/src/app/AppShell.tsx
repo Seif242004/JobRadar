@@ -10,6 +10,7 @@ import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { useLiveNotifications } from '@/features/notifications/useLiveNotifications';
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
+import { useHideOnScroll } from '@/lib/useHideOnScroll';
 import { useOnline } from '@/lib/useOnline';
 import { GuidedTour } from '@/features/tour/GuidedTour';
 import { useFirstRunTour } from '@/features/tour/tourStore';
@@ -56,6 +57,13 @@ export function AppShell() {
   useShortcuts(!onboarding);
   useFirstRunTour(!onboarding);
   const chrome = useRef<HTMLDivElement>(null);
+  const barHidden = useHideOnScroll(!onboarding);
+  // Bars that stick above the bottom bar (Apply, Save settings) follow it down when it tucks away.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (barHidden) root.style.setProperty('--bar-h', '0px');
+    else root.style.removeProperty('--bar-h');
+  }, [barHidden]);
 
   // Things that stick while the page scrolls (CV studio's Edit/Preview switch) sit under this block,
   // whose height changes with the demo banner and the phone's status bar.
@@ -187,7 +195,8 @@ export function AppShell() {
       {!onboarding && (
         <nav
           aria-label={en.nav.primary}
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          data-hidden={barHidden}
+          className="bar-slide fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           <ul className="grid grid-cols-5">
             {NAV.filter((n) => n.mobile).map((item) => (
@@ -196,18 +205,42 @@ export function AppShell() {
                   to={item.to}
                   end={item.to === '/'}
                   data-tour={item.tour}
+                  onClick={(e) => {
+                    // Tapping the tab you are already on scrolls back to the top, as native apps do.
+                    if (e.currentTarget.getAttribute('aria-current') === 'page') {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
                   className={({ isActive }) =>
                     cn(
-                      'flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-xs font-medium',
-                      isActive ? 'text-accent-strong' : 'text-ink-3',
+                      'press flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-xs font-medium',
+                      isActive ? 'text-ink' : 'text-ink-3',
                     )
                   }
                 >
-                  <Icon name={item.icon} size={20} />
-                  <span className="max-w-full truncate" aria-hidden={item.short ? true : undefined}>
-                    {item.short ?? item.label}
-                  </span>
-                  {item.short && <span className="sr-only">{item.label}</span>}
+                  {({ isActive }) => (
+                    <>
+                      {/* The active tab's icon sits on a soft pill (Material 3, LinkedIn, Instagram). */}
+                      <span className="relative flex h-8 w-14 items-center justify-center">
+                        {isActive && (
+                          <span
+                            aria-hidden
+                            className="nav-pill absolute inset-0 rounded-full bg-accent-soft"
+                          />
+                        )}
+                        <Icon
+                          name={item.icon}
+                          size={20}
+                          className={cn('relative', isActive && 'text-accent-strong')}
+                          strokeWidth={isActive ? 2.25 : 1.75}
+                        />
+                      </span>
+                      <span className="max-w-full truncate" aria-hidden={item.short ? true : undefined}>
+                        {item.short ?? item.label}
+                      </span>
+                      {item.short && <span className="sr-only">{item.label}</span>}
+                    </>
+                  )}
                 </NavLink>
               </li>
             ))}

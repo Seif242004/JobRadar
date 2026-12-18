@@ -175,6 +175,9 @@ class MatchingFlowIT {
             mvc.perform(get("/matches").with(user()).param("salary", "true"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(get("/matches").with(user()).param("saved", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items").isEmpty());
             mvc.perform(get("/matches/facets").with(user()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.countries.Egypt").value(1))
