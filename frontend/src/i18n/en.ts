@@ -1180,6 +1180,7 @@ export const en = {
     open: 'Open {name}',
     ctaTitle: 'Ready to see your matches?',
     ctaLede: 'Open the demo now, or create a free account.',
+    ctaLedeLive: 'Create a free account and add your CV. JobRadar scores every open posting against it.',
     footer: 'Built with Spring Boot microservices, React and an AI agent.',
     source: 'Source code on GitHub',
   },

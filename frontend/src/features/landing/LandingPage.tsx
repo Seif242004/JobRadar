@@ -245,7 +245,7 @@ export function LandingPage() {
           <div className="flex flex-col items-start gap-4 rounded-lg border border-line-strong bg-surface p-6 md:flex-row md:items-center md:justify-between md:p-8">
             <div>
               <h2 className="font-display text-xl font-semibold md:text-2xl">{t.ctaTitle}</h2>
-              <p className="text-ink-2">{t.ctaLede}</p>
+              <p className="text-ink-2">{MOCK_MODE ? t.ctaLede : t.ctaLedeLive}</p>
             </div>
             {primary}
           </div>
