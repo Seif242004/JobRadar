@@ -1,5 +1,11 @@
 import type { z } from 'zod';
-import { ApiError, ContractError, SessionExpiredError, problemSchema } from './errors';
+import {
+  ApiError,
+  ContractError,
+  ServerUnavailableError,
+  SessionExpiredError,
+  problemSchema,
+} from './errors';
 import { session, type Tokens } from './session';
 import { fetchAwake } from './wake';
 
@@ -7,7 +13,8 @@ import { fetchAwake } from './wake';
  * The single HTTP client for the gateway. Every call:
  *  - sends the in-memory access token,
  *  - waits while a sleeping free-tier server starts (see wake.ts),
- *  - on a 401, refreshes the token pair once (concurrent 401s share one refresh) and retries once,
+ *  - on a 401, refreshes the token pair once (concurrent 401s share one refresh) and retries once;
+ *    only a refresh the server rejects ends the session, a server that does not answer keeps it,
  *  - turns non-2xx answers into ApiError with the RFC 9457 problem detail,
  *  - validates the JSON body with a zod schema so a contract drift fails loudly, not silently.
  */
@@ -38,20 +45,42 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
   onSessionExpired = handler;
 }
 
+/** Answers to /auth/refresh that mean the refresh token itself is no good (unknown, expired, reused). */
+const REJECTED_STATUSES = new Set([400, 401, 403]);
+
 async function defaultRefresh(): Promise<Tokens> {
   const refreshToken = session.refreshToken;
   if (!refreshToken) throw new SessionExpiredError();
-  const res = await fetchAwake(`${API_BASE}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
-  if (!res.ok) throw new SessionExpiredError();
+  let res: Response;
+  try {
+    res = await fetchAwake(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch {
+    // Offline, DNS, or the host dropped the connection while waking: nothing was decided.
+    throw new ServerUnavailableError();
+  }
+  if (REJECTED_STATUSES.has(res.status)) throw new SessionExpiredError();
+  // A 5xx, a 429, or a server still starting after the wake limit: try again later, keep the session.
+  if (!res.ok) throw new ServerUnavailableError(res.status);
   const json = (await res.json()) as Partial<Tokens>;
   if (typeof json.accessToken !== 'string' || typeof json.refreshToken !== 'string') {
     throw new SessionExpiredError();
   }
   return { accessToken: json.accessToken, refreshToken: json.refreshToken };
+}
+
+/**
+ * Runs the refresh under a lock shared by every tab of the site. Two tabs refreshing with the same
+ * token at once would look like token theft to the server (it revokes the whole session), so the
+ * second tab waits, then reads the token the first one stored and refreshes with that instead.
+ */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks?.request) return fn();
+  return locks.request('jobradar-refresh', () => fn()) as Promise<T>;
 }
 
 let refreshFn: RefreshFn = defaultRefresh;
@@ -64,14 +93,17 @@ export function setRefreshFn(fn: RefreshFn | null) {
 /**
  * Refreshes the token pair. Concurrent callers share one in-flight refresh, because the
  * identity service rotates refresh tokens and treats a reused one as theft (it revokes the family).
+ * Resolves false when the server rejected the refresh token (the session is cleared); rejects with
+ * ServerUnavailableError when the server did not answer (the session is kept for the next try).
  */
 export function refreshSession(): Promise<boolean> {
-  refreshInFlight ??= refreshFn()
+  refreshInFlight ??= withRefreshLock(() => refreshFn())
     .then((tokens) => {
       session.set(tokens);
       return true;
     })
-    .catch(() => {
+    .catch((error: unknown) => {
+      if (error instanceof ServerUnavailableError) throw error;
       session.clear();
       onSessionExpired?.();
       return false;
