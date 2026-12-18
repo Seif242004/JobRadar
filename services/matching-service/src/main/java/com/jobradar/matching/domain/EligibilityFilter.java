@@ -72,12 +72,24 @@ public final class EligibilityFilter {
     private static final Pattern NON_TECH_TITLE = Pattern.compile(
             "\\b(sales|marketing|accountant|accounting|pharmac\\w*|recruit\\w*|talent acquisition|hr|human resources"
                     + "|legal|lawyer|finance|financial|customer (service|support)|receptionist|driver|teacher|nurse"
-                    + "|procurement|supply chain|warehouse|operations manager|business development)\\b");
+                    + "|procurement|supply chain|warehouse|operations manager|business development"
+                    // Office, admin and service roles that slipped through when a profile names no target role.
+                    + "|administrative|administration|admin assistant|office (assistant|manager|administrator)"
+                    + "|executive assistant|personal assistant|virtual assistant|teaching assistant|secretary"
+                    + "|bookkeep\\w*|book keeper|data entry|cashier|call cent(er|re)|telesales|tele-sales"
+                    + "|copywriter|content writer|translator|interpreter|chef|cook|waiter|barista|housekeep\\w*"
+                    + "|security guard|real estate|insurance|bank teller|merchandis\\w*|retail|store keeper"
+                    + "|storekeeper|logistics|civil engineer|mechanical engineer|site engineer|quantity surveyor"
+                    + "|interior design\\w*|fashion|beauty|tutor)\\b");
 
     /** Words that make a title tech even next to a non-tech word ("Marketing & Mobile Flutter Development"). */
     private static final Pattern STRONG_TECH_TITLE = Pattern.compile(
             "\\b(software|flutter|mobile|android|ios|backend|back-end|frontend|front-end|full[- ]?stack|python|java|react"
                     + "|data|ai|ml|machine learning|devops|cloud|qa|embedded|game|unity|unreal|web)\\b");
+
+    /** Non-tech roles whose titles carry a tech word anyway ("Data Entry Clerk"): never a tech role. */
+    private static final Pattern NEVER_TECH_TITLE = Pattern.compile(
+            "\\b(data entry|call cent(er|re)|telesales|cashier|secretary|bookkeep\\w*|receptionist)\\b");
 
     /** Below this many characters a description is a snippet that cannot show the level a role is for. */
     static final int THIN_DESCRIPTION = 600;
@@ -189,7 +201,8 @@ public final class EligibilityFilter {
             return Eligibility.rejected("Title matches none of your target roles");
         }
 
-        if (NON_TECH_TITLE.matcher(title).find() && !STRONG_TECH_TITLE.matcher(title).find()) {
+        if (NEVER_TECH_TITLE.matcher(title).find()
+                || (NON_TECH_TITLE.matcher(title).find() && !STRONG_TECH_TITLE.matcher(title).find())) {
             return Eligibility.rejected("Not a software or tech role");
         }
 

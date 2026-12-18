@@ -4,9 +4,11 @@ import static com.jobradar.matching.Fixtures.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -240,5 +242,16 @@ class MatchScorerTest {
 
     private void llmAnswers(String content) {
         when(chat.complete(any())).thenReturn(new ChatGateway.Reply(content, "llama-3.3"));
+    }
+
+    @Test
+    void aRecheckRecordsOnlyMatchesTheFiltersNowReject() {
+        PostingSnapshot admin = Fixtures.posting("Administrative Assistant", "Cairo", null, "Fresh graduates.");
+
+        assertThat(scorer.recheckEligibility(user, posting)).isFalse();
+        assertThat(scorer.recheckEligibility(user, admin)).isTrue();
+
+        verify(matches).upsert(argThat(m -> m.postingId().equals(admin.id()) && !m.eligible()));
+        verify(matches, never()).upsert(argThat(m -> m.postingId().equals(posting.id())));
     }
 }

@@ -146,6 +146,22 @@ public class MatchScorer {
                 .orElse(new LlmResult(null, null, outcome.model()));
     }
 
+    /**
+     * Re-runs only the hard filters on a match already shown, so a rule added later (a role that is
+     * not tech after all) takes it off the list without re-scoring every posting.
+     *
+     * @return whether the match is now ineligible and was recorded so
+     */
+    public boolean recheckEligibility(UserMatchingProfile user, PostingSnapshot posting) {
+        Instant now = clock.instant();
+        Eligibility eligibility = EligibilityFilter.check(posting, user.preferences(), now);
+        if (eligibility.eligible()) {
+            return false;
+        }
+        recordIneligible(user, posting, eligibility, now, posting.age(now));
+        return true;
+    }
+
     private ScoredMatch recordIneligible(UserMatchingProfile user, PostingSnapshot posting, Eligibility eligibility,
             Instant now, Duration age) {
         MatchRecord record = new MatchRecord(user.userId(), posting.id(), false, eligibility.reason(), null, null,
