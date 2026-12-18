@@ -12,6 +12,7 @@ import com.jobradar.profile.ProfileApplication;
 import com.jobradar.starter.events.LocalEventBus;
 import com.jobradar.tailoring.TailoringApplication;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -189,7 +190,15 @@ public final class LiteLauncher {
         LocalEventBus.get().open();
 
         if (settings.mode() == LiteSettings.Mode.REFRESH) {
-            int exit = new RefreshPass(settings).awaitQuiet();
+            // Older undelivered events go out again in the background, in small turns, while the
+            // sources are fetched; see CatchUp. Two minutes of the budget stay for the last of them.
+            List<CatchUp.Outbox> outboxes = new ArrayList<>();
+            for (int i = 0; i < SERVICES.size(); i++) {
+                CatchUp.outbox(SERVICES.get(i).name(), contexts.get(i)).ifPresent(outboxes::add);
+            }
+            CatchUp catchUp = CatchUp.forServices(outboxes, settings.catchUpPerService(),
+                    Instant.now().plus(settings.refreshBudget()).minus(Duration.ofMinutes(2))).start();
+            int exit = new RefreshPass(settings).awaitQuiet(catchUp::finished);
             closeAll(contexts);
             System.exit(exit);
             return;
@@ -273,11 +282,12 @@ public final class LiteLauncher {
         // Events: in-process, opened by this launcher once every service listens.
         a.add("--jobradar.events.transport=local");
         a.add("--jobradar.events.local.auto-open=false");
-        // Only the refresh job picks up events left over from earlier runs. The website's API never does:
-        // when it woke up during a refresh it took on that run's whole backlog at once and was killed
-        // at 512 MB. What it publishes itself it still delivers straight away.
-        a.add("--spring.modulith.events.republish-outstanding-events-on-restart="
-                + (settings.mode() == LiteSettings.Mode.REFRESH));
+        // No service sends old events again while it starts. The website's API never picks them up: when
+        // it woke up during a refresh it took on that run's whole backlog at once and was killed at
+        // 512 MB. The refresh job picks them up after start-up, a few at a time (CatchUp): doing it during
+        // start-up marked thousands of events one by one before the next service could start. What a
+        // service publishes itself it still delivers straight away.
+        a.add("--spring.modulith.events.republish-outstanding-events-on-restart=false");
         // A delivered event is deleted rather than kept with its payload, so the free database's
         // 500 MB is not slowly filled with history.
         a.add("--spring.modulith.events.completion-mode=delete");

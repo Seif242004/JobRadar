@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec;
  * </ul>
  */
 record LiteSettings(String jdbcUrl, String dbUser, String dbPassword, String secret, int port, int poolSize,
-        Mode mode, Duration refreshBudget) {
+        Mode mode, Duration refreshBudget, int catchUpPerService) {
 
     enum Mode { SERVE, REFRESH }
 
@@ -51,7 +51,9 @@ record LiteSettings(String jdbcUrl, String dbUser, String dbPassword, String sec
         int pool = Math.max(2, Integer.parseInt(firstNonBlank(env.get("LITE_DB_POOL_SIZE"), "2")));
         Mode mode = "refresh".equalsIgnoreCase(env.get("JOBRADAR_MODE")) ? Mode.REFRESH : Mode.SERVE;
         Duration budget = Duration.parse(firstNonBlank(env.get("LITE_REFRESH_BUDGET"), "PT12M"));
-        return new LiteSettings(jdbcUrl, user, password, secret, port, pool, mode, budget);
+        // Older undelivered events each service sends again per refresh pass (CatchUp).
+        int catchUp = Math.max(0, Integer.parseInt(firstNonBlank(env.get("LITE_CATCH_UP_PER_SERVICE"), "400")));
+        return new LiteSettings(jdbcUrl, user, password, secret, port, pool, mode, budget, catchUp);
     }
 
     /**
@@ -154,6 +156,6 @@ record LiteSettings(String jdbcUrl, String dbUser, String dbPassword, String sec
     public String toString() {
         // Never print credentials.
         return "LiteSettings[db=" + jdbcUrl.replaceAll("\\?.*", "") + ", user=" + dbUser + ", port=" + port
-                + ", pool=" + poolSize + ", mode=" + mode + "]";
+                + ", pool=" + poolSize + ", mode=" + mode + ", catch-up=" + catchUpPerService + "]";
     }
 }
