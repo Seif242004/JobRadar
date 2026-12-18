@@ -45,10 +45,17 @@ restart, so no event is lost when Render puts the service to sleep.
 
 Two limits keep a backlog of events from filling the memory:
 
-- **Only the refresh job picks up old events.** On start, the refresh job (`JOBRADAR_MODE=refresh`)
-  delivers every event left incomplete by earlier runs. The website's API on Render does not; it
-  only delivers what it publishes itself. On 2026-12-17 the API woke up while a refresh was
-  running, took on that run's 1,589 waiting postings at once and was stopped by Render at 512 MB.
+- **Only the refresh job picks up old events, a few at a time.** Once its services have started, the
+  refresh job (`JOBRADAR_MODE=refresh`) sends events left incomplete by earlier runs again in the
+  background (`CatchUp` in `services/lite`): ingestion's first, so waiting postings reach matching
+  before anything else, at most `LITE_CATCH_UP_PER_SERVICE` per service per pass, the next one only
+  when the bus has room. A pass that leaves some over starts the next pass two minutes later. The
+  website's API on Render never picks them up; it only delivers what it publishes itself. On
+  2026-12-17 the API woke up while a refresh was running, took on that run's 1,589 waiting postings
+  at once and was stopped by Render at 512 MB. Until 2026-12-18 the refresh job sent every old event
+  again while each service started, marking each one in the database first: with about 8,000 waiting,
+  ingestion and matching took 10 to 15 minutes to start, every pass hit its 20-minute limit before
+  matching handled a new posting, and the backlog grew with each pass.
 - **At most two deliveries run at once** (`-Djobradar.events.local.concurrency`, 2 by default),
   which matches the two database connections each service keeps. Without this limit every
   waiting event ran on its own thread, nearly all of them timed out waiting for a connection, and
@@ -130,6 +137,7 @@ the API. Without them the app uses its built-in fallbacks.
 | `JOBRADAR_MODE` | `serve` | `refresh` runs one ingestion pass and exits |
 | `LITE_DB_POOL_SIZE` | 2 | Database connections per service (2 at least) |
 | `LITE_REFRESH_BUDGET` | `PT12M` | The longest a refresh run waits for the pipeline to go quiet |
+| `LITE_CATCH_UP_PER_SERVICE` | `400` | Older undelivered events each service sends again per refresh pass |
 | `LITE_HEAP` | `180m` | Maximum heap (`run.sh`) |
 | `JOBRADAR_OPEN_REGISTRATION` | `true` here | Anyone can create an account. Set `false` to require invite codes. |
 

@@ -197,12 +197,12 @@ jobs:
             -e DEEPSEEK_API_KEY -e GEMINI_API_KEY -e GROQ_API_KEY -e MISTRAL_API_KEY -e NVIDIA_API_KEY \
             -e OPENAI_API_KEY -e OPENROUTER_API_KEY -e TOGETHER_API_KEY \
             "${IMAGE,,}" 2>&1 | tee refresh.log \
-            | grep --line-buffered -E "started in|lite is up|Refresh|ERROR" \
+            | grep --line-buffered -E "started in|lite is up|Refresh|Catch-up|ERROR|^[A-Za-z.]+(Exception|Error):|^Caused by:" \
             | awk '{ print substr($0, 1, 300); fflush() }'
           # Printed as it happens, so a run that GitHub cancels still shows how far it got.
           status=${PIPESTATUS[0]}
           # Tells the next-pass job below to start again soon rather than in an hour.
-          if grep -q "Refresh stopped at its .* budget" refresh.log; then
+          if grep -qE "Refresh stopped at its .* budget|Catch-up: more older events wait" refresh.log; then
             echo "unfinished=true" >> "$GITHUB_OUTPUT"
           fi
           exit "$status"

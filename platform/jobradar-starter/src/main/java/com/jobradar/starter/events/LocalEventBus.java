@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
@@ -55,6 +56,8 @@ public final class LocalEventBus {
     private final List<Pending> pending = new ArrayList<>();
     private final AtomicLong offsets = new AtomicLong();
     private final Semaphore slots = new Semaphore(CONCURRENCY, true);
+    /** Deliveries started and not yet over, held ones included once the bus is open. */
+    private final AtomicInteger inFlight = new AtomicInteger();
     /** True on a thread already delivering, so a listener that publishes in turn never waits on itself. */
     private final ThreadLocal<Boolean> delivering = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private volatile boolean open;
@@ -99,6 +102,7 @@ public final class LocalEventBus {
         // caller (the launcher's main thread) goes straight on. Delivering a large backlog here, one
         // event after another, kept a refresh from ever reaching its fetch and its time limit.
         for (Pending p : held) {
+            inFlight.incrementAndGet();
             Thread.ofVirtual().name("local-bus-held-", 0).start(
                     () -> complete(p.done(), () -> deliverInTurn(p.topic(), p.key(), p.value())));
         }
@@ -113,8 +117,17 @@ public final class LocalEventBus {
                 return done;
             }
         }
+        inFlight.incrementAndGet();
         complete(done, () -> deliverInTurn(topic, key, value));
         return done;
+    }
+
+    /**
+     * Deliveries going on or waiting for a slot. The refresh job reads this to know when the older events
+     * it sent again have all been handled, and to send the next one only once there is room.
+     */
+    public int inFlight() {
+        return inFlight.get();
     }
 
     /** {@link #deliver} once a delivery slot is free; a thread that already holds one goes straight on. */
@@ -143,12 +156,20 @@ public final class LocalEventBus {
         return CONCURRENCY;
     }
 
-    private static void complete(CompletableFuture<Void> done, Runnable work) {
+    private void complete(CompletableFuture<Void> done, Runnable work) {
+        RuntimeException failure = null;
         try {
             work.run();
-            done.complete(null);
         } catch (RuntimeException e) {
-            done.completeExceptionally(e);
+            failure = e;
+        } finally {
+            // Count the delivery as over before anyone waiting on it wakes up.
+            inFlight.decrementAndGet();
+        }
+        if (failure == null) {
+            done.complete(null);
+        } else {
+            done.completeExceptionally(failure);
         }
     }
 
@@ -221,5 +242,6 @@ public final class LocalEventBus {
             pending.clear();
             open = false;
         }
+        inFlight.set(0);
     }
 }

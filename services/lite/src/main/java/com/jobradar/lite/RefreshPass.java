@@ -8,13 +8,15 @@ import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Properties;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * The scheduled refresh ({@code JOBRADAR_MODE=refresh}): ingestion's dispatcher starts every source that is
- * due, and this waits until the pass is over: no source run still going and no outbox event left to
- * deliver in any service (so matching, tailoring and notifications have caught up). Then the job exits,
+ * due, and this waits until the pass is over: no source run still going, no recent outbox event left to
+ * deliver in any service (so matching, tailoring and notifications have caught up) and the catch-up on
+ * older events ({@link CatchUp}) done for this pass. Then the job exits,
  * or at the latest when its time budget runs out; anything unfinished stays in the database and the next
  * pass, or the web host when it wakes, carries on from there.
  */
@@ -32,16 +34,17 @@ final class RefreshPass {
     }
 
     /** @return the process exit code: 0 when the pass finished, 0 too when the budget ran out (logged) */
-    int awaitQuiet() throws InterruptedException {
+    int awaitQuiet(BooleanSupplier caughtUp) throws InterruptedException {
         Instant deadline = Instant.now().plus(settings.refreshBudget());
         Thread.sleep(WARM_UP.toMillis());
         int quiet = 0;
         while (Instant.now().isBefore(deadline)) {
             try {
                 Counts counts = counts();
-                log.info("Refresh: {} source run(s) going, {} event(s) to deliver, {}", counts.running(),
-                        counts.undelivered(), Memory.report());
-                quiet = counts.running() == 0 && counts.undelivered() == 0 ? quiet + 1 : 0;
+                boolean olderDone = caughtUp.getAsBoolean();
+                log.info("Refresh: {} source run(s) going, {} event(s) to deliver, older events {}, {}",
+                        counts.running(), counts.undelivered(), olderDone ? "done" : "going", Memory.report());
+                quiet = counts.running() == 0 && counts.undelivered() == 0 && olderDone ? quiet + 1 : 0;
                 if (quiet >= QUIET_POLLS) {
                     log.info("Refresh finished: {} posting(s) seen in the last hour", counts.recentPostings());
                     return 0;

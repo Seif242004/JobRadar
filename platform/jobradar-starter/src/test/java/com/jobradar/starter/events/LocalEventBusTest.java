@@ -177,4 +177,28 @@ class LocalEventBusTest {
         assertThat(bus.publish("first", "k", "v")).succeedsWithin(5, TimeUnit.SECONDS);
         assertThat(r.seen).containsExactly("v!");
     }
+
+    @Test
+    void countsDeliveriesUntilTheyAreOver() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Object slow = new Object() {
+            @SuppressWarnings("unused")
+            void onString(String value) throws InterruptedException {
+                entered.countDown();
+                release.await(5, TimeUnit.SECONDS);
+            }
+        };
+        bus.subscribe("slow", List.of("t"), slow, slow.getClass().getDeclaredMethod("onString", String.class));
+        CompletableFuture<Void> held = bus.publish("t", "k", "v");
+        assertThat(bus.inFlight()).isZero();
+
+        bus.open();
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(bus.inFlight()).isEqualTo(1);
+
+        release.countDown();
+        held.get(5, TimeUnit.SECONDS);
+        assertThat(bus.inFlight()).isZero();
+    }
 }
