@@ -1,0 +1,36 @@
+package com.jobradar.lite;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class LiteLauncherArgumentsTest {
+
+    private static final Map<String, String> ENV = Map.of("DATABASE_URL", "postgresql://u:pw@host:5432/postgres");
+
+    private static List<String> argsFor(String service, Map<String, String> env) {
+        LiteLauncher.Service s = LiteLauncher.SERVICES.stream().filter(x -> x.name().equals(service)).findFirst()
+                .orElseThrow();
+        return List.of(LiteLauncher.arguments(s, LiteSettings.from(env), env));
+    }
+
+    @Test
+    void theCopilotAsksForRealModelsOnly() {
+        assertThat(argsFor("agent", ENV)).contains("--AGENT_LLM_PROFILE=assistant", "--AGENT_TASK_PROFILE=assistant");
+    }
+
+    @Test
+    void aProfileTheHostSetsIsKept() {
+        var env = new java.util.HashMap<>(ENV);
+        env.put("AGENT_LLM_PROFILE", "fast");
+        assertThat(argsFor("agent", env)).doesNotContain("--AGENT_LLM_PROFILE=assistant")
+                .contains("--AGENT_TASK_PROFILE=assistant");
+    }
+
+    @Test
+    void otherServicesAreLeftAlone() {
+        assertThat(argsFor("matching", ENV)).noneMatch(a -> a.startsWith("--AGENT_"));
+    }
+}

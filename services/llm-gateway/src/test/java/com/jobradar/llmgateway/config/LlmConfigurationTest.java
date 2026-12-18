@@ -59,10 +59,16 @@ class LlmConfigurationTest {
                 "fireworks", "perplexity", "cerebras", "cohere", "ollama", "vllm", "lmstudio", "mock");
         assertThat(registry.all()).filteredOn(RegisteredProvider::enabled).extracting(RegisteredProvider::id)
                 .containsExactly("mock");
-        assertThat(routes.all()).containsKeys("smart", "fast", "cheap", "local", "embedding");
-        routes.all().forEach((profile, candidates) ->
+        assertThat(routes.all()).containsKeys("smart", "fast", "cheap", "local", "embedding", "assistant");
+        routes.all().forEach((profile, candidates) -> {
+            if (profile.equals("assistant")) {
+                // The copilot's route never ends in the mock: no key means "no model", not an echo.
+                assertThat(candidates).noneMatch(c -> c.provider().equals("mock"));
+            } else {
                 assertThat(candidates).last().isEqualTo(ModelRef.parse(
-                        profile.equals("embedding") ? "mock/embed" : "mock/echo")));
+                        profile.equals("embedding") ? "mock/embed" : "mock/echo"));
+            }
+        });
     }
 
     @Test

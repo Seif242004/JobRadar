@@ -6,6 +6,7 @@ import { session } from '@/lib/http/session';
 import { mockConfig } from '@/mocks/config';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
+import { SSE_HEADERS, sseFrame } from '@/mocks/util';
 import { renderRoute, signInDemo } from './render';
 
 describe('sign in', () => {
@@ -264,6 +265,35 @@ describe('copilot', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('link', { name: 'Review it in the queue' })).toBeInTheDocument();
     expect(db.applications.filter((a) => a.status === 'PROPOSED')).toHaveLength(before + 1);
+  });
+});
+
+describe('copilot without an AI model', () => {
+  it('says no model is connected instead of showing an error code', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    server.use(
+      http.post(
+        '*/agent/:id/messages',
+        () =>
+          new HttpResponse(
+            sseFrame('error', {
+              type: 'https://jobradar.dev/problems/no-provider-available',
+              title: 'No AI model is available right now',
+              status: 503,
+            }),
+            { headers: SSE_HEADERS },
+          ),
+      ),
+    );
+    const { router } = renderRoute('/copilot');
+    await user.type(await screen.findByLabelText('Message the copilot'), 'Which postings fit me?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    // The page moves to the new conversation's address meanwhile, so wait for the settled view.
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
+      expect(screen.getByText(/no AI model is connected/)).toBeInTheDocument();
+    });
   });
 });
 

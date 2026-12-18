@@ -277,6 +277,16 @@ public final class LiteLauncher {
             // No ranker-service here, so its heuristic runs in-process; with no AI key it and the
             // text similarity are the only signals, and only the heuristic knows titles and levels.
             case "matching" -> a.add("--jobradar.matching.weights.ranker=0.6");
+            // The copilot asks for real models only. With no AI key it then says it has no model,
+            // instead of the offline mock echoing every question back as its answer.
+            case "agent" -> {
+                if (blank(env.get("AGENT_LLM_PROFILE"))) {
+                    a.add("--AGENT_LLM_PROFILE=assistant");
+                }
+                if (blank(env.get("AGENT_TASK_PROFILE"))) {
+                    a.add("--AGENT_TASK_PROFILE=assistant");
+                }
+            }
             case "ingestion" -> {
                 boolean refresh = settings.mode() == LiteSettings.Mode.REFRESH;
                 a.add("--jobradar.ingestion.scheduling.enabled=" + refresh);
