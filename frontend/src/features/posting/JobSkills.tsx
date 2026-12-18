@@ -60,7 +60,11 @@ function SkillList({ label, items, found }: { label: string; items: string[]; fo
               key={k}
               className={found ? 'flex items-center gap-1 text-ink' : 'flex items-center gap-1 text-ink-2'}
             >
-              <Icon name={found ? 'check' : 'x'} size={12} className={found ? 'text-accent' : 'text-ink-3'} />
+              <Icon
+                name={found ? 'check' : 'x'}
+                size={12}
+                className={found ? 'text-success' : 'text-ink-3'}
+              />
               {k}
             </li>
           ))}

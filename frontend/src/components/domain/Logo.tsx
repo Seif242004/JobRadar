@@ -13,13 +13,13 @@ const [blipX, blipY] = markPoint(MARK.blip.bearing, MARK.blip.radius);
 export function Logo({ size = 28, animated = false }: { size?: number; animated?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden focusable="false">
-      <rect width="32" height="32" rx={MARK.tileRadius} fill="#1a1613" />
+      <rect width="32" height="32" rx={MARK.tileRadius} fill="#5b0a14" />
       <circle
         cx="16"
         cy="16"
         r={MARK.outer}
         fill="none"
-        stroke="#f0684a"
+        stroke="#ff4757"
         strokeOpacity="0.5"
         strokeWidth={MARK.stroke}
       />
@@ -28,27 +28,27 @@ export function Logo({ size = 28, animated = false }: { size?: number; animated?
         cy="16"
         r={MARK.inner}
         fill="none"
-        stroke="#f0684a"
+        stroke="#ff4757"
         strokeOpacity="0.3"
         strokeWidth={MARK.stroke}
       />
       <g className={animated ? 'mark-sweep' : undefined}>
         {SLICES.map((s) => (
-          <path key={s.d} d={s.d} fill="#f0684a" opacity={s.opacity} />
+          <path key={s.d} d={s.d} fill="#ff4757" opacity={s.opacity} />
         ))}
         <path
           d={`M16 16L${lineX} ${lineY}`}
-          stroke="#ff8b70"
+          stroke="#ffa3ae"
           strokeWidth={MARK.stroke}
           strokeLinecap="round"
         />
       </g>
-      <circle cx="16" cy="16" r="1.6" fill="#ff8b70" />
+      <circle cx="16" cy="16" r="1.6" fill="#ffa3ae" />
       <circle
         cx={blipX}
         cy={blipY}
         r={MARK.blip.size}
-        fill="#fff1e6"
+        fill="#ffe8eb"
         className={animated ? 'mark-blip' : undefined}
       />
     </svg>

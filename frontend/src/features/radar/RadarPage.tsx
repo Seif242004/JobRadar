@@ -452,7 +452,7 @@ function SectionHead({ id, title, hint, more }: { id: string; title: string; hin
         </h2>
         <p className="text-sm text-ink-3">{hint}</p>
       </div>
-      <Link to={more} className="shrink-0 text-sm font-medium text-accent hover:underline">
+      <Link to={more} className="shrink-0 text-sm font-medium text-accent-strong hover:underline">
         {t.seeAll}
       </Link>
     </div>

@@ -184,7 +184,7 @@ function Bookmarklet() {
       <p className="mt-1 max-w-prose text-ink-2">{t.bookmarkletBody}</p>
       <a
         ref={ref}
-        className="mt-4 inline-flex items-center gap-2 rounded-sm border border-accent px-3 py-1.5 text-sm font-medium text-accent"
+        className="mt-4 inline-flex items-center gap-2 rounded-sm border border-accent px-3 py-1.5 text-sm font-medium text-accent-strong"
         onClick={(e) => {
           // Clicking it here would only reopen this page; it is meant to be dragged.
           e.preventDefault();
