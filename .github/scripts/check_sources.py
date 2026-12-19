@@ -108,6 +108,7 @@ SOURCES = [
     ("workable-board:workmotion", "https://apply.workable.com/api/v1/widget/accounts/workmotion?details=true", count_json("jobs"), False),
     ("workable-board:atheer-act", "https://apply.workable.com/api/v1/widget/accounts/atheer-act?details=true", count_json("jobs"), False),
     ("lever:soum", "https://api.lever.co/v0/postings/soum?mode=json", count_json(""), False),
+    ("smartrecruiters:valu", "https://api.smartrecruiters.com/v1/companies/valu1/postings", count_json("content"), False),
     ("greenhouse:ziina", "https://boards-api.eu.greenhouse.io/v1/boards/ziina/jobs", count_greenhouse, False),
     ("greenhouse:cobblestoneenergy4", "https://boards-api.greenhouse.io/v1/boards/cobblestoneenergy4/jobs", count_greenhouse, False),
     ("greenhouse:n26", "https://boards-api.greenhouse.io/v1/boards/n26/jobs", count_greenhouse, False),
@@ -225,7 +226,9 @@ def main():
         status, body = get(url)
         row["http"] = status
         if status != 200:
-            row.update(status="down", jobs=None, note=f"HTTP {status}")
+            # Status 0 is a network error (name lookup, TLS, timeout): its first words say which.
+            why = f": {body[:80]}" if status == 0 else ""
+            row.update(status="down", jobs=None, note=f"HTTP {status}{why}")
         elif public_board and any(m.lower() in body.lower() for m in CHALLENGE):
             row.update(status="blocked", jobs=None, note="human check or block page: the connector pauses")
         else:
