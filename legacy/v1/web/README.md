@@ -3,7 +3,7 @@
 Mobile-first dashboard: onboarding (roles, level, where, job type), matches as cards with the
 fit score and freshness, a posting sheet with the tailored CV, its ATS report and fixes, applications,
 and Settings (search preferences and the CV summary lines you confirm). Single user.
-Layout notes and what was borrowed from other products: [docs/PRODUCT_RESEARCH.md](../docs/PRODUCT_RESEARCH.md).
+Layout notes and what was borrowed from other products: [docs/v2/research/product-research.md](../../../docs/v2/research/product-research.md).
 
 ## Run
 

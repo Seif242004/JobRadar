@@ -1,6 +1,6 @@
 # JobRadar — SPEC (v0.2)
 
-Source of truth for research and architecture: `docs/RESEARCH.md`. This spec adds only what the plan
+Source of truth for research and architecture: `docs/RESEARCH.md` (now `legacy/v1/docs/RESEARCH.md`). This spec adds only what the plan
 leaves open and fixes the contracts between modules. Where the two disagree, the research notes win until
 the maintainer says otherwise.
 
