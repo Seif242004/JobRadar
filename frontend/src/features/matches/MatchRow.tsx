@@ -43,8 +43,11 @@ export function MatchRow({
   cvReady = false,
   onSave,
   onHide,
+  compact = false,
 }: {
   match: MatchSummary;
+  /** A short card for the Radar's lists: title, company, fit and age, without the brief, reason or tags. */
+  compact?: boolean;
   /** A READY tailored CV exists for this posting (from the CV versions list). */
   cvReady?: boolean;
   /** Save or unsave from the card's bookmark. */
@@ -81,7 +84,10 @@ export function MatchRow({
     <div
       onPointerEnter={prefetch}
       onTouchStart={prefetch}
-      className="group relative flex gap-3 p-4 hover:bg-raised sm:gap-4 sm:p-5"
+      className={cn(
+        'group relative flex gap-3 hover:bg-raised sm:gap-4',
+        compact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-5',
+      )}
     >
       <FitScore fit={match.fitScore} className="mt-1 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -108,7 +114,9 @@ export function MatchRow({
         </div>
         {/* A taste of the job itself, as job boards show under the title, so a card can be judged
             without opening it. */}
-        {match.brief && <p className="line-clamp-2 text-sm text-ink-2 sm:line-clamp-3">{match.brief}</p>}
+        {!compact && match.brief && (
+          <p className="line-clamp-2 text-sm text-ink-2 sm:line-clamp-3">{match.brief}</p>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <FitMark level={levelOf(match)} />
           {isNewJob(match.ageMinutes) && (
@@ -120,10 +128,10 @@ export function MatchRow({
             {formatAge(match.ageMinutes)}
           </time>
         </div>
-        {match.reason && (
+        {!compact && match.reason && (
           <p className="line-clamp-2 border-l-2 border-accent-soft pl-2.5 text-sm text-ink">{match.reason}</p>
         )}
-        {tags.length > 0 && (
+        {!compact && tags.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
             {tags.map((tag) => (
               <li

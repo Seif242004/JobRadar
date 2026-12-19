@@ -78,6 +78,19 @@ describe('radar', () => {
     expect(screen.getByRole('link', { name: /Top matches/ })).toHaveAttribute('href', '/matches?band=TOP');
   });
 
+  it('keeps Just in to three short cards and sends the rest to Matches', async () => {
+    signInDemo();
+    renderRoute('/');
+    const section = (await screen.findByRole('heading', { name: 'Just in' })).closest('section')!;
+    const cards = within(section).getAllByRole('listitem');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.length).toBeLessThanOrEqual(3);
+    expect(within(section).getByRole('link', { name: 'See more in Matches' })).toHaveAttribute(
+      'href',
+      '/matches?band=ALL&days=1',
+    );
+  });
+
   it('sends a new account to the onboarding wizard', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/join');

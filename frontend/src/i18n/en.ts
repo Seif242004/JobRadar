@@ -384,6 +384,7 @@ export const en = {
     closingTitle: 'Closing soon',
     closingHint: 'Apply before these close.',
     seeAll: 'See all',
+    seeMore: 'See more in Matches',
     sweep: 'Last checked {ago} · {n} sources answering',
     sweepOne: 'Last checked {ago} · 1 source answering',
     emptyTitle: 'Quiet on the wires',
