@@ -428,6 +428,14 @@ jobradar:
           boardToken: ProcoreTechnologies
           companyName: Procore Technologies
           country: eg
+      # valU, the Egyptian fintech: its own board, so no country filter is needed beyond Egypt.
+      - key: smartrecruiters:valu
+        type: smartrecruiters
+        schedule: PT2H
+        config:
+          boardToken: valu1
+          companyName: valU
+          country: eg
       - key: smartrecruiters:bosch-egypt
         type: smartrecruiters
         schedule: PT6H
