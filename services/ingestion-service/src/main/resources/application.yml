@@ -407,10 +407,11 @@ jobradar:
       - key: greenhouse:ziina
         type: greenhouse
         schedule: PT2H
+        enabled: false
         config:
           boardToken: ziina
           companyName: Ziina
-          # On Greenhouse's EU instance, which answers only on its own API.
+          # On Greenhouse's EU instance; off for the same reason as Raisin and IONOS below.
           region: eu
       - key: greenhouse:cobblestoneenergy4
         type: greenhouse
@@ -452,10 +453,12 @@ jobradar:
           boardToken: TeamViewer1
           companyName: TeamViewer
           country: de
-      # Greenhouse's EU instance (job-boards.eu.greenhouse.io) answers only on its own API.
+      # Greenhouse's EU instance (job-boards.eu.greenhouse.io): its API host does not resolve
+      # (source check 2026-12-19), so these boards are switched off until another way is found.
       - key: greenhouse:raisin
         type: greenhouse
         schedule: PT1H
+        enabled: false
         config:
           boardToken: raisin
           companyName: Raisin
@@ -463,6 +466,7 @@ jobradar:
       - key: greenhouse:ionos
         type: greenhouse
         schedule: PT1H
+        enabled: false
         config:
           boardToken: ionos2
           companyName: IONOS

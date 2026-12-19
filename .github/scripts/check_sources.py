@@ -109,7 +109,6 @@ SOURCES = [
     ("workable-board:atheer-act", "https://apply.workable.com/api/v1/widget/accounts/atheer-act?details=true", count_json("jobs"), False),
     ("lever:soum", "https://api.lever.co/v0/postings/soum?mode=json", count_json(""), False),
     ("smartrecruiters:valu", "https://api.smartrecruiters.com/v1/companies/valu1/postings", count_json("content"), False),
-    ("greenhouse:ziina", "https://boards-api.eu.greenhouse.io/v1/boards/ziina/jobs", count_greenhouse, False),
     ("greenhouse:cobblestoneenergy4", "https://boards-api.greenhouse.io/v1/boards/cobblestoneenergy4/jobs", count_greenhouse, False),
     ("greenhouse:n26", "https://boards-api.greenhouse.io/v1/boards/n26/jobs", count_greenhouse, False),
     ("greenhouse:celonis", "https://boards-api.greenhouse.io/v1/boards/celonis/jobs", count_greenhouse, False),
