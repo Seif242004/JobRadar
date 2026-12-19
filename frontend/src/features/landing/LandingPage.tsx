@@ -4,9 +4,9 @@ import { identityApi } from '@/api/identity';
 import { Logo } from '@/components/domain/Logo';
 import { ScopeBackdrop } from '@/features/radar/ScopeBackdrop';
 import { afterglowStyle } from '@/features/radar/scopeMotion';
-import { Button, ButtonLink } from '@/components/ui/Button';
+import { AnchorButton, Button, ButtonLink } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { DEMO_ACCOUNT, MOCK_MODE } from '@/features/auth/demo';
+import { DEMO_ACCOUNT, DEMO_URL, MOCK_MODE } from '@/features/auth/demo';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
@@ -119,6 +119,10 @@ export function LandingPage() {
     <Button variant="primary" icon="radar" loading={busy === '/'} onClick={() => void enter('/')}>
       {t.tryDemo}
     </Button>
+  ) : DEMO_URL ? (
+    <AnchorButton href={DEMO_URL} variant="primary" icon="radar">
+      {t.tryDemo}
+    </AnchorButton>
   ) : (
     <ButtonLink to="/join" variant="primary">
       {t.createAccount}
@@ -167,7 +171,15 @@ export function LandingPage() {
                 {t.seeHow}
               </a>
             </div>
-            {MOCK_MODE && !signedIn && <p className="text-sm text-ink-3">{t.demoNote}</p>}
+            {(MOCK_MODE || DEMO_URL) && !signedIn && <p className="text-sm text-ink-3">{t.demoNote}</p>}
+            {DEMO_URL && !signedIn && (
+              <p className="text-sm text-ink-2">
+                {t.haveInvite}{' '}
+                <Link to="/join" className="font-medium text-accent-strong underline underline-offset-2">
+                  {t.createAccount}
+                </Link>
+              </p>
+            )}
             {error && (
               <p role="alert" className="text-sm text-danger">
                 {error}
@@ -245,7 +257,9 @@ export function LandingPage() {
           <div className="flex flex-col items-start gap-4 rounded-lg border border-line-strong bg-surface p-6 md:flex-row md:items-center md:justify-between md:p-8">
             <div>
               <h2 className="font-display text-xl font-semibold md:text-2xl">{t.ctaTitle}</h2>
-              <p className="text-ink-2">{MOCK_MODE ? t.ctaLede : t.ctaLedeLive}</p>
+              <p className="text-ink-2">
+                {MOCK_MODE ? t.ctaLede : DEMO_URL ? t.ctaLedeInvite : t.ctaLedeLive}
+              </p>
             </div>
             {primary}
           </div>

@@ -3,13 +3,24 @@ import { createRoot } from 'react-dom/client';
 import '@/styles/index.css';
 import { App } from '@/app/App';
 import { applyTheme, watchSystemTheme } from '@/lib/theme';
+import { scopeStorage } from '@/lib/storageScope';
 import { followPushClicks } from '@/lib/webPush';
+
+// The demo site shares this origin with the real one; its storage gets its own keys (lib/storageScope).
+if (import.meta.env.VITE_DEMO_SITE === 'true') scopeStorage('jobradar.demo:');
 
 applyTheme();
 watchSystemTheme();
 followPushClicks();
 
 async function start() {
+  // GitHub Pages answers a deep link into the demo (/JobRadar/demo/matches) with the real site's 404
+  // page, which is this app. Send it to the demo's own front door instead of a "not found".
+  const demoUrl = import.meta.env.VITE_DEMO_URL;
+  if (demoUrl && import.meta.env.VITE_API_MOCK !== 'true' && window.location.pathname.startsWith(demoUrl)) {
+    window.location.replace(demoUrl);
+    return false;
+  }
   // Mock mode: MSW answers every /api call in the browser, so the app runs with no backend.
   if (import.meta.env.VITE_API_MOCK === 'true') {
     const { startMockWorker } = await import('@/mocks/browser');
@@ -22,6 +33,7 @@ async function start() {
       <App />
     </StrictMode>,
   );
+  return true;
 }
 
 /**
@@ -42,6 +54,6 @@ function hideSplash() {
   }, wait);
 }
 
-void start().then(() => {
-  requestAnimationFrame(hideSplash);
+void start().then((started) => {
+  if (started) requestAnimationFrame(hideSplash);
 });

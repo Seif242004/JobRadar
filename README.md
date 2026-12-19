@@ -13,7 +13,9 @@ tells you what to apply to **now**, prepares a one-page CV for it from what you 
 answers questions through an AI agent: *"which of today's postings fit my backend skills?"*,
 *"why is this one a 62?"*. Nothing ever leaves in your name without your explicit approval.
 
-**Try it:** [seif242004.github.io/JobRadar](https://seif242004.github.io/JobRadar/)
+**Try it:** the [live demo](https://seif242004.github.io/JobRadar/demo/) runs the whole app in your
+browser with sample jobs and CVs, no account needed. The [real site](https://seif242004.github.io/JobRadar/)
+is invite-only for now.
 
 [![JobRadar landing page](docs/images/landing.png)](https://seif242004.github.io/JobRadar/)
 

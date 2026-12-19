@@ -125,6 +125,23 @@ export function ButtonLink({
   );
 }
 
+/** A plain link that looks like a button, for pages outside this app's router such as the demo site. */
+export function AnchorButton({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  className,
+  children,
+  ...rest
+}: ExternalButtonLinkProps) {
+  return (
+    <a className={buttonClass(variant, size, className)} {...rest}>
+      {icon && <Icon name={icon} size={16} />}
+      {children}
+    </a>
+  );
+}
+
 interface ExternalButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string;
   variant?: Variant;
