@@ -305,6 +305,114 @@ jobradar:
         config:
           boardToken: siwaresystems
           companyName: Si-Ware Systems
+      # Added 2026-12-19: Egyptian employers with public job boards (Cairo, Giza, Alexandria),
+      # each found through a live posting on its board, then MENA and remote-friendly boards that
+      # hire in or from Egypt every two hours so the hourly pass stays inside its time budget.
+      - key: workable-board:vezeeta
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: vezeeta
+          companyName: Vezeeta
+      - key: workable-board:flapkap
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: flapkap
+          companyName: FlapKap
+      - key: workable-board:rubikal
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: rubikal
+          companyName: Rubikal
+      - key: workable-board:tagaddod
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: tagaddod
+          companyName: Tagaddod
+      - key: workable-board:mondia-group
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: mondia-group
+          companyName: Mondia Group
+      - key: workable-board:valleysoft-1
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: valleysoft-1
+          companyName: Valleysoft
+      - key: workable-board:lamdax
+        type: workable-board
+        schedule: PT1H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: lamdax
+          companyName: LamdaX
+      - key: breezy:maxab
+        type: breezy
+        schedule: PT1H
+        config:
+          boardToken: maxab
+          companyName: MaxAB
+      - key: recruitee:elmenus
+        type: recruitee
+        schedule: PT1H
+        config:
+          boardToken: elmenus
+          companyName: elmenus
+      - key: lever:econstruct
+        type: lever
+        schedule: PT1H
+        config:
+          boardToken: econstruct
+          companyName: eConstruct
+      - key: greenhouse:interviewengineering
+        type: greenhouse
+        schedule: PT2H
+        config:
+          boardToken: interviewengineering
+          companyName: Interview Engineering
+      - key: workable-board:workmotion
+        type: workable-board
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: workmotion
+          companyName: WorkMotion
+      - key: workable-board:atheer-act
+        type: workable-board
+        schedule: PT2H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: atheer-act
+          companyName: Atheer
+      - key: lever:soum
+        type: lever
+        schedule: PT2H
+        config:
+          boardToken: soum
+          companyName: Soum
+      - key: greenhouse:ziina
+        type: greenhouse
+        schedule: PT2H
+        config:
+          boardToken: ziina
+          companyName: Ziina
+      - key: greenhouse:cobblestoneenergy4
+        type: greenhouse
+        schedule: PT2H
+        config:
+          boardToken: cobblestoneenergy4
+          companyName: Cobblestone Energy
       # Large employers on SmartRecruiters list thousands of jobs worldwide: country keeps each board
       # to the country that can match, and a slower schedule keeps the job-ad requests few.
       - key: smartrecruiters:procore-egypt
