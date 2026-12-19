@@ -3,7 +3,9 @@
 # Without the API_BASE_URL repository variable the build runs in demo mode: a service worker in
 # the browser answers every API call with sample data, so the link works with no backend.
 # Set API_BASE_URL (Settings > Secrets and variables > Actions > Variables) to the deployed
-# gateway's https://<host>/api to point the same site at the real backend.
+# gateway's https://<host>/api to point the same site at the real backend. The demo is then
+# published beside it at https://<owner>.github.io/<repo>/demo/: same app, sample data, no API
+# calls, so visitors can look around without an account and without using the backend.
 name: pages
 
 on:
@@ -38,11 +40,21 @@ jobs:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
           VITE_API_MOCK: ${{ vars.API_BASE_URL == '' && 'true' || 'false' }}
-        run: npm run build
+          VITE_DEMO_URL: ${{ vars.API_BASE_URL != '' && format('/{0}/demo/', github.event.repository.name) || '' }}
+        run: npm run build && mv dist site
+      - name: Build the demo
+        # Only next to a real backend; without one the main site is already the demo.
+        if: vars.API_BASE_URL != ''
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/demo/
+          VITE_API_MOCK: "true"
+          VITE_DEMO_SITE: "true"
+        run: npm run build && mv dist site/demo
       - name: Prepare the site
         # Pages has no rewrites; its 404 page is the app itself, so /JobRadar/matches loads too.
         # .nojekyll stops Pages from dropping files that start with an underscore.
         run: |
+          mv site dist
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
           find dist -name '*.map' -delete

@@ -2,11 +2,11 @@ import { useState, type ChangeEvent, type SyntheticEvent, type ReactNode } from 
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { identityApi } from '@/api/identity';
 import { Logo } from '@/components/domain/Logo';
-import { Button } from '@/components/ui/Button';
+import { AnchorButton, Button } from '@/components/ui/Button';
 import { Field, Input, PasswordInput } from '@/components/ui/Field';
 import { en } from '@/i18n/en';
 import { ApiError, messageOf } from '@/lib/http/errors';
-import { DEMO_ACCOUNT } from './demo';
+import { DEMO_ACCOUNT, DEMO_URL } from './demo';
 
 const t = en.auth;
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
@@ -153,6 +153,11 @@ export function SignInPage() {
             {t.tryDemo}
           </Button>
         )}
+        {DEMO_URL && (
+          <AnchorButton href={DEMO_URL} variant="secondary">
+            {t.tryDemo}
+          </AnchorButton>
+        )}
       </form>
     </AuthFrame>
   );
@@ -170,7 +175,7 @@ export function CreateAccountPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The invite code is optional: the server says so when this deployment requires one.
+  // The server decides whether a code is needed; the live site is invite-only, the demo is not.
   const fields: (keyof Errors)[] = ['displayName', 'email', 'password'];
 
   const onSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
@@ -236,7 +241,19 @@ export function CreateAccountPage() {
       }
     >
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
-        {input('inviteCode', { label: t.inviteCode, autoComplete: 'off' })}
+        {input('inviteCode', {
+          label: MOCK ? t.inviteCodeOptional : t.inviteCode,
+          autoComplete: 'off',
+          hint: MOCK ? undefined : t.inviteHint,
+        })}
+        {DEMO_URL && (
+          <p className="text-sm text-ink-2">
+            {t.noInvite}{' '}
+            <a href={DEMO_URL} className="font-medium text-accent-strong underline underline-offset-2">
+              {t.tryDemoLink}
+            </a>
+          </p>
+        )}
         {input('displayName', { label: t.displayName, autoComplete: 'name' })}
         {input('email', { label: t.email, type: 'email', autoComplete: 'email' })}
         {input('password', {
