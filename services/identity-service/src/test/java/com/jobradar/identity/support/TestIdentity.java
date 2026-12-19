@@ -46,7 +46,7 @@ public final class TestIdentity {
                 Duration.ofMinutes(10), Duration.ofDays(7), 4,
                 new IdentityProperties.Keys(null, Duration.ofDays(30), Duration.ofDays(2), true),
                 new IdentityProperties.LoginThrottle(3, 10, Duration.ofMinutes(15), Duration.ofMinutes(15)),
-                null, clients, null);
+                null, clients, null, List.of());
     }
 
     public static JobRadarProperties jobRadarProperties() {

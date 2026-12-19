@@ -156,6 +156,6 @@ class SigningKeysTest {
         return new IdentityProperties(p.openRegistration(), p.accessTokenTtl(), p.refreshTokenTtl(),
                 p.serviceTokenTtl(), p.inviteTtl(), p.passwordHashStrength(),
                 new IdentityProperties.Keys(null, p.keys().rotationPeriod(), p.keys().retiredKeyGrace(), false),
-                p.loginThrottle(), p.bootstrapAdmin(), p.serviceClients(), p.deletionReplay());
+                p.loginThrottle(), p.bootstrapAdmin(), p.serviceClients(), p.deletionReplay(), p.inviteCodes());
     }
 }

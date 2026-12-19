@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jobradar.contracts.events.UserRegistered;
+import com.jobradar.identity.config.IdentityProperties;
 import com.jobradar.identity.domain.AppUser;
 import com.jobradar.identity.domain.Invite;
 import com.jobradar.identity.domain.InviteNotRedeemableException;
@@ -88,6 +89,26 @@ class AuthServiceTest {
 
             service(true).register(new RegisterCommand(null, "a@example.com", PASSWORD, "A"));
             assertThat(users.count()).isOne();
+        }
+
+        @Test
+        void acceptsASharedCodeFromTheConfigurationAnyNumberOfTimes() {
+            var base = TestIdentity.properties(false);
+            var properties = new IdentityProperties(false, base.accessTokenTtl(), base.refreshTokenTtl(),
+                    base.serviceTokenTtl(), base.inviteTtl(), base.passwordHashStrength(), base.keys(),
+                    base.loginThrottle(), base.bootstrapAdmin(), base.serviceClients(), base.deletionReplay(),
+                    List.of(" Recruiters-2027 ", ""));
+            AuthService shared = new AuthService(users, invites, refreshTokens, encoder, identity.issuer,
+                    new LoginAttemptGuard(properties, identity.clock), events::add, identity.clock, properties);
+
+            shared.register(new RegisterCommand("recruiters-2027", "a@example.com", PASSWORD, "A"));
+            shared.register(new RegisterCommand("RECRUITERS-2027", "b@example.com", PASSWORD, "B"));
+
+            assertThat(users.count()).isEqualTo(2);
+            // The one-time invite is untouched, and a wrong shared code is still an unknown invite.
+            assertThat(invites.findByCodeForUpdate(CODE).orElseThrow().usedAt()).isNull();
+            assertThatThrownBy(() -> shared.register(new RegisterCommand("recruiters-2028", "c@example.com",
+                    PASSWORD, "C"))).isInstanceOf(InviteNotRedeemableException.class);
         }
 
         @Test

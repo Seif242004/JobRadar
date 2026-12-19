@@ -312,10 +312,6 @@ public final class LiteLauncher {
                     // replace its signing key, or everyone signed in there loses the key behind their session.
                     a.add("--jobradar.identity.keys.owns-stored-keys=false");
                 }
-                if (blank(env.get("JOBRADAR_OPEN_REGISTRATION"))) {
-                    // A public demo: anyone can create an account unless the host says otherwise.
-                    a.add("--JOBRADAR_OPEN_REGISTRATION=true");
-                }
             }
             case "application" -> {
                 if (blank(env.get("JOBRADAR_TOKEN_ENCRYPTION_SECRET"))) {
