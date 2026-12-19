@@ -357,9 +357,12 @@ jobradar:
         config:
           boardToken: lamdax
           companyName: LamdaX
+      # MaxAB's Breezy board answers 404 (checked 2026-12-19); kept switched off so the row added
+      # on the first start stops running.
       - key: breezy:maxab
         type: breezy
         schedule: PT1H
+        enabled: false
         config:
           boardToken: maxab
           companyName: MaxAB
@@ -407,6 +410,8 @@ jobradar:
         config:
           boardToken: ziina
           companyName: Ziina
+          # On Greenhouse's EU instance, which answers only on its own API.
+          region: eu
       - key: greenhouse:cobblestoneenergy4
         type: greenhouse
         schedule: PT2H
