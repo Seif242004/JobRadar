@@ -34,7 +34,7 @@ const t = en.radar;
 const DAY_MINUTES = 24 * 60;
 const WEEK_MINUTES = 7 * DAY_MINUTES;
 /** Rows in each list under the scope before "See all". */
-const LIST_SIZE = 4;
+const LIST_SIZE = 3;
 /** Cards in the top picks row. */
 const PICKS_SIZE = 8;
 
@@ -445,7 +445,7 @@ function PickCard({ match, onSave }: { match: MatchSummary; onSave: () => void }
   );
 }
 
-function SectionHead({ id, title, hint, more }: { id: string; title: string; hint: string; more: string }) {
+function SectionHead({ id, title, hint, more }: { id: string; title: string; hint: string; more?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <div className="min-w-0">
@@ -454,9 +454,11 @@ function SectionHead({ id, title, hint, more }: { id: string; title: string; hin
         </h2>
         <p className="text-sm text-ink-3">{hint}</p>
       </div>
-      <Link to={more} className="shrink-0 text-sm font-medium text-accent-strong hover:underline">
-        {t.seeAll}
-      </Link>
+      {more && (
+        <Link to={more} className="shrink-0 text-sm font-medium text-accent-strong hover:underline">
+          {t.seeAll}
+        </Link>
+      )}
     </div>
   );
 }
@@ -479,17 +481,18 @@ function ListSection({
   if (items.length === 0) return null;
   return (
     <section className="flex flex-col gap-3" aria-labelledby={id}>
-      <SectionHead id={id} title={title} hint={hint} more={more} />
-      <ul className="flex flex-col gap-3">
+      <SectionHead id={id} title={title} hint={hint} />
+      {/* A few short cards only: the Radar is a glance, the full list lives in Matches. */}
+      <ul className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--edge)]">
         {items.map((m) => (
-          <li
-            key={m.postingId}
-            className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--edge)]"
-          >
-            <MatchRow match={m} onSave={actions.toggleSave} onHide={actions.hide} />
+          <li key={m.postingId} className="border-b border-line last:border-b-0">
+            <MatchRow match={m} onSave={actions.toggleSave} onHide={actions.hide} compact />
           </li>
         ))}
       </ul>
+      <ButtonLink to={more} variant="secondary" className="self-start">
+        {t.seeMore}
+      </ButtonLink>
     </section>
   );
 }
