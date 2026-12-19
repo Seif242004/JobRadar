@@ -10,10 +10,20 @@ import java.util.Objects;
  * a strong fit (default 85 or more), a posting younger than an hour, and a tailored CV ready to send.
  * Tailoring starts when matching publishes the score, so the CV usually lands seconds to minutes
  * later; a match that could become an apply-now waits up to {@code cvWaitWindow} for it (but never
- * past the hour), and then falls back to an ordinary hot push. Warm matches are batched. Each posting
- * produces at most one push.
+ * past the hour), and then falls back to an ordinary hot push.
+ *
+ * <p>A match at or above the user's own threshold also gets a push when it is new to them, even if the
+ * posting is a day or two old: the hourly refresh finds many postings after their first hour, and those
+ * are still worth checking at once. "New to them" means matching first scored it for this user within
+ * {@link #NEW_TO_USER}, so a re-score after a CV change never replays older matches. Other warm matches
+ * are batched. Each posting produces at most one push.
  */
 public final class MatchAlertPolicy {
+
+    /** A strong match of a posting older than this is not pushed; it waits for the batch or digest. */
+    public static final Duration STRONG_MATCH_MAX_AGE = Duration.ofHours(72);
+    /** How soon after matching first scored a posting for the user a strong match still counts as new. */
+    public static final Duration NEW_TO_USER = Duration.ofHours(3);
 
     private final Duration applyNowMaxAge;
     private final Duration cvWaitWindow;
@@ -47,9 +57,17 @@ public final class MatchAlertPolicy {
             }
             return AlertDecision.HOT_PUSH;
         }
+        if (strong && c.band() != Band.DEADLINE && isNewStrongMatch(c, now)) {
+            return AlertDecision.HOT_PUSH;
+        }
         if (c.band() == Band.WARM && c.outcome() == null) {
             return AlertDecision.BATCH;
         }
         return AlertDecision.NOTHING;
+    }
+
+    private static boolean isNewStrongMatch(AlertCandidate c, Instant now) {
+        return now.isBefore(c.postedAt().plus(STRONG_MATCH_MAX_AGE))
+                && now.isBefore(c.firstScoredAt().plus(NEW_TO_USER));
     }
 }

@@ -124,8 +124,32 @@ the API. Without them the app uses its built-in fallbacks.
 |---|---|
 | `JSEARCH_API_KEY` | LinkedIn, Indeed and Glassdoor jobs through JSearch (refresh job only) |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, … | Real LLM answers for the agent, tailoring and embeddings (see [08](08-ai-agent.md)). The Copilot needs at least one: without a key it says that no AI model is connected. A Gemini key from Google AI Studio is free and needs no billing account. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push alerts on phones and browsers for new strong matches (see [Phone alerts](#phone-alerts)). Set all three in both places, with the same values. |
+| `FRONTEND_URL` | Render only: `https://seif242004.github.io/JobRadar`, so a tapped alert opens the job on the website. The refresh job sets it by itself. |
 | `JOBRADAR_SECRET` | Root for the internal service secrets. By default it is derived from the database password, so Render and the refresh job agree without it. Set the same value in both places if you set it. |
 | `JOBRADAR_OWNS_SIGNING_KEYS` | Leave unset. Only the serving deployment creates and rotates the JWT signing keys; the refresh job never does, and the CI start-up check sets it to `false`, so neither replaces the key behind everyone's session. |
+
+## Phone alerts
+
+The refresh job scores new postings every hour. A new match at or above the fit you choose in
+**Settings > Alerts** (85 by default) is pushed to every device where you turned notifications on,
+once per job, while the posting is under three days old and at most as many a day as you allow.
+
+1. Make a key pair once, on your own computer (needs Node.js):
+   `npx web-push generate-vapid-keys`. Keep the private key to yourself: it goes only into the
+   two places below, never into the repository or a chat.
+2. In GitHub: **Settings > Secrets and variables > Actions > New repository secret**, three times:
+   `VAPID_PUBLIC_KEY` (the public key), `VAPID_PRIVATE_KEY` (the private key) and `VAPID_SUBJECT`
+   (`https://seif242004.github.io/JobRadar/`, or `mailto:` and your email).
+3. In Render: **Environment**, add the same three plus `FRONTEND_URL` =
+   `https://seif242004.github.io/JobRadar`, then **Manual Deploy > Deploy latest reference**.
+4. On an iPhone (iOS 16.4 or newer): open the website in Safari, tap **Share > Add to Home
+   Screen**, open JobRadar from the Home Screen, sign in, then **Settings > Turn on browser
+   notifications** and allow. Apple only offers push to Home Screen web apps. On Android or a
+   computer, the same button works straight from the browser.
+5. **Send test** next to the new Web Push channel checks the whole path.
+
+If you change the keys later, every device has to turn notifications on again.
 
 ## Settings the process reads
 

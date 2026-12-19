@@ -186,6 +186,12 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+          # Phone and browser alerts for new strong matches; off until both keys are set as secrets.
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          # Where a tapped alert opens: the GitHub Pages site.
+          FRONTEND_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         # One connection per service here, so this run and the website's API together stay inside the
         # Supabase pool. The runner has memory to spare, so the heap is larger than on Render.
         run: |
@@ -196,6 +202,7 @@ jobs:
             -e JSEARCH_API_KEY -e ANTHROPIC_API_KEY -e CEREBRAS_API_KEY -e COHERE_API_KEY \
             -e DEEPSEEK_API_KEY -e GEMINI_API_KEY -e GROQ_API_KEY -e MISTRAL_API_KEY -e NVIDIA_API_KEY \
             -e OPENAI_API_KEY -e OPENROUTER_API_KEY -e TOGETHER_API_KEY \
+            -e VAPID_PUBLIC_KEY -e VAPID_PRIVATE_KEY -e VAPID_SUBJECT -e FRONTEND_URL \
             "${IMAGE,,}" 2>&1 | tee refresh.log \
             | grep --line-buffered -E "started in|lite is up|Refresh|Catch-up|ERROR|^[A-Za-z.]+(Exception|Error):|^Caused by:" \
             | awk '{ print substr($0, 1, 300); fflush() }'
