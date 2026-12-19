@@ -20,6 +20,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param bootstrapAdmin     the first administrator, created when the user table is empty
  * @param serviceClients     clients allowed to use the client-credentials grant
  * @param deletionReplay     re-announcing recent deletions so services that were down catch up
+ * @param inviteCodes        shared codes anyone may sign up with, any number of times, besides the
+ *                           one-time invites an administrator creates ({@code JOBRADAR_INVITE_CODES},
+ *                           comma-separated); empty by default, so sign-up then needs a one-time invite
  */
 @ConfigurationProperties("jobradar.identity")
 public record IdentityProperties(
@@ -33,7 +36,8 @@ public record IdentityProperties(
         LoginThrottle loginThrottle,
         BootstrapAdmin bootstrapAdmin,
         List<ServiceClient> serviceClients,
-        DeletionReplay deletionReplay) {
+        DeletionReplay deletionReplay,
+        List<String> inviteCodes) {
 
     public IdentityProperties {
         accessTokenTtl = Objects.requireNonNullElse(accessTokenTtl, Duration.ofMinutes(15));
@@ -46,6 +50,8 @@ public record IdentityProperties(
         bootstrapAdmin = Objects.requireNonNullElse(bootstrapAdmin, new BootstrapAdmin(null, null, null));
         serviceClients = serviceClients == null ? List.of() : List.copyOf(serviceClients);
         deletionReplay = Objects.requireNonNullElse(deletionReplay, new DeletionReplay(true, null));
+        inviteCodes = inviteCodes == null ? List.of()
+                : inviteCodes.stream().map(String::strip).filter(c -> !c.isEmpty()).toList();
     }
 
     /**

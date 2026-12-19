@@ -27,7 +27,7 @@ class AdminBootstrapTest {
 
     private AdminBootstrap bootstrap(String email, String password) {
         var properties = new IdentityProperties(false, null, null, null, Duration.ofDays(7), 4, null, null,
-                new IdentityProperties.BootstrapAdmin(email, password, null), null, null);
+                new IdentityProperties.BootstrapAdmin(email, password, null), null, null, null);
         return new AdminBootstrap(users, encoder, events::add, properties, clock);
     }
 

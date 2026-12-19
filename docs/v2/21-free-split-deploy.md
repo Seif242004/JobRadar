@@ -163,7 +163,8 @@ If you change the keys later, every device has to turn notifications on again.
 | `LITE_REFRESH_BUDGET` | `PT12M` | The longest a refresh run waits for the pipeline to go quiet |
 | `LITE_CATCH_UP_PER_SERVICE` | `400` | Older undelivered events each service sends again per refresh pass |
 | `LITE_HEAP` | `180m` | Maximum heap (`run.sh`) |
-| `JOBRADAR_OPEN_REGISTRATION` | `true` here | Anyone can create an account. Set `false` to require invite codes. |
+| `JOBRADAR_INVITE_CODES` | none | Shared sign-up codes, comma-separated, each usable any number of times. Sign-up needs one of these or a one-time invite from an admin. |
+| `JOBRADAR_OPEN_REGISTRATION` | `false` | `true` lets anyone create an account without a code. |
 
 ## Checks
 

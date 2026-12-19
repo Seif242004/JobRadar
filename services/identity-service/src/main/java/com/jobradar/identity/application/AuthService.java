@@ -16,11 +16,14 @@ import com.jobradar.identity.domain.RefreshToken;
 import com.jobradar.identity.domain.Role;
 import com.jobradar.identity.domain.TokenHash;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -49,6 +52,7 @@ public class AuthService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final boolean openRegistration;
+    private final List<byte[]> sharedInviteCodes;
     private final Duration refreshTokenTtl;
     private final SecureRandom random = new SecureRandom();
     /** Compared against when the email is unknown, so both paths cost one BCrypt check (no timing oracle). */
@@ -66,13 +70,15 @@ public class AuthService {
         this.events = events;
         this.clock = clock;
         this.openRegistration = properties.openRegistration();
+        this.sharedInviteCodes = properties.inviteCodes().stream().map(AuthService::codeBytes).toList();
         this.refreshTokenTtl = properties.refreshTokenTtl();
         this.dummyPasswordHash = passwordEncoder.encode("not-a-real-password-" + random.nextLong());
     }
 
     /**
-     * Creates an account from an invite (or without one when open registration is on), publishes
-     * {@code user.registered} through the outbox in the same transaction, and logs the user in.
+     * Creates an account from an invite, a shared invite code from the configuration, or without one
+     * when open registration is on; publishes {@code user.registered} through the outbox in the same
+     * transaction, and logs the user in.
      */
     @Transactional
     public TokenPair register(RegisterCommand command) {
@@ -80,8 +86,9 @@ public class AuthService {
         PasswordPolicy.check(command.password(), email);
         Instant now = clock.instant();
 
-        Optional<Invite> invite = findInvite(command.inviteCode());
-        if (invite.isEmpty() && !openRegistration) {
+        boolean shared = isSharedCode(command.inviteCode());
+        Optional<Invite> invite = shared ? Optional.empty() : findInvite(command.inviteCode());
+        if (invite.isEmpty() && !shared && !openRegistration) {
             throw IdentityProblems.inviteRequired();
         }
         invite.ifPresent(i -> i.ensureRedeemableBy(email, now));
@@ -96,7 +103,8 @@ public class AuthService {
             invites.save(i);
         });
         events.publishEvent(new UserRegistered(user.id(), user.email(), user.displayName()));
-        log.info("user registered id={} email={} invite={}", user.id(), EmailAddress.mask(email), invite.isPresent());
+        log.info("user registered id={} email={} invite={}", user.id(), EmailAddress.mask(email),
+                shared ? "shared" : invite.isPresent());
         return startSession(user, now);
     }
 
@@ -175,6 +183,23 @@ public class AuthService {
                 now.plus(refreshTokenTtl)));
         IssuedToken access = accessTokens.forUser(user);
         return new TokenPair(access.value(), secret, access.expiresInSeconds());
+    }
+
+    /** A shared code is matched case-insensitively, in constant time, so it cannot be guessed by timing. */
+    private boolean isSharedCode(String rawCode) {
+        if (rawCode == null || rawCode.isBlank() || sharedInviteCodes.isEmpty()) {
+            return false;
+        }
+        byte[] given = codeBytes(rawCode);
+        boolean match = false;
+        for (byte[] code : sharedInviteCodes) {
+            match |= MessageDigest.isEqual(code, given);
+        }
+        return match;
+    }
+
+    private static byte[] codeBytes(String code) {
+        return code.strip().toUpperCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
     }
 
     private Optional<Invite> findInvite(String rawCode) {

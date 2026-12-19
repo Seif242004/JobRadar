@@ -43,6 +43,8 @@ jobradar:
     client-secret: ${SERVICE_CLIENT_SECRET:}
   identity:
     open-registration: ${JOBRADAR_OPEN_REGISTRATION:false}
+    # Shared sign-up codes, comma-separated, usable any number of times (empty: one-time invites only).
+    invite-codes: ${JOBRADAR_INVITE_CODES:}
     access-token-ttl: ${JOBRADAR_ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: ${JOBRADAR_REFRESH_TOKEN_TTL:30d}
     service-token-ttl: ${JOBRADAR_SERVICE_TOKEN_TTL:10m}
