@@ -28,6 +28,7 @@ import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { formatAge, formatAgeSince, formatDate } from '@/lib/time';
 import { DEFAULT_MAX_AGE_MINUTES, fitWindow } from './geometry';
 import { Radar } from './Radar';
+import { editionOf } from './edition';
 
 const t = en.radar;
 const DAY_MINUTES = 24 * 60;
@@ -53,6 +54,7 @@ const windowLabel = (minutes: number) =>
  * is the fit) with the picked job under it, a row of top picks and two short lists: what just came
  * in and what closes soon. Everything leads to the full lists on Matches.
  */
+
 export function RadarPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -177,7 +179,7 @@ export function RadarPage() {
   return (
     <Page
       title={t.title}
-      kicker={t.kicker}
+      kicker={t.kicker[editionOf(new Date().getHours())]}
       lede={<span className="mask-reveal inline-block">{lede}</span>}
       wide
     >

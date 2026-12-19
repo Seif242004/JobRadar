@@ -338,7 +338,13 @@ export const en = {
   radar: {
     title: 'Radar',
     lede: 'Your newest matches, by how well they fit.',
-    kicker: 'the morning edition',
+    /** By the reader's local hour, see editionOf in RadarPage. */
+    kicker: {
+      morning: 'the morning edition',
+      afternoon: 'the afternoon edition',
+      evening: 'the evening edition',
+      night: 'the late edition',
+    },
     sinceLast: '{n} new since you last looked, {ago}.',
     sinceLastOne: 'One new since you last looked, {ago}.',
     sinceLastNone: 'Nothing new since you last looked. Sources refresh about every hour.',
