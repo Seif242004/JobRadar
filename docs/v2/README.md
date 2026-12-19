@@ -29,6 +29,7 @@ the options that lost.
 | 20 | [Heuristic evaluation](20-heuristic-evaluation.md) | Nielsen's 10 heuristics across every page, with severities, fixes and the regression checks |
 | 21 | [Free split deploy](21-free-split-deploy.md) | Supabase database, one-process API on Render, hourly refresh on GitHub Actions, site on Pages; no card |
 | ADR | [Decision records](adr/README.md) | The 15 decisions behind the design, with the options that lost |
+| Research | [Product research](research/product-research.md) | What Egyptian and regional career products do, and what JobRadar borrowed |
 
 ## Reading order for an interview
 

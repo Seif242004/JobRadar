@@ -5,7 +5,7 @@ jobs for its users. This document records what it offers, what JobRadar adopted 
 in the design, and what JobRadar deliberately does differently. JobRadar keeps its own name,
 branding and visual design; nothing here copies Raya's interface or text.
 
-An earlier research pass ([`docs/PRODUCT_RESEARCH.md`](../PRODUCT_RESEARCH.md)) could not find the
+An earlier research pass ([`research/product-research.md`](research/product-research.md)) could not find the
 product; it has since been identified by its site.
 
 ## What Raya is (its own claims)

@@ -1,30 +1,37 @@
 # JobRadar
 
 [![CI](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Seif242004/JobRadar/actions/workflows/ci.yml)
+[![Live site](https://img.shields.io/badge/live-seif242004.github.io%2FJobRadar-e11d3a)](https://seif242004.github.io/JobRadar/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB)
 
-**An Egypt-first job-search copilot.** JobRadar watches public job sources around the clock, ranks
-every new posting against *your own* CV, tells you what to apply to **now**, prepares a one-page CV
-for it from what you already wrote, and answers questions through an AI agent: *"which of today's
-postings fit my backend skills?"*, *"why is this one a 62?"*. Nothing ever leaves in your name
-without your explicit approval.
+**An Egypt-first job-search copilot for students and early-career engineers.** JobRadar reads job
+boards and company careers pages around the clock, ranks every new posting against *your own* CV,
+tells you what to apply to **now**, prepares a one-page CV for it from what you already wrote, and
+answers questions through an AI agent: *"which of today's postings fit my backend skills?"*,
+*"why is this one a 62?"*. Nothing ever leaves in your name without your explicit approval.
 
-This is **v2**: a rebuild of the v1 modular monolith (still on the
-[`main`](https://github.com/Seif242004/JobRadar/tree/main) branch) as ten Spring Boot microservices,
-a Python learning-to-rank service, a React app and a multi-provider LLM gateway, designed to run for
-free on one cloud VM. Every design decision is written down in [`docs/v2`](docs/v2/README.md), with an
-[ADR](docs/v2/adr/README.md) for each trade-off.
+**Try it:** [seif242004.github.io/JobRadar](https://seif242004.github.io/JobRadar/)
+
+[![JobRadar landing page](docs/images/landing.png)](https://seif242004.github.io/JobRadar/)
+
+Under the hood it is ten Spring Boot microservices, a Python learning-to-rank service, a React app
+and a multi-provider LLM gateway. Every design decision is written down in
+[`docs/v2`](docs/v2/README.md), with an [ADR](docs/v2/adr/README.md) for each trade-off. It replaced a
+v1 modular monolith, kept in [`legacy/`](legacy/README.md).
 
 ## What it does
 
-- **Freshness first.** Sources are polled on a one-minute tick; a strong match posted in the last two
-  hours reaches you within five minutes, by Web Push, Telegram, ntfy, e-mail or the live radar.
-- **Legal sources only.** Official ATS boards (Greenhouse, Lever, Workable, Ashby), Remotive,
-  Himalayas, careers pages within `robots.txt`, and the job-alert e-mails you already receive in one
-  Gmail label. No scraping of LinkedIn, Wuzzuf or social media.
+- **Freshness first.** About 60 sources are read every hour online (on a one-minute tick in the full
+  deploy). A new strong match reaches you as a push on your phone (iPhone Home Screen app included),
+  Telegram, ntfy, e-mail or the live radar.
+- **Polite, legal sources.** Official ATS boards (Greenhouse, Lever, Workable, Ashby, SmartRecruiters,
+  Recruitee, Breezy), Wuzzuf and Bayt public pages within `robots.txt`, remote boards (Remotive,
+  Himalayas, Jobicy, Remote OK, Arbeitnow), Google for Jobs through the JSearch API, and any link you
+  share. No sign-in to any job board, no browser impersonation, and a source pauses itself when a site
+  pushes back. Details: [18 · Where jobs come from](docs/v2/18-job-sources.md).
 - **Fake-job filtering you can read.** Every posting gets a trust score with named flags
   (`PAY_TO_APPLY`, `MLM`, `CONTACT_ONLY_WHATSAPP_OR_TELEGRAM`, `UNREALISTIC_PAY`, ...); low-trust
   postings are held back *and the reason is shown*.
@@ -75,6 +82,18 @@ never disagree; consumers are idempotent; one trace follows a posting from conne
 HTTP and Kafka hops. Details: [architecture](docs/v2/02-architecture.md),
 [services](docs/v2/03-services.md), [events](docs/v2/05-events.md), [flows](docs/v2/07-flows.md).
 
+## How it runs online, for free
+
+The full system wants Kafka, Redis and one container per service. The live site runs the same code
+on four free services instead ([21 · Free split deploy](docs/v2/21-free-split-deploy.md)):
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Website | GitHub Pages | The React app, deployed on every merge to `main` |
+| API | Render free web service | All ten services in one Java process ([`services/lite`](services/lite/README.md)): Kafka is swapped for an in-process event bus behind the same outbox |
+| Database | Supabase free Postgres | One schema per service, pgvector for embeddings |
+| Job refresh | GitHub Actions, hourly | The same process in refresh mode: reads every due source, lets matching and alerts catch up, exits |
+
 ## Tech stack
 
 | Layer | Choice |
@@ -96,7 +115,7 @@ free memory. **No API key is needed:** the LLM gateway answers from its mock pro
 one to `.env`.
 
 ```bash
-git clone -b v2 https://github.com/Seif242004/JobRadar.git && cd JobRadar
+git clone https://github.com/Seif242004/JobRadar.git && cd JobRadar
 make up          # creates .env with generated local secrets, builds the images, starts everything
 make demo-seed   # logs in as the admin, imports an example profile, ingests a public job board
 ```
@@ -139,17 +158,22 @@ JobRadar/
 │   ├── jobradar-contracts/  event records and topic names: the published language
 │   └── jobradar-starter/    security, errors, tracing, Kafka JSON, outbox defaults
 ├── services/                gateway, identity, profile, ingestion, matching, tailoring, application,
-│                            notification, llm-gateway, agent (Java) and ranker-service (Python)
-├── frontend/                React app and its nginx image
+│                            notification, llm-gateway, agent (Java), ranker-service (Python), and
+│                            lite: all of them in one process for the free deploy
+├── frontend/                React app (GitHub Pages, or its nginx image)
 ├── deploy/
-│   ├── compose/             infrastructure, full stack, observability; Caddy for the free VM
+│   ├── free/                SQL run by the hourly refresh: status report, housekeeping, keep-awake
+│   ├── compose/             infrastructure, full stack, observability; Caddy for a VM
+│   ├── oracle/              scripts for the Oracle Always Free VM
 │   ├── observability/       OTel Collector, Prometheus rules, Tempo, Loki, Grafana dashboards
 │   ├── helm/jobradar/       Kubernetes chart
-│   ├── terraform/           Oracle Always Free VM (the real target) and AWS (reference, costs money)
+│   ├── terraform/           Oracle Always Free VM and AWS (reference, costs money)
 │   └── scripts/             init-env.sh, demo-seed.sh
-├── docs/v2/                 the design: 17 documents and 15 ADRs
-├── legacy/v1/               the v1 monolith being ported
-└── .github/                 CI, images, CodeQL, releases, Dependabot, templates
+├── docs/
+│   ├── v2/                  the design: 21 documents and 15 ADRs
+│   └── images/              pictures used in this README
+├── legacy/v1/               the v1 modular monolith, kept for reference
+└── .github/                 CI, images, CodeQL, releases, hourly refresh, source check, templates
 ```
 
 ## Documentation
@@ -161,8 +185,10 @@ Start at [docs/v2/README.md](docs/v2/README.md). The short tour:
 [benchmark against the closest product](docs/v2/17-raya-benchmark.md). Operations:
 [deployment](docs/v2/10-deployment.md), [CI/CD](docs/v2/11-ci-cd.md),
 [observability and security](docs/v2/12-observability-and-security.md),
-[testing strategy](docs/v2/13-testing-strategy.md), and the
-[engineering guide](docs/v2/15-engineering-guide.md) for how code is laid out.
+[testing strategy](docs/v2/13-testing-strategy.md), the
+[free split deploy](docs/v2/21-free-split-deploy.md) that runs the live site, and the
+[engineering guide](docs/v2/15-engineering-guide.md) for how code is laid out. Each service folder
+also has a short README.
 
 ## Testing
 
