@@ -83,6 +83,28 @@ class MatchAlertPolicyTest {
     }
 
     @Test
+    void aStrongMatchFoundLateIsStillPushedWhileItIsNewToTheUser() {
+        // Posted a day ago, first scored for this user ten minutes ago, above their own threshold.
+        assertThat(policy.decide(candidate(Band.WARM, 88.0, 24 * 60, 10, false, null), 85, NOW))
+                .isEqualTo(AlertDecision.HOT_PUSH);
+        assertThat(policy.decide(candidate(Band.WARM, 72.0, 24 * 60, 10, false, null), 70, NOW))
+                .isEqualTo(AlertDecision.HOT_PUSH);
+    }
+
+    @Test
+    void aReScoreNeverReplaysOlderStrongMatches() {
+        // Scored for the user four hours ago and batched then; a CV change re-scores it now.
+        assertThat(policy.decide(candidate(Band.WARM, 88.0, 24 * 60, 4 * 60, false, AlertOutcome.WARM_BATCH), 85,
+                NOW)).isEqualTo(AlertDecision.NOTHING);
+    }
+
+    @Test
+    void aStrongMatchOlderThanThreeDaysIsNotPushed() {
+        assertThat(policy.decide(candidate(Band.WARM, 95.0, 73 * 60, 0, false, null), 85, NOW))
+                .isEqualTo(AlertDecision.BATCH);
+    }
+
+    @Test
     void aQueuedWarmMatchThatTurnsHotIsStillPushed() {
         assertThat(policy.decide(candidate(Band.HOT, 70.0, 30, 0, false, AlertOutcome.WARM_BATCH), 85, NOW))
                 .isEqualTo(AlertDecision.HOT_PUSH);

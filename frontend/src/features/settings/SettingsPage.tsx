@@ -36,7 +36,7 @@ import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
 import { putBack, useUndoable } from '@/lib/useUndoable';
-import { subscribeToPush, webPushSupported } from '@/lib/webPush';
+import { pushBlocker, subscribeToPush } from '@/lib/webPush';
 
 const t = en.settings;
 
@@ -835,8 +835,7 @@ function WebPushConnect() {
   const toast = useToast();
   const subscribe = useMutation({
     mutationFn: async () => {
-      const { publicKey } = await notificationsApi.webPushKey();
-      const sub = await subscribeToPush(publicKey);
+      const sub = await subscribeToPush(async () => (await notificationsApi.webPushKey()).publicKey);
       return notificationsApi.addChannel({
         kind: 'WEB_PUSH',
         target: sub.endpoint,
@@ -857,7 +856,27 @@ function WebPushConnect() {
         'error',
       ),
   });
-  if (!webPushSupported()) return null;
+  const blocker = pushBlocker();
+  if (blocker === 'unsupported') return null;
+  if (blocker !== 'none') {
+    return (
+      <div className="flex flex-col gap-2 border-t border-line pt-5">
+        <h3 className="font-sans text-base font-semibold tracking-normal">{t.channelKinds.WEB_PUSH}</h3>
+        {blocker === 'add-to-home-screen' ? (
+          <>
+            <p className="text-sm text-ink-2">{t.iosPushLede}</p>
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
+              {t.iosPushSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <p className="text-sm text-ink-2">{t.iosPushUpdate}</p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-5">
       <h3 className="font-sans text-base font-semibold tracking-normal">{t.channelKinds.WEB_PUSH}</h3>
@@ -946,7 +965,7 @@ function AlertsSection() {
             </div>
           )}
           <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-            <Field label={t.applyNowMinFit}>
+            <Field label={t.applyNowMinFit} hint={t.applyNowMinFitHint}>
               <Select
                 value={value.applyNowMinFit}
                 onChange={(e) => setEdit({ ...value, applyNowMinFit: Number(e.target.value) })}
