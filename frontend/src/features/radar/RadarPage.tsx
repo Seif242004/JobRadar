@@ -26,7 +26,7 @@ import { useLastVisit } from '@/lib/motion';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { formatAge, formatAgeSince, formatDate } from '@/lib/time';
-import { DEFAULT_MAX_AGE_MINUTES, fitWindow } from './geometry';
+import { DEFAULT_MAX_AGE_MINUTES, fitWindow, topForScope } from './geometry';
 import { Radar } from './Radar';
 import { editionOf } from './edition';
 
@@ -103,10 +103,13 @@ export function RadarPage() {
     for (const m of all) out[levelOf(m)]++;
     return out;
   }, [all]);
-  const onScope = useMemo(
+  const inLevel = useMemo(
     () => (level === 'ALL' ? all : all.filter((m) => levelOf(m) === level)),
     [all, level],
   );
+  // Only the best few get a dot, so a busy day never turns the scope into a smear; the rest wait in Matches.
+  const onScope = useMemo(() => topForScope(inLevel), [inLevel]);
+  const offScope = inLevel.length - onScope.length;
   const scopeWindow = useMemo(() => fitWindow(onScope, maxAge), [onScope, maxAge]);
 
   // The picked job: whatever the user tapped, else the best fit on the scope. Arrows step by fit.
@@ -267,6 +270,14 @@ export function RadarPage() {
                 onOpen={(id) => void navigate(`/postings/${id}`)}
               />
               <p className="text-center text-xs text-ink-3">{t.howToRead}</p>
+              {offScope > 0 && (
+                <Link
+                  to="/matches?band=ALL"
+                  className="self-center text-sm font-medium text-accent-strong hover:underline"
+                >
+                  {fmt(t.moreOffScope, { n: offScope })}
+                </Link>
+              )}
               {selected && (
                 <Picked
                   match={selected}

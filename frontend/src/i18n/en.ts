@@ -371,6 +371,7 @@ export const en = {
     centre: 'matches',
     centreOne: 'match',
     howToRead: 'Newer jobs sit closer to the middle. Colour shows the fit. Tap a dot to see the job.',
+    moreOffScope: '+{n} more in Matches',
     blipLabel: '{title} at {company}, {fit}, {age}',
     canvasLabel: 'Radar of {n} matches. Use Tab to move between them.',
     pickedLabel: 'Picked job',

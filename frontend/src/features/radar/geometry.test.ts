@@ -16,6 +16,7 @@ import {
   toBlips,
   toPercent,
   zonesFor,
+  topForScope,
 } from './geometry';
 
 const match = (over: Partial<MatchSummary>): MatchSummary => ({
@@ -186,5 +187,23 @@ describe('toBlips', () => {
   it('leaves ineligible matches off the scope', () => {
     const blips = toBlips([match({ postingId: 'ok' }), match({ postingId: 'filtered', band: 'INELIGIBLE' })]);
     expect(blips.map((b) => b.id)).toEqual(['ok']);
+  });
+});
+
+describe('topForScope', () => {
+  const job = (id: string, fitScore: number | null, ageMinutes: number) => ({ id, fitScore, ageMinutes });
+
+  it('keeps at most eight dots, freshest strong fits first', () => {
+    const many = Array.from({ length: 30 }, (_, i) => job(`j${i}`, 60 + i, i * 60));
+    const top = topForScope(many);
+    expect(top).toHaveLength(8);
+    // A 95 posted now beats a 99 posted three days ago.
+    const picked = topForScope([job('old', 99, 3 * 24 * 60), job('new', 95, 10)], 1);
+    expect(picked[0]?.id).toBe('new');
+  });
+
+  it('puts unscored jobs last and keeps a short list as it is', () => {
+    const top = topForScope([job('none', null, 1), job('scored', 50, 600)]);
+    expect(top.map((m) => m.id)).toEqual(['scored', 'none']);
   });
 });

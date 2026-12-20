@@ -217,6 +217,21 @@ export function spread(points: { radius: number; bearing: number }[]): void {
   }
 }
 
+/** How many dots the radar draws at most; past this it stops being readable on a phone. */
+export const MAX_DOTS = 8;
+
+/**
+ * The few matches worth a dot: fit times freshness, where freshness halves every day, so a strong
+ * new job beats a slightly stronger old one. Unscored jobs count as a fit of 0 and go last.
+ */
+export function topForScope<T extends Pick<MatchSummary, 'fitScore' | 'ageMinutes'>>(
+  matches: T[],
+  limit: number = MAX_DOTS,
+): T[] {
+  const score = (m: T) => (m.fitScore ?? 0) * 0.5 ** (m.ageMinutes / MINUTE_DAY);
+  return [...matches].sort((a, b) => score(b) - score(a) || a.ageMinutes - b.ageMinutes).slice(0, limit);
+}
+
 /** The matches a scope reaching back `windowMinutes` draws. */
 function onScope(matches: MatchSummary[], windowMinutes: number): MatchSummary[] {
   return matches.filter((m) => isShownBand(m.band) && m.ageMinutes <= windowMinutes);
