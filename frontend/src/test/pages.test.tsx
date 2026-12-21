@@ -464,6 +464,50 @@ describe('job sources', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
+  it('changes the password from Settings and keeps this device signed in', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    const before = session.refreshToken;
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'Password' });
+    const submit = within(section).getByRole('button', { name: 'Change password' });
+
+    await user.type(within(section).getByLabelText('Current password'), 'radar-demo-2027');
+    await user.type(within(section).getByLabelText('New password'), 'a brand new passphrase');
+    await user.type(within(section).getByLabelText('Type the new password again'), 'a brand new pass');
+    await user.tab();
+    expect(await within(section).findByText('The two new passwords do not match.')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    await user.type(within(section).getByLabelText('Type the new password again'), 'phrase');
+    await user.click(submit);
+    expect(await screen.findByText('Password changed. Other devices are signed out.')).toBeInTheDocument();
+    expect(session.isSignedIn).toBe(true);
+    expect(session.refreshToken).not.toBe(before);
+    expect(within(section).getByLabelText('Current password')).toHaveValue('');
+  });
+
+  it('shows a wrong current password next to its field', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    renderRoute('/settings');
+    const section = await screen.findByRole('region', { name: 'Password' });
+    await user.type(within(section).getByLabelText('Current password'), 'not-my-password');
+    await user.type(within(section).getByLabelText('New password'), 'a brand new passphrase');
+    await user.type(within(section).getByLabelText('Type the new password again'), 'a brand new passphrase');
+    server.use(
+      http.post('/api/users/me/password', () =>
+        HttpResponse.json(
+          { type: 'https://jobradar.dev/problems/wrong-password', title: 'Wrong password', status: 400 },
+          { status: 400 },
+        ),
+      ),
+    );
+    await user.click(within(section).getByRole('button', { name: 'Change password' }));
+    expect(await within(section).findByText('That is not your current password.')).toBeInTheDocument();
+    expect(session.isSignedIn).toBe(true);
+  });
+
   it('shows where jobs come from in plain words in Settings', async () => {
     signInDemo();
     renderRoute('/settings?tab=search');

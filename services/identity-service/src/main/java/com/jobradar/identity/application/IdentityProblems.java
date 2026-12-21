@@ -29,6 +29,11 @@ public final class IdentityProblems {
                 "JobRadar is invite-only; registering needs an invite code.");
     }
 
+    /** Changing the password needs the current one; a wrong one is a plain 400, not a 401, so the client keeps its session. */
+    public static ApiException wrongPassword() {
+        return ApiException.badRequest("wrong-password", "Wrong password", "The current password is incorrect.");
+    }
+
     public static ApiException accountNotFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "account-not-found", "Account not found",
                 "This account does not exist or has been deleted.");
