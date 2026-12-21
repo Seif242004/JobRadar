@@ -464,6 +464,43 @@ describe('job sources', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
+  it('lets an admin create, list and revoke invite codes', async () => {
+    const user = userEvent.setup();
+    signInDemo();
+    renderRoute('/admin/invites');
+    expect(await screen.findByRole('heading', { name: 'Invite codes' })).toBeInTheDocument();
+    const list = await screen.findByRole('region', { name: 'Your codes' });
+    expect(await within(list).findByText('K7QM-WX3P-9TRF-2HDN')).toBeInTheDocument();
+    // Used and expired codes are listed but cannot be revoked.
+    expect(within(list).getAllByRole('button', { name: 'Revoke' })).toHaveLength(1);
+
+    await user.type(screen.getByLabelText('Only for this email (optional)'), 'new.person@example.com');
+    await user.click(screen.getByRole('button', { name: 'Create code' }));
+    const status = await screen.findByRole('status');
+    const code = /[A-Z2-9]{4}(-[A-Z2-9]{4}){3}/.exec(status.textContent)?.[0];
+    expect(code).toBeDefined();
+    expect(await within(list).findByText(code!)).toBeInTheDocument();
+    expect(db.invites[0]?.email).toBe('new.person@example.com');
+
+    await user.click(within(list).getAllByRole('button', { name: 'Revoke' })[0]!);
+    const dialog = await screen.findByRole('dialog', { name: `Revoke ${code}?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke code' }));
+    expect(await screen.findByText(`Code ${code} revoked.`)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(list).queryByText(code!)).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps invite codes away from someone who is not an admin', async () => {
+    signInDemo();
+    for (const u of db.users.values()) u.roles = ['USER'];
+    renderRoute('/admin/invites');
+    expect(
+      await screen.findByText(/Only an admin of this JobRadar server can manage invite codes/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create code' })).not.toBeInTheDocument();
+  });
+
   it('shows where jobs come from in plain words in Settings', async () => {
     signInDemo();
     renderRoute('/settings?tab=search');

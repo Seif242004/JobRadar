@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,22 @@ public class InviteService {
         }
         Instant now = clock.instant();
         return invites.save(Invite.issue(uniqueCode(), adminId, email, now, now.plus(validity)));
+    }
+
+    /**
+     * Withdraws an invite nobody has used yet, so the code stops working. A used invite stays: it records
+     * who brought the account in.
+     */
+    @Transactional
+    public void revoke(String rawCode) {
+        Invite invite = invites.findByCodeForUpdate(InviteCode.normalize(rawCode))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "invite-not-found", "Invite not found",
+                        "There is no invite with this code."));
+        if (invite.usedAt() != null) {
+            throw ApiException.conflict("invite-used", "Invite already used",
+                    "Someone already signed up with this invite, so it cannot be revoked.");
+        }
+        invites.delete(invite);
     }
 
     @Transactional(readOnly = true)

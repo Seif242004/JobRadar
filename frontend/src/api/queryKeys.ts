@@ -7,6 +7,7 @@ import type { MatchFilters } from './matching';
  */
 export const qk = {
   me: ['me'] as const,
+  invites: ['invites'] as const,
   profile: ['profile'] as const,
   onboarding: ['profile', 'onboarding'] as const,
   cvPreferences: ['profile', 'cv-preferences'] as const,

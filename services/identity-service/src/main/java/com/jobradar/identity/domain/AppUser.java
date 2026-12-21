@@ -85,6 +85,12 @@ public class AppUser {
         this.displayName = requireDisplayName(newDisplayName);
     }
 
+    /** Makes the account an administrator. Granting it twice is a no-op. */
+    public void grantAdmin() {
+        ensureActive();
+        roles.add(Role.ADMIN);
+    }
+
     public void recordLogin(Instant now) {
         ensureActive();
         this.lastLoginAt = now;

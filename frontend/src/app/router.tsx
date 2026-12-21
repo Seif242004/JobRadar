@@ -132,6 +132,10 @@ export function routes(queryClient: QueryClient): RouteObject[] {
             { path: 'help', ...page(() => import('@/features/help/HelpPage'), 'HelpPage') },
             { path: 'settings', ...page(() => import('@/features/settings/SettingsPage'), 'SettingsPage') },
             {
+              path: 'admin/invites',
+              ...page(() => import('@/features/settings/AdminInvitesPage'), 'AdminInvitesPage'),
+            },
+            {
               path: 'admin/sources',
               ...page(() => import('@/features/settings/AdminSourcesPage'), 'AdminSourcesPage'),
             },

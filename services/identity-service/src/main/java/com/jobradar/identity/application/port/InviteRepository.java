@@ -15,6 +15,8 @@ public interface InviteRepository {
 
     boolean existsByCode(String code);
 
+    void delete(Invite invite);
+
     /** Newest first; with a cursor, only invites strictly after ({@code createdAt}, {@code code}) in that order. */
     List<Invite> findPage(Instant cursorCreatedAt, String cursorCode, int limit);
 }

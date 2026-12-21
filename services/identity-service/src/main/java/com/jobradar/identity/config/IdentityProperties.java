@@ -95,14 +95,22 @@ public record IdentityProperties(
         }
     }
 
-    /** First administrator ({@code JOBRADAR_ADMIN_EMAIL}, {@code JOBRADAR_ADMIN_PASSWORD}). */
+    /**
+     * The administrator ({@code JOBRADAR_ADMIN_EMAIL}, {@code JOBRADAR_ADMIN_PASSWORD}). With both set the
+     * account is created on an empty database; with the email set, an existing account with that address
+     * is made an administrator at startup.
+     */
     public record BootstrapAdmin(String email, String password, String displayName) {
         public BootstrapAdmin {
             displayName = displayName == null || displayName.isBlank() ? "Administrator" : displayName;
         }
 
         public boolean configured() {
-            return email != null && !email.isBlank() && password != null && !password.isBlank();
+            return hasEmail() && password != null && !password.isBlank();
+        }
+
+        public boolean hasEmail() {
+            return email != null && !email.isBlank();
         }
     }
 
