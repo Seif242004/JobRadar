@@ -49,12 +49,12 @@ class LiteLauncherArgumentsTest {
     }
 
     @Test
-    void theWebsiteKeepsIdleConnectionsForMinutesAndARefreshForSeconds() {
+    void theWebsiteKeepsIdleConnectionsForAMinuteAndARefreshFor20Seconds() {
         Map<String, String> refresh = new HashMap<>(ENV);
         refresh.put("JOBRADAR_MODE", "refresh");
         for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
             assertThat(argsFor(service.name(), ENV))
-                    .contains("--spring.datasource.hikari.minimum-idle=0", "--spring.datasource.hikari.idle-timeout=300000");
+                    .contains("--spring.datasource.hikari.minimum-idle=0", "--spring.datasource.hikari.idle-timeout=60000");
             assertThat(argsFor(service.name(), refresh)).contains("--spring.datasource.hikari.idle-timeout=20000");
         }
     }

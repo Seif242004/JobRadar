@@ -45,11 +45,13 @@ public final class LiteLauncher {
 
     /** A service: its Spring application, name (its resources live under lite/name), port and schema. */
     /**
-     * How long the website's services keep an unused database connection. It was 20 seconds, so every job
-     * that runs less often than that (most of them) opened a new connection each time, and each opening is
-     * a TLS handshake that Supabase counts as egress: about 20,000 a day.
+     * How long the website's services keep an unused database connection. It was 20 seconds, so the jobs
+     * that run every 30 seconds opened a new connection each time, and each opening is a TLS handshake that
+     * Supabase counts as egress. One minute keeps those connections open but still lets go soon enough that
+     * the website and a refresh (about 21 connections at its peak, measured) stay under the session
+     * pooler's 30.
      */
-    static final Duration SERVE_IDLE_TIMEOUT = Duration.ofMinutes(5);
+    static final Duration SERVE_IDLE_TIMEOUT = Duration.ofMinutes(1);
     /**
      * A refresh run stays at 20 seconds. It is busy for most of its life anyway, and letting go quickly keeps
      * the website and a refresh together under the session pooler's 30 connections.
