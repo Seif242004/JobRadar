@@ -36,7 +36,7 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   keys exposed as JWKS, client-credentials tokens for service-to-service calls.
 - **Data:** `app_user`, `invite`, `refresh_token`, `signing_key`, `service_client`.
 - **API:** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`,
-  `GET /users/me`, `DELETE /users/me`, `POST /invites`, `GET /invites`, `DELETE /invites/{code}`, `POST /oauth2/token` (client credentials),
+  `GET /users/me`, `DELETE /users/me`, `POST /users/me/password`, `POST /invites`, `GET /invites`, `DELETE /invites/{code}`, `POST /oauth2/token` (client credentials),
   `GET /.well-known/jwks.json`.
 - **Events out:** `user.registered`, `user.deleted`.
 

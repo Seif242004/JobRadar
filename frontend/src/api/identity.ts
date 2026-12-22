@@ -88,6 +88,15 @@ export const identityApi = {
   createInvite: (input: { email?: string | undefined; expiresInDays: number }) =>
     request('/invites', { method: 'POST', body: input, schema: createdInviteSchema }),
   revokeInvite: (code: string) => request(`/invites/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+  /** Changes the password; the server signs out every other session and returns a fresh pair for this one. */
+  async changePassword(currentPassword: string, newPassword: string) {
+    const tokens = await request('/users/me/password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+      schema: tokensSchema,
+    });
+    session.set(tokens);
+  },
   async deleteMe() {
     await request('/users/me', { method: 'DELETE' });
     session.clear();

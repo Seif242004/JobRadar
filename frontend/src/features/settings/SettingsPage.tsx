@@ -19,7 +19,7 @@ import { BarChart } from '@/components/ui/BarChart';
 import { Button, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { Field, Input, Select, Switch } from '@/components/ui/Field';
+import { Field, Input, PasswordInput, Select, Switch } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -94,6 +94,7 @@ export function SettingsPage() {
         {tab === 'profile' && (
           <>
             <AccountSection />
+            <PasswordSection />
             <AppearanceSection />
           </>
         )}
@@ -487,6 +488,81 @@ function AccountSection() {
           </div>
         </form>
       )}
+    </Section>
+  );
+}
+
+type PasswordField = 'current' | 'next' | 'confirm';
+const EMPTY_PASSWORDS: Record<PasswordField, string> = { current: '', next: '', confirm: '' };
+
+/** Checks one field the way the server would, so most mistakes show before anything is sent. */
+function passwordError(field: PasswordField, v: Record<PasswordField, string>): string | undefined {
+  if (field === 'next' && v.next && v.next.length < 10) return en.auth.shortPassword;
+  if (field === 'next' && v.next && v.next === v.current) return t.passwordSame;
+  if (field === 'confirm' && v.confirm && v.confirm !== v.next) return t.passwordMismatch;
+  return undefined;
+}
+
+function PasswordSection() {
+  const toast = useToast();
+  const [values, setValues] = useState(EMPTY_PASSWORDS);
+  const [errors, setErrors] = useState<Partial<Record<PasswordField, string>>>({});
+  const change = useMutation({
+    mutationFn: () => identityApi.changePassword(values.current, values.next),
+    onSuccess: () => {
+      setValues(EMPTY_PASSWORDS);
+      setErrors({});
+      toast.show(t.passwordChanged, 'success');
+    },
+    onError: (e) => {
+      // A wrong current password belongs next to that field; anything else is a toast.
+      if (e instanceof ApiError && e.code === 'wrong-password') {
+        setErrors({ current: t.wrongPassword });
+      } else {
+        toast.show(messageOf(e), 'error');
+      }
+    },
+  });
+  const ready =
+    values.current.length > 0 &&
+    values.next.length > 0 &&
+    values.confirm.length > 0 &&
+    !(['next', 'confirm'] as const).some((f) => passwordError(f, values));
+  const field = (name: PasswordField, label: string, autoComplete: string) => (
+    <Field label={label} error={errors[name]}>
+      <PasswordInput
+        autoComplete={autoComplete}
+        value={values[name]}
+        onBlur={() => setErrors((er) => ({ ...er, [name]: passwordError(name, values) }))}
+        onChange={(e) => {
+          const value = e.target.value;
+          setValues((v) => ({ ...v, [name]: value }));
+          setErrors((er) => ({ ...er, [name]: undefined }));
+        }}
+      />
+    </Field>
+  );
+  return (
+    <Section id="password" title={t.sections.password} lede={t.passwordLede}>
+      <form
+        className="grid gap-4 sm:grid-cols-2"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) change.mutate();
+        }}
+      >
+        <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+          {field('current', t.currentPassword, 'current-password')}
+        </div>
+        {field('next', t.newPassword, 'new-password')}
+        {field('confirm', t.confirmPassword, 'new-password')}
+        <div className="sm:col-span-2">
+          <Button type="submit" variant="primary" disabled={!ready} loading={change.isPending}>
+            {t.changePassword}
+          </Button>
+        </div>
+      </form>
     </Section>
   );
 }

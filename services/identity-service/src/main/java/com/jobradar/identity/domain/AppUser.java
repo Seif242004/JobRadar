@@ -91,6 +91,12 @@ public class AppUser {
         roles.add(Role.ADMIN);
     }
 
+    /** Replaces the password hash; the caller has already checked the old password and the new one's policy. */
+    public void changePassword(String newPasswordHash) {
+        ensureActive();
+        this.passwordHash = Objects.requireNonNull(newPasswordHash, "newPasswordHash");
+    }
+
     public void recordLogin(Instant now) {
         ensureActive();
         this.lastLoginAt = now;

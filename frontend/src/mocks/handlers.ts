@@ -146,6 +146,20 @@ const identity: HttpHandler[] = [
       return HttpResponse.json(user);
     }),
   ),
+  http.post(
+    api('/users/me/password'),
+    authed(async ({ request, userId }) => {
+      const body = await readJson(request);
+      // The mock keeps no passwords; like mock sign-in, any current password of 10+ characters passes.
+      if (str(body.currentPassword).length < 10) {
+        return problem(400, 'wrong-password', 'The current password is incorrect.');
+      }
+      if (str(body.newPassword).length < 10) {
+        return problem(400, 'weak-password', 'The new password must be at least 10 characters.');
+      }
+      return HttpResponse.json(issueTokens(userId));
+    }),
+  ),
   http.delete(
     api('/users/me'),
     authed(({ userId }) => {

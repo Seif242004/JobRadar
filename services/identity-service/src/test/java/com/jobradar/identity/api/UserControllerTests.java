@@ -6,11 +6,15 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jobradar.identity.application.AccountService;
+import com.jobradar.identity.application.AuthService;
 import com.jobradar.identity.application.IdentityProblems;
+import com.jobradar.identity.application.TokenPair;
 import com.jobradar.identity.domain.AppUser;
 import com.jobradar.identity.domain.Role;
 import java.time.Instant;
@@ -37,6 +41,9 @@ class UserControllerTests {
 
     @MockitoBean
     AccountService accounts;
+
+    @MockitoBean
+    AuthService auth;
 
     private static RequestPostProcessor user() {
         return jwt().jwt(j -> j.subject(ID.toString()).claim("roles", List.of("USER")));
@@ -107,5 +114,35 @@ class UserControllerTests {
     void deletesTheAccount() throws Exception {
         mvc.perform(delete("/users/me").with(user())).andExpect(status().isNoContent());
         then(accounts).should().delete(ID);
+    }
+
+    @Test
+    void changesThePasswordAndReturnsAFreshSession() throws Exception {
+        given(auth.changePassword(ID, "old passphrase", "new passphrase!"))
+                .willReturn(new TokenPair("access", "refresh", 900));
+
+        mvc.perform(post("/users/me/password").with(user()).contentType("application/json")
+                        .content("{\"currentPassword\": \"old passphrase\", \"newPassword\": \"new passphrase!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.accessToken").value("access"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh"));
+    }
+
+    @Test
+    void aWrongCurrentPasswordIs400() throws Exception {
+        given(auth.changePassword(ID, "guess", "new passphrase!")).willThrow(IdentityProblems.wrongPassword());
+
+        mvc.perform(post("/users/me/password").with(user()).contentType("application/json")
+                        .content("{\"currentPassword\": \"guess\", \"newPassword\": \"new passphrase!\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://jobradar.dev/problems/wrong-password"));
+    }
+
+    @Test
+    void bothPasswordsAreRequired() throws Exception {
+        mvc.perform(post("/users/me/password").with(user()).contentType("application/json")
+                        .content("{\"newPassword\": \"new passphrase!\"}"))
+                .andExpect(status().isBadRequest());
     }
 }
