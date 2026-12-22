@@ -33,7 +33,8 @@ public interface UrlGuard {
         try {
             for (InetAddress address : InetAddress.getAllByName(url.getHost())) {
                 if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
-                        || address.isSiteLocalAddress() || address.isMulticastAddress() || uniqueLocal(address)) {
+                        || address.isSiteLocalAddress() || address.isMulticastAddress() || uniqueLocal(address)
+                        || sharedOrThisNetwork(address)) {
                     throw new IllegalArgumentException("the link points into a private network");
                 }
             }
@@ -46,6 +47,21 @@ public interface UrlGuard {
     private static boolean uniqueLocal(InetAddress address) {
         byte[] bytes = address.getAddress();
         return bytes.length == 16 && (bytes[0] & 0xfe) == 0xfc;
+    }
+
+    /**
+     * 100.64.0.0/10 (carrier-grade NAT, which some hosting platforms use for their internal network) and
+     * 0.0.0.0/8 ("this network", which reaches the local host on Linux); neither is covered by the
+     * {@link InetAddress} checks above.
+     */
+    private static boolean sharedOrThisNetwork(InetAddress address) {
+        byte[] bytes = address.getAddress();
+        if (bytes.length != 4) {
+            return false;
+        }
+        int first = bytes[0] & 0xff;
+        int second = bytes[1] & 0xff;
+        return first == 0 || (first == 100 && second >= 64 && second <= 127);
     }
 
     /** For tests against a stub server on loopback. */

@@ -13,6 +13,7 @@ import com.jobradar.profile.domain.CvHeader;
 import com.jobradar.profile.domain.HeaderValues;
 import com.jobradar.profile.domain.PreferenceValues;
 import com.jobradar.profile.domain.Preferences;
+import com.jobradar.starter.web.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -37,6 +38,10 @@ import tools.jackson.databind.json.JsonMapper;
 public class SeedImportService {
 
     static final String LEDGER_KIND = "seed";
+    /** Far above any real CV; a file past these is refused before anything is written. */
+    static final int MAX_ENTRIES = 200;
+    static final int MAX_BULLETS = 1_000;
+    static final int MAX_LIST_ITEMS = 100;
 
     private final SeedTranslator translator = new SeedTranslator();
     private final ImportLedger ledger;
@@ -71,6 +76,7 @@ public class SeedImportService {
 
     @Transactional
     public Result importSeed(UUID userId, ProfileSeed seed) {
+        checkSize(seed);
         provisioning.ensureProfile(userId);
         if (!ledger.recordIfNew(userId, LEDGER_KIND, contentHash(seed), clock.instant())) {
             return new Result(false, 0, 0, 0, false, false);
@@ -143,5 +149,27 @@ public class SeedImportService {
                 seed.education().isEmpty() ? current.education() : seed.education(),
                 seed.languages().isEmpty() ? current.languages() : seed.languages(),
                 seed.groups().isEmpty() ? current.groups() : List.copyOf(seed.groups()));
+    }
+
+    /** Bounds the work one request can cause: the file's lists are otherwise unlimited. */
+    static void checkSize(ProfileSeed seed) {
+        int bullets = seed.entries().stream().mapToInt(e -> e.bullets().size()).sum();
+        boolean tooMany = seed.entries().size() > MAX_ENTRIES
+                || bullets > MAX_BULLETS
+                || seed.entries().stream().anyMatch(e -> e.tags().size() > MAX_LIST_ITEMS)
+                || (seed.cv() != null && (size(seed.cv().contacts()) > MAX_LIST_ITEMS
+                        || size(seed.cv().education()) > MAX_LIST_ITEMS))
+                || (seed.preferences() != null && (size(seed.preferences().roles()) > MAX_LIST_ITEMS
+                        || size(seed.preferences().cities()) > MAX_LIST_ITEMS
+                        || size(seed.preferences().jobTypes()) > MAX_LIST_ITEMS));
+        if (tooMany) {
+            throw ApiException.badRequest("seed-too-large", "Profile file too large",
+                    "a profile file may hold at most " + MAX_ENTRIES + " entries, " + MAX_BULLETS
+                            + " bullets and " + MAX_LIST_ITEMS + " items in any list");
+        }
+    }
+
+    private static int size(List<?> list) {
+        return list == null ? 0 : list.size();
     }
 }
