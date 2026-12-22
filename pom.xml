@@ -10,7 +10,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -32,12 +32,12 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <springdoc.version>3.3.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <nimbus-jose-jwt.version>10.11.1</nimbus-jose-jwt.version>
-        <aws-sdk.version>2.57.12</aws-sdk.version>
+        <aws-sdk.version>2.61.3</aws-sdk.version>
         <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!-- Ahead of Spring Boot's managed 11.0.27 for CVE-2026-118028 (RewriteValve, unused here, but the
