@@ -13,6 +13,20 @@ where s.dbid = (select oid from pg_database where datname = current_database())
 order by s.rows desc
 limit 25;
 
+-- The statements run most often: each answer costs a few hundred bytes of protocol overhead even
+-- when it returns no rows, so a poll every second adds up over a month.
+select 'traffic calls', s.calls, s.rows,
+       left(regexp_replace(s.query, '\s+', ' ', 'g'), 200) as statement
+from extensions.pg_stat_statements s
+where s.dbid = (select oid from pg_database where datname = current_database())
+order by s.calls desc
+limit 15;
+
+-- Totals, to compare two reports taken some time apart.
+select 'traffic totals', sum(s.calls), sum(s.rows)
+from extensions.pg_stat_statements s
+where s.dbid = (select oid from pg_database where datname = current_database());
+
 -- How wide a row of each large table is on average, to turn row counts into bytes.
 select 'traffic width', a.schemaname || '.' || a.tablename as tbl,
        sum(a.avg_width) as avg_row_bytes,
