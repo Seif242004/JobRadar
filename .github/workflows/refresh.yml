@@ -232,6 +232,15 @@ jobs:
         if: always()
         continue-on-error: true
         run: psql "$DATABASE_URL" -X -q -t -A -F ' | ' -f deploy/free/traffic.sql
+      - name: Show what one new database connection costs
+        # Bytes the server sends for one TLS handshake, the part of every new connection that Supabase
+        # counts as egress before any query runs. Only the byte count is printed.
+        if: always()
+        continue-on-error: true
+        run: |
+          hostport=$(python3 -c 'import os, urllib.parse as u; p = u.urlparse(os.environ["DATABASE_URL"]); print(f"{p.hostname}:{p.port or 5432}")')
+          echo | timeout 20 openssl s_client -connect "$hostport" -starttls postgres 2>/dev/null \
+            | grep -E "^SSL handshake has read" || echo "handshake size not available"
       - name: Clear out old data
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
         run: |
