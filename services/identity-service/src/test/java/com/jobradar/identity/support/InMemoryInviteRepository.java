@@ -30,6 +30,11 @@ public class InMemoryInviteRepository implements InviteRepository {
     }
 
     @Override
+    public void delete(Invite invite) {
+        rows.remove(invite.code());
+    }
+
+    @Override
     public List<Invite> findPage(Instant cursorCreatedAt, String cursorCode, int limit) {
         Comparator<Invite> newestFirst = Comparator.comparing(Invite::createdAt).thenComparing(Invite::code).reversed();
         return rows.values().stream()

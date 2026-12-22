@@ -66,4 +66,28 @@ class InviteServiceTest {
     void rejectsAForgedCursor() {
         assertThatThrownBy(() -> invites.list(CursorPage.encode("garbage"), 2)).isInstanceOf(ApiException.class);
     }
+
+    @Test
+    void revokesAnUnusedInviteInAnyCase() {
+        Invite invite = invites.create(admin, null, null);
+        invites.revoke(invite.code().toLowerCase(java.util.Locale.ROOT));
+        assertThat(repository.existsByCode(invite.code())).isFalse();
+    }
+
+    @Test
+    void aUsedInviteCannotBeRevoked() {
+        Invite invite = invites.create(admin, null, null);
+        invite.redeem(UUID.randomUUID(), clock.instant());
+        assertThatThrownBy(() -> invites.revoke(invite.code()))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.type().toString()).endsWith("/invite-used"));
+        assertThat(repository.existsByCode(invite.code())).isTrue();
+    }
+
+    @Test
+    void anUnknownCodeIs404() {
+        assertThatThrownBy(() -> invites.revoke("ZZZZ-ZZZZ-ZZZZ-ZZZZ"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.type().toString()).endsWith("/invite-not-found"));
+    }
 }

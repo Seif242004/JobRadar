@@ -88,7 +88,8 @@ const identity: HttpHandler[] = [
     const email = str(body.email).trim().toLowerCase();
     const invite = str(body.inviteCode).trim().toUpperCase();
     // Mirrors open registration: no code is fine, a wrong code is not.
-    if (invite && invite !== INVITE_CODE) {
+    const oneTime = db.invites.find((i) => i.code === invite && i.status === 'PENDING');
+    if (invite && invite !== INVITE_CODE && !oneTime) {
       return problem(
         400,
         'invalid-invite',
@@ -97,6 +98,10 @@ const identity: HttpHandler[] = [
       );
     }
     if (db.users.has(email)) return problem(409, 'email-taken', 'An account with this email already exists.');
+    if (oneTime) {
+      oneTime.status = 'USED';
+      oneTime.usedAt = now();
+    }
     const user = {
       id: nextId('usr'),
       email,
@@ -160,6 +165,62 @@ const identity: HttpHandler[] = [
     authed(({ userId }) => {
       for (const [email, u] of db.users) if (u.id === userId) db.users.delete(email);
       db.profiles.delete(userId);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
+const isAdmin = (userId: string) =>
+  [...db.users.values()].some((u) => u.id === userId && u.roles.includes('ADMIN'));
+const forbidden = () => problem(403, 'forbidden', 'Only an admin can manage invites.');
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const invites: HttpHandler[] = [
+  http.get(
+    api('/invites'),
+    authed(({ userId }) => {
+      if (!isAdmin(userId)) return forbidden();
+      return HttpResponse.json({ items: db.invites, nextCursor: null });
+    }),
+  ),
+  http.post(
+    api('/invites'),
+    authed(async ({ request, userId }) => {
+      if (!isAdmin(userId)) return forbidden();
+      const body = await readJson(request);
+      const days = typeof body.expiresInDays === 'number' ? body.expiresInDays : 7;
+      if (days < 1 || days > 90) return problem(400, 'invalid-invite-ttl', 'An invite lasts 1 to 90 days.');
+      const group = () =>
+        Array.from(
+          { length: 4 },
+          () => INVITE_ALPHABET[Math.floor(Math.random() * INVITE_ALPHABET.length)],
+        ).join('');
+      const email = str(body.email).trim().toLowerCase() || null;
+      const invite = {
+        code: [group(), group(), group(), group()].join('-'),
+        email,
+        status: 'PENDING' as const,
+        createdAt: now(),
+        expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+      };
+      db.invites.unshift(invite);
+      return HttpResponse.json({ code: invite.code, expiresAt: invite.expiresAt, email }, { status: 201 });
+    }),
+  ),
+  http.delete(
+    api('/invites/:code'),
+    authed<{ code: string }>(({ params, userId }) => {
+      if (!isAdmin(userId)) return forbidden();
+      const invite = db.invites.find((i) => i.code === params.code);
+      if (!invite) return problem(404, 'invite-not-found', 'There is no invite with this code.');
+      if (invite.status === 'USED') {
+        return problem(
+          409,
+          'invite-used',
+          'Someone already signed up with this invite, so it cannot be revoked.',
+        );
+      }
+      db.invites = db.invites.filter((i) => i !== invite);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -1762,6 +1823,7 @@ const ingestionSources: HttpHandler[] = [
 
 export const handlers: HttpHandler[] = [
   ...identity,
+  ...invites,
   ...profile,
   ...matching,
   ...tailoring,

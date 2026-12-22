@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPage } from '@/api/common';
 import { request } from '@/lib/http/client';
 import { session } from '@/lib/http/session';
 
@@ -20,6 +21,25 @@ export const userSchema = z.object({
   lastLoginAt: z.string().nullish(),
 });
 export type User = z.infer<typeof userSchema>;
+
+/** InviteResponse: one-time invite codes an admin hands out. */
+export const inviteSchema = z.object({
+  code: z.string(),
+  email: z.string().nullish(),
+  status: z.enum(['PENDING', 'USED', 'EXPIRED']),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  usedAt: z.string().nullish(),
+});
+export type Invite = z.infer<typeof inviteSchema>;
+const invitePageSchema = cursorPage(inviteSchema);
+
+/** CreatedInviteResponse. */
+const createdInviteSchema = z.object({
+  code: z.string(),
+  expiresAt: z.string(),
+  email: z.string().nullish(),
+});
 
 export interface RegisterInput {
   /** Optional: the server accepts a blank code while open registration is on. */
@@ -60,6 +80,14 @@ export const identityApi = {
   me: (signal?: AbortSignal) => request('/users/me', { schema: userSchema, signal }),
   updateMe: (patch: { displayName: string }) =>
     request('/users/me', { method: 'PATCH', body: patch, schema: userSchema }),
+  invites: (cursor?: string, signal?: AbortSignal) =>
+    request(cursor ? `/invites?cursor=${encodeURIComponent(cursor)}` : '/invites', {
+      schema: invitePageSchema,
+      signal,
+    }),
+  createInvite: (input: { email?: string | undefined; expiresInDays: number }) =>
+    request('/invites', { method: 'POST', body: input, schema: createdInviteSchema }),
+  revokeInvite: (code: string) => request(`/invites/${encodeURIComponent(code)}`, { method: 'DELETE' }),
   /** Changes the password; the server signs out every other session and returns a fresh pair for this one. */
   async changePassword(currentPassword: string, newPassword: string) {
     const tokens = await request('/users/me/password', {

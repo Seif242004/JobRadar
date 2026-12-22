@@ -56,6 +56,36 @@ class AdminBootstrapTest {
     }
 
     @Test
+    void makesAnExistingAccountWithTheAdminEmailAnAdministrator() {
+        users.save(AppUser.register(UUID.randomUUID(), "other@example.com", "h", "O", Set.of(), clock.instant()));
+        AppUser seif = users.save(AppUser.register(UUID.randomUUID(), "seif@example.com", "his-own-hash", "Seif",
+                Set.of(), clock.instant()));
+
+        // Only the email is needed; the password variable stays unset.
+        bootstrap("Seif@Example.com", null).run(new DefaultApplicationArguments());
+
+        assertThat(users.findById(seif.id()).orElseThrow().roles()).containsExactly(Role.USER, Role.ADMIN);
+        assertThat(users.findById(seif.id()).orElseThrow().passwordHash()).isEqualTo("his-own-hash");
+        assertThat(users.findByEmail("other@example.com").orElseThrow().isAdmin()).isFalse();
+        assertThat(users.count()).isEqualTo(2);
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void anEmailWithNoAccountCreatesNothingOnceUsersExist() {
+        users.save(AppUser.register(UUID.randomUUID(), "someone@example.com", "h", "S", Set.of(), clock.instant()));
+        bootstrap("nobody@example.com", null).run(new DefaultApplicationArguments());
+        assertThat(users.count()).isOne();
+        assertThat(users.findByEmail("someone@example.com").orElseThrow().isAdmin()).isFalse();
+    }
+
+    @Test
+    void anEmailAloneCreatesNothingOnAnEmptyDatabase() {
+        bootstrap("admin@example.com", null).run(new DefaultApplicationArguments());
+        assertThat(users.count()).isZero();
+    }
+
+    @Test
     void refusesAWeakAdminPassword() {
         assertThatThrownBy(() -> bootstrap("admin@example.com", "admin").run(new DefaultApplicationArguments()))
                 .isInstanceOf(IllegalStateException.class)

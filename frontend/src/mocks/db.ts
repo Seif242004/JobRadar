@@ -3,7 +3,7 @@ import type { AgentMessage, ConversationSummary } from '@/api/agent';
 import type { Channel, Notification, NotificationPrefs } from '@/api/notifications';
 import type { Profile, Suggestion } from '@/api/profile';
 import type { CvVersion } from '@/api/tailoring';
-import type { User } from '@/api/identity';
+import type { Invite, User } from '@/api/identity';
 import type { Source } from '@/api/ingestion';
 import { mockId } from './random';
 import {
@@ -49,6 +49,8 @@ interface Db {
   channels: Channel[];
   /** GET /sources: one of each state the Settings page shows. */
   sources: Source[];
+  /** One-time invite codes, newest first. */
+  invites: Invite[];
   notificationPrefs: NotificationPrefs;
   conversations: Map<string, { summary: ConversationSummary; messages: AgentMessage[] }>;
   seq: number;
@@ -88,10 +90,34 @@ function build(): Db {
     notifications: seedNotifications(postings),
     channels: SEED_CHANNELS.map((c) => ({ ...c })),
     sources: seedSources(),
+    invites: seedInvites(),
     notificationPrefs: { ...SEED_NOTIFICATION_PREFS },
     conversations: new Map(seedConversations(postings).map((c) => [c.summary.id, c])),
     seq: 1000,
   };
+}
+
+function seedInvites(): Invite[] {
+  const day = 86_400_000;
+  const at = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
+  return [
+    {
+      code: 'K7QM-WX3P-9TRF-2HDN',
+      email: 'friend@example.com',
+      status: 'PENDING',
+      createdAt: at(-1),
+      expiresAt: at(6),
+    },
+    {
+      code: 'B4NZ-8YCV-JQ6E-PL2S',
+      email: null,
+      status: 'USED',
+      createdAt: at(-5),
+      expiresAt: at(2),
+      usedAt: at(-3),
+    },
+    { code: 'TG5R-MH2K-WX8B-Q3VA', email: null, status: 'EXPIRED', createdAt: at(-20), expiresAt: at(-13) },
+  ];
 }
 
 export let db: Db = build();

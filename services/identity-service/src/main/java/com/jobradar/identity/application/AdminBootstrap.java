@@ -21,10 +21,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Solves the invite-only chicken-and-egg problem: on an empty database, and only when
+ * Solves the invite-only chicken-and-egg problem. On an empty database, and only when
  * {@code JOBRADAR_ADMIN_EMAIL} and {@code JOBRADAR_ADMIN_PASSWORD} are set, the first administrator is
- * created, who can then hand out invites. Once any user exists this does nothing, so the variables can
- * stay set without side effects.
+ * created, who can then hand out invites. On a database that already has users, an existing account
+ * whose address is {@code JOBRADAR_ADMIN_EMAIL} is made an administrator (the password is not needed
+ * and is never changed). Running again does nothing, so the variables can stay set.
  */
 @Component
 public class AdminBootstrap implements ApplicationRunner {
@@ -49,7 +50,14 @@ public class AdminBootstrap implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (!admin.configured() || users.count() > 0) {
+        if (!admin.hasEmail()) {
+            return;
+        }
+        if (users.count() > 0) {
+            promoteExistingAccount();
+            return;
+        }
+        if (!admin.configured()) {
             return;
         }
         String email = EmailAddress.normalize(admin.email());
@@ -63,5 +71,14 @@ public class AdminBootstrap implements ApplicationRunner {
                 admin.displayName(), Set.of(Role.USER, Role.ADMIN), clock.instant()));
         events.publishEvent(new UserRegistered(user.id(), user.email(), user.displayName()));
         log.info("bootstrap administrator created id={} email={}", user.id(), EmailAddress.mask(email));
+    }
+
+    private void promoteExistingAccount() {
+        String email = EmailAddress.normalize(admin.email());
+        users.findByEmail(email).filter(AppUser::isActive).filter(u -> !u.isAdmin()).ifPresent(user -> {
+            user.grantAdmin();
+            users.save(user);
+            log.info("made existing account an administrator id={} email={}", user.id(), EmailAddress.mask(email));
+        });
     }
 }

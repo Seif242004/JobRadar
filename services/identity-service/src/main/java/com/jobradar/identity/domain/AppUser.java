@@ -85,6 +85,12 @@ public class AppUser {
         this.displayName = requireDisplayName(newDisplayName);
     }
 
+    /** Makes the account an administrator. Granting it twice is a no-op. */
+    public void grantAdmin() {
+        ensureActive();
+        roles.add(Role.ADMIN);
+    }
+
     /** Replaces the password hash; the caller has already checked the old password and the new one's policy. */
     public void changePassword(String newPasswordHash) {
         ensureActive();

@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -101,5 +102,17 @@ class InviteControllerTests {
                 .andExpect(jsonPath("$.items[0].code").value("PEND-PEND-PEND-PEND"))
                 .andExpect(jsonPath("$.items[0].status").value("PENDING"))
                 .andExpect(jsonPath("$.nextCursor").value("next"));
+    }
+
+    @Test
+    void anAdminRevokesAnInvite() throws Exception {
+        mvc.perform(delete("/invites/ABCD-EFGH-JKMN-PQRS").with(admin())).andExpect(status().isNoContent());
+        then(invites).should().revoke("ABCD-EFGH-JKMN-PQRS");
+    }
+
+    @Test
+    void aPlainUserCannotRevoke() throws Exception {
+        mvc.perform(delete("/invites/ABCD-EFGH-JKMN-PQRS").with(plainUser())).andExpect(status().isForbidden());
+        then(invites).should(never()).revoke(any());
     }
 }

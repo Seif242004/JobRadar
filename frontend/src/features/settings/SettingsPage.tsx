@@ -124,6 +124,10 @@ export function SettingsPage() {
           <Link to="/admin/sources" className="font-medium text-accent-strong hover:underline">
             {t.adminLink}
           </Link>
+          {' · '}
+          <Link to="/admin/invites" className="font-medium text-accent-strong hover:underline">
+            {t.invitesLink}
+          </Link>
         </p>
       )}
     </Page>

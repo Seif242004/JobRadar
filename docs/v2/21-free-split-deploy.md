@@ -164,6 +164,7 @@ If you change the keys later, every device has to turn notifications on again.
 | `LITE_CATCH_UP_PER_SERVICE` | `400` | Older undelivered events each service sends again per refresh pass |
 | `LITE_HEAP` | `180m` | Maximum heap (`run.sh`) |
 | `JOBRADAR_INVITE_CODES` | none | Shared sign-up codes, comma-separated, each usable any number of times. Sign-up needs one of these or a one-time invite from an admin. |
+| `JOBRADAR_ADMIN_EMAIL` | none | At startup the existing account with this email becomes an admin, who can create and revoke one-time invite codes at `/admin/invites` in the app. |
 | `JOBRADAR_OPEN_REGISTRATION` | `false` | `true` lets anyone create an account without a code. |
 
 ## Checks
