@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -131,6 +132,30 @@ public class AuthService {
         Instant now = clock.instant();
         user.recordLogin(now);
         users.save(user);
+        return startSession(user, now);
+    }
+
+    /**
+     * Changes the password of a signed-in user. The current password is checked under the same
+     * brute-force guard as login. Every existing session is signed out, and the caller gets a fresh one
+     * so the device that made the change stays signed in.
+     */
+    @Transactional
+    public TokenPair changePassword(UUID userId, String currentPassword, String newPassword) {
+        AppUser user = users.findById(userId).filter(AppUser::isActive).orElseThrow(IdentityProblems::accountNotFound);
+        loginGuard.ensureAllowed(user.email(), null);
+        if (!passwordMatches(currentPassword, user.passwordHash())) {
+            loginGuard.recordFailure(user.email(), null);
+            throw IdentityProblems.wrongPassword();
+        }
+        loginGuard.recordSuccess(user.email());
+        PasswordPolicy.check(newPassword, user.email());
+
+        Instant now = clock.instant();
+        user.changePassword(passwordEncoder.encode(newPassword));
+        users.save(user);
+        int revoked = refreshTokens.revokeAllForUser(userId, now);
+        log.info("password changed user={} sessionsRevoked={}", userId, revoked);
         return startSession(user, now);
     }
 

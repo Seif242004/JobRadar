@@ -285,6 +285,70 @@ class AuthServiceTest {
         }
     }
 
+    @Nested
+    class ChangePassword {
+
+        private static final String NEW_PASSWORD = "a brand new passphrase";
+
+        private TokenPair firstSession;
+        private UUID userId;
+
+        @BeforeEach
+        void registered() {
+            firstSession = register("seif@example.com");
+            userId = users.findByEmail("seif@example.com").orElseThrow().id();
+        }
+
+        @Test
+        void changesThePasswordSignsOutOtherSessionsAndStartsAFreshOne() {
+            TokenPair otherDevice = auth.login("seif@example.com", PASSWORD, "10.0.0.2");
+
+            TokenPair fresh = auth.changePassword(userId, PASSWORD, NEW_PASSWORD);
+
+            assertThat(encoder.matches(NEW_PASSWORD, users.findById(userId).orElseThrow().passwordHash())).isTrue();
+            assertThatThrownBy(() -> auth.refresh(firstSession.refreshToken())).isInstanceOf(ApiException.class);
+            assertThatThrownBy(() -> auth.refresh(otherDevice.refreshToken())).isInstanceOf(ApiException.class);
+            auth.refresh(fresh.refreshToken());
+            auth.login("seif@example.com", NEW_PASSWORD, "10.0.0.1");
+            assertThatThrownBy(() -> auth.login("seif@example.com", PASSWORD, "10.0.0.1"))
+                    .isInstanceOf(ApiException.class);
+        }
+
+        @Test
+        void aWrongCurrentPasswordChangesNothing() {
+            assertThatThrownBy(() -> auth.changePassword(userId, "not my password", NEW_PASSWORD))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            e -> assertThat(e.type().toString()).endsWith("/wrong-password"));
+            assertThat(encoder.matches(PASSWORD, users.findById(userId).orElseThrow().passwordHash())).isTrue();
+            auth.refresh(firstSession.refreshToken());
+        }
+
+        @Test
+        void repeatedWrongGuessesAreThrottledLikeLogin() {
+            for (int i = 0; i < 3; i++) {
+                assertThatThrownBy(() -> auth.changePassword(userId, "not my password", NEW_PASSWORD))
+                        .isNotInstanceOf(LoginThrottledException.class);
+            }
+            assertThatThrownBy(() -> auth.changePassword(userId, PASSWORD, NEW_PASSWORD))
+                    .isInstanceOf(LoginThrottledException.class);
+        }
+
+        @Test
+        void theNewPasswordMustMeetThePolicy() {
+            assertThatThrownBy(() -> auth.changePassword(userId, PASSWORD, "short"))
+                    .isInstanceOf(WeakPasswordException.class);
+            assertThat(encoder.matches(PASSWORD, users.findById(userId).orElseThrow().passwordHash())).isTrue();
+        }
+
+        @Test
+        void aDeletedAccountCannotChangeItsPassword() {
+            users.findById(userId).orElseThrow().delete(identity.clock.instant());
+            assertThatThrownBy(() -> auth.changePassword(userId, PASSWORD, NEW_PASSWORD))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            e -> assertThat(e.type().toString()).endsWith("/account-not-found"));
+        }
+    }
+
     @Test
     void anAdministratorsTokenCarriesTheAdminRole() throws Exception {
         AppUser admin = users.save(AppUser.register(UUID.randomUUID(), "admin@example.com", encoder.encode(PASSWORD),

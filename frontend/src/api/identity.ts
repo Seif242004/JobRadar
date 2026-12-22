@@ -60,6 +60,15 @@ export const identityApi = {
   me: (signal?: AbortSignal) => request('/users/me', { schema: userSchema, signal }),
   updateMe: (patch: { displayName: string }) =>
     request('/users/me', { method: 'PATCH', body: patch, schema: userSchema }),
+  /** Changes the password; the server signs out every other session and returns a fresh pair for this one. */
+  async changePassword(currentPassword: string, newPassword: string) {
+    const tokens = await request('/users/me/password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+      schema: tokensSchema,
+    });
+    session.set(tokens);
+  },
   async deleteMe() {
     await request('/users/me', { method: 'DELETE' });
     session.clear();
