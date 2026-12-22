@@ -37,6 +37,11 @@ final class RefreshPass {
     static final Duration CLOCK_MARGIN = Duration.ofMinutes(1);
 
     private final LiteSettings settings;
+    /**
+     * One connection for the whole pass's progress reads. Opening a new one every poll cost a TLS
+     * handshake and a pooler sign-in each time, about 80 per pass, all of it counted as egress.
+     */
+    private Connection connection;
 
     RefreshPass(LiteSettings settings) {
         this.settings = settings;
@@ -62,11 +67,40 @@ final class RefreshPass {
                 }
             } catch (SQLException e) {
                 log.warn("Refresh: could not read progress: {}", e.getMessage());
+                closeConnection();
             }
             Thread.sleep(POLL.toMillis());
         }
         log.warn("Refresh stopped at its {} budget; the next pass carries on", settings.refreshBudget());
         return 0;
+    }
+
+    /** Closes the progress connection; the launcher calls this when the pass ends. */
+    void closeConnection() {
+        if (connection != null) {
+            try {
+                connection.close();
+            } catch (SQLException e) {
+                // Closing a broken connection: nothing to do.
+            }
+            connection = null;
+        }
+    }
+
+    private Connection connection() throws SQLException {
+        if (connection == null || connection.isClosed()) {
+            // Timeouts so a full connection pool can't hold the pass past its budget: a progress read that
+            // can't get a connection fails, is logged, and the loop goes on to its deadline.
+            Properties props = new Properties();
+            props.setProperty("user", settings.dbUser());
+            props.setProperty("password", settings.dbPassword());
+            props.setProperty("connectTimeout", "10");
+            props.setProperty("loginTimeout", "15");
+            props.setProperty("socketTimeout", "30");
+            props.setProperty("ApplicationName", "jobradar-refresh-progress");
+            connection = DriverManager.getConnection(settings.jdbcUrl(), props);
+        }
+        return connection;
     }
 
 
@@ -90,34 +124,25 @@ final class RefreshPass {
             """;
 
     Counts counts(Instant passStart) throws SQLException {
-        // Timeouts so a full connection pool can't hold the pass past its budget: a progress read that can't
-        // get a connection fails, is logged, and the loop goes on to its deadline.
-        Properties props = new Properties();
-        props.setProperty("user", settings.dbUser());
-        props.setProperty("password", settings.dbPassword());
-        props.setProperty("connectTimeout", "10");
-        props.setProperty("loginTimeout", "15");
-        props.setProperty("socketTimeout", "30");
-        try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), props)) {
-            long running = 0;
-            if (exists(c, "ingestion.source_run")) {
-                try (PreparedStatement ps = c.prepareStatement(RUNNING_SINCE)) {
-                    ps.setTimestamp(1, Timestamp.from(passStart));
-                    running = single(ps);
-                }
+        Connection c = connection();
+        long running = 0;
+        if (exists(c, "ingestion.source_run")) {
+            try (PreparedStatement ps = c.prepareStatement(RUNNING_SINCE)) {
+                ps.setTimestamp(1, Timestamp.from(passStart));
+                running = single(ps);
             }
-            long undelivered;
-            try (PreparedStatement ps = c.prepareStatement(UNDELIVERED)) {
-                String[] schemas = LiteLauncher.SERVICES.stream().map(LiteLauncher.Service::schema)
-                        .toArray(String[]::new);
-                ps.setArray(1, c.createArrayOf("text", schemas));
-                undelivered = single(ps);
-            }
-            long recent = exists(c, "ingestion.posting")
-                    ? single(c, "select count(*) from ingestion.posting where last_seen_at > now() - interval '1 hour'")
-                    : 0;
-            return new Counts(running, undelivered, recent);
         }
+        long undelivered;
+        try (PreparedStatement ps = c.prepareStatement(UNDELIVERED)) {
+            String[] schemas = LiteLauncher.SERVICES.stream().map(LiteLauncher.Service::schema)
+                    .toArray(String[]::new);
+            ps.setArray(1, c.createArrayOf("text", schemas));
+            undelivered = single(ps);
+        }
+        long recent = exists(c, "ingestion.posting")
+                ? single(c, "select count(*) from ingestion.posting where last_seen_at > now() - interval '1 hour'")
+                : 0;
+        return new Counts(running, undelivered, recent);
     }
 
     private static boolean exists(Connection c, String qualifiedTable) throws SQLException {

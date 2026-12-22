@@ -46,4 +46,12 @@ class LiteLauncherArgumentsTest {
             assertThat(args).contains("--server.tomcat.threads.max=" + LiteLauncher.TOMCAT_MAX_THREADS);
         }
     }
+
+    @Test
+    void everyServiceKeepsAnIdleConnectionForMinutesNotSeconds() {
+        for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
+            assertThat(argsFor(service.name(), ENV))
+                    .contains("--spring.datasource.hikari.minimum-idle=0", "--spring.datasource.hikari.idle-timeout=300000");
+        }
+    }
 }

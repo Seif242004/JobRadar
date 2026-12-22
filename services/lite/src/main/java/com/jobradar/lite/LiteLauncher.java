@@ -44,6 +44,9 @@ public final class LiteLauncher {
     private static final Logger log = LoggerFactory.getLogger(LiteLauncher.class);
 
     /** A service: its Spring application, name (its resources live under lite/name), port and schema. */
+    /** How long a service keeps an unused database connection before closing it. */
+    static final Duration IDLE_TIMEOUT = Duration.ofMinutes(5);
+
     record Service(String name, Class<?> application, int port, String schema, String clientId, boolean jpa) {
     }
 
@@ -198,7 +201,9 @@ public final class LiteLauncher {
             }
             CatchUp catchUp = CatchUp.forServices(outboxes, settings.catchUpPerService(),
                     Instant.now().plus(settings.refreshBudget()).minus(Duration.ofMinutes(2))).start();
-            int exit = new RefreshPass(settings).awaitQuiet(catchUp::finished);
+            RefreshPass pass = new RefreshPass(settings);
+            int exit = pass.awaitQuiet(catchUp::finished);
+            pass.closeConnection();
             closeAll(contexts);
             System.exit(exit);
             return;
@@ -262,7 +267,10 @@ public final class LiteLauncher {
         a.add("--spring.datasource.hikari.pool-name=" + service.name());
         a.add("--spring.datasource.hikari.maximum-pool-size=" + settings.poolSize());
         a.add("--spring.datasource.hikari.minimum-idle=0");
-        a.add("--spring.datasource.hikari.idle-timeout=20000");
+        // A connection idle for 5 minutes is let go. It was 20 seconds, so every job that runs less often
+        // than that (most of them) opened a new connection each time: about 25,000 sign-ins a day, each
+        // a TLS handshake that Supabase counts as egress.
+        a.add("--spring.datasource.hikari.idle-timeout=" + IDLE_TIMEOUT.toMillis());
         a.add("--spring.datasource.hikari.connection-timeout=30000");
         // Named connections, so the refresh log can show who holds the database's connections.
         a.add("--spring.datasource.hikari.data-source-properties.ApplicationName=jobradar-"
