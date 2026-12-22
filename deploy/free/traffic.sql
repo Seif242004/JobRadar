@@ -38,3 +38,14 @@ where a.schemaname in ('identity', 'profile', 'ingestion', 'matching', 'tailorin
 group by 1, 2
 having sum(a.avg_width) > 300
 order by 3 desc;
+
+-- Who is connected right now, and how new the connections are: a client whose connections are all
+-- seconds old opens a new one for almost every query, and each opening costs a TLS handshake.
+select 'traffic sessions', coalesce(nullif(application_name, ''), '(none)') as app, usename,
+       count(*) as connections,
+       count(*) filter (where backend_start > now() - interval '1 minute') as opened_last_minute,
+       min(now() - backend_start)::text as youngest
+from pg_stat_activity
+where backend_type = 'client backend' and pid <> pg_backend_pid()
+group by 2, 3
+order by 4 desc;
