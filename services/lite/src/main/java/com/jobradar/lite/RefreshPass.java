@@ -1,10 +1,12 @@
 package com.jobradar.lite;
 
+import java.lang.management.ManagementFactory;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.PreparedStatement;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Properties;
@@ -26,6 +28,13 @@ final class RefreshPass {
     private static final Duration WARM_UP = Duration.ofSeconds(45);
     private static final Duration POLL = Duration.ofSeconds(10);
     private static final int QUIET_POLLS = 3;
+    /**
+     * Source runs count as this pass's only when they started after this process did (less a minute for
+     * clock drift). A pass that ran out of budget leaves its unfinished runs marked RUNNING for good; on
+     * 2026-12-22 39 of them made every later pass wait its whole budget and then start the next pass two
+     * minutes later, about three passes an hour instead of one, each reading the database again.
+     */
+    static final Duration CLOCK_MARGIN = Duration.ofMinutes(1);
 
     private final LiteSettings settings;
 
@@ -36,11 +45,13 @@ final class RefreshPass {
     /** @return the process exit code: 0 when the pass finished, 0 too when the budget ran out (logged) */
     int awaitQuiet(BooleanSupplier caughtUp) throws InterruptedException {
         Instant deadline = Instant.now().plus(settings.refreshBudget());
+        Instant passStart = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())
+                .minus(CLOCK_MARGIN);
         Thread.sleep(WARM_UP.toMillis());
         int quiet = 0;
         while (Instant.now().isBefore(deadline)) {
             try {
-                Counts counts = counts();
+                Counts counts = counts(passStart);
                 boolean olderDone = caughtUp.getAsBoolean();
                 log.info("Refresh: {} source run(s) going, {} event(s) to deliver, older events {}, {}",
                         counts.running(), counts.undelivered(), olderDone ? "done" : "going", Memory.report());
@@ -66,6 +77,9 @@ final class RefreshPass {
      * Undelivered recent events across every service's outbox, in one parameterised query: the schema names
      * go in as an array and PostgreSQL quotes them itself ({@code format('%I')}), so no SQL is built in Java.
      */
+    static final String RUNNING_SINCE =
+            "select count(*) from ingestion.source_run where status = 'RUNNING' and started_at >= ?";
+
     static final String UNDELIVERED = """
             select coalesce(sum((xpath('/row/c/text()', query_to_xml(format(
                        'select count(*) as c from %I.event_publication where completion_date is null'
@@ -75,7 +89,7 @@ final class RefreshPass {
              where to_regclass(format('%I.event_publication', schema_name)) is not null
             """;
 
-    Counts counts() throws SQLException {
+    Counts counts(Instant passStart) throws SQLException {
         // Timeouts so a full connection pool can't hold the pass past its budget: a progress read that can't
         // get a connection fails, is logged, and the loop goes on to its deadline.
         Properties props = new Properties();
@@ -85,9 +99,13 @@ final class RefreshPass {
         props.setProperty("loginTimeout", "15");
         props.setProperty("socketTimeout", "30");
         try (Connection c = DriverManager.getConnection(settings.jdbcUrl(), props)) {
-            long running = exists(c, "ingestion.source_run")
-                    ? single(c, "select count(*) from ingestion.source_run where status = 'RUNNING'")
-                    : 0;
+            long running = 0;
+            if (exists(c, "ingestion.source_run")) {
+                try (PreparedStatement ps = c.prepareStatement(RUNNING_SINCE)) {
+                    ps.setTimestamp(1, Timestamp.from(passStart));
+                    running = single(ps);
+                }
+            }
             long undelivered;
             try (PreparedStatement ps = c.prepareStatement(UNDELIVERED)) {
                 String[] schemas = LiteLauncher.SERVICES.stream().map(LiteLauncher.Service::schema)

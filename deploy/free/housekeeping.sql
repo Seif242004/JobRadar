@@ -10,6 +10,9 @@
 --      match (last_feedback), and then the closed postings' copies in matching (each holds a
 --      1024-number vector) once no match uses them. The postings themselves stay in ingestion, so
 --      applications and their history keep their details.
+--   4. Source runs a pass left marked RUNNING when it ran out of time: the process that ran them is
+--      gone, so they never finish. Older than an hour, they are closed as FAILED, so the Sources page
+--      and the next pass's progress count stop treating them as live.
 do $$
 declare
     s text;
@@ -44,6 +47,16 @@ begin
           and not exists (select 1 from matching.match m where m.posting_id = p.posting_id);
         get diagnostics n = row_count;
         raise notice 'housekeeping matching long-closed postings: % deleted', n;
+    end if;
+
+    if to_regclass('ingestion.source_run') is not null then
+        update ingestion.source_run
+           set status = 'FAILED',
+               error = coalesce(error, 'abandoned: the refresh pass ended before this run finished'),
+               finished_at = coalesce(finished_at, now())
+         where status = 'RUNNING' and started_at < now() - interval '1 hour';
+        get diagnostics n = row_count;
+        raise notice 'housekeeping ingestion abandoned source runs: % closed', n;
     end if;
 end
 $$;
