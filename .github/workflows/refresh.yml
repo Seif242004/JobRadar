@@ -226,6 +226,12 @@ jobs:
         # log shows whether matching kept up. Read-only, so it also runs on pull requests.
         if: always()
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/status.sql
+      - name: Show which statements read the most data
+        # Statement shapes and row counts only (deploy/free/traffic.sql), to see where the free plan's
+        # egress goes. Read-only, and never fails the pass: the counters need pg_stat_statements.
+        if: always()
+        continue-on-error: true
+        run: psql "$DATABASE_URL" -X -q -t -A -F ' | ' -f deploy/free/traffic.sql
       - name: Clear out old data
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
         run: |
