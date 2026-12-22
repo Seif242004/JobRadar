@@ -3,6 +3,7 @@ package com.jobradar.profile.application;
 import static com.jobradar.profile.application.Fixtures.CLOCK;
 import static com.jobradar.profile.application.Fixtures.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -28,6 +29,7 @@ import com.jobradar.profile.domain.CvHeader;
 import com.jobradar.profile.domain.HeaderValues;
 import com.jobradar.profile.domain.PreferenceValues;
 import com.jobradar.profile.domain.Preferences;
+import com.jobradar.starter.web.ApiException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collection;
@@ -151,5 +153,24 @@ class SeedImportServiceTest {
         ArgumentCaptor<Collection<ProfileSection>> sections = ArgumentCaptor.forClass(Collection.class);
         verify(changes).record(eq(userId), sections.capture());
         return sections.getValue();
+    }
+
+    @Test
+    void refusesAnOversizedFileBeforeWritingAnything() {
+        List<ProfileSeed.Bullet> many = java.util.stream.IntStream.range(0, SeedImportService.MAX_BULLETS + 1)
+                .mapToObj(i -> new ProfileSeed.Bullet("Bullet " + i, false)).toList();
+        ProfileSeed huge = new ProfileSeed(null, null, null, null,
+                List.of(new ProfileSeed.Entry("project", "Big", null, null, List.of(), many)));
+
+        assertThatThrownBy(() -> SeedImportService.checkSize(huge))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.type().toString()).endsWith("/seed-too-large"));
+    }
+
+    @Test
+    void aNormalFilePassesTheSizeCheck() {
+        ProfileSeed small = new ProfileSeed(null, null, null, null, List.of(new ProfileSeed.Entry("project",
+                "JobRadar", null, null, List.of("Java"), List.of(new ProfileSeed.Bullet("Shipped the MVP.", false)))));
+        SeedImportService.checkSize(small);
     }
 }
