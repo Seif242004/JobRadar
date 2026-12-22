@@ -40,6 +40,9 @@
         <aws-sdk.version>2.57.12</aws-sdk.version>
         <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <!-- Ahead of Spring Boot's managed 11.0.27 for CVE-2026-118028 (RewriteValve, unused here, but the
+             image scan fails on it). Drop this line once spring-boot-starter-parent manages 11.0.29 or later. -->
+        <tomcat.version>11.0.29</tomcat.version>
         <!-- Images are published to GitHub Container Registry by CI; override for another registry. -->
         <image.registry>ghcr.io/seif242004/jobradar</image.registry>
     </properties>
