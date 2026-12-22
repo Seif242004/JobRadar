@@ -2,6 +2,7 @@ package com.jobradar.lite;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class LiteLauncherArgumentsTest {
 
     @Test
     void aProfileTheHostSetsIsKept() {
-        var env = new java.util.HashMap<>(ENV);
+        var env = new HashMap<>(ENV);
         env.put("AGENT_LLM_PROFILE", "fast");
         assertThat(argsFor("agent", env)).doesNotContain("--AGENT_LLM_PROFILE=assistant")
                 .contains("--AGENT_TASK_PROFILE=assistant");
@@ -48,10 +49,13 @@ class LiteLauncherArgumentsTest {
     }
 
     @Test
-    void everyServiceKeepsAnIdleConnectionForMinutesNotSeconds() {
+    void theWebsiteKeepsIdleConnectionsForMinutesAndARefreshForSeconds() {
+        Map<String, String> refresh = new HashMap<>(ENV);
+        refresh.put("JOBRADAR_MODE", "refresh");
         for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
             assertThat(argsFor(service.name(), ENV))
                     .contains("--spring.datasource.hikari.minimum-idle=0", "--spring.datasource.hikari.idle-timeout=300000");
+            assertThat(argsFor(service.name(), refresh)).contains("--spring.datasource.hikari.idle-timeout=20000");
         }
     }
 }

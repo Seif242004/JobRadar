@@ -44,8 +44,21 @@ public final class LiteLauncher {
     private static final Logger log = LoggerFactory.getLogger(LiteLauncher.class);
 
     /** A service: its Spring application, name (its resources live under lite/name), port and schema. */
-    /** How long a service keeps an unused database connection before closing it. */
-    static final Duration IDLE_TIMEOUT = Duration.ofMinutes(5);
+    /**
+     * How long the website's services keep an unused database connection. It was 20 seconds, so every job
+     * that runs less often than that (most of them) opened a new connection each time, and each opening is
+     * a TLS handshake that Supabase counts as egress: about 20,000 a day.
+     */
+    static final Duration SERVE_IDLE_TIMEOUT = Duration.ofMinutes(5);
+    /**
+     * A refresh run stays at 20 seconds. It is busy for most of its life anyway, and letting go quickly keeps
+     * the website and a refresh together under the session pooler's 30 connections.
+     */
+    static final Duration REFRESH_IDLE_TIMEOUT = Duration.ofSeconds(20);
+
+    static Duration idleTimeout(LiteSettings.Mode mode) {
+        return mode == LiteSettings.Mode.REFRESH ? REFRESH_IDLE_TIMEOUT : SERVE_IDLE_TIMEOUT;
+    }
 
     record Service(String name, Class<?> application, int port, String schema, String clientId, boolean jpa) {
     }
@@ -267,10 +280,8 @@ public final class LiteLauncher {
         a.add("--spring.datasource.hikari.pool-name=" + service.name());
         a.add("--spring.datasource.hikari.maximum-pool-size=" + settings.poolSize());
         a.add("--spring.datasource.hikari.minimum-idle=0");
-        // A connection idle for 5 minutes is let go. It was 20 seconds, so every job that runs less often
-        // than that (most of them) opened a new connection each time: about 25,000 sign-ins a day, each
-        // a TLS handshake that Supabase counts as egress.
-        a.add("--spring.datasource.hikari.idle-timeout=" + IDLE_TIMEOUT.toMillis());
+        // How long an idle connection is kept: see idleTimeout.
+        a.add("--spring.datasource.hikari.idle-timeout=" + idleTimeout(settings.mode()).toMillis());
         a.add("--spring.datasource.hikari.connection-timeout=30000");
         // Named connections, so the refresh log can show who holds the database's connections.
         a.add("--spring.datasource.hikari.data-source-properties.ApplicationName=jobradar-"
