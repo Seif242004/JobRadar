@@ -457,7 +457,6 @@ export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDet
 export const PERSON = {
   name: 'Layla Mansour',
   email: 'layla.mansour@example.com',
-  phone: '+20 100 000 0000',
   site: 'https://layla-mansour.example.com',
   school: 'Corniche University of Technology',
   summary:
@@ -850,7 +849,7 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
       fullName: PERSON.name,
       headline: 'Final-year Computer Engineering student, backend and AI',
       email: PERSON.email,
-      phone: PERSON.phone,
+      phone: null,
       location: 'Cairo, Egypt',
       links: [{ label: 'Portfolio', url: PERSON.site }],
       education: [

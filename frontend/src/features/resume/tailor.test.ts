@@ -8,7 +8,7 @@ function backendCv(): Resume {
     ...emptyResume(),
     name: 'Lina Haddad',
     email: 'lina.haddad@example.com',
-    phone: '+20 100 000 0000',
+    phone: '+20 000 000 0000',
     location: 'Cairo, Egypt',
     links: [
       { label: 'linkedin.com/in/lina-haddad', url: 'https://linkedin.com/in/lina-haddad' },

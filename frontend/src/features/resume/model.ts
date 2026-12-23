@@ -175,12 +175,9 @@ export function sampleResume(): Resume {
     version: 1,
     name: 'Nour Hassan',
     email: 'nour.hassan@example.com',
-    phone: '+20 100 000 0000',
+    phone: '+20 000 000 0000',
     location: 'Cairo, Egypt',
-    links: [
-      { label: 'linkedin.com/in/nour-hassan', url: 'https://linkedin.com/in/nour-hassan' },
-      { label: 'github.com/nourhassan', url: 'https://github.com/nourhassan' },
-    ],
+    links: [{ label: 'nour-hassan.example.com', url: 'https://nour-hassan.example.com' }],
     summary: '',
     education: [
       {
