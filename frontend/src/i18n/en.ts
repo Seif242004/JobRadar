@@ -1107,7 +1107,23 @@ export const en = {
     ],
     welcome:
       'I can search postings, explain scores, tailor CVs and propose applications. I never apply for you.',
-    toolRunning: 'Running {tool}…',
+    toolRunning: 'Working on it…',
+    /** What each tool is doing while it runs, shown with a spinner. */
+    toolActive: {
+      search_postings: 'Searching postings…',
+      list_matches: 'Looking through your matches…',
+      explain_match: 'Explaining the match…',
+      get_profile: 'Reading your profile…',
+      compare_base_cvs: 'Comparing your CVs…',
+      tailor_cv: 'Tailoring your CV…',
+      draft_application_email: 'Drafting the email…',
+      propose_application: 'Preparing the application…',
+      application_stats: 'Reading your application stats…',
+      interview_prep: 'Preparing interview notes…',
+      record_feedback: 'Saving your feedback…',
+      draft_bullets: 'Drafting CV bullets…',
+      suggest_bullet_improvements: 'Suggesting bullet rewrites…',
+    } as Record<string, string>,
     toolNames: {
       search_postings: 'Searched postings',
       list_matches: 'Listed matches',
