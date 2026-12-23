@@ -43,7 +43,7 @@ export function ToolCard({ part }: { part: Extract<Part, { type: 'tool' }> }) {
     return (
       <div className="flex items-center gap-2 text-sm text-ink-3" role="status">
         <Spinner size={14} />
-        {fmt(t.toolRunning, { tool: name.toLowerCase() })}
+        {t.toolActive[call.name] ?? t.toolRunning}
       </div>
     );
   }

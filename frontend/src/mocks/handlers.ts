@@ -4,8 +4,9 @@ import type { FitLevel, MatchBand } from '@/api/common';
 import { levelOf } from '@/api/matching';
 import type { Bullet, CvHeader, PreferencesInput, Profile, TrackInput } from '@/api/profile';
 import type { Channel, ChannelKind, Notification, NotificationPrefs } from '@/api/notifications';
-import type { CvVersion } from '@/api/tailoring';
+import type { CvRenderRequest, CvRenderSection, CvVersion } from '@/api/tailoring';
 import { agentReply } from './agentScript';
+import { renderCvPdf } from './cvPdf';
 import { mockConfig } from './config';
 import {
   DEMO_USER_ID,
@@ -881,16 +882,81 @@ const matching: HttpHandler[] = [
   ),
 ];
 
-const MINI_PDF = `%PDF-1.4
-1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
-2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
-3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
-4 0 obj<</Length 58>>stream
-BT /F1 18 Tf 72 770 Td (JobRadar mock CV - sample data) Tj ET
-endstream endobj
-5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
-trailer<</Root 1 0 R>>
-%%EOF`;
+const PDF_HEADERS = { 'Content-Type': 'application/pdf' };
+
+/** Track keywords as a CV would write them. */
+const SKILL_NAMES: Record<string, string> = {
+  java: 'Java',
+  spring: 'Spring Boot',
+  postgresql: 'PostgreSQL',
+  kafka: 'Kafka',
+  python: 'Python',
+  pytorch: 'PyTorch',
+  llm: 'LLMs',
+  nlp: 'NLP',
+  react: 'React',
+  typescript: 'TypeScript',
+  node: 'Node.js',
+};
+
+/** The sample person's tailored CV as the server would lay it out: the version's bullets, by section. */
+function tailoredCvRequest(v: CvVersion, userId: string): CvRenderRequest {
+  const prof = profileFor(userId);
+  const h = prof.header;
+  const chosen = v.bulletIds
+    .map((id) => prof.bullets.find((b) => b.id === id))
+    .filter((b): b is Bullet => Boolean(b));
+  const matched = v.matchedKeywords.map((k) => SKILL_NAMES[k] ?? k);
+  const entriesOf = (section: Bullet['section']) => {
+    const groups = new Map<string, string[]>();
+    for (const b of chosen.filter((x) => x.section === section)) {
+      const key = b.group ?? '';
+      groups.set(key, [...(groups.get(key) ?? []), b.text]);
+    }
+    return [...groups].map(([title, bullets]) => {
+      const meta = h.groups.find((g) => g.name === title);
+      return { title, bullets, dates: meta?.dates ?? undefined, subtitle: meta?.subtitle ?? undefined };
+    });
+  };
+  const sections: CvRenderSection[] = [];
+  const focus = matched.length > 0 ? ` Strongest in ${matched.join(', ')}.` : '';
+  sections.push({
+    kind: 'lines',
+    title: 'Summary',
+    lines: [
+      `${v.headline ?? h.headline ?? 'Engineering student'}, looking for an internship or junior role${
+        v.postingTitle ? ` as ${v.postingTitle}` : ''
+      }.${focus}`,
+    ],
+  });
+  const experience = entriesOf('EXPERIENCE');
+  if (experience.length) sections.push({ kind: 'entries', title: 'Experience', entries: experience });
+  const projects = entriesOf('PROJECT');
+  if (projects.length) sections.push({ kind: 'entries', title: 'Projects', entries: projects });
+  const education = h.education.map((e) => ({
+    title: [e.degree, e.school].filter(Boolean).join(', '),
+    dates: [e.start, e.end].filter(Boolean).join(' to ') || undefined,
+    bullets: chosen.filter((b) => b.section === 'EDUCATION').map((b) => b.text),
+  }));
+  if (education.length) sections.push({ kind: 'entries', title: 'Education', entries: education });
+  const skillLine = prof.bullets.find((b) => b.section === 'SKILL')?.text;
+  const rows = [
+    matched.length ? `Matches this job: ${matched.join(', ')}` : '',
+    skillLine ?? '',
+    h.languages.length ? `Languages: ${h.languages.join(', ')}` : '',
+  ].filter(Boolean);
+  if (rows.length) sections.push({ kind: 'skills', title: 'Skills', rows });
+  const other = entriesOf('OTHER');
+  if (other.length) sections.push({ kind: 'entries', title: 'Activities', entries: other });
+  return {
+    name: h.fullName ?? 'Demo Student',
+    headline: v.headline ?? h.headline ?? undefined,
+    contacts: [h.email, h.location, ...h.links.map((l) => l.url)]
+      .filter((c): c is string => Boolean(c))
+      .map((text) => ({ text })),
+    sections,
+  };
+}
 
 /** Turns a PENDING version READY once its time has come (the tailoring worker finishing). */
 function settle(v: CvVersion): CvVersion {
@@ -963,11 +1029,11 @@ const tailoring: HttpHandler[] = [
   ),
   http.get(
     api('/cv/:id/pdf'),
-    authed<{ id: string }>(({ params }) => {
+    authed<{ id: string }>(({ params, userId }) => {
       const v = db.cvVersions.find((x) => x.id === params.id);
       if (!v) return problem(404, 'not-found', 'CV version not found.');
       if (settle(v).status !== 'READY') return problem(409, 'cv-not-ready', 'This CV is still being made.');
-      return new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } });
+      return new HttpResponse(renderCvPdf(tailoredCvRequest(v, userId)), { headers: PDF_HEADERS });
     }),
   ),
   http.get(
@@ -977,10 +1043,18 @@ const tailoring: HttpHandler[] = [
       return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
-  // Draws any CV sent to it; the demo answers with the same one-page file every time.
+  // Draws the CV sent to it, as the server does, in the browser.
   http.post(
     api('/cv-render'),
-    authed(() => new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } })),
+    authed(async ({ request }) => {
+      const raw: Partial<CvRenderRequest> = await readJson(request);
+      if (typeof raw.name !== 'string' || !Array.isArray(raw.sections))
+        return problem(400, 'invalid-cv', 'This is not a CV to draw.');
+      const body = { ...raw, contacts: Array.isArray(raw.contacts) ? raw.contacts : [] } as CvRenderRequest;
+      return new HttpResponse(renderCvPdf(body), {
+        headers: PDF_HEADERS,
+      });
+    }),
   ),
   // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
   http.post(
