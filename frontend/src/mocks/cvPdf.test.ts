@@ -42,10 +42,30 @@ describe('renderCvPdf', () => {
   });
 
   it('draws the name, the sections and the sample footer', () => {
-    expect(pdf).toContain('(Sample Person)');
+    expect(pdf).toContain('(SAMPLE PERSON)');
     expect(pdf).toContain('(EXPERIENCE)');
-    expect(pdf).toContain('(Languages: Java, Python)');
-    expect(pdf).toContain('sample data');
+    expect(pdf).toMatch(/\/F2 [\d.]+ Tf [\d.]+ [\d.]+ Td \(Languages: \) Tj/);
+    expect(pdf).toContain('(Java, Python)');
+    expect(pdf).toContain('(Sample CV made in the JobRadar demo.');
+  });
+
+  it('writes dashes and middle dots in the PDF encoding', () => {
+    const out = renderCvPdf({
+      name: 'A',
+      contacts: [],
+      sections: [
+        {
+          kind: 'entries',
+          title: 'Experience',
+          entries: [
+            { title: 'Intern \u00b7 Sample Co', dates: 'Jan 2025 \u2013 Present', bullets: ['Did a thing.'] },
+          ],
+        },
+      ],
+    });
+    expect(out).toContain('(Intern \\267 Sample Co)');
+    expect(out).toContain('(Jan 2025 \\226 Present)');
+    expect(out).toContain('(\\226)');
   });
 
   it('wraps a long bullet onto more than one line', () => {
