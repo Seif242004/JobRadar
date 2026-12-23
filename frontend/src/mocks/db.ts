@@ -19,6 +19,7 @@ import {
   seedProfile,
   seedSources,
   type MockPosting,
+  PERSON,
 } from './seed';
 
 /** The in-memory backend behind the MSW handlers. `resetDb()` rebuilds it from the seed. */
@@ -62,7 +63,7 @@ function build(): Db {
   const demo = {
     id: DEMO_USER_ID,
     email: 'demo@example.com',
-    displayName: 'Demo Student',
+    displayName: PERSON.name,
     // Each demo browser is its own JobRadar install, so its visitor is also its operator.
     roles: ['USER', 'ADMIN'],
     createdAt: new Date().toISOString(),
