@@ -207,3 +207,31 @@ describe('topForScope', () => {
     expect(top.map((m) => m.id)).toEqual(['scored', 'none']);
   });
 });
+
+describe('spreading the jobs over the disc', () => {
+  it('spreads a handful of jobs around the whole disc, not in one half', () => {
+    const blips = toBlips(
+      Array.from({ length: 6 }, (_, i) => match({ postingId: `job-${i}`, ageMinutes: 30 + i * 20 })),
+      { windowMinutes: 7 * 24 * 60 },
+    );
+    const bearings = blips.map((b) => b.bearing).sort((a, b) => a - b);
+    const gaps = bearings.map(
+      (b, i) =>
+        (bearings[(i + 1) % bearings.length] ?? 0) - b + (i === bearings.length - 1 ? Math.PI * 2 : 0),
+    );
+    // Six evenly spread jobs leave no gap near half the circle.
+    expect(Math.max(...gaps)).toBeLessThan(Math.PI * 0.75);
+  });
+
+  it('uses the width of a zone while keeping newer jobs closer to the middle', () => {
+    const blips = toBlips(
+      [10, 20, 30, 40].map((age) => match({ postingId: `a-${age}`, ageMinutes: age })),
+      { windowMinutes: 7 * 24 * 60 },
+    );
+    const byAge = [...blips].sort((a, b) => a.match.ageMinutes - b.match.ageMinutes);
+    const radii = byAge.map((b) => b.radius);
+    expect(radii).toEqual([...radii].sort((a, b) => a - b));
+    // Jobs a few minutes apart no longer pile up in a thin ring.
+    expect((radii[3] ?? 0) - (radii[0] ?? 0)).toBeGreaterThan(0.2);
+  });
+});

@@ -217,6 +217,63 @@ export function spread(points: { radius: number; bearing: number }[]): void {
   }
 }
 
+/**
+ * Spreads the jobs in each zone over the zone's whole width, newest innermost, keeping their order
+ * by age. Placing them by exact age piled a morning's jobs (all a few hours old) in a tight ring
+ * around the count and left the rest of the zone empty.
+ */
+export function rankWithinZones(
+  points: { m: { ageMinutes: number }; radius: number }[],
+  zones: Zone[],
+): void {
+  for (const zone of zones) {
+    const inZone = points
+      .filter((p) => p.radius >= zone.inner - 1e-9 && p.radius <= zone.outer + 1e-9)
+      .sort((a, b) => a.m.ageMinutes - b.m.ageMinutes);
+    const n = inZone.length;
+    if (n === 0) continue;
+    const pad = Math.min(0.06, (zone.outer - zone.inner) * 0.15);
+    const from = zone.inner + pad;
+    const width = zone.outer - zone.inner - 2 * pad;
+    inZone.forEach((p, i) => {
+      p.radius = n === 1 ? from + width / 2 : from + (i / (n - 1)) * width;
+    });
+  }
+}
+
+/**
+ * Spreads the jobs that share a sector evenly around it, in the order their own hash gives, with a
+ * small wobble so the picture doesn't look like a clock face. Random bearings alone often left a
+ * handful of jobs bunched in one half of the disc and the other half empty.
+ */
+export function evenOut(
+  points: { m: { postingId: string; trackId?: string | null }; bearing: number }[],
+): void {
+  const groups = new Map<string, typeof points>();
+  for (const p of points) {
+    const key = p.m.trackId ?? '';
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const bearings = group.map((p) => p.bearing);
+    const from = Math.min(...bearings);
+    const to = Math.max(...bearings);
+    // A whole-disc group spreads over the usable circle; a sector keeps to its own arc.
+    const sector = groups.size > 1 && to - from < Math.PI * 1.5;
+    const start = sector ? from : LABEL_LANE;
+    const width = sector ? to - from : Math.PI * 2 - 2 * LABEL_LANE;
+    const order = [...group].sort((a, b) => hashUnit(a.m.postingId) - hashUnit(b.m.postingId));
+    const slot = width / (sector ? Math.max(1, order.length - 1) : order.length);
+    order.forEach((p, i) => {
+      const wobble = (hashUnit(`${p.m.postingId}:w`) - 0.5) * 0.4 * slot;
+      p.bearing = sector
+        ? start + i * slot + (i > 0 && i < order.length - 1 ? wobble : 0)
+        : start + (i + 0.5) * slot + wobble;
+    });
+  }
+}
+
 /** How many dots the radar draws at most; past this it stops being readable on a phone. */
 export const MAX_DOTS = 8;
 
@@ -261,6 +318,8 @@ export function toBlips(matches: MatchSummary[], options: BlipOptions = {}): Bli
       bearing: bearingFor(m.postingId, index >= 0 ? { index, count: tracks.length } : undefined),
     };
   });
+  rankWithinZones(points, zones);
+  evenOut(points);
   spread(points);
   return (
     points
