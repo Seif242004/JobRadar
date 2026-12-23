@@ -67,12 +67,13 @@ describe('radar', () => {
     const blips = await within(scope).findAllByRole('button');
     expect(blips.length).toBeGreaterThan(5);
     expect(blips[0]).toHaveAccessibleName(/ at .+, (Top|Good|Possible) match, /);
-    // The best fit is picked first; tapping another dot swaps the card.
-    const picked = screen.getByRole('article', { name: 'Picked job' });
+    // The best fit is picked first; tapping another dot picks its card in the row under the scope.
+    expect(screen.getByRole('article', { name: 'Picked job' })).toBeInTheDocument();
     const target = blips[blips.length - 1]!;
     await user.click(target);
     expect(target).toHaveAttribute('aria-pressed', 'true');
     const title = (target.getAttribute('aria-label') ?? '').split(' at ')[0] ?? '';
+    const picked = screen.getByRole('article', { name: 'Picked job' });
     expect(within(picked).getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'At a glance' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Top matches/ })).toHaveAttribute('href', '/matches?band=TOP');

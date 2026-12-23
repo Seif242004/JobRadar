@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FIT_LEVELS, type FitLevel, labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
@@ -23,7 +23,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useLastVisit } from '@/lib/motion';
-import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useMediaQuery, usePrefersReducedMotion } from '@/lib/useMediaQuery';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { formatAge, formatAgeSince, formatDate } from '@/lib/time';
 import { DEFAULT_MAX_AGE_MINUTES, fitWindow, topForScope } from './geometry';
@@ -269,7 +269,8 @@ export function RadarPage() {
                 onSelect={setPicked}
                 onOpen={(id) => void navigate(`/postings/${id}`)}
               />
-              <p className="text-center text-xs text-ink-3">{t.howToRead}</p>
+              <Legend />
+              <p className="-mt-2 text-center text-xs text-ink-3">{t.howToRead}</p>
               {offScope > 0 && (
                 <Link
                   to="/matches?band=ALL"
@@ -279,13 +280,15 @@ export function RadarPage() {
                 </Link>
               )}
               {selected && (
-                <Picked
-                  match={selected}
+                <Cards
+                  items={ranked}
+                  selected={selected}
                   position={fmt(t.position, { i: pickedIndex + 1, n: ranked.length })}
+                  onPick={setPicked}
                   onPrev={() => step(-1)}
                   onNext={() => step(1)}
-                  onSave={() => actions.toggleSave(selected)}
-                  onOpen={() => void navigate(`/postings/${selected.postingId}`)}
+                  onSave={(m) => actions.toggleSave(m)}
+                  onOpen={(m) => void navigate(`/postings/${m.postingId}`)}
                 />
               )}
             </>
@@ -370,51 +373,191 @@ function Stat({ to, value, label, dot }: { to: string; value: ReactNode; label: 
   );
 }
 
-/** The job picked on the scope, with arrows to step through the rest by fit. */
-function Picked({
-  match,
+/** The fit colours, so the points read without a key elsewhere. */
+function Legend() {
+  return (
+    <ul aria-label={t.legendLabel} className="flex justify-center gap-4 text-xs text-ink-2">
+      {FIT_LEVELS.map((l) => (
+        <li key={l} className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="size-2 rounded-full"
+            style={{ background: fitColor[l], boxShadow: `0 0 6px ${fitColor[l]}` }}
+          />
+          {en.fitLevels[l]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The jobs on the scope as a row of cards, best fit first. Swiping to a card picks its point on
+ * the scope, and tapping a point brings its card into view. The arrows do the same for keyboards.
+ */
+function Cards({
+  items,
+  selected,
   position,
+  onPick,
   onPrev,
   onNext,
   onSave,
   onOpen,
 }: {
-  match: MatchSummary;
+  items: MatchSummary[];
+  selected: MatchSummary;
   position: string;
+  onPick: (id: string) => void;
   onPrev: () => void;
   onNext: () => void;
+  onSave: (m: MatchSummary) => void;
+  onOpen: (m: MatchSummary) => void;
+}) {
+  const motion = !usePrefersReducedMotion();
+  const selectedId = selected.postingId;
+  const rowRef = useRef<HTMLUListElement>(null);
+  // While the row scrolls because a point was tapped, its scroll events must not pick again.
+  const steering = useRef(false);
+  const settle = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    const card = row?.querySelector<HTMLElement>(`[data-card="${CSS.escape(selectedId)}"]`);
+    if (!row || !card) return;
+    const rowBox = row.getBoundingClientRect();
+    const cardBox = card.getBoundingClientRect();
+    const left = row.scrollLeft + (cardBox.left - rowBox.left) - (row.clientWidth - cardBox.width) / 2;
+    if (Math.abs(row.scrollLeft - left) < 2) return;
+    steering.current = true;
+    if (typeof row.scrollTo === 'function') row.scrollTo({ left, behavior: motion ? 'smooth' : 'auto' });
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      steering.current = false;
+    }, 450);
+  }, [selectedId, motion]);
+
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+
+  const onScroll = () => {
+    const row = rowRef.current;
+    if (!row) return;
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      if (steering.current) {
+        steering.current = false;
+        return;
+      }
+      // The card nearest the middle of the row once it stops is the picked one.
+      const rowBox = row.getBoundingClientRect();
+      const middle = rowBox.left + rowBox.width / 2;
+      let best: { id: string; d: number } | null = null;
+      for (const el of row.querySelectorAll<HTMLElement>('[data-card]')) {
+        const box = el.getBoundingClientRect();
+        const d = Math.abs(box.left + box.width / 2 - middle);
+        if (!best || d < best.d) best = { id: el.dataset.card ?? '', d };
+      }
+      if (best?.id && best.id !== selectedId) onPick(best.id);
+    }, 120);
+  };
+
+  return (
+    <section aria-label={t.cardsLabel} className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <FitMark level={levelOf(selected)} />
+        <div className="flex items-center gap-1">
+          <span className="figure mr-1 text-xs text-ink-3" aria-live="polite">
+            {position}
+          </span>
+          {items.length > 1 && (
+            <>
+              <IconButton icon="chevronLeft" label={t.prev} size="sm" onClick={onPrev} />
+              <IconButton icon="chevronRight" label={t.next} size="sm" onClick={onNext} />
+            </>
+          )}
+        </div>
+      </div>
+      <ul
+        ref={rowRef}
+        onScroll={onScroll}
+        className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pb-1 scrollbar-none sm:-mx-5 sm:px-5"
+      >
+        {items.map((m) => (
+          <li
+            key={m.postingId}
+            data-card={m.postingId}
+            className={cn(
+              'flex shrink-0 snap-center',
+              items.length === 1 ? 'w-full' : 'w-[86%] sm:w-[22rem]',
+            )}
+          >
+            <PickedCard
+              match={m}
+              selected={m.postingId === selectedId}
+              onSave={() => onSave(m)}
+              onOpen={() => onOpen(m)}
+              onFocus={() => onPick(m.postingId)}
+            />
+          </li>
+        ))}
+      </ul>
+      {items.length > 1 && (
+        <div aria-hidden className="flex justify-center gap-1.5">
+          {items.map((m) => (
+            <span
+              key={m.postingId}
+              className={cn(
+                'h-1.5 rounded-full transition-all duration-200',
+                m.postingId === selectedId ? 'w-4 bg-accent' : 'w-1.5 bg-line-strong',
+              )}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** One job on the scope: enough to decide, with the two things you do next. */
+function PickedCard({
+  match,
+  selected,
+  onSave,
+  onOpen,
+  onFocus,
+}: {
+  match: MatchSummary;
+  selected: boolean;
   onSave: () => void;
   onOpen: () => void;
+  onFocus: () => void;
 }) {
   const saved = match.feedback === 'SAVED';
   const remote = labelOf(en.remote, match.remotePolicy);
   const where = [match.companyName, match.location, remote];
   return (
-    <article aria-label={t.pickedLabel} className="rounded-md border border-line bg-raised/50 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <FitMark level={levelOf(match)} />
-        <div className="flex items-center gap-1">
-          <span className="figure mr-1 text-xs text-ink-3" aria-live="polite">
-            {position}
-          </span>
-          <IconButton icon="chevronLeft" label={t.prev} size="sm" onClick={onPrev} />
-          <IconButton icon="chevronRight" label={t.next} size="sm" onClick={onNext} />
-        </div>
-      </div>
-      <div key={match.postingId} className="radar-pick">
-        <h3 className="mt-2 line-clamp-2 text-lg leading-snug font-semibold text-ink">{match.title}</h3>
-        {where.some(Boolean) && (
-          <p className="mt-0.5 truncate text-sm text-ink-2">
-            <Joined parts={where} />
-          </p>
-        )}
-        <p className="figure mt-1 text-xs text-ink-3">
-          {formatAge(match.ageMinutes)}
-          {match.deadline && ` · ${fmt(t.closes, { date: formatDate(match.deadline) })}`}
+    <article
+      aria-label={selected ? t.pickedLabel : undefined}
+      aria-current={selected || undefined}
+      onFocusCapture={onFocus}
+      className={cn(
+        'flex w-full flex-col rounded-md border bg-raised/50 p-4 transition-colors duration-200',
+        selected ? 'border-accent/70' : 'border-line',
+      )}
+    >
+      <h3 className="line-clamp-2 text-lg leading-snug font-semibold text-ink">{match.title}</h3>
+      {where.some(Boolean) && (
+        <p className="mt-0.5 truncate text-sm text-ink-2">
+          <Joined parts={where} />
         </p>
-        {match.reason && <p className="mt-2 line-clamp-2 text-sm text-ink-2">{match.reason}</p>}
-      </div>
-      <div className="mt-4 flex gap-2">
+      )}
+      <p className="figure mt-1 text-xs text-ink-3">
+        {match.fitScore !== null && match.fitScore !== undefined && `${Math.round(match.fitScore)}% · `}
+        {formatAge(match.ageMinutes)}
+        {match.deadline && ` · ${fmt(t.closes, { date: formatDate(match.deadline) })}`}
+      </p>
+      {match.reason && <p className="mt-2 line-clamp-2 text-sm text-ink-2">{match.reason}</p>}
+      <div className="mt-auto flex gap-2 pt-4">
         <Button variant="primary" size="sm" className="flex-1" onClick={onOpen}>
           {t.openJob}
         </Button>
