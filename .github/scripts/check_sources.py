@@ -78,7 +78,7 @@ CHALLENGE = ("cf-challenge", "captcha", "Just a moment...", "Access denied", "px
 SOURCES = [
     ("remotive:all", "https://remotive.com/api/remote-jobs?limit=20", count_json("jobs"), False),
     ("himalayas:egypt", "https://himalayas.app/jobs/api/search?country=Egypt&page=1", count_json("jobs"), False),
-    ("workable:egypt", "https://jobs.workable.com/api/v1/jobs?location=Egypt", count_json("jobs"), False),
+    ("workable:egypt", "https://jobs.workable.com/api/v1/jobs?location=Egypt&query=intern", count_json("jobs"), False),
     ("workable:uae", "https://jobs.workable.com/api/v1/jobs?location=United%20Arab%20Emirates", count_json("jobs"), False),
     ("greenhouse:gitlab", "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs", count_greenhouse, False),
     ("greenhouse:canonical", "https://boards-api.greenhouse.io/v1/boards/canonical/jobs", count_greenhouse, False),
@@ -88,8 +88,6 @@ SOURCES = [
     ("workable-board:moneyfellows", "https://apply.workable.com/api/v1/widget/accounts/moneyfellows?details=true", count_json("jobs"), False),
     ("greenhouse:careem", "https://boards-api.greenhouse.io/v1/boards/careem/jobs", count_greenhouse, False),
     ("greenhouse:tamara", "https://boards-api.greenhouse.io/v1/boards/tamara/jobs", count_greenhouse, False),
-    ("workable-board:robusta", "https://apply.workable.com/api/v1/widget/accounts/robusta?details=true", count_json("jobs"), False),
-    ("lever:sylndr", "https://api.lever.co/v0/postings/sylndr?mode=json", count_json(""), False),
     ("workable-board:finaira", "https://apply.workable.com/api/v1/widget/accounts/finaira?details=true", count_json("jobs"), False),
     ("workable-board:integrant", "https://apply.workable.com/api/v1/widget/accounts/integrant?details=true", count_json("jobs"), False),
     ("recruitee:synapseanalytics", "https://synapseanalytics.recruitee.com/api/offers/", count_json("offers"), False),
@@ -117,6 +115,9 @@ SOURCES = [
     ("arbeitnow:germany-tech", "https://www.arbeitnow.com/api/job-board-api?page=1", count_json("data"), False),
     ("jobicy:remote-tech", "https://jobicy.com/api/jobs?count=20&geo=anywhere&industry=engineering", count_json("jobs"), False),
     ("remoteok:remote-tech", "https://remoteok.com/api", count_json(""), False),
+    # Added 2026-12-25.
+    ("himalayas:egypt-internships", "https://himalayas.app/jobs/api/search?country=Egypt&employment_type=Intern&page=1", count_json("jobs"), False),
+    ("amazon:egypt", "https://www.amazon.jobs/en/search.json?normalized_country_code%5B%5D=EGY&result_limit=100", count_json("jobs"), False),
     ("wuzzuf:egypt-tech", "https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt",
      count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
     ("bayt:egypt-uae-tech", "https://www.bayt.com/en/egypt/jobs/",
@@ -124,51 +125,6 @@ SOURCES = [
     ("wuzzuf:egypt-internships", "https://wuzzuf.net/a/Software-Developer-Internship-Jobs-in-Egypt",
      count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
 ]
-
-
-# Company boards worth adding: Egypt, Gulf and student-friendly employers on public ATS APIs.
-# `--candidates` tries each token on each ATS and lists the ones that answer with jobs.
-CANDIDATES = [
-    "instabug", "swvl", "vezeeta", "paymob", "breadfast", "halan", "valu", "rabbit", "elmenus",
-    "careem", "talabat", "noon", "tabby", "tamara", "sary", "nana", "trella", "khazna", "milestone",
-    "valeo", "siemens", "dell", "ibm", "microsoft", "deliveryhero", "zalando", "n26", "celonis",
-    "personio", "trade-republic", "getyourguide", "hellofresh", "gitlab", "datadog", "cloudflare",
-    "stripe", "figma", "anyvision", "robusta", "andela", "toptal", "brightskies", "sumerge",
-    "econstruct", "soum", "talent3600", "bravo", "swypex", "mylo", "valu-egypt", "fawry", "raya",
-    "dsquares", "andalusia", "trufla", "orange", "vodafone",
-]
-ATS = {
-    "greenhouse": ("https://boards-api.greenhouse.io/v1/boards/{t}/jobs", count_greenhouse),
-    "lever": ("https://api.lever.co/v0/postings/{t}?mode=json", count_json("")),
-    "ashby": ("https://api.ashbyhq.com/posting-api/job-board/{t}", count_json("jobs")),
-    "workable-board": ("https://apply.workable.com/api/v1/widget/accounts/{t}", count_json("jobs")),
-    "recruitee": ("https://{t}.recruitee.com/api/offers/", count_json("offers")),
-}
-STUDENT = re.compile(r"\b(?:intern|internship|werkstudent|working student|graduate|trainee)\b", re.I)
-
-
-def candidates():
-    lines = ["| ATS | Token | Jobs | Student-type jobs |", "|---|---|---|---|"]
-    for token in CANDIDATES:
-        for ats, (pattern, check) in ATS.items():
-            status, body = get(pattern.format(t=token))
-            if status != 200:
-                continue
-            try:
-                n = check(body)
-            except Exception:
-                continue
-            if n:
-                students = len(STUDENT.findall(body))
-                lines.append(f"| {ats} | {token} | {n} | {students} |")
-            time.sleep(0.5)
-    table = "\n".join(lines)
-    print(table)
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with open(summary, "a") as f:
-            f.write("## Candidate company boards\n\n" + table + "\n")
-    return 0
 
 
 def api_message(body, key):
@@ -210,8 +166,6 @@ def check_jsearch(live):
 
 
 def main():
-    if "--candidates" in sys.argv:
-        return candidates()
     results = []
     for key, url, check, public_board in SOURCES:
         row = {"source": key, "url": url}

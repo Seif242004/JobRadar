@@ -31,7 +31,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - name: Check every source
@@ -40,7 +40,7 @@ jobs:
         run: python3 .github/scripts/check_sources.py ${{ inputs.jsearch && '--jsearch' || '' }}
       - name: Try candidate company boards
         if: inputs.candidates
-        run: python3 .github/scripts/check_sources.py --candidates
+        run: python3 .github/scripts/probe_boards.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

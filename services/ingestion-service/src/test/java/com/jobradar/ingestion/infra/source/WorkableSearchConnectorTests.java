@@ -75,4 +75,33 @@ class WorkableSearchConnectorTests {
                 .isInstanceOfSatisfying(SourceRateLimitedException.class, e -> assertThat(e.retryAfter()).hasSeconds(80921));
         assertThat(http.requested).hasSize(1);
     }
+
+    @Test
+    void asksForEachQueryFollowsItsPagesAndKeepsAJobFoundTwiceOnce() {
+        http.on(EGYPT + "&query=software", FetchResponse.ok(page("tok/1==", "a", "Software Engineer")))
+                .on(EGYPT + "&query=software&pageToken=tok%2F1%3D%3D", FetchResponse.ok(page("tok2", "b", "Accountant")))
+                .on(EGYPT + "&query=AI", FetchResponse.ok(page(null, "a", "Software Engineer")));
+
+        List<RawPosting> postings = connector.fetch(Sources.of("workable:egypt-tech", "workable",
+                Map.of("locations", "Egypt", "queries", "software, AI", "pages", 2, "keywords", "software, ai")));
+
+        assertThat(postings).extracting(RawPosting::externalId).containsExactly("a");
+        assertThat(http.requested).hasSize(3);
+    }
+
+    @Test
+    void keepsWhatItReadBeforeARefusal() {
+        http.on(EGYPT + "&query=intern", FetchResponse.ok(page(null, "a", "Backend Intern")))
+                .on(EGYPT + "&query=junior", new FetchResponse(429, "Too many requests.", Duration.ofHours(1)));
+
+        assertThat(connector.fetch(Sources.of("workable:egypt", "workable",
+                Map.of("locations", "Egypt", "queries", "intern, junior")))).hasSize(1);
+    }
+
+    private static String page(String next, String id, String title) {
+        return """
+                {"nextPageToken": %s, "jobs": [{"id": "%s", "title": "%s", "state": "published",
+                  "location": {"city": "Cairo", "countryName": "Egypt"}, "company": {"title": "Acme"}}]}
+                """.formatted(next == null ? "null" : "\"" + next + "\"", id, title);
+    }
 }
