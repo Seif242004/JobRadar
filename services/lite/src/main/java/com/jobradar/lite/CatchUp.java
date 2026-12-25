@@ -53,6 +53,7 @@ final class CatchUp {
     private final Clock clock;
     private volatile boolean done;
     private volatile boolean leftOver;
+    private volatile Duration minAge = MIN_AGE;
     private Thread thread;
 
     CatchUp(List<Outbox> outboxes, int perService, int maxInFlight, IntSupplier inFlight, Instant stopAt,
@@ -86,6 +87,16 @@ final class CatchUp {
     CatchUp start() {
         thread = Thread.ofPlatform().daemon().name("refresh-catch-up").start(this::run);
         return this;
+    }
+
+    /**
+     * One more round, this pass's own events included. For when the pass is otherwise over and the bus is
+     * idle: what is still undelivered then has failed, usually because something was busy for a moment.
+     */
+    void again() {
+        done = false;
+        minAge = Duration.ZERO;
+        start();
     }
 
     /** True once every service has had its turn (or the time ran out) and nothing sent is still going. */
@@ -123,7 +134,7 @@ final class CatchUp {
     /** @return how many events of this service went out again */
     int resend(Outbox outbox) {
         AtomicInteger sent = new AtomicInteger();
-        Instant youngest = clock.instant().minus(MIN_AGE);
+        Instant youngest = clock.instant().minus(minAge);
         // Modulith checks this filter for one event, then sends it, then checks the next: so the filter
         // can wait for room on the bus and stop the round once the limit or the time is reached.
         outbox.publications().resubmitIncompletePublications((EventPublication publication) -> {

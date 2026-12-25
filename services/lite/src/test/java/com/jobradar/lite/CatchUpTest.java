@@ -114,6 +114,21 @@ class CatchUpTest {
     }
 
     @Test
+    void anotherRoundSendsThisPassesFailedEventsToo() throws InterruptedException {
+        FakeOutbox fresh = new FakeOutbox("ingestion", 3, Duration.ofSeconds(30), new ArrayList<>());
+        CatchUp catchUp = new CatchUp(List.of(new CatchUp.Outbox("ingestion", fresh)), 400, 2, () -> 0,
+                NOW.plusSeconds(600), CLOCK);
+        catchUp.run();
+        assertThat(fresh.resent).isEmpty();
+
+        catchUp.again();
+        catchUp.join(Duration.ofSeconds(10));
+
+        assertThat(fresh.resent).hasSize(3);
+        assertThat(catchUp.finished()).isTrue();
+    }
+
+    @Test
     void leavesThisPassesOwnEventsToTheBus() {
         List<String> order = new ArrayList<>();
         FakeOutbox fresh = new FakeOutbox("ingestion", 3, Duration.ofSeconds(30), order);

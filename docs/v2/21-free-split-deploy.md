@@ -65,6 +65,17 @@ Two limits keep a backlog of events from filling the memory:
   waiting event ran on its own thread, nearly all of them timed out waiting for a connection, and
   matching never caught up.
 
+Two rules keep a refresh short:
+
+- **Source runs store one posting at a time between them** (`jobradar.ingestion.concurrent-stores`,
+  the pool size less one), so one of ingestion's two connections stays free for everything else. On
+  2026-12-25, when every posting was stored once more after an upgrade, ten runs kept both connections
+  busy, other callers timed out after 30 seconds and five events failed.
+- **An event that failed doesn't hold the pass.** Once no source is going and the bus is idle, the
+  refresh sends what is still undelivered once more; what fails again waits for the next hourly pass.
+  Until then, one failed event made a finished pass wait for its whole 12 minutes and start another
+  two minutes later.
+
 Measured in a container limited to 512 MB and 1 CPU, against Postgres 17 with pgvector:
 
 | Build | Memory after start | Under load (800 requests, 8 at a time) |
