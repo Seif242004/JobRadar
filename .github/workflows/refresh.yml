@@ -29,8 +29,8 @@ on:
         description: "Set by the pass before: how many passes in a row ran back to back to clear work left over"
         type: string
         default: "0"
-  # On pull requests that touch the one-process build: test the database connection and start the
-  # API from this branch against it, without fetching anything.
+  # On pull requests that touch the one-process build: test the database connection, print the read-only
+  # reports, and start the API from this branch against a throwaway database, never the live one.
   pull_request:
     paths:
       - "services/lite/**"
@@ -151,13 +151,21 @@ jobs:
           ./mvnw -B -ntp -q -Pfast -DskipTests -pl services/lite -am package
           docker build -t jobradar-lite:pr services/lite
 
-      - name: Start the API against the database
+      - name: Start the API against a throwaway database
         if: github.event_name == 'pull_request'
-        # Runs the database migrations exactly as the Render service will, then checks health through
-        # the gateway, all within the 512 MB that Render's free plan gives.
+        # Runs every migration from scratch, then checks health through the gateway, all within the
+        # 512 MB that Render's free plan gives. Not the live database: a pull request's migrations
+        # would change it before anyone has reviewed or merged them.
+        env:
+          DATABASE_URL: postgresql://postgres:check@localhost:5432/postgres
         run: |
+          docker run -d --name scratch -p 5432:5432 -e POSTGRES_PASSWORD=check pgvector/pgvector:pg17 >/dev/null
+          for i in $(seq 1 30); do
+            docker exec scratch pg_isready -q -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
           docker run -d --name lite --network host --memory=512m --memory-swap=512m \
-            -e DATABASE_URL -e PORT=8080 -e JOBRADAR_OWNS_SIGNING_KEYS=false jobradar-lite:pr
+            -e DATABASE_URL -e PORT=8080 jobradar-lite:pr
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health || true)
             [ "$code" = "200" ] && break
@@ -165,7 +173,7 @@ jobs:
           done
           docker logs lite 2>&1 | grep -E "started in|lite is up|ERROR|WARN" | cut -c1-300 | tail -n 40 || true
           docker inspect -f 'oom={{.State.OOMKilled}} running={{.State.Running}}' lite
-          [ "$code" = "200" ] || { echo "::error::The API did not become healthy against Supabase"; exit 1; }
+          [ "$code" = "200" ] || { echo "::error::The API did not become healthy"; exit 1; }
           docker stats --no-stream --format 'memory {{.MemUsage}}' lite
           docker stop -t 30 lite
 
@@ -226,6 +234,11 @@ jobs:
         # log shows whether matching kept up. Read-only, so it also runs on pull requests.
         if: always()
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/status.sql
+      - name: Show what fills the database
+        # Table and index sizes and row counts (deploy/free/storage.sql). Read-only, never fails the pass.
+        if: always()
+        continue-on-error: true
+        run: psql "$DATABASE_URL" -X -q -t -A -F ' | ' -f deploy/free/storage.sql
       - name: Show which statements read the most data
         # Statement shapes and row counts only (deploy/free/traffic.sql), to see where the free plan's
         # egress goes. Read-only, and never fails the pass: the counters need pg_stat_statements.
