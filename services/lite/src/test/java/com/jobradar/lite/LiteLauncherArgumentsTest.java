@@ -31,6 +31,13 @@ class LiteLauncherArgumentsTest {
     }
 
     @Test
+    void noThreadWaitsForAnEventToBeHandled() {
+        for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
+            assertThat(argsFor(service.name(), ENV)).contains("--spring.modulith.events.completion=in-interceptor");
+        }
+    }
+
+    @Test
     void otherServicesAreLeftAlone() {
         assertThat(argsFor("matching", ENV)).noneMatch(a -> a.startsWith("--AGENT_"));
     }
