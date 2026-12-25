@@ -27,8 +27,8 @@ import java.util.regex.Pattern;
 public record PostingFacets(String kind, String seniority, String field, boolean forStudents, String salary,
         String country) {
 
-    /** Bump when the rules change, so the backfill re-reads stored postings. */
-    public static final int VERSION = 1;
+    /** Bump when the rules change, so the backfill re-reads stored postings. 2 added the stored brief. */
+    public static final int VERSION = 2;
 
     public static final List<String> KINDS =
             List.of("FULL_TIME", "PART_TIME", "INTERNSHIP", "WORKING_STUDENT", "GRADUATE_PROGRAM", "CONTRACT");

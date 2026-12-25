@@ -22,6 +22,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,6 +62,13 @@ class JdbcMatchStore implements MatchStore {
                    m.rank_key, m.scored_band, m.scored_at, m.model_version, m.last_feedback, %s
             from match m join posting_embedding p on p.posting_id = m.posting_id
             """.formatted(JdbcPostingStore.COLUMNS);
+
+    /** One match, everything but the posting's text. */
+    private static final String SELECT_DETAIL = SELECT.replace(JdbcPostingStore.COLUMNS, JdbcPostingStore.LIST_COLUMNS);
+
+    /** A list row: of the explanation only the reason is shown, and the feature vector not at all. */
+    private static final String SELECT_LIST = SELECT_DETAIL.replace("m.features, m.explanation,",
+            "'{}' as features, jsonb_build_object('reason', m.explanation -> 'reason') as explanation,");
 
     private final JdbcClient jdbc;
     private final JsonColumns json;
@@ -110,7 +119,7 @@ class JdbcMatchStore implements MatchStore {
 
     @Override
     public Optional<StoredMatch> find(UUID userId, UUID postingId) {
-        return jdbc.sql(SELECT + " where m.user_id = :user and m.posting_id = :posting")
+        return jdbc.sql(SELECT_DETAIL + " where m.user_id = :user and m.posting_id = :posting")
                 .param("user", userId)
                 .param("posting", postingId)
                 .query((rs, n) -> map(rs))
@@ -119,8 +128,8 @@ class JdbcMatchStore implements MatchStore {
 
     @Override
     public List<StoredMatch> list(UUID userId, MatchFilters f, BandWindow window, Position after, int limit) {
-        StringBuilder sql = new StringBuilder(SELECT).append(" where ").append(VISIBLE);
-        Map<String, Object> params = new java.util.HashMap<>(windowParams(window));
+        StringBuilder sql = new StringBuilder(SELECT_LIST).append(" where ").append(VISIBLE);
+        Map<String, Object> params = new HashMap<>(windowParams(window));
         params.put("user", userId);
         if (f.band() != null) {
             sql.append(" and ").append(condition(f.band()));
@@ -146,10 +155,66 @@ class JdbcMatchStore implements MatchStore {
 
     @Override
     public List<StoredMatch> visible(UUID userId) {
-        return jdbc.sql(SELECT + " where " + VISIBLE)
+        return jdbc.sql(SELECT.replace(JdbcPostingStore.COLUMNS, JdbcPostingStore.COLUMNS + ", p.brief")
+                        + " where " + VISIBLE)
                 .param("user", userId)
                 .query((rs, n) -> map(rs))
                 .list();
+    }
+
+    private static final String PREVIOUS = """
+            select %s as id, eligible, scored_band, fit_score, llm_fit, llm_reason, last_feedback is not null as rated
+            from match where %s = :key and (eligible or last_feedback is not null)
+            """;
+
+    @Override
+    public Map<UUID, Previous> previousByUser(UUID postingId) {
+        return previous(PREVIOUS.formatted("user_id", "posting_id"), postingId);
+    }
+
+    @Override
+    public Map<UUID, Previous> previousByPosting(UUID userId) {
+        return previous(PREVIOUS.formatted("posting_id", "user_id"), userId);
+    }
+
+    private Map<UUID, Previous> previous(String sql, UUID key) {
+        Map<UUID, Previous> previous = new HashMap<>();
+        jdbc.sql(sql).param("key", key).query(rs -> {
+            previous.put(rs.getObject("id", UUID.class), new Previous(rs.getBoolean("eligible"),
+                    rs.getString("scored_band"), nullableDouble(rs, "fit_score"), nullableDouble(rs, "llm_fit"),
+                    rs.getString("llm_reason"), rs.getBoolean("rated")));
+        });
+        return previous;
+    }
+
+    @Override
+    public void delete(UUID userId, UUID postingId) {
+        jdbc.sql("delete from match where user_id = :user and posting_id = :posting and last_feedback is null")
+                .param("user", userId)
+                .param("posting", postingId)
+                .update();
+    }
+
+    /** Past its deadline, or older than the user's age limit: the two rules that time alone can trip. */
+    private static final String EXPIRED = """
+            m.eligible and p.posting_id = m.posting_id and u.user_id = m.user_id
+            and (p.deadline < :now or coalesce(p.posted_at, p.first_seen_at)
+                 < cast(:now as timestamptz) - make_interval(days => (u.preferences ->> 'maxPostingAgeDays')::int))""";
+
+    @Override
+    public int expire(Instant now) {
+        int removed = jdbc.sql("delete from match m using posting_embedding p, user_matching_profile u where "
+                        + "m.last_feedback is null and " + EXPIRED)
+                .param("now", ts(now))
+                .update();
+        int kept = jdbc.sql("""
+                update match m set eligible = false, scored_band = 'INELIGIBLE',
+                    ineligible_reason = case when p.deadline < :now then 'Deadline has passed'
+                        else 'Older than ' || (u.preferences ->> 'maxPostingAgeDays') || ' days' end
+                from posting_embedding p, user_matching_profile u where\s""" + EXPIRED)
+                .param("now", ts(now))
+                .update();
+        return removed + kept;
     }
 
     @Override
@@ -262,31 +327,50 @@ class JdbcMatchStore implements MatchStore {
         return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
+    /** The facets shown as filter chips, and the posting column each reads. */
+    private static final Map<String, String> FACETS = facetColumns();
+
+    private static Map<String, String> facetColumns() {
+        Map<String, String> columns = new LinkedHashMap<>();
+        columns.put("country", "country");
+        columns.put("kind", "kind");
+        columns.put("seniority", "seniority");
+        columns.put("field", "field");
+        columns.put("remote", "remote_policy");
+        columns.put("company", "company_name");
+        return columns;
+    }
+
     @Override
     public FacetCounts facetCounts(UUID userId) {
-        String from = " from match m join posting_embedding p on p.posting_id = m.posting_id where "
-                + VISIBLE;
-        java.util.function.Function<String, Map<String, Long>> group = column -> {
-            Map<String, Long> out = new java.util.LinkedHashMap<>();
-            jdbc.sql("select " + column + " as v, count(*) as n" + from + " and " + column
-                            + " is not null group by " + column + " order by n desc, v limit 30")
-                    .param("user", userId)
-                    .query((rs, n) -> Map.entry(rs.getString("v"), rs.getLong("n")))
-                    .list()
-                    .forEach(e -> out.put(e.getKey(), e.getValue()));
-            return out;
-        };
-        Map<String, Long> totals = new java.util.HashMap<>();
-        jdbc.sql("select count(*) as total, count(*) filter (where p.for_students) as students,"
-                        + " count(*) filter (where p.salary_text is not null) as salary" + from)
-                .param("user", userId)
-                .query((rs, n) -> Map.of("total", rs.getLong("total"), "students", rs.getLong("students"),
-                        "salary", rs.getLong("salary")))
-                .single()
-                .forEach(totals::put);
-        return new FacetCounts(group.apply("p.country"), group.apply("p.kind"), group.apply("p.seniority"),
-                group.apply("p.field"), group.apply("p.remote_policy"), group.apply("p.company_name"),
-                totals.getOrDefault("students", 0L), totals.getOrDefault("salary", 0L), totals.getOrDefault("total", 0L));
+        // One pass over the user's matches for every count, in one round trip.
+        StringBuilder sql = new StringBuilder("with v as materialized (select p.country, p.kind, p.seniority, p.field,"
+                + " p.remote_policy, p.company_name, p.for_students, p.salary_text is not null as has_salary"
+                + " from match m join posting_embedding p on p.posting_id = m.posting_id where " + VISIBLE + ")"
+                + " select 'total' as facet, 'total' as v, count(*) as n from v"
+                + " union all select 'total', 'students', count(*) from v where for_students"
+                + " union all select 'total', 'salary', count(*) from v where has_salary");
+        FACETS.forEach((facet, column) -> sql.append(" union all (select '").append(facet).append("', ").append(column)
+                .append(", count(*) as n from v where ").append(column).append(" is not null group by ").append(column)
+                .append(" order by n desc, ").append(column).append(" limit 30)"));
+        Map<String, Map<String, Long>> counts = new HashMap<>();
+        jdbc.sql(sql.toString()).param("user", userId).query(rs -> {
+            counts.computeIfAbsent(rs.getString("facet"), k -> new LinkedHashMap<>())
+                    .put(rs.getString("v"), rs.getLong("n"));
+        });
+        Map<String, Long> totals = counts.get("total");
+        return new FacetCounts(facet(counts, "country"), facet(counts, "kind"), facet(counts, "seniority"),
+                facet(counts, "field"), facet(counts, "remote"), facet(counts, "company"), totals.get("students"),
+                totals.get("salary"), totals.get("total"));
+    }
+
+    /** Most common first; {@code union all} keeps each part's order, but nothing promises it. */
+    private static Map<String, Long> facet(Map<String, Map<String, Long>> counts, String name) {
+        Map<String, Long> sorted = new LinkedHashMap<>();
+        counts.getOrDefault(name, Map.of()).entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .forEach(e -> sorted.put(e.getKey(), e.getValue()));
+        return sorted;
     }
 
     static String condition(Band band) {
@@ -337,7 +421,7 @@ class JdbcMatchStore implements MatchStore {
                 rs.getString("model_version"),
                 rs.getString("last_feedback"));
         PostingSnapshot posting = JdbcPostingStore.map(rs);
-        return new StoredMatch(match, posting, JdbcPostingStore.facets(rs, posting));
+        return new StoredMatch(match, posting, JdbcPostingStore.facets(rs, posting), JdbcPostingStore.brief(rs, posting));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {

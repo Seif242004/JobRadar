@@ -31,6 +31,15 @@ public interface BulletStore {
     /** The user's {@code limit} bullets nearest to the posting's vector, of the same model; empty when either side has none. */
     List<NearBullet> nearest(UUID userId, UUID postingId, int limit);
 
+    /** {@link #nearest} for many users and one posting in one query; users without vectors are missing. */
+    Map<UUID, List<NearBullet>> nearestByUser(Collection<UUID> userIds, UUID postingId, int limit);
+
+    /** {@link #nearest} for one user and many postings in one query; postings without a vector are missing. */
+    Map<UUID, List<NearBullet>> nearestByPosting(UUID userId, Collection<UUID> postingIds, int limit);
+
+    /** Users with at least one {@link #pending} bullet. */
+    List<UUID> usersWithPending(String model);
+
     /** Texts of the given bullets, for explanations; missing ids are skipped. */
     Map<UUID, String> texts(UUID userId, Collection<UUID> bulletIds);
 

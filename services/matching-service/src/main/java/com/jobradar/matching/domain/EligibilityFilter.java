@@ -107,7 +107,21 @@ public final class EligibilityFilter {
             Map.entry("STAFF", "LEAD"), Map.entry("PRINCIPAL", "LEAD"), Map.entry("MANAGER", "LEAD"),
             Map.entry("DIRECTOR", "LEAD"), Map.entry("EXECUTIVE", "LEAD"));
 
+    /** Bump when a rule changes, so matches already on users' lists are checked again (EligibilityRecheck). */
+    public static final int VERSION = 1;
+
     private EligibilityFilter() {}
+
+    /**
+     * Whether the posting is rejected by what its outline says (title, place, level, dates, trust), so its
+     * description need not be read at all. The rules that read the description can only reject more, except
+     * that a posting without a location is placed by its text: that one is never ruled out here.
+     *
+     * @param outline the posting with a null description
+     */
+    public static boolean ruledOut(PostingSnapshot outline, MatchingPreferences user, Instant now) {
+        return outline.location() != null && !outline.location().isBlank() && !check(outline, user, now).eligible();
+    }
 
     public static Eligibility check(PostingSnapshot posting, MatchingPreferences user, Instant now) {
         // 0. Trust: likely scams never reach a user, whatever else they match. Ingestion's verdict decides

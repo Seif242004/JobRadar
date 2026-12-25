@@ -20,6 +20,7 @@ import com.jobradar.matching.application.port.MatchFilters;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.MatchStore.Position;
 import com.jobradar.matching.application.port.MatchStore.StoredMatch;
+import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.UserProfileStore;
 import com.jobradar.matching.domain.BandWindow;
 import com.jobradar.matching.domain.Bands;
@@ -43,12 +44,14 @@ import org.springframework.http.HttpStatus;
 class MatchQueriesTest {
 
     private final MatchStore matches = mock(MatchStore.class);
+    private final PostingStore postings = mock(PostingStore.class);
     private final BulletStore bullets = mock(BulletStore.class);
     private final UserProfileStore users = mock(UserProfileStore.class);
     private final UUID userId = UUID.randomUUID();
 
     private MatchQueries at(Instant now) {
-        return new MatchQueries(matches, bullets, users, Clock.fixed(now, ZoneOffset.UTC));
+        Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+        return new MatchQueries(matches, new MatchLookup(matches, postings, users, clock), bullets, users, clock);
     }
 
     @Test
@@ -80,6 +83,28 @@ class MatchQueriesTest {
 
         assertThat(view.band()).isEqualTo(Band.INELIGIBLE);
         assertThat(view.priority()).isZero();
+    }
+
+    @Test
+    void aPostingTheFiltersTurnDownSaysWhyThoughNothingIsStored() {
+        PostingSnapshot abroad = Fixtures.posting("Backend Intern", "Lisbon, Portugal", "ONSITE", "Interns welcome.");
+        when(users.find(userId)).thenReturn(Optional.of(new UserMatchingProfile(userId, Fixtures.student(), List.of(), List.of())));
+        when(postings.find(abroad.id())).thenReturn(Optional.of(abroad));
+
+        MatchView view = at(NOW).detail(userId, abroad.id());
+
+        assertThat(view.band()).isEqualTo(Band.INELIGIBLE);
+        assertThat(view.stored().match().ineligibleReason()).isEqualTo("Outside Egypt and not remote");
+        assertThat(view.stored().posting()).isEqualTo(abroad);
+    }
+
+    @Test
+    void aPostingThatSuitsTheUserButIsNotScoredYetIsNotFound() {
+        PostingSnapshot fresh = Fixtures.internship(Duration.ofMinutes(1));
+        when(users.find(userId)).thenReturn(Optional.of(new UserMatchingProfile(userId, Fixtures.student(), List.of(), List.of())));
+        when(postings.find(fresh.id())).thenReturn(Optional.of(fresh));
+
+        assertThatThrownBy(() -> at(NOW).detail(userId, fresh.id())).isInstanceOf(ApiException.class);
     }
 
     @Test

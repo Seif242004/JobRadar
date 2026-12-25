@@ -10,7 +10,6 @@ import com.jobradar.matching.application.MatchView;
 import com.jobradar.matching.domain.BlendWeights;
 import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.application.port.MatchStore;
-import com.jobradar.matching.domain.PostingBrief;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.time.Instant;
@@ -67,7 +66,7 @@ final class MatchResponses {
         return new MatchSummary(p.id(), p.title(), p.companyName(), p.location(), p.remotePolicy(), view.band(),
                 view.fitLevel(), round(view.priority()), m.fitScore(), reason(m), view.ageMinutes(), p.deadline(), m.trackId(),
                 feedback(m), f.kind(), f.seniority(), f.field(), f.forStudents(), f.salary(), f.country(),
-                PostingBrief.of(p.description()));
+                view.stored().brief());
     }
 
     static Facets facets(MatchStore.FacetCounts c) {

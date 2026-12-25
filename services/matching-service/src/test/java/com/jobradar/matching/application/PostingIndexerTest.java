@@ -54,8 +54,8 @@ class PostingIndexerTest {
 
         verify(postings).upsert(posting, Hashing.sha256(posting.modelText()), NOW);
         verify(embeddings).ensurePosting(posting);
-        verify(scorer).score(alice, posting, ScoreOptions.FRESH);
-        verify(scorer).score(bob, posting, ScoreOptions.FRESH);
+        verify(embeddings).ensureEveryonesBullets();
+        verify(scorer).scoreForUsers(List.of(alice, bob), posting, ScoreOptions.FRESH);
     }
 
     @Test
@@ -67,7 +67,7 @@ class PostingIndexerTest {
         indexer.onIngested(event(posting));
 
         var stored = ArgumentCaptor.forClass(PostingSnapshot.class);
-        verify(scorer).score(eq(alice), stored.capture(),
+        verify(scorer).scoreForUsers(eq(List.of(alice)), stored.capture(),
                 argThat(o -> o.upstreamDegraded().equals(List.of("ingestion:unavailable"))));
         assertThat(stored.getValue().title()).isEqualTo(posting.title());
         assertThat(stored.getValue().remotePolicy()).isEqualTo("HYBRID");
@@ -107,7 +107,7 @@ class PostingIndexerTest {
 
         indexer.onUpdated(posting.id());
 
-        verify(scorer).score(eq(alice), any(), argThat(ScoreOptions::reuseLlmVerdict));
+        verify(scorer).scoreForUsers(eq(List.of(alice)), any(), argThat(ScoreOptions::reuseLlmVerdict));
     }
 
     @Test
@@ -119,7 +119,7 @@ class PostingIndexerTest {
 
         indexer.onUpdated(posting.id());
 
-        verify(scorer).score(eq(alice), any(),
+        verify(scorer).scoreForUsers(eq(List.of(alice)), any(),
                 argThat(o -> o.upstreamDegraded().equals(List.of("embedding:budget-exhausted"))));
     }
 

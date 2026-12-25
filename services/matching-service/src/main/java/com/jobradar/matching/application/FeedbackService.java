@@ -22,12 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class FeedbackService {
 
     private final MatchStore matches;
+    private final MatchLookup lookup;
     private final FeedbackStore feedback;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public FeedbackService(MatchStore matches, FeedbackStore feedback, ApplicationEventPublisher events, Clock clock) {
+    public FeedbackService(MatchStore matches, MatchLookup lookup, FeedbackStore feedback, ApplicationEventPublisher events, Clock clock) {
         this.matches = matches;
+        this.lookup = lookup;
         this.feedback = feedback;
         this.events = events;
         this.clock = clock;
@@ -35,7 +37,12 @@ public class FeedbackService {
 
     @Transactional
     public Receipt record(UUID userId, UUID postingId, FeedbackKind kind) {
-        StoredMatch match = matches.find(userId, postingId).orElseThrow(() -> ApiException.notFound("Match", postingId));
+        StoredMatch match = matches.find(userId, postingId).orElse(null);
+        if (match == null) {
+            // Saving or hiding a posting their filters turn down is still their call; keep it from now on.
+            match = lookup.find(userId, postingId).orElseThrow(() -> ApiException.notFound("Match", postingId));
+            matches.upsert(match.match());
+        }
         Instant now = clock.instant();
         UUID id = UuidV7.next(clock);
         Double fit = match.match().fitScore();
