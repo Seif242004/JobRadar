@@ -65,10 +65,16 @@ source_run(id uuid pk, source_key text, started_at, finished_at, items_found int
 posting(id uuid pk, company_id uuid, source_key text, source_id text, title, location,
         remote_policy, level, job_type, language, description text, apply_channel, apply_target,
         source_url, deadline date null, posted_at null, first_seen_at, content_hash text,
-        trust_score real, trust_flags text[], status text, unique (source_key, source_id))
+        trust_score real, trust_flags text[], status text, listing_hash text, unique (source_key, source_id))
+posting_alias(source text, external_id text, posting_id uuid, listing_hash text, primary key (source, external_id))
 create index on posting (first_seen_at desc);
-create index on posting using gin (to_tsvector('simple', title || ' ' || description));
+create index on posting using gin (to_tsvector('simple', title || ' ' || company_name || ' ' || location));
 ```
+
+`listing_hash` is a fingerprint of everything the listing would store (`ListingFingerprint`). A run asks for
+the fingerprints of all its listings at once and marks the unchanged ones as seen in one statement; only new
+and changed postings are read and written whole. `posting_alias` keeps the fingerprint of a listing that was
+merged into another source's posting.
 
 ## matching
 

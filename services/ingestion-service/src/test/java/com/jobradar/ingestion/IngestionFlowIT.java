@@ -134,6 +134,33 @@ class IngestionFlowIT {
             assertThat(jdbc.sql("select count(*) from company where normalized_name = 'gitlab'")
                     .query(Long.class).single()).isEqualTo(1);
 
+            // Read again unchanged: marked as seen, not stored again.
+            String stored = "select string_agg(id || ':' || listing_hash || ':' || coalesce(pg_column_size(description), 0),"
+                    + " ',' order by id) from posting where source = 'greenhouse'";
+            String before = jdbc.sql(stored).query(String.class).single();
+            Instant secondRun = Instant.now();
+            runAndWait();
+            assertThat(jdbc.sql(stored).query(String.class).single()).isEqualTo(before);
+            assertThat(jdbc.sql("select updated from source_run order by started_at desc limit 1")
+                    .query(Integer.class).single()).isZero();
+            assertThat(jdbc.sql("select count(*) from posting where last_seen_at >= :at")
+                    .param("at", java.sql.Timestamp.from(secondRun)).query(Long.class).single()).isEqualTo(jobs);
+
+            // A listing merged into another source's posting is found under its own id.
+            UUID canonical = postings.findListed("greenhouse", List.of(jdbc.sql(
+                    "select external_id from posting where source = 'greenhouse' limit 1").query(String.class).single()))
+                    .values().iterator().next().postingId();
+            postings.recordAlias("himalayas", "h-1", canonical, "first");
+            postings.recordAlias("himalayas", "h-1", canonical, "second");
+            assertThat(postings.findListed("himalayas", List.of("h-1", "h-2"))).containsOnlyKeys("h-1")
+                    .hasEntrySatisfying("h-1", l -> {
+                        assertThat(l.postingId()).isEqualTo(canonical);
+                        assertThat(l.fingerprint()).isEqualTo("second");
+                        assertThat(l.sourceKey()).isEqualTo(KEY);
+                        assertThat(l.alias()).isTrue();
+                        assertThat(l.open()).isTrue();
+                    });
+
             // The apply-link check's queries: a complete-listing type is skipped, a recorded check waits.
             Instant now = Instant.now();
             assertThat(postings.findLinksToCheck(Set.of("greenhouse"), now, now, 5)).isEmpty();

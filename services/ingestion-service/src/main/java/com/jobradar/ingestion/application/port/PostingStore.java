@@ -4,6 +4,7 @@ import com.jobradar.ingestion.domain.Posting;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +23,30 @@ public interface PostingStore {
      * first seen at or after {@code hashSince}. The dedupe policy makes the final decision.
      */
     List<Posting> findDuplicateCandidates(String url, String sourceUrl, String contentHash, Instant hashSince);
+
+    /**
+     * What the catalog knows about these listings of one source, by external ID, without reading the
+     * postings themselves. A listing merged into another source's posting is found under its own ID.
+     */
+    Map<String, Listed> findListed(String source, Collection<String> externalIds);
+
+    /** Marks open postings as seen now, when their listings have not changed. */
+    void markSeen(Collection<UUID> ids, Instant seenAt);
+
+    /** Remembers the fingerprint of the posting's own listing (see {@code ListingFingerprint}). */
+    void recordListing(UUID id, String fingerprint);
+
+    /** Remembers that a listing of another source is this posting, and its fingerprint. */
+    void recordAlias(String source, String externalId, UUID postingId, String fingerprint);
+
+    /**
+     * A listing already in the catalog.
+     *
+     * @param fingerprint of the listing when last stored; null for one stored before fingerprints existed
+     * @param sourceKey   the source that lists the posting; the canonical posting's own for an alias
+     * @param alias       the listing was merged into another source's posting
+     */
+    record Listed(UUID postingId, String fingerprint, String sourceKey, boolean open, boolean alias) {}
 
     void insert(Posting posting);
 

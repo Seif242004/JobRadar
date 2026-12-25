@@ -83,6 +83,73 @@ class IngestionServiceTests {
     }
 
     @Test
+    void anUnchangedListingIsMarkedSeenWithoutReadingOrWritingThePosting() {
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer"), gitlabJob("2", "Data Engineer")));
+        p.clock.advance(Duration.ofHours(1));
+        p.postings.recordMissedRun("greenhouse:gitlab", p.clock.instant(), 2);
+        p.postings.fullReads = 0;
+        p.postings.fullWrites = 0;
+
+        BatchResult again = p.ingestion.ingest(gitlab,
+                List.of(gitlabJob("1", "Backend Engineer"), gitlabJob("2", "Senior Data Engineer")));
+
+        assertThat(again.unchanged()).isEqualTo(1);
+        assertThat(again.updated()).isEqualTo(1);
+        // Only the changed one is read and written in full.
+        assertThat(p.postings.fullReads).isEqualTo(1);
+        assertThat(p.postings.fullWrites).isEqualTo(1);
+        assertThat(p.postings.all()).allSatisfy(posting -> {
+            assertThat(posting.lastSeenAt()).isEqualTo(p.clock.instant());
+            assertThat(posting.missedRuns()).isZero();
+        });
+    }
+
+    @Test
+    void aPostingStoredBeforeFingerprintsIsReadOnceMoreAndThenLeftAlone() {
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+        p.postings.recordListing(p.postings.all().getFirst().id(), null);
+        p.postings.fullReads = 0;
+
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+        assertThat(p.postings.fullReads).isEqualTo(1);
+
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+        assertThat(p.postings.fullReads).isEqualTo(1);
+    }
+
+    @Test
+    void anUnchangedDuplicateKeepsItsPostingSeenWithoutLookingForDuplicatesAgain() {
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+        SourceDefinition himalayas = Sources.of("himalayas:egypt", "himalayas", java.util.Map.of());
+        RawPosting elsewhere = raw("himalayas", "h-1", "GitLab Inc.", "Backend Engineer", "https://himalayas.app/x/1");
+        assertThat(p.ingestion.ingest(himalayas, List.of(elsewhere)).duplicates()).isEqualTo(1);
+        p.events.clear();
+        p.clock.advance(Duration.ofHours(1));
+        p.postings.fullWrites = 0;
+
+        BatchResult again = p.ingestion.ingest(himalayas, List.of(elsewhere));
+
+        assertThat(again.unchanged()).isEqualTo(1);
+        assertThat(p.postings.fullWrites).isZero();
+        assertThat(p.events.events).isEmpty();
+        assertThat(p.postings.all()).singleElement()
+                .satisfies(posting -> assertThat(posting.lastSeenAt()).isEqualTo(p.clock.instant()));
+    }
+
+    @Test
+    void anUnchangedListingOfAClosedPostingOpensItAgain() {
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+        p.postings.close(p.postings.all().getFirst().id(), p.clock.instant(), PostingCloser.DISAPPEARED);
+        p.events.clear();
+
+        BatchResult again = p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+
+        assertThat(again.updated()).isEqualTo(1);
+        assertThat(p.postings.all().getFirst().open()).isTrue();
+        assertThat(p.events.of(PostingUpdated.class).getFirst().fields()).containsExactly("closedAt");
+    }
+
+    @Test
     void aMaterialChangeIsPublishedAsUpdatedWithTheChangedFields() {
         p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
         p.events.clear();

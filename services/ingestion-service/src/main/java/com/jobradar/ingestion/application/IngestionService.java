@@ -6,8 +6,10 @@ import com.jobradar.contracts.events.PostingIngested;
 import com.jobradar.contracts.events.PostingUpdated;
 import com.jobradar.ingestion.application.port.CompanyStore;
 import com.jobradar.ingestion.application.port.PostingStore;
+import com.jobradar.ingestion.application.port.PostingStore.Listed;
 import com.jobradar.ingestion.domain.AtsBoard;
 import com.jobradar.ingestion.domain.DeduplicationPolicy;
+import com.jobradar.ingestion.domain.ListingFingerprint;
 import com.jobradar.ingestion.domain.MaterialChanges;
 import com.jobradar.ingestion.domain.Posting;
 import com.jobradar.ingestion.domain.PostingAge;
@@ -18,10 +20,14 @@ import com.jobradar.ingestion.domain.SourceDefinition;
 import com.jobradar.ingestion.domain.TrustScorer;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,6 +48,9 @@ public class IngestionService {
 
     /** Close reason used by {@link PostingCloser}; a re-listed posting past its deadline stays closed. */
     static final String DEADLINE_PASSED = "deadline-passed";
+
+    /** Listings compared with the catalog per query. */
+    private static final int LOOKUP_BATCH = 500;
 
     private static final Logger log = LoggerFactory.getLogger(IngestionService.class);
 
@@ -75,7 +84,14 @@ public class IngestionService {
         int duplicates = 0;
         int errors = 0;
         String firstError = null;
-        for (RawPosting raw : raws) {
+        List<RawPosting> toStore = new ArrayList<>();
+        for (int from = 0; from < raws.size(); from += LOOKUP_BATCH) {
+            List<RawPosting> batch = raws.subList(from, Math.min(raws.size(), from + LOOKUP_BATCH));
+            List<RawPosting> changed = markUnchanged(source, batch);
+            unchanged += batch.size() - changed.size();
+            toStore.addAll(changed);
+        }
+        for (RawPosting raw : toStore) {
             try {
                 IngestOutcome outcome = transaction.execute(status -> ingestOne(source, raw, null, false));
                 switch (Objects.requireNonNull(outcome).kind()) {
@@ -93,6 +109,44 @@ public class IngestionService {
             }
         }
         return new BatchResult(raws.size(), created, updated, unchanged, duplicates, errors, firstError);
+    }
+
+    /**
+     * Marks the listings that are exactly as stored as seen, in one statement, and returns the others
+     * (new, changed, closed or never fingerprinted) for {@link #ingestOne}. Most of a board is the same
+     * as an hour ago; reading and rewriting each of those postings used to be most of what a refresh
+     * asked of the database.
+     */
+    private List<RawPosting> markUnchanged(SourceDefinition source, List<RawPosting> batch) {
+        Map<String, Map<String, Listed>> known = new HashMap<>();
+        batch.stream().collect(Collectors.groupingBy(RawPosting::source,
+                        Collectors.mapping(RawPosting::externalId, Collectors.toSet())))
+                .forEach((type, ids) -> known.put(type, postings.findListed(type, ids)));
+        List<RawPosting> rest = new ArrayList<>();
+        List<UUID> seen = new ArrayList<>();
+        for (RawPosting raw : batch) {
+            Listed listed = known.get(raw.source()).get(raw.externalId());
+            if (listed != null && listed.open() && listed.fingerprint() != null
+                    && (listed.alias() || Objects.equals(listed.sourceKey(), source.key()))
+                    && listed.fingerprint().equals(fingerprint(raw))) {
+                seen.add(listed.postingId());
+            } else {
+                rest.add(raw);
+            }
+        }
+        if (!seen.isEmpty()) {
+            transaction.executeWithoutResult(status -> postings.markSeen(seen, clock.instant()));
+        }
+        return rest;
+    }
+
+    /** Null for a posting that cannot be prepared; {@link #ingestOne} then reports why. */
+    private String fingerprint(RawPosting raw) {
+        try {
+            return ListingFingerprint.of(preparer.prepare(raw));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -117,11 +171,16 @@ public class IngestionService {
                         prepared.contentHash(), now.minus(dedupe.contentWindow())),
                 now);
         if (duplicateOf.isPresent()) {
+            if (source != null) {
+                postings.recordAlias(prepared.source(), prepared.externalId(), duplicateOf.get().id(),
+                        ListingFingerprint.of(prepared));
+            }
             return mergeDuplicate(duplicateOf.get(), prepared, now);
         }
 
         Posting posting = Posting.create(UuidV7.next(clock), prepared, sourceKey, companyId(prepared, source), now, submittedBy);
         postings.insert(posting);
+        postings.recordListing(posting.id(), ListingFingerprint.of(prepared));
         Freshness freshness = forceHot ? Freshness.HOT : PostingAge.freshness(posting.postedAt(), now, now);
         events.publishEvent(new PostingIngested(posting.id(), posting.source(), posting.companyName(), posting.title(),
                 posting.location(), posting.remotePolicy(), posting.postedAt(), posting.firstSeenAt(), freshness));
@@ -138,6 +197,7 @@ public class IngestionService {
         }
         List<String> changed = MaterialChanges.between(existing, refreshed);
         postings.update(refreshed);
+        postings.recordListing(existing.id(), ListingFingerprint.of(prepared));
         if (changed.isEmpty()) {
             return new IngestOutcome(IngestOutcome.Kind.UNCHANGED, existing.id());
         }
