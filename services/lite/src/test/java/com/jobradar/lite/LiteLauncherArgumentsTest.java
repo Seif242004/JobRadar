@@ -48,6 +48,17 @@ class LiteLauncherArgumentsTest {
     }
 
     @Test
+    void aRefreshReusesItsConnectionsAndLooksForDueSourcesRarely() {
+        Map<String, String> refresh = new HashMap<>(ENV);
+        refresh.put("JOBRADAR_MODE", "refresh");
+        for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
+            assertThat(argsFor(service.name(), refresh)).contains("--spring.datasource.hikari.minimum-idle=1");
+            assertThat(argsFor(service.name(), ENV)).contains("--spring.datasource.hikari.minimum-idle=0");
+        }
+        assertThat(argsFor("ingestion", refresh)).contains("--jobradar.ingestion.scheduling.tick=PT2M");
+    }
+
+    @Test
     void otherServicesAreLeftAlone() {
         assertThat(argsFor("matching", ENV)).noneMatch(a -> a.startsWith("--AGENT_"));
     }

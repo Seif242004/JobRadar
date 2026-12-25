@@ -62,6 +62,15 @@ public final class LiteLauncher {
         return mode == LiteSettings.Mode.REFRESH ? REFRESH_IDLE_TIMEOUT : SERVE_IDLE_TIMEOUT;
     }
 
+    /**
+     * A refresh keeps one connection per service open until it ends: a service that worked every half minute
+     * opened a new one each time, and Supabase counts each opening as egress. The website keeps none, so an
+     * idle site leaves the pooler's connections to the refresh.
+     */
+    static int minimumIdle(LiteSettings.Mode mode) {
+        return mode == LiteSettings.Mode.REFRESH ? 1 : 0;
+    }
+
     record Service(String name, Class<?> application, int port, String schema, String clientId, boolean jpa) {
     }
 
@@ -294,7 +303,7 @@ public final class LiteLauncher {
         a.add("--spring.datasource.password=" + settings.dbPassword());
         a.add("--spring.datasource.hikari.pool-name=" + service.name());
         a.add("--spring.datasource.hikari.maximum-pool-size=" + settings.poolSize());
-        a.add("--spring.datasource.hikari.minimum-idle=0");
+        a.add("--spring.datasource.hikari.minimum-idle=" + minimumIdle(settings.mode()));
         // How long an idle connection is kept: see idleTimeout.
         a.add("--spring.datasource.hikari.idle-timeout=" + idleTimeout(settings.mode()).toMillis());
         a.add("--spring.datasource.hikari.connection-timeout=30000");
@@ -380,7 +389,10 @@ public final class LiteLauncher {
                 a.add("--jobradar.ingestion.scheduling.enabled=" + refresh);
                 if (refresh) {
                     a.add("--jobradar.ingestion.scheduling.initial-delay=PT2S");
-                    a.add("--jobradar.ingestion.scheduling.tick=PT10S");
+                    // The first look starts everything that is due; the later ones, each reading all the
+                    // sources again, only catch one that comes due meanwhile. Every 10 seconds was a large part
+                    // of what a refresh with nothing to do read.
+                    a.add("--jobradar.ingestion.scheduling.tick=PT2M");
                     a.add("--jobradar.ingestion.scheduling.jitter=0");
                     a.add("--jobradar.ingestion.scheduling.early-start=PT20M");
                     // Source runs leave one connection free for matching's reads and for publishing.
