@@ -87,6 +87,11 @@ public class MatchQueries {
         return matches.facetCounts(userId);
     }
 
+    /** Changes whenever anything the lists and counts show for this user changes; see {@link MatchStore#stamp}. */
+    public String stamp(UUID userId) {
+        return matches.stamp(userId);
+    }
+
     public MatchStats stats(UUID userId) {
         Instant now = clock.instant();
         ZoneId zone = users.find(userId).map(u -> zone(u.preferences().timezone())).orElse(ZoneOffset.UTC);

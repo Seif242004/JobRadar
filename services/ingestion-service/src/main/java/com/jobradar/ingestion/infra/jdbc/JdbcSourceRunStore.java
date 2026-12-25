@@ -12,8 +12,10 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -84,6 +86,15 @@ class JdbcSourceRunStore implements SourceRunStore {
                 .param("key", sourceKey)
                 .query((rs, n) -> map(rs))
                 .optional();
+    }
+
+    @Override
+    public Map<String, SourceRun> latestOfAll() {
+        return jdbc.sql("select distinct on (source_key) " + COLUMNS
+                        + " from source_run order by source_key, started_at desc, id desc")
+                .query((rs, n) -> map(rs))
+                .list().stream()
+                .collect(Collectors.toMap(SourceRun::sourceKey, run -> run));
     }
 
     @Override

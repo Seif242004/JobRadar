@@ -7,7 +7,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.headers.TrustedProxies;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
+import org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;
 import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -18,23 +20,51 @@ import org.springframework.context.annotation.Primary;
  * when Redis is down (see {@link FailOpenRateLimiter}).
  *
  * <p>The {@link RedisRateLimiter}s are beans because they look up the Redis template and the Lua
- * script from the application context; the routes use their fail-open wrappers.
+ * script from the application context; the routes use their fail-open wrappers. With
+ * {@code jobradar.gateway.rate-limit-store=memory} the same buckets live in this process instead
+ * ({@link LocalRateLimiter}).
  */
 @Configuration(proxyBeanMethods = false)
 public class RateLimitConfig {
 
+    private static final String STORE = "jobradar.gateway.rate-limit-store";
+
     @Bean
     @Primary
+    @ConditionalOnProperty(name = STORE, havingValue = "redis", matchIfMissing = true)
     RedisRateLimiter userRedisRateLimiter(GatewayProperties properties) {
         return redisRateLimiter(properties.rateLimit().user());
     }
 
     @Bean
+    @ConditionalOnProperty(name = STORE, havingValue = "redis", matchIfMissing = true)
     RedisRateLimiter authRedisRateLimiter(GatewayProperties properties) {
         return redisRateLimiter(properties.rateLimit().auth());
     }
 
+    // Beans of their own: Spring Cloud Gateway only offers its rate limiter filter when a RateLimiter bean exists.
     @Bean
+    @Primary
+    @ConditionalOnProperty(name = STORE, havingValue = "memory")
+    LocalRateLimiter userLocalRateLimiter(GatewayProperties properties) {
+        return new LocalRateLimiter(properties.rateLimit().user());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = STORE, havingValue = "memory")
+    LocalRateLimiter authLocalRateLimiter(GatewayProperties properties) {
+        return new LocalRateLimiter(properties.rateLimit().auth());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = STORE, havingValue = "memory")
+    RateLimiters localRateLimiters(@Qualifier("userLocalRateLimiter") LocalRateLimiter user,
+            @Qualifier("authLocalRateLimiter") LocalRateLimiter auth) {
+        return new RateLimiters(user, auth);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = STORE, havingValue = "redis", matchIfMissing = true)
     RateLimiters rateLimiters(@Qualifier("userRedisRateLimiter") RedisRateLimiter user,
             @Qualifier("authRedisRateLimiter") RedisRateLimiter auth,
             @Value("${jobradar.gateway.rate-limit-timeout:PT0.5S}") Duration timeout) {
@@ -69,6 +99,6 @@ public class RateLimitConfig {
         return new RedisRateLimiter(bucket.replenishRate(), bucket.burstCapacity(), bucket.requestedTokens());
     }
 
-    /** The fail-open limiters the routes use. */
-    public record RateLimiters(FailOpenRateLimiter user, FailOpenRateLimiter auth) {}
+    /** The limiters the routes use. */
+    public record RateLimiters(RateLimiter<Object> user, RateLimiter<Object> auth) {}
 }

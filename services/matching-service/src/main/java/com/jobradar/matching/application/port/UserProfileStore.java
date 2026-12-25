@@ -13,6 +13,9 @@ public interface UserProfileStore {
 
     Optional<UserMatchingProfile> find(UUID userId);
 
+    /** The user's profile as of its last sync, locked until the transaction ends. Empty before the first one. */
+    Optional<UserMatchingProfile> findForUpdate(UUID userId);
+
     /** Every active user; new postings are scored against each of them. */
     List<UserMatchingProfile> findAll();
 

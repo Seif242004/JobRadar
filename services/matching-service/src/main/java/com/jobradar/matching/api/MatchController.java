@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.ServletWebRequest;
 
 /** The caller's matches. Every query is scoped to the JWT subject. */
 @RestController
@@ -40,11 +42,13 @@ class MatchController {
 
     private final MatchQueries queries;
     private final FeedbackService feedback;
+    private final MatchCaching caching;
     private final Clock clock;
 
-    MatchController(MatchQueries queries, FeedbackService feedback, Clock clock) {
+    MatchController(MatchQueries queries, FeedbackService feedback, MatchCaching caching, Clock clock) {
         this.queries = queries;
         this.feedback = feedback;
+        this.caching = caching;
         this.clock = clock;
     }
 
@@ -53,7 +57,7 @@ class MatchController {
      * ({@code kind=INTERNSHIP,WORKING_STUDENT}) and different filters all apply.
      */
     @GetMapping
-    CursorPage<MatchSummary> list(CurrentUser user, @RequestParam(required = false) Band band,
+    ResponseEntity<CursorPage<MatchSummary>> list(CurrentUser user, ServletWebRequest request, @RequestParam(required = false) Band band,
             @RequestParam(required = false) FitLevel fit,
             @RequestParam(required = false) UUID trackId, @RequestParam(required = false) String q,
             @RequestParam(required = false) List<String> country, @RequestParam(required = false) List<String> remote,
@@ -73,14 +77,17 @@ class MatchController {
                 limited(company, "company"),
                 postedWithinDays == null ? null : clock.instant().minus(Duration.ofDays(postedWithinDays)),
                 students, salary, saved);
-        var page = queries.list(user.id(), filters, cursor, CursorPage.limit(limit));
-        return CursorPage.of(page.items().stream().map(MatchResponses::summary).toList(), page.nextCursor());
+        int size = CursorPage.limit(limit);
+        return caching.unlessUnchanged(user.id(), request, () -> {
+            var page = queries.list(user.id(), filters, cursor, size);
+            return CursorPage.of(page.items().stream().map(MatchResponses::summary).toList(), page.nextCursor());
+        });
     }
 
     /** How many of the caller's matches carry each filter value, so the filter chips can show counts. */
     @GetMapping("/facets")
-    Facets facets(CurrentUser user) {
-        return MatchResponses.facets(queries.facets(user.id()));
+    ResponseEntity<Facets> facets(CurrentUser user, ServletWebRequest request) {
+        return caching.unlessUnchanged(user.id(), request, () -> MatchResponses.facets(queries.facets(user.id())));
     }
 
     private static final List<String> REMOTE = List.of("REMOTE", "HYBRID", "ONSITE", "UNKNOWN");
@@ -117,8 +124,8 @@ class MatchController {
     }
 
     @GetMapping("/stats")
-    Stats stats(CurrentUser user) {
-        return MatchResponses.stats(queries.stats(user.id()));
+    ResponseEntity<Stats> stats(CurrentUser user, ServletWebRequest request) {
+        return caching.unlessUnchanged(user.id(), request, () -> MatchResponses.stats(queries.stats(user.id())));
     }
 
     /** One match with its explanation: the signals, the weights, the best bullets, the reason, the trust. */

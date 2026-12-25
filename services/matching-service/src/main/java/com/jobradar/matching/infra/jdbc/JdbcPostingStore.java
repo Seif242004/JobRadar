@@ -11,6 +11,7 @@ import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.domain.PostingBrief;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
+import java.lang.ref.SoftReference;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -38,6 +39,15 @@ class JdbcPostingStore implements PostingStore {
 
     /** The columns the first pass of the filters reads. */
     private static final String OUTLINE_COLUMNS = COLUMNS.replace("p.description,", "null::text as description,");
+
+    /**
+     * Every open posting's outline, kept while no posting changes: each profile edit goes through all of
+     * them, which was nearly a megabyte read from the database every time. Softly held, so the memory is
+     * given back when the heap runs short.
+     */
+    private record Outlines(String stamp, List<PostingSnapshot> open) {}
+
+    private volatile SoftReference<Outlines> outlines = new SoftReference<>(null);
 
     private final JdbcClient jdbc;
 
@@ -157,14 +167,25 @@ class JdbcPostingStore implements PostingStore {
     @Override
     public List<PostingSnapshot> outlinesOpenSince(Instant since) {
         // Same date the age filter uses: the posting's own date when the source gives one.
-        return jdbc.sql("""
-                select %s from posting_embedding p
-                where p.closed_at is null and coalesce(p.posted_at, p.first_seen_at) >= :since
-                order by p.first_seen_at desc
-                """.formatted(OUTLINE_COLUMNS))
-                .param("since", ts(since))
-                .query((rs, n) -> map(rs))
-                .list();
+        return openOutlines().stream()
+                .filter(p -> !(p.postedAt() != null ? p.postedAt() : p.firstSeenAt()).isBefore(since))
+                .toList();
+    }
+
+    private List<PostingSnapshot> openOutlines() {
+        String stamp = jdbc.sql("select count(*) || ' ' || coalesce(max(updated_at)::text, '') from posting_embedding"
+                        + " where closed_at is null")
+                .query(String.class)
+                .single();
+        Outlines known = outlines.get();
+        if (known == null || !known.stamp().equals(stamp)) {
+            known = new Outlines(stamp, jdbc.sql("select " + OUTLINE_COLUMNS
+                            + " from posting_embedding p where p.closed_at is null order by p.first_seen_at desc")
+                    .query((rs, n) -> map(rs))
+                    .list());
+            outlines = new SoftReference<>(known);
+        }
+        return known.open();
     }
 
     @Override

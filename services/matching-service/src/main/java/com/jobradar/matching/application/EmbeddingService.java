@@ -124,6 +124,11 @@ public class EmbeddingService {
         }
     }
 
+    /** Whether {@link #ensureBullets} has something to do for this user. */
+    public boolean hasPendingBullets(UUID userId) {
+        return !bullets.pending(userId, currentModel().orElse(null)).isEmpty();
+    }
+
     /** {@link #ensureBullets} for the users who need it, usually none; one user's failure leaves the others. */
     public void ensureEveryonesBullets() {
         for (UUID userId : bullets.usersWithPending(currentModel().orElse(null))) {

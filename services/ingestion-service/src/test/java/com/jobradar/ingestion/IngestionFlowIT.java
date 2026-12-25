@@ -13,6 +13,7 @@ import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.contracts.events.PostingIngested;
 import com.jobradar.ingestion.application.SourceService;
 import com.jobradar.ingestion.application.port.PostingStore;
+import com.jobradar.ingestion.application.port.SourceRunStore;
 import com.jobradar.ingestion.application.port.SourceStore;
 import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
@@ -96,6 +97,9 @@ class IngestionFlowIT {
 
     @Autowired
     SourceStore sources;
+
+    @Autowired
+    SourceRunStore runs;
 
     @Autowired
     PostingStore postings;
@@ -213,6 +217,12 @@ class IngestionFlowIT {
         sources.upsert(new SourceDefinition(KEY, "greenhouse", SourceConfig.EMPTY, true, "PT1H", 0, null, null));
         assertThat(sources.findByKey(KEY).orElseThrow().enabled()).isFalse();
         assertThat(sources.pausedKeys()).containsExactly(KEY);
+
+        Instant earlier = Instant.parse("2020-01-01T00:00:00Z");
+        runs.start(KEY, earlier);
+        assertThat(runs.latestOfAll().get(KEY)).isEqualTo(runs.latest(KEY).orElseThrow());
+        UUID newest = runs.start(KEY, Instant.parse("2099-01-01T00:00:00Z"));
+        assertThat(runs.latestOfAll().get(KEY).id()).isEqualTo(newest);
         sources.setPaused(KEY, false);
         assertThat(sources.findByKey(KEY).orElseThrow().enabled()).isTrue();
     }

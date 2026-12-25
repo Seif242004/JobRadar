@@ -218,6 +218,21 @@ class JdbcMatchStore implements MatchStore {
     }
 
     @Override
+    public String stamp(UUID userId) {
+        // The sum of hashes stands for which matches are visible and what the user did with each.
+        return jdbc.sql("""
+                select count(*) || ' ' || coalesce(extract(epoch from max(m.scored_at))::text, '')
+                       || ' ' || coalesce(extract(epoch from max(p.updated_at))::text, '')
+                       || ' ' || coalesce(sum(hashtextextended(m.posting_id::text || coalesce(m.last_feedback, ''), 0)), 0)
+                from match m join posting_embedding p on p.posting_id = m.posting_id
+                where %s
+                """.formatted(VISIBLE))
+                .param("user", userId)
+                .query(String.class)
+                .single();
+    }
+
+    @Override
     public Counts counts(UUID userId, BandWindow window, Instant startOfDay) {
         return jdbc.sql("""
                 select count(*) filter (where %s) as hot, count(*) filter (where %s) as warm,

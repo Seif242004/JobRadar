@@ -53,6 +53,10 @@ The web app only talks to the gateway. The gateway strips the `/api/<service>` p
   are versioned in the path (`/v1`).
 - **Streaming:** chat and live notifications use Server-Sent Events (`text/event-stream`) with typed
   events (`token`, `tool_call`, `tool_result`, `done`, `error`).
+- **Kept answers:** `GET /matches`, `/matches/stats` and `/matches/facets` carry a weak `ETag` and
+  `Cache-Control: private, no-cache`, so a browser keeps the last answer and gets an empty 304 while
+  nothing changed. The tag covers the user, the query, a one-row stamp from the database and a
+  15-minute step, since ages and bands move with the clock alone.
 - **Documentation:** every service publishes OpenAPI 3.1 at `/v3/api-docs`; the gateway aggregates
   them under `/api/docs` with Swagger UI in non-production profiles. CI fails if a controller change
   breaks the committed spec without a version bump (`openapi-diff`).
