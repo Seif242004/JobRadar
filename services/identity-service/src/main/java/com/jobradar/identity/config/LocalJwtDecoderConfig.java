@@ -2,6 +2,7 @@ package com.jobradar.identity.config;
 
 import com.jobradar.identity.application.SigningKeys;
 import com.jobradar.starter.JobRadarProperties;
+import com.jobradar.starter.security.VerifiedTokens;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,8 @@ public class LocalJwtDecoderConfig {
             checks.add(new JwtIssuerValidator(issuer));
         }
         // The given timestamp check replaces the default one, which would read the system clock.
-        decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(checks));
-        return decoder;
+        OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithValidators(checks);
+        decoder.setJwtValidator(validator);
+        return VerifiedTokens.in(decoder, validator, clock);
     }
 }

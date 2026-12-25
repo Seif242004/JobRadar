@@ -107,17 +107,19 @@ final class RefreshPass {
     record Counts(long running, long undelivered, long recentPostings) {
     }
 
-    /**
-     * Undelivered recent events across every service's outbox, in one parameterised query: the schema names
-     * go in as an array and PostgreSQL quotes them itself ({@code format('%I')}), so no SQL is built in Java.
-     */
     static final String RUNNING_SINCE =
             "select count(*) from ingestion.source_run where status = 'RUNNING' and started_at >= ?";
 
+    /**
+     * This pass's undelivered events across every service's outbox. Older ones are {@link CatchUp}'s: it sends
+     * a limited number per pass, and counting the rest kept a pass waiting for its whole time budget. One
+     * parameterised query: the schema names go in as an array and PostgreSQL quotes them itself
+     * ({@code format('%I')}), so no SQL is built in Java.
+     */
     static final String UNDELIVERED = """
             select coalesce(sum((xpath('/row/c/text()', query_to_xml(format(
                        'select count(*) as c from %I.event_publication where completion_date is null'
-                       || ' and publication_date > now() - interval ''30 minutes''', schema_name),
+                       || ' and publication_date >= %L', schema_name, ?::timestamptz),
                      false, true, '')))[1]::text::bigint), 0)
               from unnest(?::text[]) as schema_name
              where to_regclass(format('%I.event_publication', schema_name)) is not null
@@ -136,7 +138,8 @@ final class RefreshPass {
         try (PreparedStatement ps = c.prepareStatement(UNDELIVERED)) {
             String[] schemas = LiteLauncher.SERVICES.stream().map(LiteLauncher.Service::schema)
                     .toArray(String[]::new);
-            ps.setArray(1, c.createArrayOf("text", schemas));
+            ps.setTimestamp(1, Timestamp.from(passStart));
+            ps.setArray(2, c.createArrayOf("text", schemas));
             undelivered = single(ps);
         }
         long recent = exists(c, "ingestion.posting")

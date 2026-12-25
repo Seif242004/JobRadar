@@ -1,6 +1,7 @@
 package com.jobradar.starter.security;
 
 import com.jobradar.starter.JobRadarProperties;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -18,7 +19,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -74,12 +74,11 @@ public class ResourceServerAutoConfiguration {
             throw new IllegalStateException("jobradar.security.jwks-uri must point at identity-service's JWKS endpoint");
         }
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(properties.security().jwksUri().toString()).build();
-        List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
-        validators.add(properties.security().issuer() == null
+        OAuth2TokenValidator<Jwt> validator = properties.security().issuer() == null
                 ? JwtValidators.createDefault()
-                : JwtValidators.createDefaultWithIssuer(properties.security().issuer()));
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
-        return decoder;
+                : JwtValidators.createDefaultWithIssuer(properties.security().issuer());
+        decoder.setJwtValidator(validator);
+        return VerifiedTokens.in(decoder, validator, Clock.systemUTC());
     }
 
     /** Maps the {@code roles} claim to {@code ROLE_*} and the {@code scope} claim to {@code SCOPE_*}. */

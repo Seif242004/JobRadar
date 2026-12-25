@@ -2,6 +2,8 @@ package com.jobradar.gateway.security;
 
 import com.jobradar.gateway.config.GatewayProperties;
 import com.jobradar.gateway.routing.RouteTable;
+import com.jobradar.starter.security.VerifiedTokens;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
@@ -10,7 +12,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -84,8 +85,11 @@ public class GatewaySecurityConfig {
         OAuth2TokenValidator<Jwt> validator = properties.issuer() == null || properties.issuer().isBlank()
                 ? JwtValidators.createDefault()
                 : JwtValidators.createDefaultWithIssuer(properties.issuer());
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(List.of(validator)));
-        return decoder;
+        decoder.setJwtValidator(validator);
+        VerifiedTokens verified = new VerifiedTokens(validator, Clock.systemUTC());
+        return token -> Mono.justOrEmpty(verified.find(token))
+                .switchIfEmpty(Mono.defer(() -> decoder.decode(token)
+                        .doOnNext(jwt -> verified.remember(token, jwt))));
     }
 
     static ReactiveJwtAuthenticationConverterAdapter authenticationConverter() {

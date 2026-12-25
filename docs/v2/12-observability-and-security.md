@@ -91,6 +91,9 @@ expiring in < 14 days; backup older than 26 h.
 - **Key rotation:** a new signing key every 90 days; the old public key stays in the JWKS until every
   token it signed has expired. Private keys are stored encrypted (AES-GCM, key-encryption key from the
   environment).
+- **Checked signatures are remembered for 5 minutes** (`VerifiedTokens`): the gateway and each service check a
+  token's RSA signature once, then only its expiry and issuer. A withdrawn key therefore stops working within
+  5 minutes. Checking it on every request took over half of a small request's CPU time on the free deploy.
 - **Refresh tokens:** 256-bit random, stored server-side only as a SHA-256 hash, returned in the
   response body with `Cache-Control: no-store`. Each use rotates the token within its `family_id`. If
   a token that was already replaced is presented again (theft, or a replay), the whole family is
