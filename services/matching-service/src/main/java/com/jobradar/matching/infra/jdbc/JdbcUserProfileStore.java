@@ -60,6 +60,15 @@ class JdbcUserProfileStore implements UserProfileStore {
     }
 
     @Override
+    public Optional<UserMatchingProfile> findForUpdate(UUID userId) {
+        return jdbc.sql("select user_id, preferences, tracks, watchlist from user_matching_profile where user_id = :user"
+                        + " for update")
+                .param("user", userId)
+                .query((rs, n) -> map(rs))
+                .optional();
+    }
+
+    @Override
     public List<UserMatchingProfile> findAll() {
         String stamp = jdbc.sql("select count(*) || ' ' || coalesce(max(updated_at)::text, '') from user_matching_profile")
                 .query(String.class)

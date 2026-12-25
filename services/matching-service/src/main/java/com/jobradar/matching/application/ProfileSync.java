@@ -59,19 +59,31 @@ public class ProfileSync {
         this.clock = clock;
     }
 
-    /** @param changed what changed; null or empty is treated as everything */
+    /**
+     * A sync reads the whole profile, so the first event of a burst (filling in a profile announces a dozen
+     * changes within a minute) already brings the later ones along: an event that finds nothing new since the
+     * last sync ends here. Postings that arrived meanwhile were scored by their own events.
+     *
+     * @param changed what changed; null or empty is treated as everything
+     */
     public void onProfileChanged(UUID userId, Set<ProfileSection> changed) {
+        Instant now = clock.instant();
         var found = directory.find(userId);
         if (found.isEmpty()) {
             log.info("Profile {} not found; nothing to match for", userId);
             return;
         }
         Profile profile = found.get();
-        Instant now = clock.instant();
         UserMatchingProfile user = new UserMatchingProfile(userId, profile.preferences(), profile.tracks(),
                 profile.watchlist());
-        users.upsert(user, now);
+        // Locks the row until this sync is over, so a second event of the same burst sees its result.
+        boolean known = users.findForUpdate(userId).filter(user::equals).isPresent();
         boolean bulletsChanged = syncBullets(profile, now);
+        if (known && !bulletsChanged && !embeddings.hasPendingBullets(userId)) {
+            log.debug("Nothing new in profile {} since its last sync", userId);
+            return;
+        }
+        users.upsert(user, now);
 
         List<String> degraded = new ArrayList<>();
         try {
@@ -126,8 +138,10 @@ public class ProfileSync {
         boolean changed = before.size() != usable.size();
         for (Bullet bullet : usable) {
             String hash = Hashing.sha256(bullet.text());
-            changed |= !hash.equals(before.get(bullet.id()));
-            bullets.upsert(profile.userId(), bullet.id(), bullet.text(), hash, now);
+            if (!hash.equals(before.get(bullet.id()))) {
+                changed = true;
+                bullets.upsert(profile.userId(), bullet.id(), bullet.text(), hash, now);
+            }
         }
         bullets.deleteOthers(profile.userId(), usable.stream().map(Bullet::id).toList());
         return changed;

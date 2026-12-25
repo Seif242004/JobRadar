@@ -23,6 +23,8 @@ import com.jobradar.matching.application.port.ProfileDirectory.Bullet;
 import com.jobradar.matching.application.port.ProfileDirectory.Profile;
 import com.jobradar.matching.application.port.UserProfileStore;
 import com.jobradar.matching.domain.EligibilityFilter;
+import com.jobradar.matching.domain.MatchingPreferences;
+import com.jobradar.matching.domain.UserMatchingProfile;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
@@ -59,7 +61,7 @@ class ProfileSyncTest {
 
         verify(users).upsert(argThat(p -> p.userId().equals(userId) && p.preferences().equals(Fixtures.student())), eq(NOW));
         verify(bullets).upsert(userId, added.id(), added.text(), Hashing.sha256(added.text()), NOW);
-        verify(bullets).upsert(userId, unchanged.id(), unchanged.text(), Hashing.sha256(unchanged.text()), NOW);
+        verify(bullets, never()).upsert(any(), eq(unchanged.id()), any(), any(), any());
         verify(bullets, never()).upsert(any(), eq(unverified.id()), any(), any(), any());
         verify(bullets).deleteOthers(userId, List.of(unchanged.id(), added.id()));
         verify(embeddings).ensureBullets(userId);
@@ -127,7 +129,38 @@ class ProfileSyncTest {
 
         sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
 
-        verifyNoInteractions(users, bullets, postings, matches, embeddings, scorer);
+        verifyNoInteractions(bullets, postings, matches, embeddings, scorer);
+        verify(users, never()).upsert(any(), any());
+    }
+
+    @Test
+    void anEventThatFindsNothingNewSinceTheLastSyncScoresNothing() {
+        givenProfile(List.of(unchanged));
+        when(bullets.hashes(userId)).thenReturn(Map.of(unchanged.id(), Hashing.sha256(unchanged.text())));
+        when(users.findForUpdate(userId)).thenReturn(Optional.of(stored(Fixtures.student())));
+
+        sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
+
+        verifyNoInteractions(postings, scorer);
+        verify(users, never()).upsert(any(), any());
+    }
+
+    @Test
+    void aBulletWithoutItsVectorIsTriedAgainEvenWhenNothingElseIsNew() {
+        givenProfile(List.of(unchanged));
+        givenOneOpenPosting();
+        when(bullets.hashes(userId)).thenReturn(Map.of(unchanged.id(), Hashing.sha256(unchanged.text())));
+        when(embeddings.hasPendingBullets(userId)).thenReturn(true);
+        when(users.findForUpdate(userId)).thenReturn(Optional.of(stored(Fixtures.student())));
+
+        sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
+
+        verify(embeddings).ensureBullets(userId);
+        verify(scorer).scoreForUser(any(), any(), any(), any());
+    }
+
+    private UserMatchingProfile stored(MatchingPreferences preferences) {
+        return new UserMatchingProfile(userId, preferences, List.of(), List.of("Acme"));
     }
 
     private void givenOneOpenPosting() {
