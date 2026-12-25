@@ -114,7 +114,7 @@ export function Tracker() {
       </div>
     );
   }
-  if (all.isError) return <ErrorState error={all.error} onRetry={() => void all.refetch()} />;
+  if (all.isError && !all.data) return <ErrorState error={all.error} onRetry={() => void all.refetch()} />;
   const tracked = all.data.items.filter((a) => a.status !== 'PROPOSED');
   if (tracked.length === 0) return <EmptyState icon="briefcase" body={t.trackerEmpty} />;
 

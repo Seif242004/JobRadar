@@ -131,6 +131,9 @@ function buildInit(options: RequestOptions<unknown>, accept: string): RequestIni
 
 async function send(path: string, options: RequestOptions<unknown>, accept: string): Promise<Response> {
   const auth = options.auth ?? true;
+  // Just after a reload only the refresh token is there; asking without an access token is a sure 401.
+  if (auth && !session.accessToken && session.refreshToken && !(await refreshSession()))
+    throw new SessionExpiredError();
   let res = await fetchAwake(`${API_BASE}${path}`, buildInit(options, accept));
   if (res.status === 401 && auth) {
     const refreshed = await refreshSession();

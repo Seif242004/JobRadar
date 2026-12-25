@@ -29,7 +29,7 @@ export function NotificationsPage() {
     >
       {notifications.isPending ? (
         <SkeletonList />
-      ) : notifications.isError ? (
+      ) : notifications.isError && !notifications.data ? (
         <ErrorState error={notifications.error} onRetry={() => void notifications.refetch()} />
       ) : items.length === 0 ? (
         <EmptyState icon="bell" body={t.empty} />
