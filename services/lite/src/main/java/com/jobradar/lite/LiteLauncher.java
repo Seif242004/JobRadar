@@ -390,8 +390,8 @@ public final class LiteLauncher {
                 if (refresh) {
                     a.add("--jobradar.ingestion.scheduling.initial-delay=PT2S");
                     // The first look starts everything that is due; the later ones, each reading all the
-                    // sources again, only catch one that comes due meanwhile. Every 10 seconds was most of
-                    // what a refresh with nothing to do read.
+                    // sources again, only catch one that comes due meanwhile. Every 10 seconds was a large part
+                    // of what a refresh with nothing to do read.
                     a.add("--jobradar.ingestion.scheduling.tick=PT2M");
                     a.add("--jobradar.ingestion.scheduling.jitter=0");
                     a.add("--jobradar.ingestion.scheduling.early-start=PT20M");
