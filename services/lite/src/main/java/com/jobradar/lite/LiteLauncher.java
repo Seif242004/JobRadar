@@ -230,7 +230,7 @@ public final class LiteLauncher {
             CatchUp catchUp = CatchUp.forServices(outboxes, settings.catchUpPerService(),
                     Instant.now().plus(settings.refreshBudget()).minus(Duration.ofMinutes(2))).start();
             RefreshPass pass = new RefreshPass(settings);
-            int exit = pass.awaitQuiet(catchUp::finished);
+            int exit = pass.awaitQuiet(catchUp::finished, catchUp::again);
             pass.closeConnection();
             closeAll(contexts);
             System.exit(exit);
@@ -383,6 +383,8 @@ public final class LiteLauncher {
                     a.add("--jobradar.ingestion.scheduling.tick=PT10S");
                     a.add("--jobradar.ingestion.scheduling.jitter=0");
                     a.add("--jobradar.ingestion.scheduling.early-start=PT20M");
+                    // Source runs leave one connection free for matching's reads and for publishing.
+                    a.add("--jobradar.ingestion.concurrent-stores=" + Math.max(1, settings.poolSize() - 1));
                 }
             }
             // Alerts go out as soon as they are written; these jobs only pick up retries, quiet hours and

@@ -38,6 +38,16 @@ class LiteLauncherArgumentsTest {
     }
 
     @Test
+    void aRefreshKeepsOneIngestionConnectionFreeForTheOthers() {
+        Map<String, String> refresh = new HashMap<>(ENV);
+        refresh.put("JOBRADAR_MODE", "refresh");
+        assertThat(argsFor("ingestion", refresh)).contains("--jobradar.ingestion.concurrent-stores=1");
+        refresh.put("LITE_DB_POOL_SIZE", "4");
+        assertThat(argsFor("ingestion", refresh)).contains("--jobradar.ingestion.concurrent-stores=3");
+        assertThat(argsFor("ingestion", ENV)).noneMatch(a -> a.contains("concurrent-stores"));
+    }
+
+    @Test
     void otherServicesAreLeftAlone() {
         assertThat(argsFor("matching", ENV)).noneMatch(a -> a.startsWith("--AGENT_"));
     }

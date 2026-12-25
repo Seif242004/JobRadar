@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
  * The scheduled refresh ({@code JOBRADAR_MODE=refresh}): ingestion's dispatcher starts every source that is
  * due, and this waits until the pass is over: no source run still going, no recent outbox event left to
  * deliver in any service (so matching, tailoring and notifications have caught up) and the catch-up on
- * older events ({@link CatchUp}) done for this pass. Then the job exits,
+ * older events ({@link CatchUp}) done for this pass. Events that failed are sent once more. Then the job exits,
  * or at the latest when its time budget runs out; anything unfinished stays in the database and the next
  * pass, or the web host when it wakes, carries on from there.
  */
@@ -47,22 +47,57 @@ final class RefreshPass {
         this.settings = settings;
     }
 
-    /** @return the process exit code: 0 when the pass finished, 0 too when the budget ran out (logged) */
-    int awaitQuiet(BooleanSupplier caughtUp) throws InterruptedException {
+    /** What to do after a progress read. */
+    enum Step { WAIT, RETRY, FINISH }
+
+    /**
+     * Decides when a pass is over: after {@link #QUIET_POLLS} reads in a row with no source going and nothing
+     * waiting on the bus. Events still undelivered by then have failed and nothing in this process would send
+     * them again, so they get one more round; what fails twice waits for the next pass. On 2026-12-25 five
+     * such events held a finished pass for its whole budget and then started another two minutes later.
+     */
+    static final class Progress {
+        private int quiet;
+        private boolean retried;
+
+        Step after(Counts counts, boolean busIdle) {
+            quiet = counts.running() == 0 && busIdle ? quiet + 1 : 0;
+            if (quiet < QUIET_POLLS) {
+                return Step.WAIT;
+            }
+            if (counts.undelivered() > 0 && !retried) {
+                retried = true;
+                quiet = 0;
+                return Step.RETRY;
+            }
+            return Step.FINISH;
+        }
+    }
+
+    /**
+     * @param caughtUp   whether the older events have had their turn and the bus is idle
+     * @param retryFailed sends every undelivered event once more
+     * @return the process exit code: 0 when the pass finished, 0 too when the budget ran out (logged)
+     */
+    int awaitQuiet(BooleanSupplier caughtUp, Runnable retryFailed) throws InterruptedException {
         Instant deadline = Instant.now().plus(settings.refreshBudget());
         Instant passStart = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())
                 .minus(CLOCK_MARGIN);
         Thread.sleep(WARM_UP.toMillis());
-        int quiet = 0;
+        Progress progress = new Progress();
         while (Instant.now().isBefore(deadline)) {
             try {
                 Counts counts = counts(passStart);
                 boolean olderDone = caughtUp.getAsBoolean();
                 log.info("Refresh: {} source run(s) going, {} event(s) to deliver, older events {}, {}",
                         counts.running(), counts.undelivered(), olderDone ? "done" : "going", Memory.report());
-                quiet = counts.running() == 0 && counts.undelivered() == 0 && olderDone ? quiet + 1 : 0;
-                if (quiet >= QUIET_POLLS) {
-                    log.info("Refresh finished: {} posting(s) seen in the last hour", counts.recentPostings());
+                Step step = progress.after(counts, olderDone);
+                if (step == Step.RETRY) {
+                    log.info("Refresh: {} event(s) failed, sending them once more", counts.undelivered());
+                    retryFailed.run();
+                } else if (step == Step.FINISH) {
+                    log.info("Refresh finished: {} posting(s) seen in the last hour, {} event(s) left for the "
+                            + "next pass", counts.recentPostings(), counts.undelivered());
                     return 0;
                 }
             } catch (SQLException e) {

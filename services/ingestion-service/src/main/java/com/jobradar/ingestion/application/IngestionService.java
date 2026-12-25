@@ -27,9 +27,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -62,10 +66,26 @@ public class IngestionService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    /**
+     * Held while a source run stores something. Dozens of runs share a pool of two connections in the free
+     * deployment, and each asks for one again the moment it gives one back: on 2026-12-25 other callers
+     * waited over 30 seconds for their turn and failed, matching's reads of new postings among them. First
+     * come, first served, so no run waits forever either.
+     */
+    private final Semaphore storing;
 
     public IngestionService(PostingStore postings, CompanyStore companies, PostingPreparer preparer,
             DeduplicationPolicy dedupe, TrustScorer trustScorer, ApplicationEventPublisher events,
             TransactionTemplate transaction, Clock clock) {
+        this(postings, companies, preparer, dedupe, trustScorer, events, transaction, clock, 0);
+    }
+
+    /** @param concurrentStores source runs that may use the database at once; 0 for no limit */
+    @Autowired
+    public IngestionService(PostingStore postings, CompanyStore companies, PostingPreparer preparer,
+            DeduplicationPolicy dedupe, TrustScorer trustScorer, ApplicationEventPublisher events,
+            TransactionTemplate transaction, Clock clock,
+            @Value("${jobradar.ingestion.concurrent-stores:0}") int concurrentStores) {
         this.postings = postings;
         this.companies = companies;
         this.preparer = preparer;
@@ -74,6 +94,7 @@ public class IngestionService {
         this.events = events;
         this.transaction = transaction;
         this.clock = clock;
+        this.storing = new Semaphore(concurrentStores > 0 ? concurrentStores : Integer.MAX_VALUE, true);
     }
 
     /** Ingests the postings of one source run, each in its own transaction. */
@@ -87,13 +108,14 @@ public class IngestionService {
         List<RawPosting> toStore = new ArrayList<>();
         for (int from = 0; from < raws.size(); from += LOOKUP_BATCH) {
             List<RawPosting> batch = raws.subList(from, Math.min(raws.size(), from + LOOKUP_BATCH));
-            List<RawPosting> changed = markUnchanged(source, batch);
+            List<RawPosting> changed = inTurn(() -> markUnchanged(source, batch));
             unchanged += batch.size() - changed.size();
             toStore.addAll(changed);
         }
         for (RawPosting raw : toStore) {
             try {
-                IngestOutcome outcome = transaction.execute(status -> ingestOne(source, raw, null, false));
+                IngestOutcome outcome =
+                        inTurn(() -> transaction.execute(status -> ingestOne(source, raw, null, false)));
                 switch (Objects.requireNonNull(outcome).kind()) {
                     case CREATED -> created++;
                     case UPDATED -> updated++;
@@ -109,6 +131,16 @@ public class IngestionService {
             }
         }
         return new BatchResult(raws.size(), created, updated, unchanged, duplicates, errors, firstError);
+    }
+
+    /** Runs {@code work} once it is this source run's turn to use the database. */
+    private <T> T inTurn(Supplier<T> work) {
+        storing.acquireUninterruptibly();
+        try {
+            return work.get();
+        } finally {
+            storing.release();
+        }
     }
 
     /**
