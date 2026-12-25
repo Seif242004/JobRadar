@@ -104,21 +104,28 @@ const CHANNEL_BY_SOURCE: Record<string, string> = {
 /** Why a posting fits, by track, so the reason always talks about the right kind of job. */
 const REASONS: Record<number, readonly string[]> = {
   0: [
-    'Spring Boot and PostgreSQL match your train-booking API bullets.',
-    'Kafka and microservices appear in your JobRadar project bullets.',
-    'REST API design and testing match your internship bullets.',
+    'Spring Boot and PostgreSQL match your clinic appointment API bullets.',
+    'Kafka and the transactional outbox appear in your Sabil Delivery internship.',
+    'REST API design and testing match your two backend internships.',
   ],
   1: [
-    'Strong overlap with your PyTorch and transfer-learning projects.',
-    'Close to your CNN coursework and the image classifier you built.',
-    'Your LSTM and retrieval projects cover most of what the team asks for.',
+    'Strong overlap with your PyTorch receipt reader and its fine-tuning.',
+    'Close to your Handbook Assistant, which pairs retrieval with an LLM.',
+    'Your Python data work at Wadi Energy covers most of what the team asks for.',
   ],
   2: [
-    'React and TypeScript match your web projects.',
-    'Your full-stack booking app covers the React and Node.js side of this role.',
-    'The stack matches your Spring Boot and React projects.',
+    'React and TypeScript match your clinic admin page and Souq Price Watch.',
+    'Souq Price Watch covers the Next.js and Node.js side of this role.',
+    'The stack matches your Spring Boot and React work at Saqqara Clinics.',
   ],
 };
+
+/** Why a student posting fits, by track. */
+const STUDENT_FIT = [
+  'Your Spring Boot internships at Sabil Delivery and Saqqara Clinics match its stack.',
+  'Your PyTorch receipt reader and Python data work match what the team asks for.',
+  'Your React and Node.js work, like Souq Price Watch, matches its stack.',
+];
 
 /** The second half of a reason: what the place and fit mean for this student. */
 function placeNote(location: string, remote: string, fit: number): string {
@@ -373,7 +380,7 @@ function studentPostings(start: number): MockPosting[] {
       fit: row.fit,
       ageMinutes: row.age,
       reason: intern
-        ? 'Open to students like you, and the stack matches your Spring Boot and React projects.'
+        ? `Open to students like you. ${STUDENT_FIT[row.track % 3] ?? ''}`.trim()
         : 'Asks for more experience than your CV shows, kept here in case you want it.',
     };
   });
@@ -431,8 +438,13 @@ export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDet
       signals,
       weights,
       configuredWeights: weights,
-      bestBullets: SEED_BULLETS.filter((b) => b.section === 'EXPERIENCE' || b.section === 'PROJECT')
-        .slice(p.track * 2, p.track * 2 + 3)
+      bestBullets: SEED_BULLETS.filter(
+        (b) =>
+          (b.section === 'EXPERIENCE' || b.section === 'PROJECT') &&
+          b.tags.some((t) => (track?.keywords as readonly string[] | undefined)?.includes(t)),
+      )
+        .sort((x, y) => y.priority - x.priority)
+        .slice(0, 3)
         .map((b, i) => ({ bulletId: b.id, text: b.text, similarity: Math.max(0.4, p.fit / 100 - i * 0.07) })),
       reason: p.reason,
       trust: { score: p.trust.score },
@@ -441,161 +453,372 @@ export function toMatch(p: MockPosting, feedback: Map<string, string>): MatchDet
   };
 }
 
+/** The demo's made-up person. Every company, school, project and number here is invented. */
+export const PERSON = {
+  name: 'Layla Mansour',
+  email: 'layla.mansour@example.com',
+  site: 'https://layla-mansour.example.com',
+  school: 'Corniche University of Technology',
+  summary:
+    'Final-year Computer Engineering student with four internships across delivery, health care, energy and web agency work, with a measured result in each.',
+} as const;
+
+/** Section groups as the CV shows them: "role · company" or "project · stack". */
+const G = {
+  sabil: 'Backend Engineering Intern · Sabil Delivery',
+  saqqara: 'Software Engineering Intern · Saqqara Clinics',
+  wadi: 'Data Engineering Intern · Wadi Energy',
+  nakhla: 'Web Developer Intern · Nakhla Studio',
+  receipt: 'Arabic Receipt Reader · PyTorch, Hugging Face, FastAPI',
+  handbook: 'Handbook Assistant · Python, LLMs, pgvector',
+  souq: 'Souq Price Watch · TypeScript, Next.js, Node.js',
+  edu: `BSc Computer Engineering · ${PERSON.school}`,
+  ta: `Teaching Assistant, Data Structures · ${PERSON.school}`,
+  hack: 'Second Place · Cairo Student Fintech Hackathon',
+} as const;
+export const SEED_GROUPS = G;
+
+type SeedBullet = Omit<Bullet, 'position'>;
+const b = (
+  id: string,
+  section: Bullet['section'],
+  group: string | null,
+  text: string,
+  tags: string[],
+  skills: string[],
+  metrics: string[] = [],
+  priority = 3,
+): SeedBullet => ({
+  id,
+  section,
+  group,
+  text,
+  tags,
+  skills,
+  metrics,
+  priority,
+  status: 'ACTIVE',
+  source: 'SEED_IMPORT',
+});
+
 export const SEED_BULLETS: Bullet[] = (
   [
-    {
-      id: 'exp-telco-api-1',
-      section: 'EXPERIENCE',
-      group: 'Telecom operator, Backend intern',
-      text: 'Built REST endpoints in Spring Boot for a train-ticket booking feature, with integration tests on PostgreSQL in Testcontainers.',
-      tags: ['java', 'spring'],
-      skills: ['Java', 'Spring Boot', 'PostgreSQL'],
-      metrics: [],
-      priority: 5,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'exp-telco-api-2',
-      section: 'EXPERIENCE',
-      group: 'Telecom operator, Backend intern',
-      text: 'Cut a slow seat-availability query from 1.2 s to 180 ms by adding a composite index and rewriting a join.',
-      tags: ['sql'],
-      skills: ['PostgreSQL'],
-      metrics: ['1.2 s', '180 ms'],
-      priority: 4,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'proj-jobradar-1',
-      section: 'PROJECT',
-      group: 'JobRadar, job-search copilot',
-      text: 'Designed an event-driven system of Spring Boot services on Kafka with a transactional outbox and per-service PostgreSQL.',
-      tags: ['kafka', 'java'],
-      skills: ['Kafka', 'Spring Boot'],
-      metrics: [],
-      priority: 5,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'proj-jobradar-2',
-      section: 'PROJECT',
-      group: 'JobRadar, job-search copilot',
-      text: 'Wrote an LLM gateway with provider fallback, per-user budgets and a usage ledger.',
-      tags: ['llm'],
-      skills: ['Java', 'LLMs'],
-      metrics: [],
-      priority: 4,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'proj-video-1',
-      section: 'PROJECT',
-      group: 'Deep video summarisation, course project',
-      text: 'Trained a CNN-LSTM model in PyTorch to pick keyframes, using transfer learning from an ImageNet backbone.',
-      tags: ['pytorch'],
-      skills: ['PyTorch', 'Python'],
-      metrics: [],
-      priority: 4,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'proj-f1-1',
-      section: 'PROJECT',
-      group: 'F1 podium prediction, course project',
-      text: 'Built a podium classifier on historic race data with pandas and scikit-learn, reaching 0.81 F1 on held-out seasons.',
-      tags: ['python', 'ml'],
-      skills: ['Python', 'scikit-learn'],
-      metrics: ['0.81'],
-      priority: 3,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'proj-synapse-1',
-      section: 'PROJECT',
-      group: 'Exam assessment web app, team project',
-      text: 'Built student, teacher and parent views in Next.js and Tailwind, with role-based routing.',
-      tags: ['react'],
-      skills: ['Next.js', 'TypeScript'],
-      metrics: [],
-      priority: 3,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'proj-fitness-1',
-      section: 'PROJECT',
-      group: 'Diet and workout tracker',
-      text: 'Shipped a MERN app for logging meals and workouts, with weekly progress charts.',
-      tags: ['react', 'node'],
-      skills: ['React', 'Node.js', 'MongoDB'],
-      metrics: [],
-      priority: 2,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'edu-1',
-      section: 'EDUCATION',
-      group: 'Computer Engineering, Digital Media',
-      text: 'Relevant courses: Computer Vision, Machine Learning, Advanced Video Processing, Human-Computer Interaction.',
-      tags: [],
-      skills: [],
-      metrics: [],
-      priority: 2,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'skills-1',
-      section: 'SKILL',
-      group: null,
-      text: 'Java, Python, TypeScript, C/C++; Spring Boot, React, PyTorch; PostgreSQL, Kafka, Docker.',
-      tags: [],
-      skills: [],
-      metrics: [],
-      priority: 1,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-    {
-      id: 'act-1',
-      section: 'OTHER',
-      group: 'Student society',
-      text: 'Ran two hands-on Git and GitHub workshops for first-year students.',
-      tags: [],
-      skills: [],
-      metrics: [],
-      priority: 1,
-      status: 'ACTIVE',
-      source: 'SEED_IMPORT',
-    },
-  ] as Omit<Bullet, 'position'>[]
-).map((b, i) => ({ ...b, position: i }));
+    b(
+      'exp-sabil-1',
+      'EXPERIENCE',
+      G.sabil,
+      'Built an order-tracking service in Spring Boot (Java 21) that streams courier locations over WebSockets for 40,000 orders a day, with a polling fallback for older versions of the app.',
+      ['java', 'spring'],
+      ['Java', 'Spring Boot', 'WebSockets'],
+      ['40,000'],
+      5,
+    ),
+    b(
+      'exp-sabil-2',
+      'EXPERIENCE',
+      G.sabil,
+      'Moved order events onto Kafka with a transactional outbox, ending duplicate notifications after retries.',
+      ['kafka', 'java'],
+      ['Kafka'],
+      [],
+      5,
+    ),
+    b(
+      'exp-sabil-3',
+      'EXPERIENCE',
+      G.sabil,
+      'Cut restaurant search from 900 ms to 140 ms at p95 with PostgreSQL trigram indexes and a Redis cache.',
+      ['postgresql'],
+      ['PostgreSQL', 'Redis'],
+      ['900 ms', '140 ms'],
+      4,
+    ),
+    b(
+      'exp-saqqara-1',
+      'EXPERIENCE',
+      G.saqqara,
+      'Built appointment and reminder REST APIs in Spring Boot and PostgreSQL, now used by 12 clinics.',
+      ['java', 'spring', 'postgresql'],
+      ['Spring Boot', 'PostgreSQL'],
+      ['12'],
+      4,
+    ),
+    b(
+      'exp-saqqara-2',
+      'EXPERIENCE',
+      G.saqqara,
+      'Added a React and TypeScript admin page where clinic staff manage schedules and missed visits.',
+      ['react', 'typescript'],
+      ['React', 'TypeScript'],
+      [],
+      3,
+    ),
+    b(
+      'exp-saqqara-3',
+      'EXPERIENCE',
+      G.saqqara,
+      'Raised service test coverage from 41% to 78% with JUnit 5 and Testcontainers.',
+      ['java'],
+      ['JUnit', 'Testcontainers'],
+      ['41%', '78%'],
+      3,
+    ),
+    b(
+      'exp-wadi-1',
+      'EXPERIENCE',
+      G.wadi,
+      'Wrote Python ETL jobs that load 2 million smart-meter readings a day into a PostgreSQL warehouse.',
+      ['python', 'postgresql'],
+      ['Python', 'PostgreSQL'],
+      ['2 million'],
+      3,
+    ),
+    b(
+      'exp-wadi-2',
+      'EXPERIENCE',
+      G.wadi,
+      'Trained a scikit-learn model that flags faulty meters, catching 87% of the faults later found on site.',
+      ['python'],
+      ['Python', 'scikit-learn'],
+      ['87%'],
+      3,
+    ),
+    b(
+      'exp-wadi-3',
+      'EXPERIENCE',
+      G.wadi,
+      'Built a Grafana dashboard that shows daily load per district for the operations team.',
+      ['python'],
+      ['Grafana'],
+      [],
+      2,
+    ),
+    b(
+      'exp-nakhla-1',
+      'EXPERIENCE',
+      G.nakhla,
+      'Built 4 client websites in React with a headless CMS, each scoring over 90 for performance in Lighthouse.',
+      ['react'],
+      ['React'],
+      ['4', '90'],
+      2,
+    ),
+    b(
+      'exp-nakhla-2',
+      'EXPERIENCE',
+      G.nakhla,
+      'Wrote a Node.js script that resized and compressed 3,000 product photos, cutting page weight by 60%.',
+      ['node'],
+      ['Node.js'],
+      ['3,000', '60%'],
+      2,
+    ),
+    b(
+      'proj-receipt-1',
+      'PROJECT',
+      G.receipt,
+      'Fine-tuned a vision transformer in PyTorch on 1,500 labelled Arabic receipts, reaching 92% field accuracy.',
+      ['pytorch', 'python', 'nlp'],
+      ['PyTorch', 'Hugging Face'],
+      ['1,500', '92%'],
+      4,
+    ),
+    b(
+      'proj-receipt-2',
+      'PROJECT',
+      G.receipt,
+      'Served the model with FastAPI in Docker; one receipt takes 1.4 s on a laptop CPU.',
+      ['python'],
+      ['FastAPI', 'Docker'],
+      ['1.4 s'],
+      3,
+    ),
+    b(
+      'proj-receipt-3',
+      'PROJECT',
+      G.receipt,
+      'Added blur, skew and low-light augmentation for phone photos, which added 6 points of accuracy.',
+      ['pytorch', 'python'],
+      ['PyTorch'],
+      ['6'],
+      2,
+    ),
+    b(
+      'proj-handbook-1',
+      'PROJECT',
+      G.handbook,
+      'Built a retrieval chatbot over a 200-page student handbook with an open LLM and pgvector that answers in Arabic and English and names the page each answer comes from.',
+      ['llm', 'nlp', 'python'],
+      ['LLMs', 'pgvector'],
+      ['200'],
+      4,
+    ),
+    b(
+      'proj-handbook-2',
+      'PROJECT',
+      G.handbook,
+      'Wrote a 120-question test set; retrieval tuning lifted correct answers from 64% to 85%.',
+      ['llm'],
+      ['LLMs'],
+      ['120', '64%', '85%'],
+      3,
+    ),
+    b(
+      'proj-souq-1',
+      'PROJECT',
+      G.souq,
+      'Built a Next.js and Node.js app that tracks grocery prices across 6 online stores and emails price-drop alerts.',
+      ['react', 'typescript', 'node'],
+      ['Next.js', 'Node.js', 'TypeScript'],
+      ['6'],
+      4,
+    ),
+    b(
+      'proj-souq-2',
+      'PROJECT',
+      G.souq,
+      'A nightly Playwright scraper stores 30,000 prices a week in PostgreSQL; 150 people joined in month one.',
+      ['node', 'postgresql'],
+      ['Playwright', 'PostgreSQL'],
+      ['30,000', '150'],
+      3,
+    ),
+    b(
+      'proj-souq-3',
+      'PROJECT',
+      G.souq,
+      'Wrote end-to-end tests in Playwright that run on every pull request in GitHub Actions.',
+      ['typescript', 'node'],
+      ['Playwright', 'GitHub Actions'],
+      [],
+      2,
+    ),
+    b(
+      'edu-1',
+      'EDUCATION',
+      G.edu,
+      'GPA 3.6 of 4.0. Courses: Distributed Systems, Databases, Machine Learning, Computer Networks.',
+      [],
+      [],
+      ['3.6'],
+      2,
+    ),
+    b('skills-lang', 'SKILL', null, 'Languages: Java, Python, TypeScript, SQL, C++', [], [], [], 1),
+    b(
+      'skills-backend',
+      'SKILL',
+      null,
+      'Backend: Spring Boot, FastAPI, Node.js, REST APIs, Kafka, WebSockets, JUnit',
+      [],
+      [],
+      [],
+      1,
+    ),
+    b('skills-frontend', 'SKILL', null, 'Frontend: React, Next.js, TypeScript, Tailwind CSS', [], [], [], 1),
+    b(
+      'skills-ai',
+      'SKILL',
+      null,
+      'Data and AI: PyTorch, Hugging Face, scikit-learn, pandas, LLMs, NLP, pgvector',
+      [],
+      [],
+      [],
+      1,
+    ),
+    b(
+      'skills-tools',
+      'SKILL',
+      null,
+      'Databases and tools: PostgreSQL, Redis, MongoDB, Docker, GitHub Actions, Linux',
+      [],
+      [],
+      [],
+      1,
+    ),
+    b(
+      'act-ta-1',
+      'OTHER',
+      G.ta,
+      'Led weekly Java labs for 45 second-year students and wrote 10 auto-graded exercises.',
+      ['java'],
+      ['Java'],
+      ['45', '10'],
+      1,
+    ),
+    b(
+      'act-hack-1',
+      'OTHER',
+      G.hack,
+      'Built a bill-splitting app with Spring Boot and React in 24 hours with a team of four; placed second of 40 teams.',
+      ['java', 'react'],
+      ['Spring Boot', 'React'],
+      ['24', '40'],
+      1,
+    ),
+  ] as SeedBullet[]
+).map((x, i) => ({ ...x, position: i }));
+
+/** Which bullets each one-page CV starts from, by track (backend, AI, full-stack): all the experience and the two closest projects. */
+const EXPERIENCE_IDS = SEED_BULLETS.filter((x) => x.section === 'EXPERIENCE').map((x) => x.id);
+const ALWAYS = [
+  'act-ta-1',
+  'act-hack-1',
+  'edu-1',
+  'skills-lang',
+  'skills-backend',
+  'skills-frontend',
+  'skills-ai',
+  'skills-tools',
+];
+export const BASE_CV_BULLETS: readonly [string[], string[], string[]] = [
+  [
+    ...EXPERIENCE_IDS,
+    'proj-souq-1',
+    'proj-souq-2',
+    'proj-souq-3',
+    'proj-handbook-1',
+    'proj-handbook-2',
+    ...ALWAYS,
+  ],
+  [
+    ...EXPERIENCE_IDS,
+    'proj-receipt-1',
+    'proj-receipt-2',
+    'proj-receipt-3',
+    'proj-handbook-1',
+    'proj-handbook-2',
+    ...ALWAYS,
+  ],
+  [
+    ...EXPERIENCE_IDS,
+    'proj-souq-1',
+    'proj-souq-2',
+    'proj-souq-3',
+    'proj-receipt-1',
+    'proj-receipt-2',
+    'proj-receipt-3',
+    ...ALWAYS,
+  ],
+];
 
 export function seedProfile(userId: string, onboarded: boolean): Profile {
   const backendCv = {
     id: mockId('bcv', 1),
     name: 'Backend',
     trackId: TRACKS[0].id,
-    bulletIds: SEED_BULLETS.filter((b) => !b.id.startsWith('proj-video')).map((b) => b.id),
+    bulletIds: BASE_CV_BULLETS[0],
   };
   const aiCv = {
     id: mockId('bcv', 2),
     name: 'AI and ML',
     trackId: TRACKS[1].id,
-    bulletIds: SEED_BULLETS.filter((b) => !b.id.startsWith('exp-telco-api-2')).map((b) => b.id),
+    bulletIds: BASE_CV_BULLETS[1],
   };
   const webCv = {
     id: mockId('bcv', 3),
     name: 'Full-stack',
     trackId: TRACKS[2].id,
-    bulletIds: SEED_BULLETS.map((b) => b.id),
+    bulletIds: BASE_CV_BULLETS[2],
   };
   if (!onboarded) {
     // profile-service never returns a null header or preferences: a new user gets empty ones.
@@ -623,24 +846,32 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
   return {
     userId,
     header: {
-      fullName: 'Demo Student',
-      headline: 'Computer engineering student, backend and AI',
-      email: 'demo@example.com',
+      fullName: PERSON.name,
+      headline: 'Final-year Computer Engineering student, backend and AI',
+      email: PERSON.email,
       phone: null,
       location: 'Cairo, Egypt',
-      links: [{ label: 'Portfolio', url: 'https://example.com' }],
+      links: [{ label: 'Portfolio', url: PERSON.site }],
       education: [
         {
-          school: 'A university in Cairo',
+          school: PERSON.school,
           degree: 'BSc Computer Engineering',
           start: '2022',
-          end: '2027',
+          end: '2027 (Expected)',
           details: null,
         },
       ],
-      languages: ['Arabic (native)', 'English (fluent)', 'German (basic)'],
+      languages: ['Arabic (Native)', 'English (Fluent)', 'Spanish (Basic)'],
       groups: [
-        { name: 'Telecom operator, Backend intern', dates: 'Jul 2025 to Sep 2025', subtitle: 'Cairo' },
+        { name: G.sabil, dates: 'Jul 2026 – Present', subtitle: 'Orders Team' },
+        { name: G.saqqara, dates: 'Jan 2026 – Mar 2026', subtitle: 'Patient Portal Team' },
+        { name: G.wadi, dates: 'Jul 2025 – Sep 2025', subtitle: 'Smart Metering Team' },
+        { name: G.nakhla, dates: 'Jul 2024 – Sep 2024', subtitle: 'Client Websites Team' },
+        { name: G.receipt, dates: 'Personal Project, 2026', subtitle: null },
+        { name: G.handbook, dates: 'Course Project, 2025', subtitle: null },
+        { name: G.souq, dates: 'Personal Project, 2025', subtitle: null },
+        { name: G.ta, dates: 'Feb 2025 – Jun 2025', subtitle: null },
+        { name: G.hack, dates: 'Nov 2025', subtitle: null },
       ],
     },
     preferences: {
@@ -689,8 +920,8 @@ export function seedProfile(userId: string, onboarded: boolean): Profile {
 export const PDF_DRAFTS: Omit<Bullet, 'id' | 'position'>[] = [
   {
     section: 'EXPERIENCE',
-    group: 'Telecom operator, Backend intern',
-    text: 'Built REST endpoints in Spring Boot for a train ticket booking feature.',
+    group: G.sabil,
+    text: 'Built an order-tracking service in Spring Boot that streams courier locations over WebSockets.',
     tags: [],
     skills: ['Spring Boot'],
     metrics: [],
@@ -700,19 +931,19 @@ export const PDF_DRAFTS: Omit<Bullet, 'id' | 'position'>[] = [
   },
   {
     section: 'EXPERIENCE',
-    group: 'Telecom operator, Backend intern',
-    text: 'Improved a seat availability query from 1.2s to 180ms with a composite index.',
+    group: G.sabil,
+    text: 'Cut the restaurant search API from 900ms to 140ms with trigram indexes and a Redis cache.',
     tags: [],
-    skills: ['PostgreSQL'],
-    metrics: ['1.2s', '180ms'],
+    skills: ['PostgreSQL', 'Redis'],
+    metrics: ['900ms', '140ms'],
     priority: 3,
     status: 'DRAFT',
     source: 'PDF_IMPORT',
   },
   {
     section: 'PROJECT',
-    group: 'Deep video summarisation',
-    text: 'Trained a CNN-LSTM keyframe model in PyTorch with transfer learning.',
+    group: G.receipt,
+    text: 'Fine-tuned a vision transformer in PyTorch to read Arabic receipts.',
     tags: [],
     skills: ['PyTorch'],
     metrics: [],
@@ -736,12 +967,12 @@ export const PDF_DRAFTS: Omit<Bullet, 'id' | 'position'>[] = [
 export const SEED_SUGGESTIONS: Suggestion[] = [
   {
     id: 'sug-1',
-    bulletId: 'exp-telco-api-1',
+    bulletId: 'exp-saqqara-1',
     originalText:
-      'Built REST endpoints in Spring Boot for a train-ticket booking feature, with integration tests on PostgreSQL in Testcontainers.',
+      'Built appointment and reminder REST APIs in Spring Boot and PostgreSQL, now used by 12 clinics.',
     proposedText:
-      'Built and tested REST endpoints in Spring Boot for train-ticket booking, with PostgreSQL integration tests in Testcontainers.',
-    rationale: 'Shorter, and leads with the verb pair recruiters scan for.',
+      'Built and shipped appointment and reminder REST APIs in Spring Boot and PostgreSQL, used by 12 clinics.',
+    rationale: 'Leads with the verb pair recruiters scan for.',
     flags: [],
     flagDetails: [],
     status: 'PENDING',
@@ -750,32 +981,38 @@ export const SEED_SUGGESTIONS: Suggestion[] = [
   },
   {
     id: 'sug-2',
-    bulletId: 'proj-jobradar-1',
+    bulletId: 'exp-sabil-2',
     originalText:
-      'Designed an event-driven system of Spring Boot services on Kafka with a transactional outbox and per-service PostgreSQL.',
+      'Moved order events onto Kafka with a transactional outbox, ending duplicate notifications after retries.',
     proposedText:
-      'Designed an event-driven system of 10 Spring Boot services on Kafka and Kubernetes, with a transactional outbox and per-service PostgreSQL.',
+      'Moved order events onto Kafka on Kubernetes with a transactional outbox, ending duplicate notifications across 3 services.',
     rationale: 'Adds scale and deployment context, which backend postings ask for.',
     flags: ['NEW_SKILL', 'NEW_NUMBER'],
-    flagDetails: ['NEW_SKILL: Kubernetes', 'NEW_NUMBER: 10'],
+    flagDetails: ['NEW_SKILL: Kubernetes', 'NEW_NUMBER: 3'],
     status: 'PENDING',
     createdBy: 'AGENT',
     createdAt: iso(3 * 60 * MIN),
   },
   {
     id: 'sug-3',
-    bulletId: 'proj-video-1',
-    originalText:
-      'Trained a CNN-LSTM model in PyTorch to pick keyframes, using transfer learning from an ImageNet backbone.',
+    bulletId: 'proj-receipt-2',
+    originalText: 'Served the model with FastAPI in Docker; one receipt takes 1.4 s on a laptop CPU.',
     proposedText:
-      'Trained a CNN-LSTM keyframe model in PyTorch with transfer learning from an ImageNet backbone, improving F-score by 12%.',
-    rationale: 'A measured result makes the project concrete.',
+      'Served the receipt model with FastAPI in Docker, reading one receipt in 1.4 s on a laptop CPU and 0.2 s on a GPU.',
+    rationale: 'A second measured result makes the project concrete.',
     flags: ['NEW_NUMBER'],
-    flagDetails: ['NEW_NUMBER: 12%'],
+    flagDetails: ['NEW_NUMBER: 0.2 s'],
     status: 'PENDING',
     createdBy: 'AGENT',
     createdAt: iso(3 * 60 * MIN),
   },
+];
+
+/** A short note on why a proposed application fits, by track. */
+const COVER_NOTES = [
+  'Your Spring Boot and Kafka work at Sabil Delivery is the closest match.',
+  'Your PyTorch receipt reader is the closest match to what the team builds.',
+  'Souq Price Watch and the clinic admin page cover the stack this team uses.',
 ];
 
 export function seedApplications(postings: MockPosting[]): Application[] {
@@ -822,10 +1059,7 @@ export function seedApplications(postings: MockPosting[]): Application[] {
       target: channel === 'EMAIL' ? p.applyEmail : p.applyUrl,
       applyUrl: channel === 'EMAIL' ? null : p.applyUrl,
       status,
-      coverNote:
-        status === 'PROPOSED' && i === 1
-          ? 'Your image classifier project is the closest match, and the role is hybrid in Cairo.'
-          : null,
+      coverNote: status === 'PROPOSED' && i === 1 ? COVER_NOTES[p.track % 3] : null,
       createdAt: iso(created),
       updatedAt: iso(created / 2),
       approvedAt: status === 'PROPOSED' ? null : iso(created - 60 * MIN),
@@ -877,8 +1111,8 @@ export function seedCvVersions(postings: MockPosting[]): CvVersion[] {
       id: mockId('cv', i + 1),
       postingId: p.id,
       baseCvId: mockId('bcv', (p.track % 3) + 1),
-      bulletIds: SEED_BULLETS.slice(0, 7).map((b) => b.id),
-      headline: 'Backend and AI engineering student',
+      bulletIds: BASE_CV_BULLETS[p.track % 3] ?? [],
+      headline: null,
       atsScore: 72 + i * 6,
       matchedKeywords: [...(TRACKS[p.track]?.keywords ?? [])].slice(0, 3),
       missingKeywords: p.track === 0 ? ['kubernetes', 'grpc'] : p.track === 1 ? ['mlops'] : ['graphql'],
@@ -953,7 +1187,7 @@ export const SEED_CHANNELS: Channel[] = [
   {
     id: mockId('chn', 2),
     kind: 'EMAIL',
-    target: 'demo@example.com',
+    target: PERSON.email,
     enabled: false,
     disabledReason: 'Turned off by you',
     createdAt: iso(7 * 24 * 60 * MIN),
@@ -968,7 +1202,7 @@ export const SEED_NOTIFICATION_PREFS: NotificationPrefs = {
   digestEnabled: true,
   digestTime: '08:00',
   channels: { NTFY: true, EMAIL: true },
-  email: 'demo@example.com',
+  email: PERSON.email,
 };
 
 export function seedConversations(
@@ -996,7 +1230,7 @@ export function seedConversations(
         {
           id: mockId('msg', 2),
           role: 'assistant',
-          content: `The strongest one is **${p.title}** at ${p.companyName}: your Spring Boot booking API and the Kafka project line up with its stack. [Open it](/postings/${p.id}).`,
+          content: `The strongest one is **${p.title}** at ${p.companyName}: your Spring Boot order service and its Kafka events at Sabil Delivery line up with its stack. [Open it](/postings/${p.id}).`,
           toolCalls: [{ id: 'call-0', name: 'list_matches', arguments: { band: 'HOT', limit: 3 } }],
           toolResults: [
             {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MatchSummary } from '@/api/matching';
 import { fitColor } from '@/components/domain/bands';
 import { FitMark } from '@/components/domain/FitMark';
@@ -16,7 +16,8 @@ import {
   toPercent,
   zonesForMatches,
 } from './geometry';
-import { SWEEP_PERIOD_S } from './scopeMotion';
+import { placeTags, tagWidth } from './labels';
+import { afterglowStyle, SWEEP_PERIOD_S } from './scopeMotion';
 
 interface RadarProps {
   matches: MatchSummary[];
@@ -32,25 +33,51 @@ interface RadarProps {
   className?: string;
 }
 
-/**
- * Where to put the baseline so a capital or digit sits in the middle of its circle. SVG's
- * dominant-baseline "central" centres the font's em box, which has room for descenders below, so
- * capitals end up high (most visibly in Safari and Chrome on iPhone). Figtree's and JetBrains
- * Mono's capitals are about 0.7 em tall, so the baseline goes 0.35 em below the centre.
- */
-const CAP_HEIGHT = 0.7;
-const capCentre = (fontSize: number) => r4((fontSize * CAP_HEIGHT) / 2);
+/** How many of the strongest jobs carry a name tag, besides the picked one. */
+const TAGGED = 3;
+/** Tag text height in pixels; the tag is this plus its padding. */
+const TAG_HEIGHT = 22;
+/** Company names longer than this are cut with an ellipsis in a tag. */
+const TAG_NAME_MAX = 16;
+
+/** Glowing core size in pixels: 7 for the weakest fit up to about 12 for the strongest. */
+const coreSize = (b: Blip) => Math.round(7 + 0.38 * (b.size - 9));
+
+const shortName = (name: string | null | undefined) => {
+  const n = (name ?? '').trim();
+  return n.length > TAG_NAME_MAX ? `${n.slice(0, TAG_NAME_MAX - 1).trimEnd()}…` : n;
+};
+
+const tagText = (m: MatchSummary) => {
+  const name = shortName(m.companyName) || m.title;
+  return m.fitScore === null || m.fitScore === undefined ? name : `${name} · ${Math.round(m.fitScore)}%`;
+};
+
+/** The scope's width in pixels, followed as the layout changes. */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w) setWidth(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 /**
- * Unit-disc length of one CSS pixel at the phone size the scope is drawn for. Dots are sized in
- * pixels there and grow a little with the scope on wider screens.
- */
-const PX = 1 / 170;
-
-/**
- * The radar: one SVG in the theme's own colours, with a layer of real buttons on top (one per job)
- * so tap, hover, focus and screen readers all work. Zones are named in words, newer is closer to
- * the middle, colour is the fit and the biggest dots carry the company's initial.
+ * The radar: a dark scope with rings for Today, This week and Earlier, a turning sweep, and one
+ * glowing point per job that flares as the sweep passes it. Colour is the fit, closer to the middle
+ * is newer. The strongest few and the picked job carry a name tag, placed so it never covers the
+ * count in the middle, another dot or another tag. Every point is a real button, so tap, hover,
+ * focus and screen readers all work.
  */
 export function Radar({
   matches,
@@ -63,6 +90,7 @@ export function Radar({
 }: RadarProps) {
   const motion = !usePrefersReducedMotion();
   const [hovered, setHovered] = useState<string | null>(null);
+  const [scopeRef, size] = useWidth<HTMLDivElement>();
 
   const blips = useMemo(
     () => toBlips(matches, { windowMinutes, trackIds }),
@@ -73,49 +101,57 @@ export function Radar({
   // Focus order: strongest first (toBlips sorts weak → strong for drawing).
   const focusOrder = useMemo(() => [...blips].reverse(), [blips]);
 
+  const tags = useMemo(() => {
+    if (size <= 0) return [];
+    const strongest = [...blips]
+      .sort((a, b) => (b.match.fitScore ?? -1) - (a.match.fitScore ?? -1))
+      .slice(0, TAGGED)
+      .map((b) => b.id);
+    // The picked job first, so it always gets the best spot.
+    const ids = selectedId ? [selectedId, ...strongest.filter((id) => id !== selectedId)] : strongest;
+    const dots = blips.map((b) => {
+      const pos = toPercent(b.x, b.y);
+      return { id: b.id, x: (pos.left / 100) * size, y: (pos.top / 100) * size, r: coreSize(b) / 2 + 3 };
+    });
+    const requests = ids.flatMap((id) => {
+      const b = blips.find((x) => x.id === id);
+      if (!b) return [];
+      const text = tagText(b.match);
+      return [{ id, text, width: tagWidth(text), height: TAG_HEIGHT, required: id === selectedId }];
+    });
+    const centreR = ((INNER_RADIUS - 0.03) * size) / 2;
+    const placed = placeTags(dots, requests, size, centreR);
+    return placed.map((p) => ({ ...p, text: requests.find((r) => r.id === p.id)?.text ?? '' }));
+  }, [blips, selectedId, size]);
+
   return (
     <div className={cn('relative', className)}>
       <div
+        ref={scopeRef}
         role="group"
-        aria-label={fmt(en.radar.canvasLabel, { n: blips.length })}
+        aria-label={
+          blips.length === 1 ? en.radar.canvasLabelOne : fmt(en.radar.canvasLabel, { n: blips.length })
+        }
         className="relative aspect-square w-full"
         onMouseLeave={() => {
           setHovered(null);
         }}
       >
-        <Scope blips={blips} zones={zones} selectedId={selectedId} hoveredId={hovered} />
+        <Scope zones={zones} count={blips.length} />
 
         {/*
-          The sweep and the pings are HTML layers on top of the SVG, not SVG animation: Safari on
-          iPhone repaints an animated SVG group badly and left stray light lines across the disc.
-          A CSS transform on a div runs on the compositor and never repaints the scope.
+          The sweep, the glow and the tags are HTML layers on top of the SVG, not SVG animation:
+          Safari on iPhone repaints an animated SVG group badly and left stray light lines across the
+          disc. CSS transforms and opacity on divs run on the compositor and never repaint the scope.
         */}
         {motion && <Sweep />}
-        {motion &&
-          blips
-            .filter((b) => b.fresh)
-            .map((b) => {
-              const pos = toPercent(b.x, b.y);
-              const diameter = b.size * PX * 50;
-              return (
-                <span
-                  key={`ping-${b.id}`}
-                  aria-hidden
-                  className="radar-ping pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
-                  style={{
-                    left: `${pos.left}%`,
-                    top: `${pos.top}%`,
-                    width: `${diameter}%`,
-                    height: `${diameter}%`,
-                    background: fitColor[b.level],
-                  }}
-                />
-              );
-            })}
 
         {focusOrder.map((b) => {
           const pos = toPercent(b.x, b.y);
-          const hit = Math.max(30, b.size + 12);
+          const core = coreSize(b);
+          const color = fitColor[b.level];
+          const selected = b.id === selectedId;
+          const hit = Math.max(32, core + 18);
           return (
             <button
               key={b.id}
@@ -127,8 +163,9 @@ export function Radar({
                 age: formatAge(b.match.ageMinutes),
               })}
               data-level={b.level}
-              aria-pressed={b.id === selectedId}
-              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus"
+              data-blip={b.id}
+              aria-pressed={selected}
+              className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus"
               style={{ left: `${pos.left}%`, top: `${pos.top}%`, width: hit, height: hit }}
               onMouseEnter={() => {
                 setHovered(b.id);
@@ -142,7 +179,59 @@ export function Radar({
               onDoubleClick={() => {
                 onOpen(b.id);
               }}
-            />
+            >
+              {/* The glow: flares as the sweep passes, then settles. Static when motion is off. */}
+              <span
+                aria-hidden
+                className={cn(
+                  'radar-glow pointer-events-none absolute rounded-full',
+                  motion && 'radar-flare',
+                )}
+                style={{
+                  width: core * 4.2,
+                  height: core * 4.2,
+                  background: `radial-gradient(circle, color-mix(in srgb, ${color} 70%, transparent) 0%, color-mix(in srgb, ${color} 22%, transparent) 38%, transparent 70%)`,
+                  ...(motion ? afterglowStyle(b.bearing) : {}),
+                }}
+              />
+              {selected && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute rounded-full border-[1.5px] border-ink"
+                  style={{ width: core + 12, height: core + 12 }}
+                />
+              )}
+              <span
+                aria-hidden
+                className="pointer-events-none relative rounded-full"
+                style={{
+                  width: selected ? core + 2 : core,
+                  height: selected ? core + 2 : core,
+                  background: color,
+                  boxShadow: `0 0 6px 1px ${color}, inset 0 0 0 1px color-mix(in srgb, white 35%, ${color})`,
+                }}
+              />
+            </button>
+          );
+        })}
+
+        {tags.map((tag) => {
+          const selected = tag.id === selectedId;
+          return (
+            <span
+              key={`tag-${tag.id}`}
+              aria-hidden
+              data-tag={tag.id}
+              className={cn(
+                'pointer-events-none absolute flex items-center rounded-md border px-2 text-[11.5px] leading-none font-semibold whitespace-nowrap transition-[left,top] duration-200',
+                selected
+                  ? 'border-accent bg-accent text-accent-ink'
+                  : 'border-line-strong bg-raised/95 text-ink',
+              )}
+              style={{ left: tag.left, top: tag.top, height: TAG_HEIGHT }}
+            >
+              {tag.text}
+            </span>
           );
         })}
 
@@ -153,8 +242,8 @@ export function Radar({
 }
 
 /**
- * The turning sweep: a soft wedge that fades in behind a thin line, cut to the ring between the
- * middle circle and the rim. Pure CSS, so the browser turns it without redrawing anything.
+ * The turning sweep: a soft wedge behind a bright leading line, cut to the ring between the middle
+ * and the rim. One turn takes as long as the glow's cycle, so each point flares as the line passes.
  */
 function Sweep() {
   const inner = Math.round((INNER_RADIUS - 0.03) * 1000) / 10;
@@ -164,19 +253,19 @@ function Sweep() {
       aria-hidden
       className="radar-sweep pointer-events-none absolute inset-0 rounded-full"
       style={{
-        animationDuration: `${SWEEP_PERIOD_S * 1.5}s`,
+        animationDuration: `${SWEEP_PERIOD_S}s`,
         background:
-          'conic-gradient(from 0deg, transparent 300deg, color-mix(in srgb, var(--accent) 20%, transparent) 360deg)',
+          'conic-gradient(from 0deg, transparent 310deg, color-mix(in srgb, var(--accent) 30%, transparent) 360deg)',
         WebkitMaskImage: ring,
         maskImage: ring,
       }}
     >
-      <span className="absolute bottom-1/2 left-1/2 h-[49.5%] w-px -translate-x-1/2 bg-accent opacity-35" />
+      <span className="absolute bottom-1/2 left-1/2 h-[49.5%] w-px -translate-x-1/2 bg-accent opacity-80" />
     </div>
   );
 }
 
-/** A small label next to a dot under the mouse. Phones get the card under the scope instead. */
+/** A small card next to a point under the mouse. Phones get the cards under the scope instead. */
 function HoverCard({ blip }: { blip: Blip }) {
   const pos = toPercent(blip.x, blip.y);
   const right = pos.left > 55;
@@ -203,18 +292,8 @@ function HoverCard({ blip }: { blip: Blip }) {
 
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
-function Scope({
-  blips,
-  zones,
-  selectedId,
-  hoveredId,
-}: {
-  blips: Blip[];
-  zones: Zone[];
-  selectedId: string | null;
-  hoveredId: string | null;
-}) {
-  const outerFirst = [...zones].reverse();
+/** The scope's face: a dark disc with a faint red core, one ring per zone, a crosshair and the count. */
+function Scope({ zones, count }: { zones: Zone[]; count: number }) {
   return (
     // viewBox is the unit disc; SVG grows downwards, so every y is flipped.
     <svg
@@ -223,50 +302,62 @@ function Scope({
       className="pointer-events-none absolute inset-0 size-full overflow-visible"
       data-testid="radar-svg"
     >
+      <defs>
+        <radialGradient id="radar-face" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.16" />
+          <stop offset="0.55" stopColor="var(--accent)" stopOpacity="0.04" />
+          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
       <circle
         r="0.99"
-        style={{ fill: 'var(--surface)', stroke: 'var(--line-strong)' }}
+        style={{ fill: 'var(--scope-bg)', stroke: 'var(--line-strong)' }}
         strokeWidth={1}
         vectorEffect="non-scaling-stroke"
       />
+      <circle r="0.99" fill="url(#radar-face)" />
 
-      {/* Zones, outer first so each inner one paints over the last. Today carries the signal tint. */}
-      {outerFirst.map((z) => (
-        <g key={z.key} data-zone={z.key}>
-          <circle
-            r={z.outer}
-            style={{
-              fill: z.key === 'earlier' ? 'transparent' : 'var(--raised)',
-              fillOpacity: 0.6,
-              stroke: 'var(--line)',
-            }}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-          {z.key === 'today' && (
-            <circle
-              r={z.outer}
-              style={{ fill: 'var(--accent-soft)', stroke: 'var(--accent)' }}
-              fillOpacity={0.7}
-              strokeOpacity={0.35}
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-        </g>
+      {/* The crosshair. */}
+      {[0, 1].map((i) => (
+        <line
+          key={i}
+          x1={i ? 0 : -0.99}
+          y1={i ? -0.99 : 0}
+          x2={i ? 0 : 0.99}
+          y2={i ? 0.99 : 0}
+          style={{ stroke: 'var(--line)' }}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+          opacity={0.7}
+        />
+      ))}
+
+      {/* One ring where each zone ends; Today's carries the signal colour. */}
+      {zones.map((z) => (
+        <circle
+          key={z.key}
+          r={z.outer}
+          data-zone={z.key}
+          fill="none"
+          style={{ stroke: z.key === 'today' ? 'var(--accent)' : 'var(--line-strong)' }}
+          strokeOpacity={z.key === 'today' ? 0.45 : 0.8}
+          strokeDasharray={z.key === 'today' ? undefined : '0.012 0.018'}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
       ))}
 
       {/* Zone names sit in the clear lane at north, just inside the outer edge of each zone. */}
       {zones.map((z) => (
         <text
           key={z.key}
-          x={0}
-          y={r4(-(z.outer - 0.05))}
-          textAnchor="middle"
+          x={0.02}
+          y={r4(-(z.outer - 0.045))}
+          textAnchor="start"
           dominantBaseline="middle"
           style={{
             fill: z.key === 'today' ? 'var(--accent-strong)' : 'var(--ink-3)',
-            fontSize: 0.05,
+            fontSize: 0.046,
             letterSpacing: 0.006,
             fontWeight: 600,
             textTransform: 'uppercase',
@@ -276,48 +367,6 @@ function Scope({
         </text>
       ))}
 
-      {blips.map((b) => {
-        const color = fitColor[b.level];
-        const r = (b.size / 2) * PX;
-        const selected = b.id === selectedId;
-        const hovered = b.id === hoveredId;
-        const drawn = selected ? r * 1.15 : r;
-        return (
-          <g
-            key={b.id}
-            transform={`translate(${r4(b.x)} ${r4(-b.y)})`}
-            data-blip={b.id}
-            data-fresh={b.fresh || undefined}
-          >
-            <circle
-              r={drawn}
-              style={{ fill: color, stroke: 'var(--surface)' }}
-              strokeWidth={1.5}
-              vectorEffect="non-scaling-stroke"
-              opacity={b.level === 'POSSIBLE' && !selected ? 0.8 : 1}
-            />
-            {b.initial && (
-              <text
-                textAnchor="middle"
-                y={capCentre(drawn * 1.1)}
-                style={{ fill: 'var(--accent-ink)', fontSize: r4(drawn * 1.1), fontWeight: 700 }}
-              >
-                {b.initial}
-              </text>
-            )}
-            {(selected || hovered) && (
-              <circle
-                r={drawn + 0.028}
-                fill="none"
-                style={{ stroke: selected ? 'var(--ink)' : 'var(--ink-3)' }}
-                strokeWidth={selected ? 2 : 1.25}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-          </g>
-        );
-      })}
-
       {/* The middle: how many jobs are on the scope. */}
       <circle
         r={INNER_RADIUS - 0.03}
@@ -326,12 +375,13 @@ function Scope({
         vectorEffect="non-scaling-stroke"
       />
       <text
-        y={r4(-0.015 + capCentre(0.13))}
+        y={-0.012}
         textAnchor="middle"
+        dominantBaseline="middle"
         className="figure"
         style={{ fill: 'var(--ink)', fontSize: 0.13, fontWeight: 600 }}
       >
-        {blips.length}
+        {count}
       </text>
       <text
         y={0.095}
@@ -339,7 +389,7 @@ function Scope({
         dominantBaseline="middle"
         style={{ fill: 'var(--ink-3)', fontSize: 0.05 }}
       >
-        {blips.length === 1 ? en.radar.centreOne : en.radar.centre}
+        {count === 1 ? en.radar.centreOne : en.radar.centre}
       </text>
     </svg>
   );

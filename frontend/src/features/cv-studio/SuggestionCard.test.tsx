@@ -7,7 +7,7 @@ import { renderWithProviders, signInDemo } from '@/test/render';
 import { SuggestionDiff } from './SuggestionDiff';
 import { SuggestionCard } from './SuggestionCard';
 
-const flagged = SEED_SUGGESTIONS[1]!; // adds "10" and "Kubernetes"
+const flagged = SEED_SUGGESTIONS[1]!; // adds "3" and "Kubernetes"
 const plain = SEED_SUGGESTIONS[0]!;
 
 describe('SuggestionDiff', () => {
@@ -18,7 +18,7 @@ describe('SuggestionDiff', () => {
     const added = [...diff.querySelectorAll('ins')].map((n) => n.textContent).join('|');
     expect(added).toContain('Kubernetes');
     const marks = [...diff.querySelectorAll('mark[data-flagged="true"]')].map((n) => n.textContent);
-    expect(marks).toEqual(expect.arrayContaining(['10', 'Kubernetes']));
+    expect(marks).toEqual(expect.arrayContaining(['3', 'Kubernetes']));
     // Unchanged words are neither inserted nor deleted.
     expect([...diff.querySelectorAll('del, ins')].map((n) => n.textContent).join(' ')).not.toContain(
       'transactional',

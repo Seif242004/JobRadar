@@ -4,8 +4,9 @@ import type { FitLevel, MatchBand } from '@/api/common';
 import { levelOf } from '@/api/matching';
 import type { Bullet, CvHeader, PreferencesInput, Profile, TrackInput } from '@/api/profile';
 import type { Channel, ChannelKind, Notification, NotificationPrefs } from '@/api/notifications';
-import type { CvVersion } from '@/api/tailoring';
+import type { CvRenderRequest, CvRenderSection, CvVersion } from '@/api/tailoring';
 import { agentReply } from './agentScript';
+import { renderCvPdf } from './cvPdf';
 import { mockConfig } from './config';
 import {
   DEMO_USER_ID,
@@ -18,7 +19,17 @@ import {
   userIdForRefresh,
 } from './db';
 import { UNREADABLE_HOSTS } from '@/api/ingestion';
-import { PDF_DRAFTS, SEED_BULLETS, TRACKS, seedProfile, seedUsage, toMatch, type MockPosting } from './seed';
+import {
+  BASE_CV_BULLETS,
+  PDF_DRAFTS,
+  PERSON,
+  SEED_BULLETS,
+  TRACKS,
+  seedProfile,
+  seedUsage,
+  toMatch,
+  type MockPosting,
+} from './seed';
 import { SSE_HEADERS, api, currentUser, latency, page, problem, sleep, sseFrame, unauthorized } from './util';
 
 /**
@@ -459,10 +470,10 @@ const profile: HttpHandler[] = [
       }));
       p.bullets.push(...drafts);
       const detectedHeader = {
-        fullName: 'Demo Student',
-        email: 'demo@example.com',
+        fullName: PERSON.name,
+        email: PERSON.email,
         location: 'Cairo, Egypt',
-        headline: 'Computer engineering student',
+        headline: 'Computer Engineering student',
         links: [],
         education: [],
         languages: [],
@@ -881,16 +892,118 @@ const matching: HttpHandler[] = [
   ),
 ];
 
-const MINI_PDF = `%PDF-1.4
-1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
-2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
-3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
-4 0 obj<</Length 58>>stream
-BT /F1 18 Tf 72 770 Td (JobRadar mock CV - sample data) Tj ET
-endstream endobj
-5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
-trailer<</Root 1 0 R>>
-%%EOF`;
+const PDF_HEADERS = { 'Content-Type': 'application/pdf' };
+
+/** Track keywords as a CV would write them. */
+const SKILL_NAMES: Record<string, string> = {
+  java: 'Java',
+  spring: 'Spring Boot',
+  postgresql: 'PostgreSQL',
+  kafka: 'Kafka',
+  python: 'Python',
+  pytorch: 'PyTorch',
+  llm: 'LLMs',
+  nlp: 'NLP',
+  react: 'React',
+  typescript: 'TypeScript',
+  node: 'Node.js',
+};
+
+/** What the summary says the person brings, by track. */
+const TRACK_FOCUS = [
+  'Builds Java and Spring Boot services with Kafka and PostgreSQL, and cares about fast, well-tested APIs.',
+  'Works in Python and PyTorch, with shipped projects in Arabic document reading and retrieval with LLMs.',
+  'Builds React and TypeScript front ends on Spring Boot or Node.js back ends, from database to screen.',
+];
+
+/**
+ * The sample person's tailored CV as the server would lay it out. Like the real tailoring, it never
+ * rewrites a line: it keeps the version's bullets, puts the ones closest to the job first in each
+ * entry, moves the matching skills to the front and points the summary at the job.
+ */
+function tailoredCvRequest(v: CvVersion, userId: string): CvRenderRequest {
+  const prof = profileFor(userId);
+  const h = prof.header;
+  const posting = db.postings.find((p) => p.id === v.postingId);
+  const track = posting ? posting.track % 3 : 0;
+  const keywords: readonly string[] = TRACKS[track]?.keywords ?? [];
+  const skillNames = keywords.map((k) => (SKILL_NAMES[k] ?? k).toLowerCase());
+  const relevance = (b: Bullet) => b.tags.filter((t) => keywords.includes(t)).length * 10 + b.priority;
+  const chosen = v.bulletIds
+    .map((id) => prof.bullets.find((b) => b.id === id))
+    .filter((b): b is Bullet => Boolean(b));
+  const groupOrder = (name: string) => {
+    const i = h.groups.findIndex((g) => g.name === name);
+    return i < 0 ? h.groups.length : i;
+  };
+  const entriesOf = (section: Bullet['section']) => {
+    const groups = new Map<string, Bullet[]>();
+    for (const b of chosen.filter((x) => x.section === section)) {
+      const key = b.group ?? '';
+      groups.set(key, [...(groups.get(key) ?? []), b]);
+    }
+    return [...groups]
+      .sort(([a], [b]) => groupOrder(a) - groupOrder(b))
+      .map(([title, bullets]) => {
+        const meta = h.groups.find((g) => g.name === title);
+        return {
+          title,
+          bullets: [...bullets].sort((a, b) => relevance(b) - relevance(a)).map((b) => b.text),
+          dates: meta?.dates ?? undefined,
+          subtitle: meta?.subtitle ?? undefined,
+        };
+      });
+  };
+  const sections: CvRenderSection[] = [];
+  const intro = PERSON.summary;
+  const target = v.postingTitle
+    ? ` Looking for a ${v.postingTitle.split(',')[0] ?? v.postingTitle} role${v.companyName ? ` at ${v.companyName}` : ''}.`
+    : '';
+  sections.push({
+    kind: 'lines',
+    title: 'Professional Summary',
+    lines: [`${intro} ${TRACK_FOCUS[track] ?? ''}${target}`.trim()],
+  });
+  const education = h.education.map((e) => ({
+    title: [e.degree, e.school].filter(Boolean).join(' · '),
+    dates: [e.start, e.end].filter(Boolean).join(' – ') || undefined,
+    bullets: chosen.filter((b) => b.section === 'EDUCATION').map((b) => b.text),
+  }));
+  if (education.length) sections.push({ kind: 'entries', title: 'Education', entries: education });
+  const experience = entriesOf('EXPERIENCE');
+  if (experience.length) sections.push({ kind: 'entries', title: 'Experience', entries: experience });
+  const projects = entriesOf('PROJECT');
+  if (projects.length) sections.push({ kind: 'entries', title: 'Projects', entries: projects });
+  // Skill rows are "Category: items"; rows and items that match the job move to the front.
+  const hits = (item: string) => (skillNames.includes(item.trim().toLowerCase()) ? 1 : 0);
+  const rows = chosen
+    .filter((b) => b.section === 'SKILL')
+    .map((b) => {
+      const at = b.text.indexOf(': ');
+      if (at < 0) return { text: b.text, score: 0 };
+      const items = b.text.slice(at + 2).split(', ');
+      const sorted = [...items].sort((a, c) => hits(c) - hits(a));
+      return {
+        text: `${b.text.slice(0, at)}: ${sorted.join(', ')}`,
+        score: items.reduce((s, i) => s + hits(i), 0),
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((r) => r.text);
+  if (rows.length) sections.push({ kind: 'skills', title: 'Technical Skills', rows });
+  const other = entriesOf('OTHER');
+  if (other.length) sections.push({ kind: 'entries', title: 'Leadership and Awards', entries: other });
+  if (h.languages.length)
+    sections.push({ kind: 'lines', title: 'Languages', lines: [h.languages.join('\t')] });
+  return {
+    name: h.fullName ?? PERSON.name,
+    contacts: [
+      ...[h.location, h.phone, h.email].filter((c): c is string => Boolean(c)).map((text) => ({ text })),
+      ...h.links.map((l) => ({ text: l.url.replace(/^https?:\/\//, ''), url: l.url })),
+    ],
+    sections,
+  };
+}
 
 /** Turns a PENDING version READY once its time has come (the tailoring worker finishing). */
 function settle(v: CvVersion): CvVersion {
@@ -906,6 +1019,13 @@ function settle(v: CvVersion): CvVersion {
 }
 
 const tailorKeys = new Map<string, string>();
+
+/** The track's one-page CV bullets the user still has, or all of them when none are left. */
+function baseBullets(active: Bullet[], track: number): string[] {
+  const ids = new Set(active.map((b) => b.id));
+  const base = (BASE_CV_BULLETS[track % 3] ?? []).filter((id) => ids.has(id));
+  return base.length > 0 ? base : active.map((b) => b.id);
+}
 
 const tailoring: HttpHandler[] = [
   http.post(
@@ -930,8 +1050,8 @@ const tailoring: HttpHandler[] = [
         id,
         postingId,
         baseCvId: str(body.baseCvId) || (prof.tracks[p.track]?.baseCvId ?? null),
-        bulletIds: active.slice(0, 7).map((b) => b.id),
-        headline: prof.header.headline ?? null,
+        bulletIds: baseBullets(active, p.track),
+        headline: null,
         atsScore: Math.min(96, p.fit + 6),
         matchedKeywords: [...(track?.keywords ?? [])].slice(0, 3),
         missingKeywords: p.track === 0 ? ['kubernetes'] : p.track === 1 ? ['mlops'] : ['graphql'],
@@ -963,11 +1083,11 @@ const tailoring: HttpHandler[] = [
   ),
   http.get(
     api('/cv/:id/pdf'),
-    authed<{ id: string }>(({ params }) => {
+    authed<{ id: string }>(({ params, userId }) => {
       const v = db.cvVersions.find((x) => x.id === params.id);
       if (!v) return problem(404, 'not-found', 'CV version not found.');
       if (settle(v).status !== 'READY') return problem(409, 'cv-not-ready', 'This CV is still being made.');
-      return new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } });
+      return new HttpResponse(renderCvPdf(tailoredCvRequest(v, userId)), { headers: PDF_HEADERS });
     }),
   ),
   http.get(
@@ -977,10 +1097,18 @@ const tailoring: HttpHandler[] = [
       return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
-  // Draws any CV sent to it; the demo answers with the same one-page file every time.
+  // Draws the CV sent to it, as the server does, in the browser.
   http.post(
     api('/cv-render'),
-    authed(() => new HttpResponse(MINI_PDF, { headers: { 'Content-Type': 'application/pdf' } })),
+    authed(async ({ request }) => {
+      const raw: Partial<CvRenderRequest> = await readJson(request);
+      if (typeof raw.name !== 'string' || !Array.isArray(raw.sections))
+        return problem(400, 'invalid-cv', 'This is not a CV to draw.');
+      const body = { ...raw, contacts: Array.isArray(raw.contacts) ? raw.contacts : [] } as CvRenderRequest;
+      return new HttpResponse(renderCvPdf(body), {
+        headers: PDF_HEADERS,
+      });
+    }),
   ),
   // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
   http.post(
@@ -1203,7 +1331,7 @@ const applications: HttpHandler[] = [
         linkedAt: db.gmailLinked ? new Date(Date.now() - 3 * 86_400_000).toISOString() : null,
         scope: db.gmailLinked ? 'https://www.googleapis.com/auth/gmail.send' : null,
         configured: true,
-        sender: db.gmailLinked ? 'demo@example.com' : null,
+        sender: db.gmailLinked ? PERSON.email : null,
       }),
     ),
   ),

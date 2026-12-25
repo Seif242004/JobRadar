@@ -321,6 +321,13 @@
   .scope-afterglow {
     animation: scope-afterglow 6s linear infinite;
   }
+  /* Each point on the Radar screen flares as the sweep passes it (timing from scopeMotion.ts). */
+  .radar-flare {
+    animation-name: radar-flare;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    will-change: transform, opacity;
+  }
   /* A job first seen today sends out a soft ring now and then, so new arrivals catch the eye. */
   .radar-ping {
     transform-box: fill-box;
@@ -365,6 +372,25 @@
   }
 }
 
+/* Without motion the glow stays at a calm middle brightness. */
+.radar-glow {
+  opacity: 0.55;
+}
+@keyframes radar-flare {
+  0% {
+    opacity: 1;
+    transform: scale(1.7);
+  }
+  12% {
+    opacity: 0.8;
+    transform: scale(1.25);
+  }
+  45%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+}
 @keyframes radar-ping {
   0% {
     transform: scale(1);
