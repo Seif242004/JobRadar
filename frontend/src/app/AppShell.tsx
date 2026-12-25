@@ -55,7 +55,12 @@ export function AppShell() {
   const navigation = useNavigation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  const me = useQuery({
+    queryKey: qk.me,
+    queryFn: ({ signal }) => identityApi.me(signal),
+    // Name and e-mail change only through Settings, which puts the new ones here itself.
+    staleTime: 60 * 60_000,
+  });
   useLiveNotifications();
   const onboarding = location.pathname.startsWith('/welcome');
   const online = useOnline();
