@@ -177,6 +177,11 @@ jobs:
           docker stats --no-stream --format 'memory {{.MemUsage}}' lite
           docker stop -t 30 lite
 
+      - name: Set most of an event backlog aside
+        # deploy/free/backlog.sql: at most 400 undelivered events per service stay where the pass loads them.
+        if: github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/backlog.sql
+
       - name: Run one refresh pass
         id: pass
         if: github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
@@ -222,9 +227,6 @@ jobs:
           fi
           exit "$status"
 
-      # Deletes delivered events, old duplicate-check ids and matches for postings closed over 30 days
-      # (deploy/free/housekeeping.sql). On a pull request it runs inside a transaction that is rolled
-      # back, so the script is checked against the real tables and nothing changes.
       - uses: actions/checkout@v5
         if: always() && github.event_name != 'pull_request'
         with:
@@ -255,14 +257,23 @@ jobs:
           echo | timeout 20 openssl s_client -connect "$hostport" -starttls postgres 2>/dev/null \
             | grep -E "^SSL handshake has read" || echo "handshake size not available"
       - name: Clear out old data
-        if: always() && (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.mode == 'refresh')
+        # What goes and when is listed at the top of deploy/free/housekeeping.sql.
+        if: always() && github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/housekeeping.sql
+      - name: Give back empty space
+        # deploy/free/compact.sql. A busy table is left for the next pass, so this never fails the run.
+        if: always() && github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.mode == 'refresh')
+        continue-on-error: true
+        run: psql "$DATABASE_URL" -X -q -e -f deploy/free/compact.sql
+      - name: Check the clean-up scripts on the throwaway database
+        # The same scripts, on the tables this branch's migrations just made.
+        if: github.event_name == 'pull_request'
+        env:
+          DATABASE_URL: postgresql://postgres:check@localhost:5432/postgres
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            { echo 'begin;'; cat deploy/free/housekeeping.sql; echo 'rollback;'; } \
-              | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' '
-          else
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f deploy/free/housekeeping.sql
-          fi
+          for script in backlog housekeeping compact; do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -t -A -F ' ' -f "deploy/free/$script.sql"
+          done
 
   # GitHub skips many scheduled runs: on Dec 18 the hourly schedule started 2 passes in 11 hours. So each
   # pass starts the next one itself: an hour after it began, or 2 minutes after it ends when it stopped at
