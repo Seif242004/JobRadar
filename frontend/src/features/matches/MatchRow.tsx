@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi } from '@/api/ingestion';
@@ -13,6 +14,9 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { formatAge, formatDate } from '@/lib/time';
+
+/** How long a mouse rests on a card before its job is fetched. */
+const INTENT_MS = 150;
 
 const STUDENT_KINDS = ['INTERNSHIP', 'WORKING_STUDENT', 'GRADUATE_PROGRAM'];
 
@@ -59,8 +63,9 @@ export function MatchRow({
   const remote = labelOf(en.remote, match.remotePolicy);
   const tags = facetTags(match);
   const queryClient = useQueryClient();
-  // Doherty threshold: start loading the posting as soon as intent shows (hover, touch, focus), so
-  // the page is usually ready by the time the tap lands.
+  // Doherty threshold: start loading the posting once a mouse or the focus rests on the card. Not at
+  // once and not on touch: scrolling a list brushes over every card, and asking for each one kept a
+  // small server busy for seconds. The page itself opens with what the card shows (knownMatch).
   const prefetch = () => {
     const id = match.postingId;
     // A failed prefetch is harmless: the page fetches again and shows its own error.
@@ -79,11 +84,22 @@ export function MatchRow({
       })
       .catch(() => undefined);
   };
+  const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancel = () => {
+    clearTimeout(rest.current);
+  };
+  const soon = () => {
+    cancel();
+    rest.current = setTimeout(prefetch, INTENT_MS);
+  };
+  useEffect(() => cancel, []);
   const title = match.title;
   return (
     <div
-      onPointerEnter={prefetch}
-      onTouchStart={prefetch}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') soon();
+      }}
+      onPointerLeave={cancel}
       className={cn(
         'group relative flex gap-3 hover:bg-raised sm:gap-4',
         compact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-5',
@@ -101,7 +117,8 @@ export function MatchRow({
             <Link
               to={`/postings/${match.postingId}`}
               viewTransition
-              onFocus={prefetch}
+              onFocus={soon}
+              onBlur={cancel}
               className="outline-none after:absolute after:inset-0 focus-visible:after:shadow-[inset_0_0_0_2px_var(--accent)]"
             >
               {title}

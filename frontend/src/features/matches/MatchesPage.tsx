@@ -250,7 +250,7 @@ export function MatchesPage() {
           <p className="mb-3 text-sm text-ink-3">{en.fitHints[view]}</p>
           {list.isPending ? (
             <SkeletonList />
-          ) : list.isError ? (
+          ) : list.isError && !list.data ? (
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : items.length === 0 ? (
             view === 'SAVED' && !filtered ? (

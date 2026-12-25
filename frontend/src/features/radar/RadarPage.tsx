@@ -236,7 +236,7 @@ export function RadarPage() {
 
           {radar.isPending ? (
             <Skeleton className="mx-auto aspect-square w-full max-w-[22rem] rounded-full sm:max-w-[30rem]" />
-          ) : radar.isError ? (
+          ) : radar.isError && !radar.data ? (
             <ErrorState error={radar.error} onRetry={() => void radar.refetch()} />
           ) : all.length === 0 ? (
             <EmptyState

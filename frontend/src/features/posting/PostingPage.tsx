@@ -25,6 +25,7 @@ import { ApiError, messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { knownMatch } from '@/features/matches/knownMatch';
 import { useTailor } from '@/features/cv-studio/useTailor';
 import { useCanTailorLocally } from '@/features/resume/library';
 import { TailorDialog } from '@/features/resume/TailorDialog';
@@ -128,6 +129,8 @@ export function PostingPage() {
   }
 
   const p = posting.data;
+  // Until the job itself arrives, its card says enough to open the page with.
+  const known = p ? undefined : knownMatch(queryClient, postingId);
   const job = p
     ? {
         title: p.title,
@@ -146,7 +149,7 @@ export function PostingPage() {
   const actions = (
     <Panel className="flex flex-col gap-4 p-5">
       <div className="flex items-center gap-4">
-        <FitScore fit={m?.fitScore} loading={match.isPending} size="lg" />
+        <FitScore fit={m?.fitScore ?? known?.fitScore} loading={match.isPending && !known} size="lg" />
         {channelLabel && <p className="text-sm text-ink-2">{fmt(t.applyVia, { channel: channelLabel })}</p>}
       </div>
       <h2 className="sr-only">{t.actions}</h2>
@@ -218,6 +221,20 @@ export function PostingPage() {
                 </p>
                 <JobFacts posting={p} />
               </>
+            ) : known ? (
+              <>
+                <h1
+                  className="text-2xl font-semibold md:text-3xl"
+                  style={{ viewTransitionName: `posting-${postingId}` }}
+                >
+                  {known.title}
+                </h1>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2">
+                  <span className="font-medium text-ink">{known.companyName}</span>
+                  <FitMark level={levelOf(known)} />
+                </p>
+                <Skeleton className="h-5 w-1/2" />
+              </>
             ) : (
               <>
                 <Skeleton className="h-9 w-3/4" />
@@ -260,7 +277,10 @@ export function PostingPage() {
                 <JobDescription text={p.description ?? ''} />
               </div>
             ) : (
-              <Skeleton className="h-40" />
+              <>
+                {known?.brief && <p className="text-ink-2">{known.brief}</p>}
+                <Skeleton className="h-40" />
+              </>
             )}
           </section>
         </article>

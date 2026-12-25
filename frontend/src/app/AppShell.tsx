@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
 import { identityApi } from '@/api/identity';
@@ -54,7 +54,13 @@ export function AppShell() {
   const location = useLocation();
   const navigation = useNavigation();
   const navigate = useNavigate();
-  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  const queryClient = useQueryClient();
+  const me = useQuery({
+    queryKey: qk.me,
+    queryFn: ({ signal }) => identityApi.me(signal),
+    // Name and e-mail change only through Settings, which puts the new ones here itself.
+    staleTime: 60 * 60_000,
+  });
   useLiveNotifications();
   const onboarding = location.pathname.startsWith('/welcome');
   const online = useOnline();
@@ -86,7 +92,9 @@ export function AppShell() {
 
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
-    void navigate('/start');
+    await navigate('/start');
+    // The next person to sign in on this device starts empty.
+    queryClient.clear();
   };
 
   return (

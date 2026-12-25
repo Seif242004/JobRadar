@@ -7,7 +7,7 @@ import {
   type LoaderFunctionArgs,
   type RouteObject,
 } from 'react-router';
-import { profileApi } from '@/api/profile';
+import { profileApi, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { refreshSession } from '@/lib/http/client';
 import { session } from '@/lib/http/session';
@@ -31,8 +31,17 @@ export function appPath(url: URL): string {
  * Restores the session from the refresh token after a reload; otherwise sends to the landing page or
  * sign-in. When the server does not answer, the error page offers a retry and the session is kept.
  */
-async function requireSession({ request }: LoaderFunctionArgs) {
-  if (!session.isSignedIn && session.refreshToken) await refreshSession();
+async function requireSession({ request }: LoaderFunctionArgs, lastSeen: boolean) {
+  if (!session.isSignedIn && session.refreshToken) {
+    const restored = refreshSession();
+    // With last visit's lists at hand the screen opens now: every request waits for this refresh, and
+    // a rejected one goes to sign-in through the session handler (App.tsx).
+    if (lastSeen) {
+      restored.catch(() => undefined);
+      return null;
+    }
+    await restored;
+  }
   if (!session.isSignedIn) {
     const url = new URL(request.url);
     const next = appPath(url) + url.search;
@@ -43,7 +52,8 @@ async function requireSession({ request }: LoaderFunctionArgs) {
 
 function protectedLoader(queryClient: QueryClient) {
   return async (args: LoaderFunctionArgs) => {
-    await requireSession(args);
+    const known = queryClient.getQueryData<Profile>(qk.profile);
+    await requireSession(args, Boolean(known?.preferences.onboardingCompletedAt));
     const profile = await queryClient.query({
       queryKey: qk.profile,
       queryFn: () => profileApi.get(),
@@ -74,6 +84,25 @@ async function guestOnly() {
 const page = <T extends Record<string, unknown>>(load: () => Promise<T>, name: keyof T) => ({
   lazy: async () => ({ Component: (await load())[name] as ComponentType }),
 });
+
+/**
+ * Fetches the code of the screens in the bar once the first one is up and the phone is idle, so moving
+ * between them waits for nothing. Skipped when the person asked their browser to save data.
+ */
+export function preloadScreens() {
+  const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (saveData) return;
+  const load = () => {
+    void import('@/features/matches/MatchesPage')
+      .then(() => import('@/features/posting/PostingPage'))
+      .then(() => import('@/features/applications/ApplicationsPage'))
+      .then(() => import('@/features/cv-studio/CvStudioPage'))
+      .catch(() => undefined);
+  };
+  // Safari has no requestIdleCallback.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 5_000 });
+  else setTimeout(load, 2_000);
+}
 
 export function routes(queryClient: QueryClient): RouteObject[] {
   return [
