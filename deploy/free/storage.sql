@@ -1,6 +1,7 @@
 -- Read-only report of what fills the free Supabase database (500 MB), printed by
 -- .github/workflows/refresh.yml. Sizes and counts only: no user, posting or event contents.
 select 'storage database', pg_size_pretty(pg_database_size(current_database()));
+select 'storage extension', extname, extversion from pg_extension where extname in ('vector', 'pg_cron', 'pg_net');
 
 -- Every table over 200 kB: its rows, its indexes and the text and vectors PostgreSQL keeps out of
 -- line (toast). Dead rows are space that vacuum has freed or will free for reuse, not returned.
