@@ -1,14 +1,12 @@
 package com.jobradar.matching.application;
 
 import static com.jobradar.matching.Fixtures.NOW;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -17,12 +15,14 @@ import com.jobradar.contracts.events.ProfileSection;
 import com.jobradar.matching.Fixtures;
 import com.jobradar.matching.application.port.BulletStore;
 import com.jobradar.matching.application.port.DownstreamException;
+import com.jobradar.matching.application.port.MatchStore.Previous;
+import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.ProfileDirectory;
 import com.jobradar.matching.application.port.ProfileDirectory.Bullet;
 import com.jobradar.matching.application.port.ProfileDirectory.Profile;
 import com.jobradar.matching.application.port.UserProfileStore;
-import com.jobradar.matching.domain.UserMatchingProfile;
+import com.jobradar.matching.domain.EligibilityFilter;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
@@ -32,7 +32,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class ProfileSyncTest {
 
@@ -40,9 +39,10 @@ class ProfileSyncTest {
     private final UserProfileStore users = mock(UserProfileStore.class);
     private final BulletStore bullets = mock(BulletStore.class);
     private final PostingStore postings = mock(PostingStore.class);
+    private final MatchStore matches = mock(MatchStore.class);
     private final EmbeddingService embeddings = mock(EmbeddingService.class);
     private final MatchScorer scorer = mock(MatchScorer.class);
-    private final ProfileSync sync = new ProfileSync(directory, users, bullets, postings, embeddings, scorer,
+    private final ProfileSync sync = new ProfileSync(directory, users, bullets, postings, matches, embeddings, scorer,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final UUID userId = UUID.randomUUID();
@@ -70,25 +70,43 @@ class ProfileSyncTest {
         givenProfile(List.of(added));
         var a = Fixtures.internship(Duration.ofHours(1));
         var b = Fixtures.internship(Duration.ofDays(2));
-        when(postings.findOpenSince(NOW.minus(Duration.ofDays(7)))).thenReturn(List.of(a, b));
+        when(postings.outlinesOpenSince(NOW.minus(Duration.ofDays(7)))).thenReturn(List.of(a, b));
+        when(postings.findAll(List.of(a.id(), b.id()))).thenReturn(List.of(a, b));
 
         sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
 
         verify(embeddings).ensurePostings(List.of(a, b));
-        var options = ArgumentCaptor.forClass(ScoreOptions.class);
-        verify(scorer, times(2)).score(any(UserMatchingProfile.class), any(), options.capture());
-        assertThat(options.getAllValues()).allSatisfy(o -> assertThat(o.reuseLlmVerdict()).isFalse());
+        verify(scorer).scoreForUser(argThat(u -> u.userId().equals(userId)), eq(List.of(a, b)), eq(Map.of()),
+                argThat(o -> !o.reuseLlmVerdict()));
+        verify(matches).expire(NOW);
+        verify(users).markChecked(userId, EligibilityFilter.VERSION);
+    }
+
+    @Test
+    void theTextOfAPostingItsOutlineRulesOutIsNotReadUnlessItIsOnTheUsersList() {
+        givenProfile(List.of(added));
+        var fits = Fixtures.internship(Duration.ofHours(1));
+        var senior = Fixtures.posting("Senior Backend Engineer", "Cairo", null, null);
+        var listed = Fixtures.posting("Lead Data Engineer", "Cairo", null, null);
+        var unplaced = Fixtures.posting("Backend Intern", null, null, null);
+        var previous = Map.of(listed.id(), new Previous(true, "WARM", 60.0, null, null, false));
+        when(matches.previousByPosting(userId)).thenReturn(previous);
+        when(postings.outlinesOpenSince(any())).thenReturn(List.of(fits, senior, listed, unplaced));
+
+        sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
+
+        verify(postings).findAll(List.of(fits.id(), listed.id(), unplaced.id()));
     }
 
     @Test
     void whenOnlyPreferencesChangedTheLlmVerdictsAreKept() {
         givenProfile(List.of(unchanged));
         when(bullets.hashes(userId)).thenReturn(Map.of(unchanged.id(), Hashing.sha256(unchanged.text())));
-        when(postings.findOpenSince(any())).thenReturn(List.of(Fixtures.internship(Duration.ofHours(1))));
+        givenOneOpenPosting();
 
         sync.onProfileChanged(userId, Set.of(ProfileSection.PREFERENCES));
 
-        verify(scorer).score(any(), any(), argThat(ScoreOptions::reuseLlmVerdict));
+        verify(scorer).scoreForUser(any(), any(), any(), argThat(ScoreOptions::reuseLlmVerdict));
     }
 
     @Test
@@ -96,11 +114,11 @@ class ProfileSyncTest {
         givenProfile(List.of(added));
         doThrow(new DownstreamException("llm-gateway", "unavailable", "503")).when(embeddings).ensureBullets(userId);
         doThrow(new DownstreamException("llm-gateway", "unavailable", "503")).when(embeddings).ensurePostings(any());
-        when(postings.findOpenSince(any())).thenReturn(List.of(Fixtures.internship(Duration.ofHours(1))));
+        givenOneOpenPosting();
 
         sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
 
-        verify(scorer).score(any(), any(), argThat(o -> o.upstreamDegraded().equals(List.of("embedding:unavailable"))));
+        verify(scorer).scoreForUser(any(), any(), any(), argThat(o -> o.upstreamDegraded().equals(List.of("embedding:unavailable"))));
     }
 
     @Test
@@ -109,7 +127,13 @@ class ProfileSyncTest {
 
         sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
 
-        verifyNoInteractions(users, bullets, postings, embeddings, scorer);
+        verifyNoInteractions(users, bullets, postings, matches, embeddings, scorer);
+    }
+
+    private void givenOneOpenPosting() {
+        var posting = Fixtures.internship(Duration.ofHours(1));
+        when(postings.outlinesOpenSince(any())).thenReturn(List.of(posting));
+        when(postings.findAll(any())).thenReturn(List.of(posting));
     }
 
     private void givenProfile(List<Bullet> profileBullets) {

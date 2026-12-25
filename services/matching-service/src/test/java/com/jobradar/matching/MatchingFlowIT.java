@@ -5,19 +5,32 @@ import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.jobradar.contracts.EventEnvelope;
 import com.jobradar.contracts.DomainEvent;
+import com.jobradar.contracts.EventEnvelope;
+import com.jobradar.contracts.Topics;
+import com.jobradar.contracts.events.FeedbackKind;
 import com.jobradar.contracts.events.Freshness;
 import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.contracts.events.PostingIngested;
 import com.jobradar.contracts.events.ProfileChanged;
 import com.jobradar.contracts.events.ProfileSection;
 import com.jobradar.contracts.events.RemotePolicy;
-import com.jobradar.contracts.Topics;
 import com.jobradar.contracts.events.UserDeleted;
+import com.jobradar.matching.application.MatchScorer;
+import com.jobradar.matching.application.ScoreOptions;
+import com.jobradar.matching.application.port.BulletStore;
+import com.jobradar.matching.application.port.MatchStore;
+import com.jobradar.matching.application.port.PostingStore;
+import com.jobradar.matching.application.port.UserProfileStore;
+import com.jobradar.matching.domain.EligibilityFilter;
+import com.jobradar.matching.domain.MatchingPreferences;
+import com.jobradar.matching.domain.NearBullet;
+import com.jobradar.matching.domain.PostingSnapshot;
+import com.jobradar.matching.domain.UserMatchingProfile;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -213,6 +226,123 @@ class MatchingFlowIT {
                     .param("u", USER).query(Long.class).single() == 0);
         }
         assertThat(CALLS).contains("GET /internal/profiles/" + USER, "GET /internal/postings/" + POSTING, "POST /score");
+    }
+
+    @Autowired
+    MatchStore matches;
+
+    @Autowired
+    PostingStore postings;
+
+    @Autowired
+    BulletStore bullets;
+
+    @Autowired
+    UserProfileStore users;
+
+    @Autowired
+    MatchScorer scorer;
+
+    /** The queries that work on many rows at once, against the real tables. */
+    @Test
+    void matchesAreStoredOnlyWhereTheySuitTheUserAndExpireInTheDatabase() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        UserMatchingProfile sara = new UserMatchingProfile(UUID.randomUUID(), Fixtures.student(), List.of(), List.of());
+        UserMatchingProfile omar = new UserMatchingProfile(UUID.randomUUID(), new MatchingPreferences(List.of(),
+                List.of("SENIOR"), List.of(), List.of(), List.of(), 7, List.of(), List.of("designer"), 0, null),
+                List.of(), List.of());
+        assertThat(users.findAll()).doesNotContain(sara, omar);
+        users.upsert(sara, now);
+        users.upsert(omar, now);
+        assertThat(users.findAll()).contains(sara, omar);
+        assertThat(users.checkedUnderOtherRules(EligibilityFilter.VERSION)).contains(sara, omar);
+        users.markChecked(omar.userId(), EligibilityFilter.VERSION);
+        assertThat(users.checkedUnderOtherRules(EligibilityFilter.VERSION)).contains(sara).doesNotContain(omar);
+
+        UUID java = UUID.randomUUID();
+        UUID design = UUID.randomUUID();
+        bullets.upsert(sara.userId(), java, "Built a Java API", "h1", now);
+        bullets.upsert(sara.userId(), design, "Drew a poster", "h2", now);
+        assertThat(bullets.usersWithPending(null)).contains(sara.userId());
+        bullets.saveEmbedding(java, Fixtures.axis(0), "m", now);
+        float[] between = new float[1024];
+        between[0] = 0.6f;
+        between[1] = 0.8f;
+        bullets.saveEmbedding(design, between, "m", now);
+        assertThat(bullets.usersWithPending("m")).doesNotContain(sara.userId());
+        assertThat(bullets.usersWithPending("other")).contains(sara.userId());
+
+        PostingSnapshot fits = dated(now, "Cairo, Egypt", null);
+        PostingSnapshot abroad = dated(now, "Berlin, Germany", null);
+        PostingSnapshot closing = dated(now, "Cairo, Egypt", now.plusSeconds(3600));
+        for (PostingSnapshot p : List.of(fits, abroad, closing)) {
+            postings.upsert(p, "hash", now);
+            postings.saveEmbedding(p.id(), Fixtures.axis(0), "m", now);
+        }
+        assertThat(postings.embeddingModels(List.of(fits.id(), UUID.randomUUID()))).containsExactly(Map.entry(fits.id(), "m"));
+        assertThat(postings.findAll(List.of(fits.id()))).containsExactly(fits);
+        assertThat(postings.outlinesOpenSince(now.minusSeconds(60))).filteredOn(p -> p.id().equals(fits.id()))
+                .singleElement().satisfies(p -> {
+                    assertThat(p.description()).isNull();
+                    assertThat(p.title()).isEqualTo(fits.title());
+                });
+
+        // Nearest first, for many users or many postings at once, with the same numbers as one by one.
+        var one = bullets.nearest(sara.userId(), fits.id(), 5);
+        assertThat(one).extracting(NearBullet::bulletId).containsExactly(java, design);
+        assertThat(one.getFirst().similarity()).isCloseTo(1.0, within(1e-3));
+        assertThat(one.getLast().similarity()).isCloseTo(0.6, within(1e-3));
+        assertThat(bullets.nearestByUser(List.of(sara.userId(), omar.userId()), fits.id(), 5))
+                .containsExactly(Map.entry(sara.userId(), one));
+        assertThat(bullets.nearestByPosting(sara.userId(), List.of(fits.id(), closing.id()), 1))
+                .containsOnlyKeys(fits.id(), closing.id()).allSatisfy((id, l) -> assertThat(l).hasSize(1));
+
+        for (PostingSnapshot p : List.of(fits, abroad, closing)) {
+            scorer.scoreForUsers(List.of(sara, omar), p, ScoreOptions.FRESH);
+        }
+        assertThat(jdbc.sql("select count(*) from match where user_id in (:a, :b)").param("a", sara.userId())
+                .param("b", omar.userId()).query(Long.class).single()).isEqualTo(2);
+        assertThat(matches.previousByUser(fits.id())).containsOnlyKeys(sara.userId());
+        assertThat(matches.previousByPosting(sara.userId())).containsOnlyKeys(fits.id(), closing.id());
+
+        var asSara = jwt().jwt(j -> j.subject(sara.userId().toString()).claim("roles", List.of("USER")));
+        // The card's text comes from the stored brief, and the posting page still says why a job is not listed.
+        mvc.perform(get("/matches").with(asSara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].brief").value("Open to fresh graduates. Java and Spring Boot."));
+        mvc.perform(get("/matches/{id}", abroad.id()).with(asSara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.eligible").value(false))
+                .andExpect(jsonPath("$.ineligibleReason").value("Outside Egypt and not remote"));
+        mvc.perform(post("/matches/{id}/feedback", abroad.id()).with(asSara).contentType("application/json")
+                .content("{\"kind\":\"SAVED\"}")).andExpect(status().isCreated());
+
+        // A list row read before the backfill has stored its brief works it out from the text.
+        jdbc.sql("update posting_embedding set brief = null, facets_version = 1 where posting_id = :p")
+                .param("p", fits.id()).update();
+        mvc.perform(get("/matches/{id}", fits.id()).with(asSara)).andExpect(jsonPath("$.kind").value("INTERNSHIP"));
+        assertThat(postings.backfillFacets(10)).isEqualTo(1);
+        assertThat(jdbc.sql("select brief from posting_embedding where posting_id = :p").param("p", fits.id())
+                .query(String.class).single()).startsWith("Open to fresh graduates.");
+
+        // Past the deadline the match goes; past the age limit too, unless the user acted on it.
+        matches.setFeedback(sara.userId(), fits.id(), FeedbackKind.SAVED);
+        assertThat(matches.expire(now)).isZero();
+        assertThat(matches.expire(now.plus(2, ChronoUnit.HOURS))).isEqualTo(1);
+        assertThat(matches.find(sara.userId(), closing.id())).isEmpty();
+        assertThat(matches.expire(now.plus(8, ChronoUnit.DAYS))).isEqualTo(1);
+        assertThat(matches.find(sara.userId(), fits.id())).hasValueSatisfying(m -> {
+            assertThat(m.match().eligible()).isFalse();
+            assertThat(m.match().ineligibleReason()).isEqualTo("Older than 7 days");
+            assertThat(m.match().lastFeedback()).isEqualTo("SAVED");
+        });
+        users.delete(sara.userId());
+        users.delete(omar.userId());
+    }
+
+    private static PostingSnapshot dated(Instant seen, String location, Instant deadline) {
+        return new PostingSnapshot(UUID.randomUUID(), "Backend Engineering Intern", "Acme", location, "ONSITE", null, null,
+                "Open to fresh graduates. Java and Spring Boot.", 46, "greenhouse", 0.9, false, List.of(), deadline, null,
+                seen, null);
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor user() {

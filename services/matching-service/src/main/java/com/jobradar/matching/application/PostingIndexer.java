@@ -92,18 +92,10 @@ public class PostingIndexer {
             log.info("Posting {} not embedded: {}", stored.id(), e.getMessage());
             degraded.add("embedding:" + e.reason());
         }
-        List<UserMatchingProfile> everyone = users.findAll();
         // Bullets embedded by another model (before an AI key was set) would find no neighbours.
-        for (UserMatchingProfile user : everyone) {
-            try {
-                embeddings.ensureBullets(user.userId());
-            } catch (DownstreamException e) {
-                log.debug("Bullets of {} not embedded: {}", user.userId(), e.getMessage());
-            }
-        }
-        ScoreOptions options = new ScoreOptions(textUnchanged, degraded);
-        int scored = FanOut.forEach(everyone, "posting " + stored.id() + " for user",
-                user -> scorer.score(user, stored, options));
+        embeddings.ensureEveryonesBullets();
+        List<UserMatchingProfile> everyone = users.findAll();
+        int scored = scorer.scoreForUsers(everyone, stored, new ScoreOptions(textUnchanged, degraded));
         log.info("Scored posting {} for {} of {} users", stored.id(), scored, everyone.size());
     }
 

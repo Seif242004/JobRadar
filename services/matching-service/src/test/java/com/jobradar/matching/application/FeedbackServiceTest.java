@@ -29,9 +29,10 @@ import org.springframework.http.HttpStatus;
 class FeedbackServiceTest {
 
     private final MatchStore matches = mock(MatchStore.class);
+    private final MatchLookup lookup = mock(MatchLookup.class);
     private final FeedbackStore feedback = mock(FeedbackStore.class);
     private final List<Object> published = new ArrayList<>();
-    private final FeedbackService service = new FeedbackService(matches, feedback, published::add,
+    private final FeedbackService service = new FeedbackService(matches, lookup, feedback, published::add,
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final UUID userId = UUID.randomUUID();
 
@@ -53,6 +54,19 @@ class FeedbackServiceTest {
         assertThat(published).containsExactly(new FeedbackRecorded(userId, posting.id(), FeedbackKind.APPLIED, 82.0));
         assertThat(receipt.createdAt()).isEqualTo(NOW);
         assertThat(receipt.id()).isEqualTo(entry.getValue().id());
+    }
+
+    @Test
+    void feedbackOnAPostingTheFiltersTurnedDownStoresItFirst() {
+        var posting = Fixtures.posting("Backend Intern", "Lisbon", "ONSITE", null);
+        var verdict = new StoredMatch(MatchScorer.ineligible(userId, posting, "Outside Egypt and not remote", NOW), posting);
+        when(lookup.find(userId, posting.id())).thenReturn(Optional.of(verdict));
+
+        service.record(userId, posting.id(), FeedbackKind.SAVED);
+
+        var order = org.mockito.Mockito.inOrder(matches);
+        order.verify(matches).upsert(verdict.match());
+        order.verify(matches).setFeedback(userId, posting.id(), FeedbackKind.SAVED);
     }
 
     @Test

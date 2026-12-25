@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
@@ -22,8 +23,12 @@ class JdbcUserProfileStore implements UserProfileStore {
     private static final TypeReference<List<Track>> TRACKS = new TypeReference<>() {};
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {};
 
+    /** Every profile as last read, kept while the table's stamp stays the same: each new posting asks for them all. */
+    private record Everyone(String stamp, List<UserMatchingProfile> profiles) {}
+
     private final JdbcClient jdbc;
     private final JsonColumns json;
+    private final AtomicReference<Everyone> everyone = new AtomicReference<>();
 
     JdbcUserProfileStore(JdbcClient jdbc, JsonColumns json) {
         this.jdbc = jdbc;
@@ -56,9 +61,37 @@ class JdbcUserProfileStore implements UserProfileStore {
 
     @Override
     public List<UserMatchingProfile> findAll() {
-        return jdbc.sql("select user_id, preferences, tracks, watchlist from user_matching_profile order by user_id")
+        String stamp = jdbc.sql("select count(*) || ' ' || coalesce(max(updated_at)::text, '') from user_matching_profile")
+                .query(String.class)
+                .single();
+        Everyone known = everyone.get();
+        if (known == null || !known.stamp().equals(stamp)) {
+            known = new Everyone(stamp, List.copyOf(jdbc
+                    .sql("select user_id, preferences, tracks, watchlist from user_matching_profile order by user_id")
+                    .query((rs, n) -> map(rs))
+                    .list()));
+            everyone.set(known);
+        }
+        return known.profiles();
+    }
+
+    @Override
+    public List<UserMatchingProfile> checkedUnderOtherRules(int version) {
+        return jdbc.sql("""
+                select user_id, preferences, tracks, watchlist from user_matching_profile
+                where rules_version is distinct from :version order by user_id
+                """)
+                .param("version", version)
                 .query((rs, n) -> map(rs))
                 .list();
+    }
+
+    @Override
+    public void markChecked(UUID userId, int version) {
+        jdbc.sql("update user_matching_profile set rules_version = :version where user_id = :user")
+                .param("version", version)
+                .param("user", userId)
+                .update();
     }
 
     @Override

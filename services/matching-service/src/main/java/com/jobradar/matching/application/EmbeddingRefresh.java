@@ -79,15 +79,12 @@ class EmbeddingRefresh implements ApplicationRunner {
         if (model.isEmpty()) {
             return false;
         }
-        List<UserMatchingProfile> everyone = users.findAll();
         List<PostingSnapshot> stale = postings.staleOpen(model.get(), EmbeddingService.BATCH_SIZE);
         if (stale.isEmpty()) {
             return false;
         }
         try {
-            for (UserMatchingProfile user : everyone) {
-                embeddings.ensureBullets(user.userId());
-            }
+            embeddings.ensureEveryonesBullets();
             embeddings.ensurePostings(stale);
         } catch (DownstreamException e) {
             log.info("Embedding refresh paused: {}", e.getMessage());
@@ -95,8 +92,9 @@ class EmbeddingRefresh implements ApplicationRunner {
         }
         // The text did not change, so cached LLM verdicts stay valid and cost nothing.
         ScoreOptions options = new ScoreOptions(true, List.of());
+        List<UserMatchingProfile> everyone = users.findAll();
         for (PostingSnapshot posting : stale) {
-            FanOut.forEach(everyone, "posting " + posting.id() + " for user", user -> scorer.score(user, posting, options));
+            scorer.scoreForUsers(everyone, posting, options);
         }
         log.info("Re-embedded and rescored {} postings with {}", stale.size(), model.get());
         return true;

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -20,9 +19,12 @@ import com.jobradar.matching.Fixtures;
 import com.jobradar.matching.application.port.BulletStore;
 import com.jobradar.matching.application.port.ChatGateway;
 import com.jobradar.matching.application.port.DownstreamException;
+import com.jobradar.matching.application.port.MatchStore.Previous;
+import com.jobradar.matching.application.port.MatchStore.StoredMatch;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.RankerGateway;
 import com.jobradar.matching.domain.HeuristicRanker;
+import com.jobradar.matching.domain.MatchingPreferences;
 import com.jobradar.matching.domain.NearBullet;
 import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.Track;
@@ -32,7 +34,7 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.DoubleStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,6 +57,7 @@ class MatchScorerTest {
     private final PostingSnapshot posting = Fixtures.internship(Duration.ofMinutes(30));
 
     private MatchScorer scorer;
+    private List<NearBullet> nearest = List.of();
 
     @BeforeEach
     void setUp() {
@@ -70,7 +73,7 @@ class MatchScorerTest {
         rankerAnswers(0.6);
         llmAnswers("{\"fit\": 90, \"reason\": \"Spring Boot internship matches the Acme bullets.\"}");
 
-        ScoredMatch scored = scorer.score(user, posting, ScoreOptions.FRESH);
+        ScoredMatch scored = score(posting, null);
 
         MatchRecord m = scored.record();
         assertThat(m.embeddingFit()).isCloseTo(80.0, within(1e-6));
@@ -106,22 +109,33 @@ class MatchScorerTest {
         rankerAnswers(0.6);
         llmAnswers("{\"fit\": 90, \"reason\": \"ok\"}");
 
-        scorer.score(user, posting, ScoreOptions.FRESH);
+        score(posting, null);
 
         verify(ranker).score(eq(user.userId()), eq(posting.id()),
                 org.mockito.ArgumentMatchers.argThat(features -> features.containsKey("llmFit") && features.get("llmFit") == null));
     }
 
     @Test
-    void anIneligiblePostingCostsNoModelCallAndIsAnnouncedAsIneligible() {
+    void anIneligiblePostingCostsNoModelCallAndLeavesNothingBehind() {
         PostingSnapshot senior = Fixtures.posting("Senior Backend Engineer", "Cairo", null, "Fresh graduates.");
 
-        ScoredMatch scored = scorer.score(user, senior, ScoreOptions.FRESH);
+        ScoredMatch scored = score(senior, null);
 
         assertThat(scored.band()).isEqualTo(Band.INELIGIBLE);
         assertThat(scored.record().eligible()).isFalse();
         assertThat(scored.record().ineligibleReason()).isEqualTo("Senior role for an entry-level profile");
-        verifyNoInteractions(bullets, ranker, chat);
+        verifyNoInteractions(bullets, ranker, chat, matches);
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void aMatchThatIsNoLongerEligibleIsRemovedAndAnnounced() {
+        PostingSnapshot senior = Fixtures.posting("Senior Backend Engineer", "Cairo", null, "Fresh graduates.");
+
+        score(senior, new Previous(true, "WARM", 70.0, null, null, false));
+
+        verify(matches).delete(user.userId(), senior.id());
+        verify(matches, never()).upsert(any());
         assertThat(published).singleElement().isInstanceOfSatisfying(MatchScored.class, e -> {
             assertThat(e.eligible()).isFalse();
             assertThat(e.band()).isEqualTo(Band.INELIGIBLE);
@@ -130,12 +144,56 @@ class MatchScorerTest {
     }
 
     @Test
+    void aMatchTheUserActedOnIsKeptAsIneligible() {
+        PostingSnapshot senior = Fixtures.posting("Senior Backend Engineer", "Cairo", null, "Fresh graduates.");
+
+        score(senior, new Previous(true, "BACKLOG", 70.0, null, null, true));
+
+        verify(matches).upsert(argThat(m -> m.postingId().equals(senior.id()) && !m.eligible()));
+        verify(matches, never()).delete(any(), any());
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void onlyNewsIsAnnounced() {
+        assertThat(MatchScorer.isNews(null, Band.HOT, 90.0)).isTrue();
+        assertThat(MatchScorer.isNews(null, Band.WARM, null)).isTrue();
+        assertThat(MatchScorer.isNews(null, Band.BACKLOG, 90.0)).isFalse();
+        Previous warm = new Previous(true, "WARM", 70.0, null, null, false);
+        assertThat(MatchScorer.isNews(warm, Band.WARM, 70.4)).isFalse();
+        assertThat(MatchScorer.isNews(warm, Band.WARM, 86.0)).isTrue();
+        assertThat(MatchScorer.isNews(warm, Band.WARM, null)).isTrue();
+        assertThat(MatchScorer.isNews(warm, Band.BACKLOG, 70.0)).isTrue();
+        assertThat(MatchScorer.isNews(new Previous(true, "BACKLOG", 70.0, null, null, false), Band.BACKLOG, 90.0)).isFalse();
+        assertThat(MatchScorer.isNews(new Previous(false, "INELIGIBLE", null, null, null, true), Band.WARM, 70.0)).isTrue();
+    }
+
+    @Test
+    void onlyUsersThePostingSuitsAreScoredAndTheirBulletsComeInOneQuery() {
+        var elsewhere = new UserMatchingProfile(UUID.randomUUID(), new MatchingPreferences(List.of(), List.of("SENIOR"),
+                List.of(), List.of(), List.of(), 7, List.of(), List.of("designer"), 0, null), List.of(), List.of());
+        var before = new UserMatchingProfile(UUID.randomUUID(), elsewhere.preferences(), List.of(), List.of());
+        when(matches.previousByUser(posting.id()))
+                .thenReturn(Map.of(before.userId(), new Previous(true, "WARM", 60.0, null, null, false)));
+        nearestWithMean(0.50);
+        when(bullets.nearestByUser(List.of(user.userId()), posting.id(), 5)).thenReturn(Map.of(user.userId(), nearest));
+        rankerAnswers(0.4);
+
+        int scored = scorer.scoreForUsers(List.of(user, elsewhere, before), posting, ScoreOptions.FRESH);
+
+        assertThat(scored).isEqualTo(2); // the match, and the one taken off the list
+        verify(matches).upsert(argThat(m -> m.userId().equals(user.userId()) && Math.abs(m.embeddingFit() - 50.0) < 1e-6));
+        verify(matches).delete(before.userId(), posting.id());
+        verify(matches, never()).delete(elsewhere.userId(), posting.id());
+    }
+
+    @Test
     void withoutTheRankerItsHeuristicStandsInAndTheExplanationSaysSo() {
         nearestWithMean(0.62);
         when(ranker.score(any(), any(), any())).thenThrow(new DownstreamException("ranker-service", "unavailable", "down"));
         llmAnswers("{\"fit\": 90, \"reason\": \"ok\"}");
 
-        MatchRecord m = scorer.score(user, posting, ScoreOptions.FRESH).record();
+        MatchRecord m = score(posting, null).record();
 
         assertThat(m.rankerScore()).isNotNull().isBetween(0.0, 100.0);
         assertThat(m.fitScore()).isCloseTo(0.4 * 80 + 0.2 * m.rankerScore() + 0.4 * 90, within(1e-6));
@@ -150,7 +208,7 @@ class MatchScorerTest {
         rankerAnswers(0.6);
         when(chat.complete(any())).thenThrow(new DownstreamException("llm-gateway", "budget-exhausted", "429"));
 
-        MatchRecord m = scorer.score(user, posting, ScoreOptions.FRESH).record();
+        MatchRecord m = score(posting, null).record();
 
         assertThat(m.llmFit()).isNull();
         assertThat(m.fitScore()).isCloseTo((0.4 * 80 + 0.2 * 60) / 0.6, within(1e-6));
@@ -165,7 +223,7 @@ class MatchScorerTest {
         when(ranker.score(any(), any(), any())).thenThrow(new DownstreamException("ranker-service", "unavailable", "down"));
         when(chat.complete(any())).thenThrow(new DownstreamException("llm-gateway", "unavailable", "503"));
 
-        MatchRecord m = scorer.score(user, posting, ScoreOptions.FRESH).record();
+        MatchRecord m = score(posting, null).record();
 
         assertThat(m.fitScore()).isCloseTo((0.4 * 80 + 0.2 * m.rankerScore()) / 0.6, within(1e-6));
         assertThat(m.explanation().degraded()).containsExactly("ranker:unavailable", "llm:unavailable");
@@ -176,7 +234,7 @@ class MatchScorerTest {
         nearestWithMean(0.50); // embedding fit 50
         rankerAnswers(0.4);
 
-        MatchRecord m = scorer.score(user, posting, ScoreOptions.FRESH).record();
+        MatchRecord m = score(posting, null).record();
 
         verifyNoInteractions(chat);
         assertThat(m.llmFit()).isNull();
@@ -186,10 +244,9 @@ class MatchScorerTest {
 
     @Test
     void withoutEmbeddingsOrRankerThereIsNoFitAndFreshnessAloneDecides() {
-        when(bullets.nearest(any(), any(), anyInt())).thenReturn(List.of());
         when(ranker.score(any(), any(), any())).thenThrow(new DownstreamException("ranker-service", "unavailable", "down"));
 
-        ScoredMatch scored = scorer.score(user, posting, new ScoreOptions(false, List.of("embedding:unavailable")));
+        ScoredMatch scored = scorer.score(user, posting, new ScoreOptions(false, List.of("embedding:unavailable")), null, nearest);
 
         assertThat(scored.record().fitScore()).isNull();
         assertThat(scored.band()).isEqualTo(Band.HOT); // a null fit does not block the hot band (v1)
@@ -203,11 +260,9 @@ class MatchScorerTest {
     void aPreviousLlmVerdictIsReusedWhenAsked() {
         nearestWithMean(0.62);
         rankerAnswers(0.6);
-        MatchRecord previous = new MatchRecord(user.userId(), posting.id(), true, null, 80.0, 60.0, 70.0, "Earlier verdict",
-                74.0, null, null, null, List.of(), 0, "HOT", NOW.minusSeconds(60), null, null);
-        when(matches.find(user.userId(), posting.id())).thenReturn(Optional.of(new MatchStore.StoredMatch(previous, posting)));
+        Previous previous = new Previous(true, "HOT", 74.0, 70.0, "Earlier verdict", false);
 
-        MatchRecord m = scorer.score(user, posting, new ScoreOptions(true, List.of())).record();
+        MatchRecord m = scorer.score(user, posting, new ScoreOptions(true, List.of()), previous, nearest).record();
 
         verifyNoInteractions(chat);
         assertThat(m.llmFit()).isEqualTo(70.0);
@@ -221,7 +276,7 @@ class MatchScorerTest {
         llmAnswers("{\"fit\": 90, \"reason\": \"ok\"}");
         PostingSnapshot threeHoursOld = Fixtures.internship(Duration.ofHours(3));
 
-        ScoredMatch scored = scorer.score(user, threeHoursOld, ScoreOptions.FRESH);
+        ScoredMatch scored = score(threeHoursOld, null);
 
         assertThat(scored.band()).isEqualTo(Band.WARM);
         assertThat(scored.priority()).isCloseTo(80 * Math.pow(0.5, 0.5), within(1e-6));
@@ -230,10 +285,9 @@ class MatchScorerTest {
 
     private void nearestWithMean(double mean) {
         // Five bullets spread symmetrically around the mean.
-        List<NearBullet> nearest = DoubleStream.of(0.04, 0.02, 0, -0.02, -0.04)
+        nearest = DoubleStream.of(0.04, 0.02, 0, -0.02, -0.04)
                 .mapToObj(d -> new NearBullet(UUID.randomUUID(), "bullet", mean + d))
                 .toList();
-        when(bullets.nearest(any(), any(), anyInt())).thenReturn(nearest);
     }
 
     private void rankerAnswers(double score) {
@@ -245,13 +299,22 @@ class MatchScorerTest {
     }
 
     @Test
-    void aRecheckRecordsOnlyMatchesTheFiltersNowReject() {
+    void aRecheckRemovesOnlyMatchesTheFiltersNowReject() {
         PostingSnapshot admin = Fixtures.posting("Administrative Assistant", "Cairo", null, "Fresh graduates.");
 
-        assertThat(scorer.recheckEligibility(user, posting)).isFalse();
-        assertThat(scorer.recheckEligibility(user, admin)).isTrue();
+        assertThat(scorer.recheckEligibility(user, shown(posting))).isFalse();
+        assertThat(scorer.recheckEligibility(user, shown(admin))).isTrue();
 
-        verify(matches).upsert(argThat(m -> m.postingId().equals(admin.id()) && !m.eligible()));
-        verify(matches, never()).upsert(argThat(m -> m.postingId().equals(posting.id())));
+        verify(matches).delete(user.userId(), admin.id());
+        verify(matches, never()).delete(user.userId(), posting.id());
+    }
+
+    private StoredMatch shown(PostingSnapshot p) {
+        return new StoredMatch(new MatchRecord(user.userId(), p.id(), true, null, 80.0, 60.0, null, null, 74.0, null, null,
+                null, List.of(), 0, "WARM", NOW, null, null), p);
+    }
+
+    private ScoredMatch score(PostingSnapshot p, Previous previous) {
+        return scorer.score(user, p, ScoreOptions.FRESH, previous, nearest);
     }
 }

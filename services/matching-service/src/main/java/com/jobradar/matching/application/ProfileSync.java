@@ -3,11 +3,14 @@ package com.jobradar.matching.application;
 import com.jobradar.contracts.events.ProfileSection;
 import com.jobradar.matching.application.port.BulletStore;
 import com.jobradar.matching.application.port.DownstreamException;
+import com.jobradar.matching.application.port.MatchStore;
+import com.jobradar.matching.application.port.MatchStore.Previous;
 import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.ProfileDirectory;
 import com.jobradar.matching.application.port.ProfileDirectory.Bullet;
 import com.jobradar.matching.application.port.ProfileDirectory.Profile;
 import com.jobradar.matching.application.port.UserProfileStore;
+import com.jobradar.matching.domain.EligibilityFilter;
 import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.UserMatchingProfile;
 import java.time.Clock;
@@ -24,28 +27,33 @@ import org.springframework.stereotype.Service;
 
 /**
  * Keeps matching's projection of a profile current and re-scores the user's open postings: refreshes
- * the preferences snapshot, re-embeds only the bullets whose text changed (by hash), then scores every
- * open posting inside the user's age window.
+ * the preferences snapshot, re-embeds only the bullets whose text changed (by hash), then scores the open
+ * postings inside the user's age window that their filters may accept.
  */
 @Service
 public class ProfileSync {
 
     private static final Logger log = LoggerFactory.getLogger(ProfileSync.class);
 
+    /** Postings held in memory with their text at a time. */
+    static final int BATCH_SIZE = 100;
+
     private final ProfileDirectory directory;
     private final UserProfileStore users;
     private final BulletStore bullets;
     private final PostingStore postings;
+    private final MatchStore matches;
     private final EmbeddingService embeddings;
     private final MatchScorer scorer;
     private final Clock clock;
 
-    public ProfileSync(ProfileDirectory directory, UserProfileStore users, BulletStore bullets, PostingStore postings,
+    public ProfileSync(ProfileDirectory directory, UserProfileStore users, BulletStore bullets, PostingStore postings, MatchStore matches,
             EmbeddingService embeddings, MatchScorer scorer, Clock clock) {
         this.directory = directory;
         this.users = users;
         this.bullets = bullets;
         this.postings = postings;
+        this.matches = matches;
         this.embeddings = embeddings;
         this.scorer = scorer;
         this.clock = clock;
@@ -72,23 +80,36 @@ public class ProfileSync {
             degraded.add("embedding:" + e.reason());
         }
         Instant since = now.minus(Duration.ofDays(user.preferences().maxPostingAgeDays()));
-        List<PostingSnapshot> open = postings.findOpenSince(since);
-        try {
-            // Also recovers postings whose embedding failed when they were ingested.
-            embeddings.ensurePostings(open);
-        } catch (DownstreamException e) {
-            if (!degraded.contains("embedding:" + e.reason())) {
-                degraded.add("embedding:" + e.reason());
-            }
-        }
+        // Most postings are ruled out by their title, place or date, so their text is never read. The ones
+        // already on the user's list are looked at again whatever their outline says.
+        Map<UUID, Previous> previous = matches.previousByPosting(userId);
+        List<PostingSnapshot> open = postings.outlinesOpenSince(since);
+        List<UUID> candidates = open.stream()
+                .filter(p -> previous.containsKey(p.id()) || !EligibilityFilter.ruledOut(p, user.preferences(), now))
+                .map(PostingSnapshot::id)
+                .toList();
 
         // The LLM verdict reads the posting and the bullets only: keep it when the bullets did not change.
         boolean bulletsMayHaveChanged = changed == null || changed.isEmpty()
                 || changed.contains(ProfileSection.BULLETS) || bulletsChanged;
-        ScoreOptions options = new ScoreOptions(!bulletsMayHaveChanged, degraded);
-        int scored = FanOut.forEach(open, "user " + userId + " for posting",
-                posting -> scorer.score(user, posting, options));
-        log.info("Re-scored {} of {} open postings for user {}", scored, open.size(), userId);
+        int scored = 0;
+        for (int from = 0; from < candidates.size(); from += BATCH_SIZE) {
+            List<PostingSnapshot> batch =
+                    postings.findAll(candidates.subList(from, Math.min(candidates.size(), from + BATCH_SIZE)));
+            try {
+                // Also recovers postings whose embedding failed when they were ingested.
+                embeddings.ensurePostings(batch);
+            } catch (DownstreamException e) {
+                if (!degraded.contains("embedding:" + e.reason())) {
+                    degraded.add("embedding:" + e.reason());
+                }
+            }
+            scored += scorer.scoreForUser(user, batch, previous, new ScoreOptions(!bulletsMayHaveChanged, degraded));
+        }
+        // A shorter age limit also reaches matches older than the window just read.
+        matches.expire(now);
+        users.markChecked(userId, EligibilityFilter.VERSION);
+        log.info("Re-scored {} candidates of {} open postings for user {}", scored, open.size(), userId);
     }
 
     /**

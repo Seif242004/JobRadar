@@ -5,6 +5,7 @@ import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.contracts.events.FeedbackKind;
 import com.jobradar.matching.application.MatchRecord;
 import com.jobradar.matching.domain.BandWindow;
+import com.jobradar.matching.domain.PostingBrief;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.time.Instant;
@@ -34,8 +35,28 @@ public interface MatchStore {
     /** Counts of eligible, open, not hidden matches per current band, and today's new hot ones. */
     Counts counts(UUID userId, BandWindow window, Instant startOfDay);
 
-    /** Every match the user can see (eligible, open, not hidden), for re-checking under newer rules. */
+    /** Every match the user can see (eligible, open, not hidden) with the text the rules read. */
     List<StoredMatch> visible(UUID userId);
+
+    /**
+     * What earlier scoring left for this posting, by user: the matches that were eligible or that the user
+     * acted on. A user who is not in the map has nothing to update when the posting does not suit them.
+     */
+    Map<UUID, Previous> previousByUser(UUID postingId);
+
+    /** The same for one user, by posting. */
+    Map<UUID, Previous> previousByPosting(UUID userId);
+
+    /** Removes a match the user never acted on. */
+    void delete(UUID userId, UUID postingId);
+
+    /**
+     * Takes matches off the lists once their posting's deadline has passed or it is older than the user's
+     * age limit, in the database: those the user never acted on are removed, the others kept as ineligible.
+     *
+     * @return how many
+     */
+    int expire(Instant now);
 
     void setFeedback(UUID userId, UUID postingId, FeedbackKind kind);
 
@@ -44,14 +65,23 @@ public interface MatchStore {
 
     void deleteUser(UUID userId);
 
-    /** A match with the posting it is about. */
-    /** A match with its posting and the posting's facets (read from the posting when not stored). */
-    record StoredMatch(MatchRecord match, PostingSnapshot posting, PostingFacets facets) {
+    /**
+     * A match with its posting, and the posting's facets and brief (read from its text when not stored).
+     * Lists and details leave the posting's description out: it is long and nothing they show needs it.
+     */
+    record StoredMatch(MatchRecord match, PostingSnapshot posting, PostingFacets facets, String brief) {
 
         public StoredMatch(MatchRecord match, PostingSnapshot posting) {
-            this(match, posting, PostingFacets.of(posting));
+            this(match, posting, PostingFacets.of(posting), PostingBrief.of(posting.description()));
         }
     }
+
+    /**
+     * The last verdict on a (user, posting), as far as the next one needs it.
+     *
+     * @param rated the user acted on the match (saved, hid, applied, skipped)
+     */
+    record Previous(boolean eligible, String band, Double fitScore, Double llmFit, String llmReason, boolean rated) {}
 
     /** Value to count, per facet, most common first. */
     record FacetCounts(Map<String, Long> countries, Map<String, Long> kinds, Map<String, Long> seniorities,

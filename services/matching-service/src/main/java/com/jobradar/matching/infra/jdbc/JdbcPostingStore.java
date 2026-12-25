@@ -5,14 +5,19 @@ import static com.jobradar.matching.infra.jdbc.Sql.nullableDouble;
 import static com.jobradar.matching.infra.jdbc.Sql.textArray;
 import static com.jobradar.matching.infra.jdbc.Sql.textList;
 import static com.jobradar.matching.infra.jdbc.Sql.ts;
+import static com.jobradar.matching.infra.jdbc.Sql.uuidArray;
 
 import com.jobradar.matching.application.port.PostingStore;
+import com.jobradar.matching.domain.PostingBrief;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,6 +30,14 @@ class JdbcPostingStore implements PostingStore {
             p.posting_id, p.title, p.company_name, p.location, p.remote_policy, p.level, p.job_type, p.description,
             p.description_length, p.source, p.trust_score, p.low_trust, p.trust_flags, p.deadline, p.posted_at, p.first_seen_at, p.closed_at,
             p.kind, p.seniority, p.field, p.for_students, p.salary_text, p.country, p.facets_version""";
+
+    /** The columns for lists and details: the description only where the brief is not stored yet. */
+    static final String LIST_COLUMNS = COLUMNS.replace("p.description,",
+            "case when p.facets_version >= " + PostingFacets.VERSION + " then null else p.description end as description,")
+            + ", p.brief";
+
+    /** The columns the first pass of the filters reads. */
+    private static final String OUTLINE_COLUMNS = COLUMNS.replace("p.description,", "null::text as description,");
 
     private final JdbcClient jdbc;
 
@@ -56,10 +69,10 @@ class JdbcPostingStore implements PostingStore {
                 insert into posting_embedding (posting_id, content_hash, title, company_name, location, remote_policy,
                     level, job_type, description, description_length, source, trust_score, low_trust, trust_flags,
                     deadline, posted_at, first_seen_at, closed_at, updated_at, kind, seniority, field, for_students,
-                    salary_text, country, facets_version)
+                    salary_text, country, facets_version, brief)
                 values (:id, :hash, :title, :company, :location, :remote, :level, :jobType, :description, :length,
                     :source, :trust, :lowTrust, cast(:trustFlags as text[]), :deadline, :postedAt, :firstSeenAt, :closedAt, :now,
-                    :kind, :seniority, :field, :forStudents, :salary, :country, :facetsVersion)
+                    :kind, :seniority, :field, :forStudents, :salary, :country, :facetsVersion, :brief)
                 on conflict (posting_id) do update set
                     embedding = case when posting_embedding.content_hash = excluded.content_hash
                                      then posting_embedding.embedding end,
@@ -77,7 +90,7 @@ class JdbcPostingStore implements PostingStore {
                     closed_at = excluded.closed_at, updated_at = excluded.updated_at,
                     kind = excluded.kind, seniority = excluded.seniority, field = excluded.field,
                     for_students = excluded.for_students, salary_text = excluded.salary_text,
-                    country = excluded.country, facets_version = excluded.facets_version
+                    country = excluded.country, facets_version = excluded.facets_version, brief = excluded.brief
                 """)
                 .param("id", p.id())
                 .param("hash", contentHash)
@@ -105,6 +118,7 @@ class JdbcPostingStore implements PostingStore {
                 .param("salary", facets.salary())
                 .param("country", facets.country())
                 .param("facetsVersion", PostingFacets.VERSION)
+                .param("brief", PostingBrief.of(p.description()))
                 .update();
     }
 
@@ -122,7 +136,7 @@ class JdbcPostingStore implements PostingStore {
     @Override
     public void saveEmbedding(UUID postingId, float[] vector, String model, Instant now) {
         jdbc.sql("""
-                update posting_embedding set embedding = cast(:vector as vector), embedding_model = :model, embedded_at = :now
+                update posting_embedding set embedding = cast(:vector as halfvec), embedding_model = :model, embedded_at = :now
                 where posting_id = :id
                 """)
                 .param("vector", PgVector.literal(vector))
@@ -141,16 +155,44 @@ class JdbcPostingStore implements PostingStore {
     }
 
     @Override
-    public List<PostingSnapshot> findOpenSince(Instant since) {
+    public List<PostingSnapshot> outlinesOpenSince(Instant since) {
         // Same date the age filter uses: the posting's own date when the source gives one.
         return jdbc.sql("""
                 select %s from posting_embedding p
                 where p.closed_at is null and coalesce(p.posted_at, p.first_seen_at) >= :since
                 order by p.first_seen_at desc
-                """.formatted(COLUMNS))
+                """.formatted(OUTLINE_COLUMNS))
                 .param("since", ts(since))
                 .query((rs, n) -> map(rs))
                 .list();
+    }
+
+    @Override
+    public List<PostingSnapshot> findAll(Collection<UUID> postingIds) {
+        if (postingIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select " + COLUMNS + " from posting_embedding p where p.posting_id = any(cast(:ids as uuid[]))")
+                .param("ids", uuidArray(postingIds))
+                .query((rs, n) -> map(rs))
+                .list();
+    }
+
+    @Override
+    public Map<UUID, String> embeddingModels(Collection<UUID> postingIds) {
+        Map<UUID, String> models = new HashMap<>();
+        if (postingIds.isEmpty()) {
+            return models;
+        }
+        jdbc.sql("""
+                select posting_id, coalesce(embedding_model, 'unknown') as model from posting_embedding
+                where posting_id = any(cast(:ids as uuid[])) and embedding is not null
+                """)
+                .param("ids", uuidArray(postingIds))
+                .query(rs -> {
+                    models.put(rs.getObject("posting_id", UUID.class), rs.getString("model"));
+                });
+        return models;
     }
 
     @Override
@@ -169,12 +211,12 @@ class JdbcPostingStore implements PostingStore {
 
     @Override
     public List<SimilarPosting> nearestOpen(float[] query, String model, int limit) {
-        // <=> is cosine distance; ordering by it lets the HNSW index serve the query.
+        // <=> is cosine distance, compared with every open posting: a few thousand take milliseconds.
         return jdbc.sql("""
-                select posting_id, title, company_name, 1 - (embedding <=> cast(:q as vector)) as similarity
+                select posting_id, title, company_name, 1 - (embedding <=> cast(:q as halfvec)) as similarity
                 from posting_embedding
                 where closed_at is null and embedding is not null and embedding_model = :model
-                order by embedding <=> cast(:q as vector)
+                order by embedding <=> cast(:q as halfvec)
                 limit :limit
                 """)
                 .param("q", PgVector.literal(query))
@@ -216,6 +258,12 @@ class JdbcPostingStore implements PostingStore {
                 rs.getBoolean("for_students"), rs.getString("salary_text"), rs.getString("country"));
     }
 
+    /** The stored brief, or a freshly read one for a row the backfill has not reached yet. */
+    static String brief(ResultSet rs, PostingSnapshot posting) throws SQLException {
+        String stored = rs.getString("brief");
+        return stored != null ? stored : PostingBrief.of(posting.description());
+    }
+
     @Override
     public int backfillFacets(int batch) {
         List<PostingSnapshot> todo = jdbc.sql("select " + COLUMNS + """
@@ -231,7 +279,8 @@ class JdbcPostingStore implements PostingStore {
             PostingFacets f = PostingFacets.of(p);
             jdbc.sql("""
                     update posting_embedding set kind = :kind, seniority = :seniority, field = :field,
-                        for_students = :forStudents, salary_text = :salary, country = :country, facets_version = :version
+                        for_students = :forStudents, salary_text = :salary, country = :country, facets_version = :version,
+                        brief = :brief
                     where posting_id = :id
                     """)
                     .param("kind", f.kind())
@@ -241,6 +290,7 @@ class JdbcPostingStore implements PostingStore {
                     .param("salary", f.salary())
                     .param("country", f.country())
                     .param("version", PostingFacets.VERSION)
+                    .param("brief", PostingBrief.of(p.description()))
                     .param("id", p.id())
                     .update();
         }

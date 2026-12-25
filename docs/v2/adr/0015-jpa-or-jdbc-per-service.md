@@ -14,7 +14,7 @@ others do bulk inserts, vector queries and hand-tuned SQL where an ORM gets in t
 | Style | Services | Why |
 | --- | --- | --- |
 | **Spring Data JPA** (Hibernate) | identity, profile, application, notification, agent | Rich aggregates with lifecycles (user and refresh-token families, profile with tracks, drafts and suggestions, the application state machine, conversations); dirty checking and optimistic locking (`@Version`) fit |
-| **`JdbcClient`** (Spring JDBC) | ingestion, matching, tailoring, llm-gateway | Bulk upserts (`ON CONFLICT`), pgvector operators and HNSW queries, append-heavy ledgers, SQL that should be read and tuned as SQL |
+| **`JdbcClient`** (Spring JDBC) | ingestion, matching, tailoring, llm-gateway | Bulk upserts (`ON CONFLICT`), pgvector operators, append-heavy ledgers, SQL that should be read and tuned as SQL |
 
 Rules for both: Flyway owns the schema (`ddl-auto=validate` for JPA, never `update`); UUIDv7 IDs
 generated in Java; `Instant` for `timestamptz`; no lazy loading across transaction boundaries

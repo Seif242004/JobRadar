@@ -36,12 +36,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class MatchQueries {
 
     private final MatchStore matches;
+    private final MatchLookup lookup;
     private final BulletStore bullets;
     private final UserProfileStore users;
     private final Clock clock;
 
-    public MatchQueries(MatchStore matches, BulletStore bullets, UserProfileStore users, Clock clock) {
+    public MatchQueries(MatchStore matches, MatchLookup lookup, BulletStore bullets, UserProfileStore users, Clock clock) {
         this.matches = matches;
+        this.lookup = lookup;
         this.bullets = bullets;
         this.users = users;
         this.clock = clock;
@@ -69,7 +71,7 @@ public class MatchQueries {
     }
 
     public MatchView detail(UUID userId, UUID postingId) {
-        StoredMatch stored = matches.find(userId, postingId).orElseThrow(() -> ApiException.notFound("Match", postingId));
+        StoredMatch stored = lookup.find(userId, postingId).orElseThrow(() -> ApiException.notFound("Match", postingId));
         var refs = stored.match().explanation() == null ? List.<MatchExplanation.BulletRef>of()
                 : stored.match().explanation().bestBullets();
         Map<UUID, String> texts = bullets.texts(userId, refs.stream().map(MatchExplanation.BulletRef::bulletId).toList());

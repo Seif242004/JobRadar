@@ -79,20 +79,26 @@ merged into another source's posting.
 ## matching
 
 ```sql
-posting_embedding(posting_id uuid pk, model text, embedding vector(1024), posting_snapshot jsonb,
-                  created_at)
-bullet_embedding(user_id uuid, bullet_id text, model text, embedding vector(1024),
+posting_embedding(posting_id uuid pk, model text, embedding halfvec(1024), posting_snapshot jsonb,
+                  brief text /* the two lines a job card shows */, created_at)
+bullet_embedding(user_id uuid, bullet_id text, model text, embedding halfvec(1024),
                  text_hash text, primary key (user_id, bullet_id))
-user_matching_profile(user_id uuid pk, preferences jsonb, updated_at)   -- projection of profile.changed
+user_matching_profile(user_id uuid pk, preferences jsonb, rules_version int, updated_at)   -- projection of profile.changed
 match(user_id uuid, posting_id uuid, track_id uuid null, eligible boolean, ineligible_reason text, embedding_fit real,
       ranker_score real, llm_fit real, fit_score real, reason text, band text, priority real,
       features jsonb /* the ranker feature vector as scored, for training */,
       scored_at, notified boolean, primary key (user_id, posting_id))
 feedback(id uuid pk, user_id uuid, posting_id uuid, kind text, created_at)
 processed_event(event_id uuid pk, processed_at)
-create index on posting_embedding using hnsw (embedding vector_cosine_ops);
 create index on match (user_id, band, priority desc);
 ```
+
+A posting that a user's filters turn down has no `match` row, unless the user acted on it: the filters are
+cheap, so `MatchLookup` runs them again when someone opens such a posting. With a row for every (user,
+posting) pair, 98% of the table was verdicts nobody saw, and it grew with users times postings.
+
+There is no nearest-neighbour index. Scoring compares a posting with one user's few dozen bullets, and semantic
+search compares a query with a few thousand open postings; both are exact scans that take milliseconds.
 
 ## tailoring
 

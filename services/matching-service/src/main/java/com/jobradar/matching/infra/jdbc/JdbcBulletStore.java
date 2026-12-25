@@ -6,7 +6,9 @@ import static com.jobradar.matching.infra.jdbc.Sql.uuidArray;
 import com.jobradar.matching.application.port.BulletStore;
 import com.jobradar.matching.domain.NearBullet;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,7 +82,7 @@ class JdbcBulletStore implements BulletStore {
     @Override
     public void saveEmbedding(UUID bulletId, float[] vector, String model, Instant now) {
         jdbc.sql("""
-                update bullet_embedding set embedding = cast(:vector as vector), embedding_model = :model, updated_at = :now
+                update bullet_embedding set embedding = cast(:vector as halfvec), embedding_model = :model, updated_at = :now
                 where bullet_id = :id
                 """)
                 .param("vector", PgVector.literal(vector))
@@ -107,6 +109,67 @@ class JdbcBulletStore implements BulletStore {
                 .param("limit", limit)
                 .query((rs, n) -> new NearBullet(rs.getObject("bullet_id", UUID.class), rs.getString("text"),
                         rs.getDouble("similarity")))
+                .list();
+    }
+
+    /** One index range of the user's bullets per pair; the vectors never leave the database. */
+    private static final String NEAREST = """
+            cross join lateral (
+                select b.bullet_id, b.text, 1 - (b.embedding <=> p.embedding) as similarity
+                from bullet_embedding b
+                where b.user_id = %s and b.embedding is not null and b.embedding_model = p.embedding_model
+                order by b.embedding <=> p.embedding
+                limit :limit) n
+            """;
+
+    @Override
+    public Map<UUID, List<NearBullet>> nearestByUser(Collection<UUID> userIds, UUID postingId, int limit) {
+        if (userIds.isEmpty()) {
+            return new HashMap<>();
+        }
+        return grouped(jdbc.sql("select u.id as owner, n.bullet_id, n.text, n.similarity"
+                        + " from (select embedding, embedding_model from posting_embedding"
+                        + " where posting_id = :posting and embedding is not null) p"
+                        + " cross join unnest(cast(:users as uuid[])) as u(id) " + NEAREST.formatted("u.id"))
+                .param("posting", postingId)
+                .param("users", uuidArray(userIds))
+                .param("limit", limit));
+    }
+
+    @Override
+    public Map<UUID, List<NearBullet>> nearestByPosting(UUID userId, Collection<UUID> postingIds, int limit) {
+        if (postingIds.isEmpty()) {
+            return new HashMap<>();
+        }
+        return grouped(jdbc.sql("select p.posting_id as owner, n.bullet_id, n.text, n.similarity"
+                        + " from (select posting_id, embedding, embedding_model from posting_embedding"
+                        + " where posting_id = any(cast(:postings as uuid[])) and embedding is not null) p "
+                        + NEAREST.formatted(":user"))
+                .param("user", userId)
+                .param("postings", uuidArray(postingIds))
+                .param("limit", limit));
+    }
+
+    /** Nearest first per owner: the lateral query returns each owner's rows in that order. */
+    private static Map<UUID, List<NearBullet>> grouped(JdbcClient.StatementSpec sql) {
+        Map<UUID, List<NearBullet>> nearest = new HashMap<>();
+        sql.query(rs -> {
+            nearest.computeIfAbsent(rs.getObject("owner", UUID.class), k -> new ArrayList<>())
+                    .add(new NearBullet(rs.getObject("bullet_id", UUID.class), rs.getString("text"),
+                            rs.getDouble("similarity")));
+        });
+        nearest.values().forEach(l -> l.sort(Comparator.comparingDouble(NearBullet::similarity).reversed()));
+        return nearest;
+    }
+
+    @Override
+    public List<UUID> usersWithPending(String model) {
+        return jdbc.sql("""
+                select distinct user_id from bullet_embedding
+                where embedding is null or (cast(:model as text) is not null and embedding_model is distinct from :model)
+                """)
+                .param("model", model)
+                .query(UUID.class)
                 .list();
     }
 

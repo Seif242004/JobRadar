@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -97,8 +98,9 @@ public class EmbeddingService {
 
     /** Embeds every posting in the list that has no vector of the current model yet, in batches. */
     public void ensurePostings(List<PostingSnapshot> candidates) {
+        Map<UUID, String> models = postings.embeddingModels(candidates.stream().map(PostingSnapshot::id).toList());
         List<PostingSnapshot> missing = candidates.stream()
-                .filter(p -> !isCurrent(postings.embeddingModel(p.id())))
+                .filter(p -> !isCurrent(Optional.ofNullable(models.get(p.id()))))
                 .toList();
         for (List<PostingSnapshot> batch : batches(missing)) {
             Embeddings result = embed(batch.stream().map(PostingSnapshot::modelText).toList(), null);
@@ -118,6 +120,17 @@ public class EmbeddingService {
             Embeddings result = embed(batch.stream().map(PendingBullet::text).toList(), userId);
             for (int i = 0; i < batch.size(); i++) {
                 bullets.saveEmbedding(batch.get(i).id(), result.vectors().get(i), result.model(), clock.instant());
+            }
+        }
+    }
+
+    /** {@link #ensureBullets} for the users who need it, usually none; one user's failure leaves the others. */
+    public void ensureEveryonesBullets() {
+        for (UUID userId : bullets.usersWithPending(currentModel().orElse(null))) {
+            try {
+                ensureBullets(userId);
+            } catch (DownstreamException e) {
+                log.debug("Bullets of {} not embedded: {}", userId, e.getMessage());
             }
         }
     }

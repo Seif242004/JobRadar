@@ -2,7 +2,9 @@ package com.jobradar.matching.application;
 
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.UserProfileStore;
+import com.jobradar.matching.domain.EligibilityFilter;
 import com.jobradar.matching.domain.UserMatchingProfile;
+import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -11,10 +13,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * At startup, runs the hard filters again on every match a user can see, on a background thread. A
- * match stored before a rule existed (an office or admin job shown on a software track) leaves the
- * list without waiting for the user's next profile change. Only the filters run: no embedding, ranker
- * or LLM call, so it is cheap.
+ * At startup, on a background thread, takes matches off the lists that no longer belong there.
+ *
+ * <p>Two things can happen to a match without anyone changing a profile. Time passes: its deadline goes by
+ * or it outgrows the user's age limit, which one statement in the database settles for everyone. Or a new
+ * release changes the rules (an office job shown on a software track): then, once per user and version of
+ * the rules, every match they can see goes through the filters again. That second check reads each posting's
+ * text, and the refresh job starts about 30 times a day, so it must not run at every start.
  */
 @Component
 @ConditionalOnProperty(name = "jobradar.matching.eligibility-recheck.enabled", havingValue = "true",
@@ -26,11 +31,13 @@ class EligibilityRecheck implements ApplicationRunner {
     private final UserProfileStore users;
     private final MatchStore matches;
     private final MatchScorer scorer;
+    private final Clock clock;
 
-    EligibilityRecheck(UserProfileStore users, MatchStore matches, MatchScorer scorer) {
+    EligibilityRecheck(UserProfileStore users, MatchStore matches, MatchScorer scorer, Clock clock) {
         this.users = users;
         this.matches = matches;
         this.scorer = scorer;
+        this.clock = clock;
     }
 
     @Override
@@ -42,12 +49,14 @@ class EligibilityRecheck implements ApplicationRunner {
     int runNow() {
         int removed = 0;
         try {
-            for (UserMatchingProfile user : users.findAll()) {
+            removed = matches.expire(clock.instant());
+            for (UserMatchingProfile user : users.checkedUnderOtherRules(EligibilityFilter.VERSION)) {
                 for (MatchStore.StoredMatch stored : matches.visible(user.userId())) {
-                    if (scorer.recheckEligibility(user, stored.posting())) {
+                    if (scorer.recheckEligibility(user, stored)) {
                         removed++;
                     }
                 }
+                users.markChecked(user.userId(), EligibilityFilter.VERSION);
             }
             if (removed > 0) {
                 log.info("Took {} matches off the lists under the current filters", removed);
