@@ -7,10 +7,13 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +40,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -44,6 +48,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @WebMvcTest(MatchController.class)
+@Import(MatchCaching.class)
 @TestPropertySource(properties = "jobradar.security.jwks-uri=http://localhost:1/jwks")
 class MatchControllerTests {
 
@@ -109,6 +114,38 @@ class MatchControllerTests {
                 .andExpect(jsonPath("$.kinds.INTERNSHIP").value(4))
                 .andExpect(jsonPath("$.forStudents").value(6))
                 .andExpect(jsonPath("$.total").value(14));
+    }
+
+    @Test
+    void anUnchangedListIsNotReadOrSentAgain() throws Exception {
+        given(queries.stamp(USER)).willReturn("2 matches");
+        given(queries.list(any(), any(MatchFilters.class), any(), anyInt())).willReturn(CursorPage.of(List.of(), null));
+        String tag = mvc.perform(get("/matches?limit=100").with(user()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-cache, private"))
+                .andReturn().getResponse().getHeader("ETag");
+
+        mvc.perform(get("/matches?limit=100").with(user()).header("If-None-Match", tag))
+                .andExpect(status().isNotModified())
+                .andExpect(header().string("Cache-Control", "no-cache, private"))
+                .andExpect(content().string(""));
+
+        then(queries).should(times(1)).list(any(), any(MatchFilters.class), any(), anyInt());
+    }
+
+    @Test
+    void aChangedListAnotherFilterOrAnotherUserIsSentInFull() throws Exception {
+        given(queries.stamp(any())).willReturn("2 matches");
+        given(queries.list(any(), any(MatchFilters.class), any(), anyInt())).willReturn(CursorPage.of(List.of(), null));
+        String tag = mvc.perform(get("/matches?limit=100").with(user())).andReturn().getResponse().getHeader("ETag");
+
+        mvc.perform(get("/matches?limit=50").with(user()).header("If-None-Match", tag)).andExpect(status().isOk());
+        mvc.perform(get("/matches?limit=100").header("If-None-Match", tag)
+                        .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("roles", List.of("USER")))))
+                .andExpect(status().isOk());
+
+        given(queries.stamp(any())).willReturn("3 matches");
+        mvc.perform(get("/matches?limit=100").with(user()).header("If-None-Match", tag)).andExpect(status().isOk());
     }
 
     private static RequestPostProcessor user() {

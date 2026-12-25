@@ -177,6 +177,16 @@ public final class LiteLauncher {
             "--spring.jpa.properties.hibernate.query.plan_cache_max_size=128",
             "--server.tomcat.accept-count=50");
 
+    /**
+     * The public port sends JSON compressed, about a sixth of its size, since the free host counts what
+     * leaves it. Only the gateway: the services talk to it over localhost. PDFs and fonts are compressed
+     * already, and event streams (the copilot, notifications) must not wait in a buffer.
+     */
+    static final List<String> COMPRESSED = List.of(
+            "--server.compression.enabled=true",
+            "--server.compression.mime-types=application/json,application/problem+json",
+            "--server.compression.min-response-size=2KB");
+
     private LiteLauncher() {
     }
 
@@ -367,6 +377,12 @@ public final class LiteLauncher {
                     a.add("--jobradar.ingestion.scheduling.early-start=PT20M");
                 }
             }
+            // Alerts go out as soon as they are written; these jobs only pick up retries, quiet hours and
+            // matches still waiting for a CV. Just under SERVE_IDLE_TIMEOUT, so they reuse one connection.
+            case "notification" -> {
+                a.add("--jobradar.notification.jobs.dispatch-every=50s");
+                a.add("--jobradar.notification.jobs.recheck-every=50s");
+            }
             default -> {
             }
         }
@@ -404,6 +420,7 @@ public final class LiteLauncher {
                 "--jobradar.events.transport=local",
                 "--jobradar.events.local.auto-open=false",
                 "--management.tracing.enabled=false"));
+        a.addAll(COMPRESSED);
         a.addAll(LEAN);
         ConfigurableApplicationContext context = app.run(a.toArray(String[]::new));
         log.info("gateway started in {} ms on port {}, {}", (System.nanoTime() - t0) / 1_000_000, settings.port(),

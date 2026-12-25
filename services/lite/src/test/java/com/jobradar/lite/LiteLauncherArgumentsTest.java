@@ -49,6 +49,13 @@ class LiteLauncherArgumentsTest {
     }
 
     @Test
+    void theAlertJobsRunBeforeTheirIdleConnectionIsClosed() {
+        assertThat(argsFor("notification", ENV)).contains("--jobradar.notification.jobs.dispatch-every=50s",
+                "--jobradar.notification.jobs.recheck-every=50s");
+        assertThat(LiteLauncher.SERVE_IDLE_TIMEOUT).isGreaterThan(java.time.Duration.ofSeconds(50));
+    }
+
+    @Test
     void theWebsiteKeepsIdleConnectionsForAMinuteAndARefreshFor20Seconds() {
         Map<String, String> refresh = new HashMap<>(ENV);
         refresh.put("JOBRADAR_MODE", "refresh");

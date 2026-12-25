@@ -49,6 +49,9 @@ const windowLabel = (minutes: number) =>
     ? t.windowDay
     : fmt(t.windowDays, { n: Math.max(2, Math.round(minutes / DAY_MINUTES)) });
 
+/** New matches arrive about once an hour, so asking every minute mostly fetched the same list again. */
+const REFRESH_EVERY = 5 * 60_000;
+
 /**
  * Today at a glance. Three numbers you can tap, the radar (newer is closer to the middle, colour
  * is the fit) with the picked job under it, a row of top picks and two short lists: what just came
@@ -72,12 +75,12 @@ export function RadarPage() {
     queryFn: ({ signal }) =>
       matchingApi.list({ trackId, limit: 100, postedWithinDays: maxAgeDays }, null, signal),
     enabled: !profile.isLoading,
-    refetchInterval: 60_000,
+    refetchInterval: REFRESH_EVERY,
   });
   const stats = useQuery({
     queryKey: qk.matches.stats,
     queryFn: ({ signal }) => matchingApi.stats(signal),
-    refetchInterval: 60_000,
+    refetchInterval: REFRESH_EVERY,
   });
   const sources = useQuery({
     queryKey: qk.sources,

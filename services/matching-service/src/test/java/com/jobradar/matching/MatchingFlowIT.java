@@ -325,7 +325,11 @@ class MatchingFlowIT {
                 .query(String.class).single()).startsWith("Open to fresh graduates.");
 
         // Past the deadline the match goes; past the age limit too, unless the user acted on it.
+        String before = matches.stamp(sara.userId());
+        assertThat(matches.stamp(sara.userId())).isEqualTo(before);
         matches.setFeedback(sara.userId(), fits.id(), FeedbackKind.SAVED);
+        assertThat(matches.stamp(sara.userId())).as("a saved match is news to the page").isNotEqualTo(before);
+        assertThat(matches.stamp(UUID.randomUUID())).startsWith("0 ");
         assertThat(matches.expire(now)).isZero();
         assertThat(matches.expire(now.plus(2, ChronoUnit.HOURS))).isEqualTo(1);
         assertThat(matches.find(sara.userId(), closing.id())).isEmpty();

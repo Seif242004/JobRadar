@@ -32,6 +32,12 @@ public interface MatchStore {
     /** How many visible matches have each facet value, for the filter chips. */
     FacetCounts facetCounts(UUID userId);
 
+    /**
+     * A short text that changes whenever anything the lists and counts show for this user changes: a match
+     * scored, removed, hidden or saved, or its posting updated or closed. One small row from the database.
+     */
+    String stamp(UUID userId);
+
     /** Counts of eligible, open, not hidden matches per current band, and today's new hot ones. */
     Counts counts(UUID userId, BandWindow window, Instant startOfDay);
 
