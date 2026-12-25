@@ -11,6 +11,7 @@ never touch the network.
 | `lever/unknown-board-404.json` | same, for a board token that does not exist (HTTP 404) |
 | `workable/search-egypt.json` | `GET https://jobs.workable.com/api/v1/jobs?location=Egypt` |
 | `workable/rate-limit-429.json` | same endpoint, body of the HTTP 429 answer (`Retry-After: 80921`) |
+| `amazon/search-egypt.json` | `GET https://www.amazon.jobs/en/search.json?normalized_country_code[]=EGY&result_limit=100&sort=recent`, recorded 2026-12-25; 4 of 72 jobs and the fields the connector reads kept |
 | `remotive/remote-jobs.json` | `GET https://remotive.com/api/remote-jobs` |
 | `workable/board-foodics.json` | `GET https://apply.workable.com/api/v1/widget/accounts/foodics?details=true`, recorded 2026-11-11; 4 of 31 entries kept (one posting listed per city, one remote) |
 | `workable/board-moneyfellows-empty.json` | same endpoint for `moneyfellows`, recorded 2026-11-11; the board had no open jobs |

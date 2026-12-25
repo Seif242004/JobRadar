@@ -96,25 +96,68 @@ jobradar:
         rate-limit-per-minute: 2
         config:
           maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
+      # Himalayas: remote jobs open to someone in Egypt. No key needed. The feed covers every profession,
+      # so the title must name a software, data or AI role. Three views, because the newest page alone
+      # rarely shows the few internships and entry-level roles.
       - key: himalayas:egypt
         type: himalayas
-        schedule: PT1H
-        rate-limit-per-minute: 30
+        schedule: PT2H
+        rate-limit-per-minute: 10
         config:
           country: Egypt
+          sort: recent
           pages: 3
+          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+      - key: himalayas:egypt-internships
+        type: himalayas
+        schedule: PT6H
+        rate-limit-per-minute: 10
+        config:
+          country: Egypt
+          employmentType: Intern
+          sort: recent
+          pages: 2
+          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+      - key: himalayas:egypt-entry-level
+        type: himalayas
+        schedule: PT6H
+        rate-limit-per-minute: 10
+        config:
+          country: Egypt
+          seniority: Entry-level
+          sort: recent
+          pages: 4
+          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+      # Workable's search across every employer. A location alone returns all professions in no useful
+      # order (5 software roles among the first 40 jobs in Egypt, checked 2026-12-25), so each source asks
+      # for the roles wanted: early-career ones most often. Workable refuses the ninth request or so from
+      # one address (checked 2026-12-25), and every pass of the refresh job has its own, so the sources
+      # that share a pass stay near eight requests; what was read before a refusal is kept.
       - key: workable:egypt
         type: workable
-        schedule: PT1H
+        schedule: PT3H
         rate-limit-per-minute: 6
         config:
           locations: Egypt
+          queries: intern, junior
+          pages: 3
+          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
+      - key: workable:egypt-tech
+        type: workable
+        schedule: PT6H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+          queries: software, developer, AI engineer
+          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
       - key: workable:uae
         type: workable
-        schedule: PT2H
+        schedule: PT6H
         rate-limit-per-minute: 6
         config:
           locations: United Arab Emirates
+          queries: software
+          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
       - key: greenhouse:gitlab
         type: greenhouse
         schedule: PT1H
@@ -167,9 +210,11 @@ jobradar:
         config:
           boardToken: tamara
           companyName: Tamara
+      # Robusta's board answers 404 (checked 2026-12-25); kept switched off so its stored row stops running.
       - key: workable-board:robusta
         type: workable-board
         schedule: PT1H
+        enabled: false
         rate-limit-per-minute: 6
         config:
           boardToken: robusta
@@ -273,9 +318,11 @@ jobradar:
           companyName: Arpu Telecommunication Services
       # Added 2026-12-18 (second round): Cairo employers whose own public board pages listed open
       # Cairo or Maadi roles, including software intern roles at Sylndr.
+      # Sylndr's board answers 404 (checked 2026-12-25); kept switched off so its stored row stops running.
       - key: lever:sylndr
         type: lever
         schedule: PT1H
+        enabled: false
         config:
           boardToken: sylndr
           companyName: Sylndr
@@ -547,6 +594,17 @@ jobradar:
         config:
           keywords: software, developer, engineer, backend, frontend, full stack, full-stack, data, devops, java, python, react, machine learning, ai, ml, cloud, qa, mobile, android, ios, programming, dev
           places: worldwide, anywhere, emea, mena, middle east, africa, egypt
+      # Amazon's own careers site, its jobs in Egypt (about 70, most of them in warehouses and sales, so
+      # the title must name a tech role). No published API terms: read like the public boards above, one
+      # request twice a day and only while robots.txt allows it.
+      - key: amazon:egypt
+        type: amazon
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 2
+        config:
+          country: EGY
+          keywords: software, developer, engineer, data, machine learning, ai, ml, cloud, devops, systems, solutions architect, it
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days
       # and run on schedules that add up to 6 a day (about 180 a month), student searches most often:

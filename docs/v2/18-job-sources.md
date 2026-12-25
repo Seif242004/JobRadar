@@ -165,6 +165,25 @@ API within its published terms:
   feed's per-reader "please mention the word" line is dropped, because its tag identifies the server that
   read the feed, not the user.
 
+Added on 2026-12-25, after a check of about 300 company boards and a dozen other sources from a GitHub runner:
+
+- **Workable, asked by role.** The search orders by its own relevance, so `location=Egypt` alone returned 5
+  software roles in its first 40 jobs. `workable:egypt` now asks for *intern* and *junior* (about 60 early-career
+  tech roles in Egypt that day) and `workable:egypt-tech` for *software*, *developer* and *AI engineer*.
+  Workable refuses an address after about eight requests, so runs stay small and keep what they read before
+  a refusal.
+- **Himalayas without a key.** Its documentation says that every endpoint works without a key, so the source
+  no longer waits for `HIMALAYAS_API_KEY`. Three views (newest, internships, entry level) found about 75 remote
+  tech roles open to Egypt. Its terms are unchanged: apply through its link, name it as the source, pass the
+  jobs on to nobody.
+- **Amazon** (`amazon:egypt`): the careers site's own search, one request twice a day, tech titles only. It has
+  no published API terms; `robots.txt` allows the address and is checked before every run, as for the public
+  boards. `JOBRADAR_PUBLIC_BOARDS=false` turns it off with them.
+- **Switched off:** Robusta's Workable board and Sylndr's Lever board, which answer 404. Robusta's jobs still
+  arrive through the Workable search.
+
+`probe_boards.py` in `.github/scripts` is that check of company boards; the Sources workflow runs it when asked.
+
 Looked at and left out:
 
 | Source | Why |
@@ -172,11 +191,16 @@ Looked at and left out:
 | We Work Remotely | Its API terms forbid saving or storing its data, and JobRadar keeps postings. |
 | Working Nomads | Its JSON feed publishes no terms of use, so there is nothing to stay within. |
 | Forasna | Wuzzuf's sister site for non-office jobs; it refuses cloud servers the same way and adds no software roles. |
+| Workday boards (Valeo, PwC, Dell, Vodafone, HPE and 25 more) | Workday answers a GitHub runner with HTTP 429 even for `robots.txt`. |
+| Microsoft Careers | Its `robots.txt` disallows the search address. |
+| The Muse | Its public API answers 404. |
+| Simplify's internship lists on GitHub | 36,000 rows and 25 MB a read, made for students in the US. |
+| Supabase, Alan, ClickHouse, Metabase and other remote employers' boards | Their remote roles are for Europe or senior, none for a junior in Egypt. |
 | LinkedIn | Its terms forbid automated reading. Its jobs still arrive through Google for Jobs (JSearch) and the share button. |
 | Paymob, Breadfast, Rabbit | No public job board that JobRadar can read: Breadfast lists its jobs only on LinkedIn, Rabbit on its own site, and Paymob through an investor's job portal. Their jobs reach JobRadar through Wuzzuf, Bayt and Google for Jobs. |
 
-Egypt companies on Workable need no seed of their own: `workable:egypt` already searches every Workable
-board for jobs in Egypt.
+Most Egyptian companies on Workable need no seed of their own: the two `workable:egypt` searches cover every
+Workable board. A company's own board is still the only complete list of its jobs.
 
 A token that stops answering fails only its own source, and its run shows in the refresh log
 ("Source ... run failed"), so a dead board is easy to spot and remove.
@@ -200,9 +224,12 @@ Postings older than a day get few reads, so in production (the Oracle VM sets
 
 | Sources | Every | Why |
 |---|---|---|
-| Company boards (Greenhouse, Lever, Ashby, Workable boards), Himalayas, Workable Egypt, Arbeitnow | 1 hour | public APIs with no stated limit; one request each |
+| Company boards (Greenhouse, Lever, Ashby, Workable boards), Arbeitnow | 1 hour | public APIs with no stated limit; one request each |
 | SmartRecruiters boards | 6 hours | one list request plus up to 60 job-ad requests a run |
-| Workable UAE, Wuzzuf, Bayt | 2 hours | busier search pages; Wuzzuf and Bayt at 4 pages a minute at most |
+| Himalayas (newest), Wuzzuf, Bayt | 2 hours | busier search pages; Wuzzuf and Bayt at 4 pages a minute at most |
+| Workable Egypt, early career | 3 hours | six requests a run; Workable refuses more than about eight |
+| Workable Egypt tech and UAE, Himalayas internships and entry level | 6 hours | few new jobs a day |
+| Amazon Egypt | 12 hours | one request |
 | Gmail job alerts | 5 minutes | your own mailbox |
 | Remotive | 6 hours | its terms allow 4 requests a day |
 | JSearch (Google for Jobs) | 8 hours to 4 days | free plan: 200 requests a month, see below |

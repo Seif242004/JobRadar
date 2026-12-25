@@ -5,6 +5,7 @@ import com.jobradar.contracts.events.RemotePolicy;
 import com.jobradar.ingestion.application.port.SourceConnector;
 import com.jobradar.ingestion.domain.HtmlText;
 import com.jobradar.ingestion.domain.RawPosting;
+import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
 import com.jobradar.ingestion.infra.http.JsonFetch;
 import com.jobradar.ingestion.infra.http.JsonText;
@@ -18,14 +19,18 @@ import tools.jackson.databind.JsonNode;
 /**
  * Himalayas' official jobs API, filtered to roles open to one country (config {@code country},
  * default Egypt; worldwide roles included).
- * {@code GET https://himalayas.app/jobs/api/search?country=Egypt&page=N}, with the free API key
- * ({@code HIMALAYAS_API_KEY}) as a bearer token.
+ * {@code GET https://himalayas.app/jobs/api/search?country=Egypt&page=N}. Every endpoint works without a
+ * key; callers without one share a public allowance, so a free key ({@code HIMALAYAS_API_KEY}, sent as a
+ * bearer token) only makes a refusal less likely.
+ *
+ * <p>Config: {@code country}, {@code pages}, and optionally {@code seniority} (for example
+ * {@code Entry-level}), {@code employmentType} ({@code Intern}), {@code query}, {@code sort}
+ * ({@code recent}) and {@code keywords}: the title must name one, since the feed covers every profession.
  *
  * <p>Its terms: jobs may be shown in your own app, never forwarded to other job boards or
  * aggregators; show a visible source link; use the application link unchanged. So the apply URL is
  * the unchanged {@code applicationLink} and the description ends with a "Source: Himalayas" line.
  * The limit is 60 requests a minute and 10,000 a day; a run makes at most {@code pages} requests.
- * Without a key the connector reports itself as not configured and the source does not run.
  */
 public class HimalayasConnector implements SourceConnector {
 
@@ -48,24 +53,16 @@ public class HimalayasConnector implements SourceConnector {
     }
 
     @Override
-    public boolean configured() {
-        return !apiKey.isEmpty();
-    }
-
-    @Override
     public List<RawPosting> fetch(SourceDefinition source) {
         List<RawPosting> postings = new ArrayList<>();
-        if (!configured()) {
-            return postings;
-        }
-        String country = source.config().string("country", "Egypt");
         int pages = source.config().integer("pages", DEFAULT_PAGES);
-        Map<String, String> headers = Map.of("Authorization", "Bearer " + apiKey);
+        List<String> keywords = TextFilters.normalised(source.config().strings("keywords"));
+        Map<String, String> headers = apiKey.isEmpty() ? Map.of() : Map.of("Authorization", "Bearer " + apiKey);
         for (int page = 1; page <= pages; page++) {
-            JsonNode jobs = json.get(TYPE, pageUrl(country, page), headers, source.rateLimitPerMinute()).path("jobs");
+            JsonNode jobs = json.get(TYPE, pageUrl(source.config(), page), headers, source.rateLimitPerMinute()).path("jobs");
             for (JsonNode job : jobs) {
                 RawPosting posting = map(job);
-                if (posting != null) {
+                if (posting != null && TextFilters.anyKeyword(posting.title(), keywords)) {
                     postings.add(posting);
                 }
             }
@@ -76,8 +73,19 @@ public class HimalayasConnector implements SourceConnector {
         return postings;
     }
 
-    static URI pageUrl(String country, int page) {
-        return URI.create(BASE + GreenhouseConnector.encode(country) + "&page=" + page);
+    static URI pageUrl(SourceConfig config, int page) {
+        StringBuilder url = new StringBuilder(BASE).append(GreenhouseConnector.encode(config.string("country", "Egypt")));
+        append(url, "q", config.string("query", ""));
+        append(url, "seniority", config.string("seniority", ""));
+        append(url, "employment_type", config.string("employmentType", ""));
+        append(url, "sort", config.string("sort", ""));
+        return URI.create(url.append("&page=").append(page).toString());
+    }
+
+    private static void append(StringBuilder url, String parameter, String value) {
+        if (!value.isBlank()) {
+            url.append('&').append(parameter).append('=').append(GreenhouseConnector.encode(value.strip()));
+        }
     }
 
     private static RawPosting map(JsonNode job) {

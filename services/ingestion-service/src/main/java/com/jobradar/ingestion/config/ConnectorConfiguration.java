@@ -7,6 +7,7 @@ import com.jobradar.ingestion.infra.http.HttpFetcher;
 import com.jobradar.ingestion.infra.http.JdkHttpFetcher;
 import com.jobradar.ingestion.infra.http.JsonFetch;
 import com.jobradar.ingestion.infra.http.RobotsCache;
+import com.jobradar.ingestion.infra.source.AmazonJobsConnector;
 import com.jobradar.ingestion.infra.source.ArbeitnowConnector;
 import com.jobradar.ingestion.infra.source.AshbyConnector;
 import com.jobradar.ingestion.infra.source.BreezyConnector;
@@ -142,6 +143,12 @@ class ConnectorConfiguration {
     @Bean
     HimalayasConnector himalayasConnector(JsonFetch json, IngestionProperties properties) {
         return new HimalayasConnector(json, properties.himalayas().apiKey());
+    }
+
+    /** Amazon's careers site, while its robots.txt allows it. */
+    @Bean
+    AmazonJobsConnector amazonJobsConnector(JsonFetch json, RobotsCache robots) {
+        return new AmazonJobsConnector(json, robots);
     }
 
     @Bean

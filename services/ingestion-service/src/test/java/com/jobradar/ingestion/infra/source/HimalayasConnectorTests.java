@@ -12,12 +12,13 @@ import org.junit.jupiter.api.Test;
 
 class HimalayasConnectorTests {
 
+    private static final String URL = "https://himalayas.app/jobs/api/search?country=Egypt&page=1";
     private static final Map<String, Object> EGYPT = Map.of("country", "Egypt", "pages", 3);
 
     @Test
     void mapsTheRecordedSearchAndKeepsTheTermsRules() {
         Fixtures.FakeHttp http = new Fixtures.FakeHttp()
-                .fixture(HimalayasConnector.pageUrl("Egypt", 1).toString(), "himalayas/search-egypt.json");
+                .fixture(URL, "himalayas/search-egypt.json");
         HimalayasConnector connector = new HimalayasConnector(Fixtures.jsonFetch(http), "test-key");
 
         List<RawPosting> postings = connector.fetch(Sources.of("himalayas:egypt", "himalayas", EGYPT));
@@ -39,12 +40,24 @@ class HimalayasConnectorTests {
     }
 
     @Test
-    void withoutAKeyItIsNotConfiguredAndRequestsNothing() {
-        Fixtures.FakeHttp http = new Fixtures.FakeHttp();
+    void worksWithoutAKeyAndSendsNone() {
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture(URL, "himalayas/search-egypt.json");
         HimalayasConnector connector = new HimalayasConnector(Fixtures.jsonFetch(http), "");
 
-        assertThat(connector.configured()).isFalse();
-        assertThat(connector.fetch(Sources.of("himalayas:egypt", "himalayas", EGYPT))).isEmpty();
-        assertThat(http.requested).isEmpty();
+        assertThat(connector.configured()).isTrue();
+        assertThat(connector.fetch(Sources.of("himalayas:egypt", "himalayas", EGYPT))).hasSize(5);
+        assertThat(http.headers.get(0)).isEmpty();
+    }
+
+    @Test
+    void narrowsTheSearchAndKeepsOnlyTitlesThatNameAWantedRole() {
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture("https://himalayas.app/jobs/api/search?country=Egypt"
+                + "&seniority=Entry-level&employment_type=Intern&sort=recent&page=1", "himalayas/search-egypt.json");
+        HimalayasConnector connector = new HimalayasConnector(Fixtures.jsonFetch(http), "");
+
+        List<RawPosting> postings = connector.fetch(Sources.of("himalayas:egypt-internships", "himalayas",
+                Map.of("seniority", "Entry-level", "employmentType", "Intern", "sort", "recent", "keywords", "stem")));
+
+        assertThat(postings).isNotEmpty().allSatisfy(p -> assertThat(p.title()).startsWith("STEM"));
     }
 }
