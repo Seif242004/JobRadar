@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -39,12 +40,14 @@ public class SourceService {
     public List<SourceView> list() {
         Set<String> paused = sources.pausedKeys();
         Instant now = clock.instant();
+        // Every page load asks for this list: one query for all the runs, not one per source.
+        Map<String, SourceRun> latest = runs.latestOfAll();
         return sources.findAll().stream()
                 .sorted(Comparator.comparing(SourceDefinition::key))
                 .map(s -> {
                     boolean isPaused = paused.contains(s.key());
                     boolean configured = configured(s);
-                    SourceRun last = runs.latest(s.key()).orElse(null);
+                    SourceRun last = latest.get(s.key());
                     return new SourceView(s, configured, last, isPaused,
                             SourceHealth.assess(s, isPaused, configured, last, now));
                 })

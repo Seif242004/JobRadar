@@ -5,6 +5,7 @@ import com.jobradar.ingestion.domain.SourceRun;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +26,9 @@ public interface SourceRunStore {
     Optional<SourceRun> findById(UUID runId);
 
     Optional<SourceRun> latest(String sourceKey);
+
+    /** The latest run of every source that ever ran, by source key, in one query. */
+    Map<String, SourceRun> latestOfAll();
 
     /** Newest first; rows started before the cursor run (or all, when it is null); up to {@code limit + 1}. */
     List<SourceRun> list(String sourceKey, Instant beforeStartedAt, UUID beforeId, int limit);

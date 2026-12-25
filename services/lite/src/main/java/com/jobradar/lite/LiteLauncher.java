@@ -112,6 +112,9 @@ public final class LiteLauncher {
             "org.springframework.boot.data.redis.autoconfigure.health.DataRedisReactiveHealthContributorAutoConfiguration",
             "org.springframework.boot.data.redis.autoconfigure.observation.LettuceObservationAutoConfiguration");
 
+    private static final String GATEWAY_REDIS =
+            "org.springframework.cloud.gateway.config.GatewayRedisAutoConfiguration";
+
     private static final String DATABASE_AUTOCONFIG = String.join(",",
             "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
             "org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration",
@@ -416,7 +419,13 @@ public final class LiteLauncher {
                 "--spring.jmx.enabled=false",
                 "--server.address=0.0.0.0",
                 "--server.port=" + settings.port(),
-                "--spring.autoconfigure.exclude=" + DATABASE_AUTOCONFIG,
+                "--spring.autoconfigure.exclude=" + DATABASE_AUTOCONFIG + "," + REDIS_AUTOCONFIG + "," + GATEWAY_REDIS,
+                // One gateway and no Redis: count requests here. The auth limit is per address and wider than
+                // the default (30 sign-ins at once, then 100 a minute), since a whole campus, or a host's
+                // proxy, can share one; identity-service still slows down guessing at a single account.
+                "--jobradar.gateway.rate-limit-store=memory",
+                "--jobradar.gateway.rate-limit.auth.replenish-rate=5",
+                "--jobradar.gateway.rate-limit.auth.burst-capacity=90",
                 "--jobradar.events.transport=local",
                 "--jobradar.events.local.auto-open=false",
                 "--management.tracing.enabled=false"));

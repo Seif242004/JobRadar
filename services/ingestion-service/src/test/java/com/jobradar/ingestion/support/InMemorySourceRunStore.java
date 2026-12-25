@@ -55,6 +55,13 @@ public class InMemorySourceRunStore implements SourceRunStore {
     }
 
     @Override
+    public Map<String, SourceRun> latestOfAll() {
+        Map<String, SourceRun> latest = new LinkedHashMap<>();
+        rows.values().forEach(r -> latest.put(r.sourceKey(), newestFirst(r.sourceKey()).getFirst()));
+        return latest;
+    }
+
+    @Override
     public List<SourceRun> list(String sourceKey, Instant beforeStartedAt, UUID beforeId, int limit) {
         return newestFirst(sourceKey).stream()
                 .filter(r -> beforeStartedAt == null || r.startedAt().isBefore(beforeStartedAt)
