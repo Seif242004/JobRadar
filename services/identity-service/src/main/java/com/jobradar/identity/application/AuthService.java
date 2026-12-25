@@ -27,16 +27,23 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Sign-up, login, refresh and logout. Access tokens are short-lived JWTs; refresh tokens are opaque
  * random strings whose hashes live in {@code refresh_token}, grouped into families (one per login).
+ *
+ * <p>Checking or hashing a password takes seconds on a small host, so sign-up and login do it between two
+ * short transactions, never inside one: a few people signing in at once used to hold every database
+ * connection of this service for the whole time, and everyone else's requests timed out.
  */
 @Service
 public class AuthService {
@@ -52,6 +59,12 @@ public class AuthService {
     private final LoginAttemptGuard loginGuard;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final TransactionTemplate tx;
+    /**
+     * One password check per processor at a time, in turn. Side by side they would only slow each other down,
+     * and the first person in the queue would wait as long as the last.
+     */
+    private final Semaphore hashing = new Semaphore(Runtime.getRuntime().availableProcessors(), true);
     private final boolean openRegistration;
     private final List<byte[]> sharedInviteCodes;
     private final Duration refreshTokenTtl;
@@ -61,7 +74,7 @@ public class AuthService {
 
     public AuthService(UserRepository users, InviteRepository invites, RefreshTokenRepository refreshTokens,
             PasswordEncoder passwordEncoder, AccessTokenIssuer accessTokens, LoginAttemptGuard loginGuard,
-            ApplicationEventPublisher events, Clock clock, IdentityProperties properties) {
+            ApplicationEventPublisher events, Clock clock, TransactionTemplate tx, IdentityProperties properties) {
         this.users = users;
         this.invites = invites;
         this.refreshTokens = refreshTokens;
@@ -70,6 +83,7 @@ public class AuthService {
         this.loginGuard = loginGuard;
         this.events = events;
         this.clock = clock;
+        this.tx = tx;
         this.openRegistration = properties.openRegistration();
         this.sharedInviteCodes = properties.inviteCodes().stream().map(AuthService::codeBytes).toList();
         this.refreshTokenTtl = properties.refreshTokenTtl();
@@ -81,12 +95,16 @@ public class AuthService {
      * when open registration is on; publishes {@code user.registered} through the outbox in the same
      * transaction, and logs the user in.
      */
-    @Transactional
     public TokenPair register(RegisterCommand command) {
         String email = EmailAddress.normalize(command.email());
         PasswordPolicy.check(command.password(), email);
-        Instant now = clock.instant();
+        // Refuse before the costly hash, and check again when saving: the invite may be used meanwhile.
+        tx.executeWithoutResult(status -> redeemableInvite(command, email, clock.instant()));
+        String passwordHash = inTurn(() -> passwordEncoder.encode(command.password()));
+        return tx.execute(status -> createAccount(command, email, passwordHash));
+    }
 
+    private Optional<Invite> redeemableInvite(RegisterCommand command, String email, Instant now) {
         boolean shared = isSharedCode(command.inviteCode());
         Optional<Invite> invite = shared ? Optional.empty() : findInvite(command.inviteCode());
         if (invite.isEmpty() && !shared && !openRegistration) {
@@ -96,26 +114,30 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw IdentityProblems.emailTaken();
         }
+        return invite;
+    }
 
-        AppUser user = users.save(AppUser.register(UuidV7.next(clock), email,
-                passwordEncoder.encode(command.password()), command.displayName(), Set.of(Role.USER), now));
+    private TokenPair createAccount(RegisterCommand command, String email, String passwordHash) {
+        Instant now = clock.instant();
+        Optional<Invite> invite = redeemableInvite(command, email, now);
+        AppUser user = users.save(AppUser.register(UuidV7.next(clock), email, passwordHash, command.displayName(),
+                Set.of(Role.USER), now));
         invite.ifPresent(i -> {
             i.redeem(user.id(), now);
             invites.save(i);
         });
         events.publishEvent(new UserRegistered(user.id(), user.email(), user.displayName()));
         log.info("user registered id={} email={} invite={}", user.id(), EmailAddress.mask(email),
-                shared ? "shared" : invite.isPresent());
+                isSharedCode(command.inviteCode()) ? "shared" : invite.isPresent());
         return startSession(user, now);
     }
 
     /** Checks the password and starts a new session (a new refresh-token family). */
-    @Transactional
     public TokenPair login(String rawEmail, String password, String clientIp) {
         String email = EmailAddress.normalize(rawEmail);
         loginGuard.ensureAllowed(email, clientIp);
 
-        Optional<AppUser> candidate = users.findByEmail(email).filter(AppUser::isActive);
+        Optional<AppUser> candidate = tx.execute(status -> users.findByEmail(email).filter(AppUser::isActive));
         boolean passwordMatches = candidate
                 .map(user -> passwordMatches(password, user.passwordHash()))
                 .orElseGet(() -> {
@@ -128,11 +150,16 @@ public class AuthService {
         }
         loginGuard.recordSuccess(email);
 
-        AppUser user = candidate.orElseThrow();
-        Instant now = clock.instant();
-        user.recordLogin(now);
-        users.save(user);
-        return startSession(user, now);
+        UUID userId = candidate.orElseThrow().id();
+        return tx.execute(status -> {
+            // Read again: the account may have been deleted while the password was checked.
+            AppUser user = users.findById(userId).filter(AppUser::isActive)
+                    .orElseThrow(IdentityProblems::invalidCredentials);
+            Instant now = clock.instant();
+            user.recordLogin(now);
+            users.save(user);
+            return startSession(user, now);
+        });
     }
 
     /**
@@ -152,7 +179,7 @@ public class AuthService {
         PasswordPolicy.check(newPassword, user.email());
 
         Instant now = clock.instant();
-        user.changePassword(passwordEncoder.encode(newPassword));
+        user.changePassword(inTurn(() -> passwordEncoder.encode(newPassword)));
         users.save(user);
         int revoked = refreshTokens.revokeAllForUser(userId, now);
         log.info("password changed user={} sessionsRevoked={}", userId, revoked);
@@ -240,7 +267,16 @@ public class AuthService {
         if (password == null || password.getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             return false;
         }
-        return passwordEncoder.matches(password, hash);
+        return inTurn(() -> passwordEncoder.matches(password, hash));
+    }
+
+    private <T> T inTurn(Supplier<T> hashingWork) {
+        hashing.acquireUninterruptibly();
+        try {
+            return hashingWork.get();
+        } finally {
+            hashing.release();
+        }
     }
 
     private String newRefreshSecret() {
