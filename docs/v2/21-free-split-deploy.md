@@ -23,10 +23,14 @@ with more memory; see [19](19-oracle-free-deploy.md) and [11](11-ci-cd.md).
   editor and drop the step from `refresh.yml`.
 - **Supabase free:** 500 MB of database, 60 database connections. The project pauses after a week
   with no activity; the hourly refresh is regular activity, so it stays awake.
-  To stay well inside 500 MB, delivered events are deleted rather than kept, and after each refresh
-  `deploy/free/housekeeping.sql` deletes old duplicate-check ids and matches for postings closed over
-  30 days ago (matches the user saved or rated stay). The refresh log prints the database size and
-  who holds its connections: `serve` is the website's API, `refresh` the refresh job, `other` Supabase.
+  To stay well inside 500 MB, each refresh ends with `deploy/free/housekeeping.sql`, whose first lines list
+  what goes and when: delivered events, verdicts nobody sees, and postings closed for 14 days that no user
+  touched. Accounts, CVs, applications and saved jobs are never deleted. `compact.sql` then gives back the
+  empty pages of small tables, and `backlog.sql`, before the pass, keeps a pile of undelivered events from
+  being read again in full each time.
+- **What the database sends counts too:** 5 GB a month on the free plan, everything the pooler returns to a
+  client included. `traffic.sql` and `storage.sql` print where it goes after every pass, and who
+  holds the connections: `serve` is the website's API, `refresh` the refresh job, `other` Supabase.
 - **GitHub Actions:** a scheduled run can start some minutes late, GitHub skips many of them (on
   Dec 18 the hourly schedule started 2 passes in 11 hours), and it turns a schedule off after 60 days
   with no activity in the repository. So each pass starts the next one itself: its "Start the next
@@ -170,7 +174,8 @@ If you change the keys later, every device has to turn notifications on again.
 ## Checks
 
 - Every pull request that touches `services/lite`, the starter or `refresh.yml` runs **Refresh
-  sources > Database check and start-up**: it connects to Supabase, starts that branch's image under
-  512 MB against it (running the migrations), and checks health through the gateway.
+  sources > Database check and start-up**: it connects to Supabase and prints the read-only
+  reports, then starts that branch's image under 512 MB against a throwaway database, so an unmerged
+  migration never touches the live one, and checks health through the gateway.
 - **Actions > Refresh sources > Run workflow** with mode `check` tests the connection alone; each
   run's log shows the database size against the 500 MB limit.
