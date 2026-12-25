@@ -67,6 +67,8 @@ export function MatchesPage() {
   const facets = useQuery({
     queryKey: qk.matches.facets,
     queryFn: ({ signal }) => matchingApi.facets(signal),
+    // The filter counts move with the hourly update; saving or hiding a job refreshes them anyway.
+    staleTime: 5 * 60_000,
   });
   const active = activeCount(params);
   // Below the wide layout the filters live in a bottom sheet, so the list comes first.
@@ -101,6 +103,7 @@ export function MatchesPage() {
   const versions = useQuery({
     queryKey: qk.cv.list(),
     queryFn: ({ signal }) => tailoringApi.list({ limit: 100 }, signal),
+    staleTime: 5 * 60_000,
   });
   const ready = useMemo(
     () => new Set(versions.data?.items.filter((v) => v.status === 'READY').map((v) => v.postingId)),

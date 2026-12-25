@@ -33,7 +33,6 @@ export function ReviewQueue() {
     queryKey: qk.applications.stats,
     queryFn: ({ signal }) => applicationsApi.stats(signal),
   });
-  const gmail = useQuery({ queryKey: qk.gmail, queryFn: ({ signal }) => applicationsApi.gmail(signal) });
   const approve = useBulkApprove();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
@@ -41,6 +40,12 @@ export function ReviewQueue() {
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   const items = useMemo(() => queue.data?.items ?? [], [queue.data]);
+  // Gmail matters only to applications that go out by e-mail; most queues have none.
+  const gmail = useQuery({
+    queryKey: qk.gmail,
+    queryFn: ({ signal }) => applicationsApi.gmail(signal),
+    enabled: items.some(isEmail),
+  });
   // Drop selections that left the queue (approved elsewhere, or by the last run).
   const live = useMemo(
     () => new Set([...selected].filter((id) => items.some((a) => a.id === id))),
