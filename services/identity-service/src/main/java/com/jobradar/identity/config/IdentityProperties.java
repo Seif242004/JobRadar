@@ -116,7 +116,7 @@ public record IdentityProperties(
 
     /**
      * A service allowed to request client-credentials tokens. Give either the plain {@code secret}
-     * (from the environment; hashed in memory at startup) or a BCrypt {@code secretHash}.
+     * (from the environment; kept in memory as a digest) or a BCrypt {@code secretHash}.
      */
     public record ServiceClient(String id, String secret, String secretHash, List<String> scopes) {
         public ServiceClient {

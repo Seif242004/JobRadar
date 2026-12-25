@@ -69,8 +69,6 @@ public class AuthService {
     private final List<byte[]> sharedInviteCodes;
     private final Duration refreshTokenTtl;
     private final SecureRandom random = new SecureRandom();
-    /** Compared against when the email is unknown, so both paths cost one BCrypt check (no timing oracle). */
-    private final String dummyPasswordHash;
 
     public AuthService(UserRepository users, InviteRepository invites, RefreshTokenRepository refreshTokens,
             PasswordEncoder passwordEncoder, AccessTokenIssuer accessTokens, LoginAttemptGuard loginGuard,
@@ -87,7 +85,6 @@ public class AuthService {
         this.openRegistration = properties.openRegistration();
         this.sharedInviteCodes = properties.inviteCodes().stream().map(AuthService::codeBytes).toList();
         this.refreshTokenTtl = properties.refreshTokenTtl();
-        this.dummyPasswordHash = passwordEncoder.encode("not-a-real-password-" + random.nextLong());
     }
 
     /**
@@ -141,7 +138,8 @@ public class AuthService {
         boolean passwordMatches = candidate
                 .map(user -> passwordMatches(password, user.passwordHash()))
                 .orElseGet(() -> {
-                    passwordMatches(password, dummyPasswordHash);
+                    // An unknown email costs one BCrypt round too, so the time tells nothing about it.
+                    inTurn(() -> passwordEncoder.encode("not-a-real-password"));
                     return false;
                 });
         if (!passwordMatches) {
