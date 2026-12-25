@@ -61,6 +61,8 @@ public final class LocalEventBus {
     private int workers;
     /** Deliveries started and not yet over, held ones included once the bus is open. */
     private final AtomicInteger inFlight = new AtomicInteger();
+    /** Events on their way here, from the moment their publisher queued them until they were handled. */
+    private final AtomicInteger announced = new AtomicInteger();
     /** True on a thread already delivering, so a listener that publishes in turn never waits on itself. */
     private final ThreadLocal<Boolean> delivering = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private volatile boolean open;
@@ -155,12 +157,18 @@ public final class LocalEventBus {
         }
     }
 
+    /** Counts events a publisher has queued but not handed over yet; see {@link LocalPublisherThreads}. */
+    void announced(int change) {
+        announced.addAndGet(change);
+    }
+
     /**
-     * Deliveries going on or waiting for a slot. The refresh job reads this to know when the older events
+     * Deliveries going on or waiting for their turn. The refresh job reads this to know when the older events
      * it sent again have all been handled, and to send the next one only once there is room.
      */
     public int inFlight() {
-        return inFlight.get();
+        // An announced event is counted in both once it is handed over, so the larger number is the total.
+        return Math.max(inFlight.get(), announced.get());
     }
 
     /** For tests: how many deliveries may run at once. */
@@ -264,5 +272,6 @@ public final class LocalEventBus {
             waiting.clear();
         }
         inFlight.set(0);
+        announced.set(0);
     }
 }
