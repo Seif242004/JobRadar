@@ -18,6 +18,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +101,71 @@ class JdbcPostingStore implements PostingStore {
         String sql = "select " + COLUMNS + " from posting where closed_at is null and (" + String.join(" or ", conditions)
                 + ") order by first_seen_at, id limit " + MAX_CANDIDATES;
         return jdbc.sql(sql).params(params).query((rs, n) -> map(rs)).list();
+    }
+
+    @Override
+    public Map<String, Listed> findListed(String source, Collection<String> externalIds) {
+        Map<String, Listed> listed = new HashMap<>();
+        if (externalIds.isEmpty()) {
+            return listed;
+        }
+        // Aliases first: a posting stored under the listing's own ID replaces an older alias of it.
+        jdbc.sql("""
+                select a.external_id, p.id, a.listing_hash, p.source_key, p.closed_at is null as open, true as alias
+                from posting_alias a join posting p on p.id = a.posting_id
+                where a.source = :source and a.external_id = any(cast(:ids as text[]))
+                union all
+                select external_id, id, listing_hash, source_key, closed_at is null, false
+                from posting where source = :source and external_id = any(cast(:ids as text[]))
+                order by alias desc
+                """)
+                .param("source", source)
+                .param("ids", Sql.textArray(List.copyOf(externalIds)))
+                .query(rs -> {
+                    listed.put(rs.getString("external_id"), new Listed(rs.getObject("id", UUID.class),
+                            rs.getString("listing_hash"), rs.getString("source_key"), rs.getBoolean("open"),
+                            rs.getBoolean("alias")));
+                });
+        return listed;
+    }
+
+    @Override
+    public void markSeen(Collection<UUID> ids, Instant seenAt) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        // Neither column is indexed, so PostgreSQL updates the short in-line row in place (HOT) and
+        // leaves the description, the search column and every index alone.
+        jdbc.sql("""
+                update posting set last_seen_at = :at, missed_runs = 0
+                where id = any(cast(:ids as uuid[])) and closed_at is null
+                """)
+                .param("at", ts(seenAt))
+                .param("ids", Sql.uuidArray(ids))
+                .update();
+    }
+
+    @Override
+    public void recordListing(UUID id, String fingerprint) {
+        jdbc.sql("update posting set listing_hash = :hash where id = :id")
+                .param("hash", fingerprint)
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public void recordAlias(String source, String externalId, UUID postingId, String fingerprint) {
+        jdbc.sql("""
+                insert into posting_alias (source, external_id, posting_id, listing_hash)
+                values (:source, :externalId, :posting, :hash)
+                on conflict (source, external_id) do update set
+                    posting_id = excluded.posting_id, listing_hash = excluded.listing_hash
+                """)
+                .param("source", source)
+                .param("externalId", externalId)
+                .param("posting", postingId)
+                .param("hash", fingerprint)
+                .update();
     }
 
     @Override

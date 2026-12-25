@@ -39,6 +39,7 @@ public class InMemoryPostingStore implements PostingStore {
 
     @Override
     public Optional<Posting> findBySourceAndExternalId(String source, String externalId) {
+        fullReads++;
         return rows.values().stream()
                 .filter(p -> p.source().equals(source) && p.externalId().equals(externalId))
                 .findFirst();
@@ -57,6 +58,54 @@ public class InMemoryPostingStore implements PostingStore {
         return url != null && (url.equals(p.applyUrl()) || url.equals(p.sourceUrl()));
     }
 
+    private final Map<UUID, String> listings = new LinkedHashMap<>();
+    private final Map<String, Map.Entry<UUID, String>> aliases = new LinkedHashMap<>();
+    /** Whole postings read or written one by one: what an unchanged listing must not cost. */
+    public int fullReads;
+    public int fullWrites;
+
+    @Override
+    public Map<String, Listed> findListed(String source, Collection<String> externalIds) {
+        Map<String, Listed> listed = new LinkedHashMap<>();
+        for (String id : externalIds) {
+            Map.Entry<UUID, String> alias = aliases.get(source + "/" + id);
+            if (alias != null) {
+                Posting p = rows.get(alias.getKey());
+                listed.put(id, new Listed(p.id(), alias.getValue(), p.sourceKey(), p.open(), true));
+            }
+            rows.values().stream().filter(p -> p.source().equals(source) && p.externalId().equals(id)).findFirst()
+                    .ifPresent(p -> listed.put(id, new Listed(p.id(), listings.get(p.id()), p.sourceKey(), p.open(), false)));
+        }
+        return listed;
+    }
+
+    @Override
+    public void markSeen(Collection<UUID> ids, Instant seenAt) {
+        for (UUID id : ids) {
+            Posting p = rows.get(id);
+            if (p.open()) {
+                rows.put(id, withMissedRuns(p.withLastSeenAt(seenAt), 0));
+            }
+        }
+    }
+
+    @Override
+    public void recordListing(UUID id, String fingerprint) {
+        listings.put(id, fingerprint);
+    }
+
+    @Override
+    public void recordAlias(String source, String externalId, UUID postingId, String fingerprint) {
+        aliases.put(source + "/" + externalId, Map.entry(postingId, fingerprint));
+    }
+
+    private static Posting withMissedRuns(Posting p, int missedRuns) {
+        return new Posting(p.id(), p.source(), p.sourceKey(), p.externalId(), p.companyId(), p.companyName(), p.title(),
+                p.location(), p.remotePolicy(), p.level(), p.jobType(), p.description(), p.applyUrl(), p.applyChannel(),
+                p.applyEmail(), p.sourceUrl(), p.contentHash(), p.postedAt(), p.firstSeenAt(), p.lastSeenAt(),
+                p.closedAt(), p.closeReason(), missedRuns, p.deadline(), p.trust(), p.submittedBy());
+    }
+
     @Override
     public void insert(Posting posting) {
         if (findBySourceAndExternalId(posting.source(), posting.externalId()).isPresent()) {
@@ -67,6 +116,7 @@ public class InMemoryPostingStore implements PostingStore {
 
     @Override
     public void update(Posting posting) {
+        fullWrites++;
         rows.put(posting.id(), posting);
     }
 
@@ -75,11 +125,7 @@ public class InMemoryPostingStore implements PostingStore {
         List<UUID> due = new ArrayList<>();
         for (Posting p : List.copyOf(rows.values())) {
             if (p.open() && sourceKey.equals(p.sourceKey()) && p.lastSeenAt().isBefore(runStartedAt)) {
-                Posting missed = new Posting(p.id(), p.source(), p.sourceKey(), p.externalId(), p.companyId(),
-                        p.companyName(), p.title(), p.location(), p.remotePolicy(), p.level(), p.jobType(),
-                        p.description(), p.applyUrl(), p.applyChannel(), p.applyEmail(), p.sourceUrl(), p.contentHash(),
-                        p.postedAt(), p.firstSeenAt(), p.lastSeenAt(), null, null, p.missedRuns() + 1, p.deadline(),
-                        p.trust(), p.submittedBy());
+                Posting missed = withMissedRuns(p, p.missedRuns() + 1);
                 rows.put(p.id(), missed);
                 if (missed.missedRuns() >= threshold) {
                     due.add(p.id());
