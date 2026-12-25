@@ -27,11 +27,32 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class AuthServiceTest {
 
     private static final String PASSWORD = "correct horse battery";
     private static final String CODE = "ABCD-EFGH-JKMN-PQRS";
+
+    private static final PlatformTransactionManager NO_TRANSACTIONS = new PlatformTransactionManager() {
+        @Override
+        public TransactionStatus getTransaction(TransactionDefinition definition) {
+            return new SimpleTransactionStatus();
+        }
+
+        @Override
+        public void commit(TransactionStatus status) {}
+
+        @Override
+        public void rollback(TransactionStatus status) {}
+    };
+
+    /** Runs each block as it is; IdentityFlowIT covers the real transactions. */
+    private static final TransactionTemplate TX = new TransactionTemplate(NO_TRANSACTIONS);
 
     private final TestIdentity identity = TestIdentity.create();
     private final InMemoryUserRepository users = new InMemoryUserRepository();
@@ -51,7 +72,8 @@ class AuthServiceTest {
     private AuthService service(boolean openRegistration) {
         var properties = TestIdentity.properties(openRegistration);
         return new AuthService(users, invites, refreshTokens, encoder, identity.issuer,
-                new LoginAttemptGuard(properties, identity.clock), events::add, identity.clock, properties);
+                new LoginAttemptGuard(properties, identity.clock), events::add, identity.clock,
+                TX, properties);
     }
 
     private TokenPair register(String email) {
@@ -99,7 +121,8 @@ class AuthServiceTest {
                     base.loginThrottle(), base.bootstrapAdmin(), base.serviceClients(), base.deletionReplay(),
                     List.of(" Recruiters-2027 ", ""));
             AuthService shared = new AuthService(users, invites, refreshTokens, encoder, identity.issuer,
-                    new LoginAttemptGuard(properties, identity.clock), events::add, identity.clock, properties);
+                    new LoginAttemptGuard(properties, identity.clock), events::add, identity.clock,
+                TX, properties);
 
             shared.register(new RegisterCommand("recruiters-2027", "a@example.com", PASSWORD, "A"));
             shared.register(new RegisterCommand("RECRUITERS-2027", "b@example.com", PASSWORD, "B"));
