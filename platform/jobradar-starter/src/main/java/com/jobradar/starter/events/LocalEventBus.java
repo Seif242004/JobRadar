@@ -2,11 +2,11 @@ package com.jobradar.starter.events;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
  * "lite" deploy, see docs/v2/21-free-split-deploy.md).
  *
  * <p>Each {@code @KafkaListener} method of each running service subscribes to its topics. Publishing an
- * envelope calls every subscriber of the topic on the publisher's thread, exactly like separate Kafka
+ * envelope queues it; a delivery then calls every subscriber of the topic, exactly like separate Kafka
  * consumer groups would each receive it. The returned future completes only when every subscriber has
  * handled the message, so Spring Modulith keeps the outbox publication incomplete when any of them
  * fails and republishes it on the next start. Consumers are idempotent (they record handled event ids),
@@ -29,10 +29,11 @@ import org.slf4j.LoggerFactory;
  * after it.
  *
  * <p>At most {@code jobradar.events.local.concurrency} deliveries (a system property, 2 by default; the
- * lite launcher sets it one below the pool size) run at once; other publishers wait their turn. Each outbox publication arrives on its own (virtual)
- * thread, so without this limit a backlog of a thousand postings becomes a thousand listeners at once:
- * every one of them waits for one of a service's two database connections, most time out, and the
- * heap fills with their half-done work until a 512 MB host is killed.
+ * lite launcher sets it one below the pool size) run at once, oldest first; the others wait in a queue.
+ * Without the limit a backlog of a thousand postings becomes a thousand listeners at once: every one of
+ * them waits for one of a service's two database connections, most time out, and the heap fills with
+ * their half-done work until a 512 MB host is killed. And a waiting message is only its text: when each
+ * one waited on the thread that published it, the parked threads of a hundred sign-ups filled the heap.
  */
 public final class LocalEventBus {
 
@@ -55,9 +56,13 @@ public final class LocalEventBus {
     private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
     private final List<Pending> pending = new ArrayList<>();
     private final AtomicLong offsets = new AtomicLong();
-    private final Semaphore slots = new Semaphore(CONCURRENCY, true);
+    /** Messages waiting for their turn, and how many workers are taking them; both guarded by {@code waiting}. */
+    private final ArrayDeque<Pending> waiting = new ArrayDeque<>();
+    private int workers;
     /** Deliveries started and not yet over, held ones included once the bus is open. */
     private final AtomicInteger inFlight = new AtomicInteger();
+    /** Events on their way here, from the moment their publisher queued them until they were handled. */
+    private final AtomicInteger announced = new AtomicInteger();
     /** True on a thread already delivering, so a listener that publishes in turn never waits on itself. */
     private final ThreadLocal<Boolean> delivering = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private volatile boolean open;
@@ -98,14 +103,10 @@ public final class LocalEventBus {
         if (!held.isEmpty()) {
             log.info("Delivering {} event(s) published while services were starting", held.size());
         }
-        // Each held event goes out on its own virtual thread, in turn with every other delivery, so the
-        // caller (the launcher's main thread) goes straight on. Delivering a large backlog here, one
-        // event after another, kept a refresh from ever reaching its fetch and its time limit.
-        for (Pending p : held) {
-            inFlight.incrementAndGet();
-            Thread.ofVirtual().name("local-bus-held-", 0).start(
-                    () -> complete(p.done(), () -> deliverInTurn(p.topic(), p.key(), p.value())));
-        }
+        // They join the queue, so the caller (the launcher's main thread) goes straight on. Delivering a
+        // large backlog here, one event after another, kept a refresh from ever reaching its fetch and its
+        // time limit.
+        held.forEach(this::enqueue);
     }
 
     /** Delivers {@code value} to every subscriber of {@code topic}; see the class comment. */
@@ -117,38 +118,57 @@ public final class LocalEventBus {
                 return done;
             }
         }
-        inFlight.incrementAndGet();
-        complete(done, () -> deliverInTurn(topic, key, value));
+        Pending message = new Pending(topic, key, value, done);
+        if (delivering.get()) {
+            // A listener publishing in turn holds a worker already: deliver here, or it could wait on itself.
+            inFlight.incrementAndGet();
+            deliver(message);
+        } else {
+            enqueue(message);
+        }
         return done;
     }
 
+    private void enqueue(Pending message) {
+        inFlight.incrementAndGet();
+        synchronized (waiting) {
+            waiting.add(message);
+            if (workers == CONCURRENCY) {
+                return;
+            }
+            workers++;
+        }
+        Thread.ofVirtual().name("local-bus-", offsets.get()).start(this::work);
+    }
+
+    /** Delivers waiting messages until none is left. */
+    private void work() {
+        delivering.set(Boolean.TRUE);
+        while (true) {
+            Pending next;
+            synchronized (waiting) {
+                next = waiting.poll();
+                if (next == null) {
+                    workers--;
+                    return;
+                }
+            }
+            deliver(next);
+        }
+    }
+
+    /** Counts events a publisher has queued but not handed over yet; see {@link LocalPublisherThreads}. */
+    void announced(int change) {
+        announced.addAndGet(change);
+    }
+
     /**
-     * Deliveries going on or waiting for a slot. The refresh job reads this to know when the older events
+     * Deliveries going on or waiting for their turn. The refresh job reads this to know when the older events
      * it sent again have all been handled, and to send the next one only once there is room.
      */
     public int inFlight() {
-        return inFlight.get();
-    }
-
-    /** {@link #deliver} once a delivery slot is free; a thread that already holds one goes straight on. */
-    private void deliverInTurn(String topic, String key, String value) {
-        if (delivering.get()) {
-            deliver(topic, key, value);
-            return;
-        }
-        try {
-            slots.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting to deliver a " + topic + " event", e);
-        }
-        delivering.set(Boolean.TRUE);
-        try {
-            deliver(topic, key, value);
-        } finally {
-            delivering.remove();
-            slots.release();
-        }
+        // An announced event is counted in both once it is handed over, so the larger number is the total.
+        return Math.max(inFlight.get(), announced.get());
     }
 
     /** For tests: how many deliveries may run at once. */
@@ -156,20 +176,26 @@ public final class LocalEventBus {
         return CONCURRENCY;
     }
 
-    private void complete(CompletableFuture<Void> done, Runnable work) {
-        RuntimeException failure = null;
+    /** Calls the subscribers and tells the publisher how it went; never throws, so a worker lives on. */
+    private void deliver(Pending message) {
+        CompletableFuture<Void> done = message.done();
+        Throwable failure = null;
         try {
-            work.run();
-        } catch (RuntimeException e) {
+            deliver(message.topic(), message.key(), message.value());
+        } catch (RuntimeException | Error e) {
             failure = e;
         } finally {
             // Count the delivery as over before anyone waiting on it wakes up.
             inFlight.decrementAndGet();
         }
-        if (failure == null) {
-            done.complete(null);
-        } else {
-            done.completeExceptionally(failure);
+        try {
+            if (failure == null) {
+                done.complete(null);
+            } else {
+                done.completeExceptionally(failure);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Recording the outcome of a {} event failed: {}", message.topic(), e.getMessage());
         }
     }
 
@@ -242,6 +268,10 @@ public final class LocalEventBus {
             pending.clear();
             open = false;
         }
+        synchronized (waiting) {
+            waiting.clear();
+        }
         inFlight.set(0);
+        announced.set(0);
     }
 }

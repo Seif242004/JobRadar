@@ -59,7 +59,7 @@ class LocalEventBusTest {
         assertThat(a.records).containsExactly("t1/k={\"x\":1}");
         assertThat(b.strings).containsExactly("{\"x\":1}");
 
-        assertThat(bus.publish("t2", "k", "two")).isCompletedWithValue(null);
+        assertThat(bus.publish("t2", "k", "two")).succeedsWithin(5, TimeUnit.SECONDS);
         assertThat(a.records).hasSize(1);
         assertThat(b.strings).containsExactly("{\"x\":1}", "two");
     }
@@ -95,7 +95,7 @@ class LocalEventBusTest {
         bus.subscribe("a", List.of("t"), a, Recorder.class.getDeclaredMethod("onRecord", ConsumerRecord.class));
         bus.open();
 
-        assertThat(bus.publish("t", "k", "v")).isCompletedWithValue(null);
+        assertThat(bus.publish("t", "k", "v")).succeedsWithin(5, TimeUnit.SECONDS);
         assertThat(a.records).containsExactly("t/k=v");
     }
 
@@ -108,7 +108,7 @@ class LocalEventBusTest {
         bus.open();
 
         CompletableFuture<Void> done = bus.publish("t", "k", "v");
-        assertThat(done).isCompletedExceptionally();
+        assertThat(done).failsWithin(5, TimeUnit.SECONDS);
         assertThat(ok.strings).containsExactly("v");
     }
 
@@ -119,7 +119,7 @@ class LocalEventBusTest {
         bus.open();
         bus.unsubscribe("a");
 
-        assertThat(bus.publish("t", "k", "v")).isCompletedWithValue(null);
+        assertThat(bus.publish("t", "k", "v")).succeedsWithin(5, TimeUnit.SECONDS);
         assertThat(a.strings).isEmpty();
     }
 
@@ -150,6 +150,24 @@ class LocalEventBusTest {
             CompletableFuture.allOf(all.toArray(CompletableFuture[]::new)).get(30, TimeUnit.SECONDS);
         }
         assertThat(slow.peak.get()).isBetween(1, LocalEventBus.concurrency());
+    }
+
+    @Test
+    void publishingDoesNotHoldThePublisherWhileOthersAreDelivered() throws Exception {
+        Gate gate = new Gate();
+        bus.subscribe("slow", List.of("t"), gate, Gate.class.getDeclaredMethod("onString", String.class));
+        bus.open();
+
+        // On this one thread: each publish returns although the first listener is still busy.
+        List<CompletableFuture<Void>> all = new ArrayList<>();
+        for (int i = 0; i < 1_000; i++) {
+            all.add(bus.publish("t", "k", "v" + i));
+        }
+        assertThat(bus.inFlight()).isEqualTo(1_000);
+
+        gate.release.countDown();
+        CompletableFuture.allOf(all.toArray(CompletableFuture[]::new)).get(30, TimeUnit.SECONDS);
+        assertThat(bus.inFlight()).isZero();
     }
 
     static class Republisher {

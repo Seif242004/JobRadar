@@ -15,6 +15,7 @@ import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProce
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
@@ -40,7 +41,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@code @KafkaListener} methods are not turned into Kafka consumers; they subscribe to the bus.</li>
  * </ul>
  */
-@AutoConfiguration(after = OutboxAutoConfiguration.class)
+// Before Boot's task executor, which otherwise adds a second AsyncConfigurer; Spring accepts only one.
+@AutoConfiguration(after = OutboxAutoConfiguration.class, before = TaskExecutionAutoConfiguration.class)
 @ConditionalOnClass({EventExternalizationConfiguration.class, KafkaListener.class})
 @ConditionalOnProperty(name = LocalTransportAutoConfiguration.TRANSPORT, havingValue = "local")
 public class LocalTransportAutoConfiguration {
@@ -105,6 +107,11 @@ public class LocalTransportAutoConfiguration {
     @ConditionalOnProperty(name = AUTO_OPEN, havingValue = "true", matchIfMissing = true)
     ApplicationListener<ApplicationReadyEvent> jobRadarLocalOpen() {
         return event -> LocalEventBus.get().open();
+    }
+
+    @Bean
+    LocalPublisherThreads jobRadarLocalPublisherThreads() {
+        return new LocalPublisherThreads(LocalEventBus.get());
     }
 
     /** The outbox's transport: the envelope as JSON, to the topic and key the routing names. */

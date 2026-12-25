@@ -325,6 +325,11 @@ public final class LiteLauncher {
         // A delivered event is deleted rather than kept with its payload, so the free database's
         // 500 MB is not slowly filled with history.
         a.add("--spring.modulith.events.completion-mode=delete");
+        // By default the thread that sends an event waits, inside its transaction, until every listener is
+        // done with it. A hundred sign-ups left 3,000 such threads waiting for the event bus and filled the
+        // heap. This way it only leaves a note to mark the event delivered; a crash in between sends the
+        // event again, which the idempotent consumers ignore.
+        a.add("--spring.modulith.events.completion=in-interceptor");
         a.add("--spring.cloud.gateway.server.webflux.enabled=false");
         a.addAll(LEAN);
         // Internal credentials, derived rather than configured.
