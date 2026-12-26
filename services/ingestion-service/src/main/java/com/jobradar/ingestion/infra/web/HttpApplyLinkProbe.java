@@ -127,8 +127,11 @@ public class HttpApplyLinkProbe implements ApplyLinkProbe {
         return !UrlPostingReader.blocked(url) && robots.allows(url);
     }
 
-    /** Greenhouse sends a closed job's link back to the board with {@code ?error=true}. */
+    /** Greenhouse sends a closed job's link back with {@code ?error=true}, SuccessFactors to {@code /errorpage/}. */
     static boolean closedRedirect(URI next) {
+        if (next.getPath() != null && next.getPath().startsWith("/errorpage")) {
+            return true;
+        }
         String query = next.getRawQuery();
         return query != null && ("&" + query.toLowerCase(Locale.ROOT) + "&").contains("&error=true&");
     }

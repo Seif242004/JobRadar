@@ -64,6 +64,41 @@ class PublicBoardConnectorTests {
     }
 
     @Test
+    void readsAnEmployersSuccessFactorsSiteFromItsSitemap() {
+        String site = "https://careers.example.com";
+        SourceDefinition egypt = Sources.of("successfactors:example", "successfactors", Map.of(
+                "sitemapUrl", site + "/sitemap.xml",
+                "jobUrlPattern", "(?i)/job/(?:Cairo|Giza)-(?!.*\\b(?:senior|manager)\\b).+/\\d+/?$",
+                "idPattern", "/(\\d+)/?$", "idPrefix", "example:", "keywords", "engineer"));
+        http.on(site + "/robots.txt", FetchResponse.ok("User-agent: *\nDisallow: /services/\n"))
+                .on(site + "/sitemap.xml", FetchResponse.ok("<urlset>"
+                        + "<url><loc>" + site + "/job/Cairo-AI-&amp;-Automation-Engineer/14680/</loc></url>"
+                        + "<url><loc>" + site + "/job/Cairo-Senior-DevOps-Engineer/2/</loc></url>"
+                        + "<url><loc>" + site + "/job/Pune-Software-Engineer/3/</loc></url></urlset>"))
+                .on(site + "/job/Cairo-AI-&-Automation-Engineer/14680/", FetchResponse.ok("""
+                        <div itemscope itemtype="http://schema.org/JobPosting">
+                        <span itemprop="jobLocation" itemscope itemtype="http://schema.org/Place">
+                        <span itemprop="address"><meta itemprop="streetAddress" content="Cairo, EG"></span></span>
+                        <meta itemprop="datePosted" content="Thu Dec 10 02:00:00 UTC 2026">
+                        <meta itemprop="validThrough" content="Fri Jan 08 23:00:00 UTC 2027">
+                        <meta itemprop="hiringOrganization" content="Example"><h1>
+                        <span itemprop="title">AI &amp; Automation Engineer
+                        </span></h1><span itemprop="description"><p>Build agents.</p><p>Python.</p></span></div>"""));
+
+        assertThat(new PublicBoardConnector("successfactors", http, Fixtures.noWaitLimiter(), robots, clock).fetch(egypt))
+                .singleElement().satisfies(p -> {
+                    assertThat(p.externalId()).isEqualTo("example:14680");
+                    assertThat(p.title()).isEqualTo("AI & Automation Engineer");
+                    assertThat(p.companyName()).isEqualTo("Example");
+                    assertThat(p.location()).isEqualTo("Cairo, Egypt");
+                    assertThat(p.description()).isEqualTo("Build agents.\nPython.");
+                    assertThat(p.postedAt()).isEqualTo(Instant.parse("2026-12-10T02:00:00Z"));
+                    assertThat(p.deadline()).isNull();
+                });
+        assertThat(http.requested).hasSize(3);
+    }
+
+    @Test
     void aJobPageReadInTheLastDayIsNotDownloadedAgain() {
         http.fixture(LISTING, "wuzzuf/listing.html").fixture(JAVA_JOB, "wuzzuf/job.html");
 
