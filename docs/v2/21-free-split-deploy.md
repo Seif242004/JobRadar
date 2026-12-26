@@ -104,9 +104,10 @@ answers and shows one line, "Starting the server", instead of errors (`frontend/
 3. In GitHub: **Settings > Secrets and variables > Actions > New repository secret**, name
    `SUPABASE_DB_URL`, value the URI.
 4. In Supabase: **Database > Settings > Connection pooling**, set **Pool size** to **30**.
-   Each service keeps at most 2 connections (Flyway needs both while it migrates) and lets them
-   go after 20 idle seconds, so the API and a refresh run rarely hold more than a few each. The
-   default of 15 is too small while both start at once.
+   Each service opens at most 2 connections (Flyway needs both while it migrates). The API lets idle
+   ones go after a minute; a refresh keeps one per service until it ends, so it doesn't pay for a new
+   TLS handshake every half minute, and lets the second go after 20 idle seconds. The default of 15
+   is too small while both start at once.
 
 ### 2. Render
 
