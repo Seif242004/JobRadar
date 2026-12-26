@@ -37,7 +37,8 @@ import org.jsoup.parser.Parser;
 
 /**
  * Reads a public job board the way a search engine does: its public listing pages or job sitemap,
- * then each job page's own schema.org {@code JobPosting} data. Used for Wuzzuf and Bayt.
+ * then each job page's own schema.org {@code JobPosting} data. Used for Wuzzuf, Bayt and the career sites
+ * that employers run on SAP SuccessFactors.
  *
  * <p>The rules it keeps, whatever the configuration says:
  * <ul>
@@ -51,7 +52,8 @@ import org.jsoup.parser.Parser;
  *
  * <p>Config: {@code listingUrls} (public listing pages, newest first) and/or {@code sitemapUrl} (a
  * sitemap or sitemap index), {@code jobUrlPattern} (regex a job page URL matches), {@code idPattern}
- * (regex whose group 1 is the job's ID in that URL), optional {@code keywords} (a job URL must contain
+ * (regex whose group 1 is the job's ID in that URL), {@code idPrefix} (put before that ID where several
+ * sites share this type and an ID is only unique inside one), optional {@code keywords} (a job URL must contain
  * one of them), {@code maxJobsPerRun} and {@code sitemapInclude} (regex of child sitemaps to open).
  */
 public class PublicBoardConnector implements SourceConnector {
@@ -133,7 +135,8 @@ public class PublicBoardConnector implements SourceConnector {
             if (!keywords.isEmpty() && keywords.stream().noneMatch(url.toLowerCase(Locale.ROOT)::contains)) {
                 continue;
             }
-            readJob(URI.create(url), idPattern, config.string("companyName"), perMinute).ifPresent(postings::add);
+            readJob(URI.create(url), idPattern, config.string("idPrefix", ""), config.string("companyName"), perMinute)
+                    .ifPresent(postings::add);
         }
         evictOld();
         return postings;
@@ -180,7 +183,8 @@ public class PublicBoardConnector implements SourceConnector {
                 .toList();
     }
 
-    private Optional<RawPosting> readJob(URI url, Pattern idPattern, String companyFallback, int perMinute) {
+    private Optional<RawPosting> readJob(URI url, Pattern idPattern, String idPrefix, String companyFallback,
+            int perMinute) {
         Cached cached = pages.get(url.toString());
         if (cached != null && cached.at().isAfter(clock.instant().minus(PAGE_CACHE_TTL))) {
             return Optional.of(cached.posting());
@@ -198,7 +202,7 @@ public class PublicBoardConnector implements SourceConnector {
         }
         Optional<RawPosting> posting = HtmlPostingExtractor.extract(page.body()).map(job -> new RawPosting(
                 type,
-                externalId(url.toString(), idPattern),
+                idPrefix + externalId(url.toString(), idPattern),
                 job.companyName() != null ? job.companyName() : companyFallback,
                 job.title(),
                 job.location(),

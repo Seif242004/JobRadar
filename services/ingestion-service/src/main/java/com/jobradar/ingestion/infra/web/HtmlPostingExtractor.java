@@ -4,9 +4,14 @@ import com.jobradar.contracts.events.RemotePolicy;
 import com.jobradar.ingestion.domain.HtmlText;
 import com.jobradar.ingestion.infra.http.JsonText;
 import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -15,8 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads a posting out of a public job page. The page's own schema.org {@code JobPosting} data
- * (JSON-LD) is preferred, because that is what the employer publishes for search engines; failing
- * that, the page title and its main visible text minus scripts, styles and navigation.
+ * (JSON-LD, or the same fields as microdata) is preferred, because that is what the employer publishes
+ * for search engines; failing that, the page title and its main visible text minus scripts, styles and
+ * navigation.
  */
 public final class HtmlPostingExtractor {
 
@@ -26,6 +32,9 @@ public final class HtmlPostingExtractor {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int MAX_TITLE = 200;
+    private static final Pattern COUNTRY_CODE = Pattern.compile(", [A-Z]{2}$");
+    private static final DateTimeFormatter JAVA_DATE =
+            DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH);
 
     private HtmlPostingExtractor() {}
 
@@ -38,7 +47,7 @@ public final class HtmlPostingExtractor {
         if (structured.isPresent()) {
             return structured;
         }
-        return fromPage(doc);
+        return fromMicrodata(doc).or(() -> fromPage(doc));
     }
 
     private static Optional<Extracted> fromJsonLd(Document doc) {
@@ -53,6 +62,52 @@ public final class HtmlPostingExtractor {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code itemprop} attributes, the older form of the same data; SAP SuccessFactors career sites use it.
+     * Their {@code validThrough} is left out: it moves on every day a job stays open, so it is no deadline.
+     */
+    private static Optional<Extracted> fromMicrodata(Document doc) {
+        Element job = doc.selectFirst("[itemtype~=(?i)^https?://schema\\.org/JobPosting/?$]");
+        String title = job == null ? null : itemprop(job, "title");
+        Element description = job == null ? null : job.selectFirst("[itemprop=description]");
+        if (title == null || description == null) {
+            return Optional.empty();
+        }
+        doc.outputSettings().prettyPrint(false); // its own line breaks would add to the page's
+        return Optional.of(new Extracted(clean(title), itemprop(job, "hiringOrganization"),
+                withCountryName(itemprop(job, "streetAddress")), null, HtmlText.plain(description.html()),
+                posted(itemprop(job, "datePosted")), null, itemprop(job, "employmentType")));
+    }
+
+    private static String itemprop(Element job, String name) {
+        Element element = job.selectFirst("[itemprop=" + name + "]");
+        return element == null ? null
+                : HtmlText.blankToNull(element.hasAttr("content") ? element.attr("content") : element.text());
+    }
+
+    /** "Cairo, EG" is how these sites write a place: spelled out, "Cairo, Egypt" matches the other sources. */
+    private static String withCountryName(String place) {
+        if (place == null || !COUNTRY_CODE.matcher(place).find()) {
+            return place;
+        }
+        int comma = place.lastIndexOf(',');
+        return place.substring(0, comma + 2)
+                + Locale.of("", place.substring(comma + 2)).getDisplayCountry(Locale.ENGLISH);
+    }
+
+    /** An ISO date, or "Thu Dec 10 02:00:00 UTC 2026", which these sites print. */
+    private static Instant posted(String value) {
+        Instant iso = HtmlText.instant(value);
+        if (iso != null || value == null) {
+            return iso;
+        }
+        try {
+            return ZonedDateTime.parse(value, JAVA_DATE).toInstant();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** Finds a JobPosting anywhere in the JSON: a single object, an array or an {@code @graph}. */

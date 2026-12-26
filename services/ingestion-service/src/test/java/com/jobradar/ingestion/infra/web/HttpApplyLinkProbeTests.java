@@ -103,6 +103,14 @@ class HttpApplyLinkProbeTests {
     }
 
     @Test
+    void successFactorsSendingTheLinkToItsErrorPageIsClosed() {
+        http.on("https://careers.acme.example/robots.txt", FetchResponse.ok("User-agent: *\nDisallow: /error\n"));
+        http.on("https://careers.acme.example/job/Cairo-Engineer/1/",
+                new FetchResponse(302, "", null, "/errorpage/?errortype=Exception"));
+        assertThat(check("https://careers.acme.example/job/Cairo-Engineer/1/")).isEqualTo(LinkState.GONE);
+    }
+
+    @Test
     void anOrdinaryRedirectIsFollowed() {
         http.on("https://acme.example/robots.txt", FetchResponse.status(404));
         http.on("https://acme.example/j/1", new FetchResponse(301, "", null, "/jobs/1"));

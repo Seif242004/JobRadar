@@ -179,6 +179,11 @@ Added on 2026-12-25, after a check of about 300 company boards and a dozen other
 - **Amazon** (`amazon:egypt`): the careers site's own search, one request twice a day, tech titles only. It has
   no published API terms; `robots.txt` allows the address and is checked before every run, as for the public
   boards. `JOBRADAR_PUBLIC_BOARDS=false` turns it off with them.
+- **VOIS and Capgemini** (`successfactors:vodafone`, `successfactors:capgemini`, added 2026-12-26): career sites
+  on SAP SuccessFactors. Their `robots.txt` disallows the search feed but allows the sitemap and the job pages, so
+  the sitemap picks the jobs in Egypt with a tech title below senior level (3 and 18 that day, one of them a VOIS
+  student programme) and only those pages are read, twice a day. A new employer on the same system is one more
+  entry in `application.yml`.
 - **Switched off:** Robusta's Workable board and Sylndr's Lever board, which answer 404. Robusta's jobs still
   arrive through the Workable search.
 
@@ -192,6 +197,7 @@ Looked at and left out:
 | Working Nomads | Its JSON feed publishes no terms of use, so there is nothing to stay within. |
 | Forasna | Wuzzuf's sister site for non-office jobs; it refuses cloud servers the same way and adds no software roles. |
 | Workday boards (Valeo, PwC, Dell, Vodafone, HPE and 25 more) | Workday answers a GitHub runner with HTTP 429 even for `robots.txt`. |
+| EY, Atos, Oracle Egypt | EY's and Oracle's jobs in Egypt are senior or ERP consulting, Atos had one (2026-12-26). |
 | Microsoft Careers | Its `robots.txt` disallows the search address. |
 | The Muse | Its public API answers 404. |
 | Simplify's internship lists on GitHub | 36,000 rows and 25 MB a read, made for students in the US. |
@@ -230,6 +236,7 @@ Postings older than a day get few reads, so in production (the Oracle VM sets
 | Workable Egypt, early career | 3 hours | six requests a run; Workable refuses more than about eight |
 | Workable Egypt tech and UAE, Himalayas internships and entry level | 6 hours | few new jobs a day |
 | Amazon Egypt | 12 hours | one request |
+| VOIS, Capgemini | 12 hours | a sitemap and up to 25 or 30 job pages, 15 a minute |
 | Gmail job alerts | 5 minutes | your own mailbox |
 | Remotive | 6 hours | its terms allow 4 requests a day |
 | JSearch (Google for Jobs) | 8 hours to 4 days | free plan: 200 requests a month, see below |
