@@ -1,9 +1,11 @@
 name: round3-probe
 on: { push: { branches: [probe-round3] } }
-permissions: { contents: read, packages: read }
+permissions: { contents: read }
 jobs:
-  boards:
+  live:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: python3 .github/scripts/round3.py
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - run: ./mvnw -B -ntp -pl services/ingestion-service -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest=LiveProbeTests 2>&1 | grep -E "PROBE|ERROR|BUILD" | head -80
