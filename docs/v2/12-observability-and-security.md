@@ -101,7 +101,8 @@ expiring in < 14 days; backup older than 26 h.
   `localStorage` so a reload restores the session; the strict CSP below is the main defence against
   script that could read it. Planned hardening: deliver it as an `HttpOnly; Secure; SameSite=Strict`
   cookie scoped to `/api/auth`, so page script can never read it.
-- **Passwords:** adaptive hash via `DelegatingPasswordEncoder` (bcrypt), generic error messages,
+- **Passwords:** bcrypt at cost 10 (`JOBRADAR_PASSWORD_HASH_STRENGTH`; OWASP's minimum, 0.85 s on a tenth of a
+  processor; an account moves to a new cost at its next sign-in), generic error messages,
   login throttled per IP and per account with exponential back-off.
 - **Service tokens:** background work uses client-credentials tokens from `POST /oauth2/token`
   (`scope=internal`, 5 minutes, cached and refreshed by the starter's `ServiceTokenProvider`).
