@@ -1,0 +1,27 @@
+name: round3-probe
+on: { push: { branches: [probe-round3] } }
+permissions: { contents: read, packages: read }
+jobs:
+  boards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 .github/scripts/round3.py
+  twice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Two refreshes in a row on a throwaway database
+        env: { DATABASE_URL: "postgresql://postgres:check@localhost:5432/postgres" }
+        run: |
+          docker run -d --name scratch -p 5432:5432 -e POSTGRES_PASSWORD=check pgvector/pgvector:pg17 >/dev/null; sleep 12
+          docker pull -q ghcr.io/seif242004/jobradar/jobradar-lite:latest
+          for n in 1 2; do
+            docker run --rm --network host -e DATABASE_URL -e JOBRADAR_MODE=refresh -e LITE_DB_POOL_SIZE=2 -e LITE_HEAP=1g -e LITE_REFRESH_BUDGET=PT14M ghcr.io/seif242004/jobradar/jobradar-lite:latest > run$n.log 2>&1 || true
+            echo "=== pass $n"; grep -E "Source .*(fetched|refused|limited|failed)|Refresh finished|Refresh stopped" run$n.log | grep -oE "(Source|Refresh) .*" | cut -c1-220 | sort
+            docker exec scratch psql -U postgres -c "select source, count(*) from ingestion.posting group by 1 order by 2 desc"
+            docker exec scratch psql -U postgres -c "create table if not exists public.snap as select id, source, source_key, external_id, title, location, md5(description) d, listing_hash h from ingestion.posting" 
+            docker exec scratch psql -U postgres -c "update ingestion.source set last_run_at = now() - interval '6 days', blocked_until = null where not paused"
+          done
+          docker exec scratch psql -U postgres -c "select p.source, s.source_key as was, p.source_key as now, count(*), count(*) filter (where s.title is distinct from p.title) title, count(*) filter (where s.location is distinct from p.location) loc, count(*) filter (where s.d is distinct from md5(p.description)) descr from ingestion.posting p join public.snap s using (id) where s.h is distinct from p.listing_hash or s.source_key is distinct from p.source_key group by 1,2,3 order by 4 desc limit 60"
+          docker exec scratch psql -U postgres -c "select a.source, count(*) from ingestion.posting_alias a group by 1"
