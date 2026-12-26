@@ -220,6 +220,9 @@ export const profileApi = {
   get: (signal?: AbortSignal) => request(P, { schema: profileSchema, signal }),
   savePreferences: (prefs: PreferencesInput) =>
     request(`${P}/preferences`, { method: 'PUT', body: prefs, schema: preferencesSchema }),
+  /** Only the excluded words change; every other preference stays as it is. */
+  saveExclusions: (excludeKeywords: string[]) =>
+    request(`${P}/preferences`, { method: 'PATCH', body: { excludeKeywords }, schema: preferencesSchema }),
   saveHeader: (header: CvHeader) =>
     request(`${P}/header`, { method: 'PUT', body: header, schema: headerSchema }),
   preferencesFromCv: (signal?: AbortSignal) =>

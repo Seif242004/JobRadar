@@ -166,7 +166,7 @@ export function OverflowMenu({
         onClick={() => {
           // Near the bottom of the screen the menu opens upward, and grows from the button's top edge.
           const box = button.current?.getBoundingClientRect();
-          setUpward(box ? box.bottom > window.innerHeight - 220 : false);
+          setUpward(box ? box.bottom > window.innerHeight - 60 - items.length * 48 : false);
           setOpen((o) => !o);
         }}
         className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-line-strong bg-surface px-3 text-ink-2 hover:bg-raised hover:text-ink pointer-coarse:h-11"
@@ -198,11 +198,11 @@ export function OverflowMenu({
                 item.onSelect();
               }}
               className={cn(
-                'flex h-10 w-full items-center gap-3 rounded-sm px-3 text-left hover:bg-raised pointer-coarse:h-11',
+                'flex min-h-10 w-full items-center gap-3 rounded-sm px-3 py-2 text-left hover:bg-raised pointer-coarse:min-h-11',
                 item.tone === 'danger' ? 'text-danger' : 'text-ink-2 hover:text-ink',
               )}
             >
-              <Icon name={item.icon} size={16} />
+              <Icon name={item.icon} size={16} className="shrink-0" />
               {item.label}
             </button>
           ))}
