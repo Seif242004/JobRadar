@@ -55,5 +55,15 @@ function hideSplash() {
 }
 
 void start().then((started) => {
-  if (started) requestAnimationFrame(hideSplash);
+  if (!started) return;
+  requestAnimationFrame(hideSplash);
+  // Keeps the site's files on the device for the next visit (public/site-sw.js). After the page has
+  // loaded, so it never competes with it. The demo has its own worker, the mock API.
+  if (import.meta.env.PROD && import.meta.env.VITE_API_MOCK !== 'true' && 'serviceWorker' in navigator) {
+    const register = () => {
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}site-sw.js`).catch(() => undefined);
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+  }
 });
