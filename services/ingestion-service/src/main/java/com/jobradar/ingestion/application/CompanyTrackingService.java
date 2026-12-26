@@ -73,6 +73,7 @@ public class CompanyTrackingService {
         }
         sources.upsert(new SourceDefinition(key, board.sourceType(), new SourceConfig(config), true, SCHEDULE,
                 RATE_LIMIT_PER_MINUTE, null, null));
+        service.changed();
         startFirstRead(key);
         return new Tracked(service.view(key), true);
     }
