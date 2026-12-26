@@ -85,7 +85,7 @@ public class SourceRunner {
             SourceConnector connector = connectors.find(source.type())
                     .orElseThrow(() -> new IllegalStateException("no connector for source type '" + source.type() + "'"));
             List<RawPosting> fetched = connector.fetch(source);
-            BatchResult result = ingestion.ingest(source, fetched);
+            BatchResult result = ingestion.ingest(source, fetched, connector.completeListing());
             // A run where some postings failed to store must not close them for being "missing".
             int closed = connector.completeListing() && result.errors() == 0 ? closer.closeMissing(source, startedAt) : 0;
             String error = result.errors() == 0 ? null
