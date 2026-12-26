@@ -22,10 +22,21 @@ public class IdentityConfig {
         return Clock.systemUTC();
     }
 
-    /** BCrypt: salted, deliberately slow, and the cost can rise with hardware (cost 12 is about 250 ms). */
+    /** BCrypt: salted, deliberately slow, at the cost of {@code password-hash-strength}. */
     @Bean
     PasswordEncoder passwordEncoder(IdentityProperties properties) {
-        return new BCryptPasswordEncoder(properties.passwordHashStrength());
+        return passwordEncoder(properties.passwordHashStrength());
+    }
+
+    /** Also asks for a new hash when the stored one was made at another cost, lower or higher. */
+    public static PasswordEncoder passwordEncoder(int strength) {
+        String current = "$%02d$".formatted(strength);
+        return new BCryptPasswordEncoder(strength) {
+            @Override
+            protected boolean upgradeEncodingNonNull(String hash) {
+                return !hash.startsWith(current, 3);
+            }
+        };
     }
 
     @Bean

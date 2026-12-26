@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jobradar.contracts.events.UserRegistered;
+import com.jobradar.identity.config.IdentityConfig;
 import com.jobradar.identity.config.IdentityProperties;
 import com.jobradar.identity.domain.AppUser;
 import com.jobradar.identity.domain.Invite;
@@ -177,6 +178,27 @@ class AuthServiceTest {
                     .isEqualTo(identity.clock.instant());
             // Registration and login are two separate sessions (two families).
             assertThat(refreshTokens.all()).extracting(RefreshToken::familyId).doesNotHaveDuplicates();
+        }
+
+        @Test
+        void movesAnAccountToTodaysHashingCostOnceItsPasswordWasChecked() {
+            AppUser user = users.findByEmail("seif@example.com").orElseThrow();
+            String slower = new BCryptPasswordEncoder(6).encode(PASSWORD);
+            user.changePassword(slower);
+            var properties = TestIdentity.properties(false);
+            var today = new AuthService(users, invites, refreshTokens, IdentityConfig.passwordEncoder(4), identity.issuer,
+                    new LoginAttemptGuard(properties, identity.clock), events::add, identity.clock, TX, properties);
+
+            assertThatThrownBy(() -> today.login("seif@example.com", "wrong password!", "10.0.0.1"));
+            assertThat(user.passwordHash()).isEqualTo(slower);
+
+            today.login("seif@example.com", PASSWORD, "10.0.0.1");
+            String moved = users.findByEmail("seif@example.com").orElseThrow().passwordHash();
+            assertThat(moved).startsWith("$2a$04$");
+            assertThat(encoder.matches(PASSWORD, moved)).isTrue();
+
+            today.login("seif@example.com", PASSWORD, "10.0.0.1");
+            assertThat(users.findByEmail("seif@example.com").orElseThrow().passwordHash()).isEqualTo(moved);
         }
 
         @Test

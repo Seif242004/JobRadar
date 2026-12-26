@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param refreshTokenTtl    lifetime of each refresh token (sliding: every refresh issues a fresh one)
  * @param serviceTokenTtl    lifetime of client-credentials tokens
  * @param inviteTtl          default validity of a new invite
- * @param passwordHashStrength BCrypt cost factor (log2 rounds)
+ * @param passwordHashStrength BCrypt cost factor (log2 rounds); accounts move to a new one at their next sign-in
  * @param keys               signing key encryption and rotation
  * @param loginThrottle      brute-force protection for {@code POST /auth/login}
  * @param bootstrapAdmin     the first administrator, created when the user table is empty
@@ -44,7 +44,7 @@ public record IdentityProperties(
         refreshTokenTtl = Objects.requireNonNullElse(refreshTokenTtl, Duration.ofDays(30));
         serviceTokenTtl = Objects.requireNonNullElse(serviceTokenTtl, Duration.ofMinutes(10));
         inviteTtl = Objects.requireNonNullElse(inviteTtl, Duration.ofDays(7));
-        passwordHashStrength = Objects.requireNonNullElse(passwordHashStrength, 12);
+        passwordHashStrength = Objects.requireNonNullElse(passwordHashStrength, 10);
         keys = Objects.requireNonNullElse(keys, new Keys(null, null, null, null));
         loginThrottle = Objects.requireNonNullElse(loginThrottle, new LoginThrottle(null, null, null, null));
         bootstrapAdmin = Objects.requireNonNullElse(bootstrapAdmin, new BootstrapAdmin(null, null, null));
