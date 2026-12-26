@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.jobradar.contracts.events.ProfileSection;
@@ -16,6 +17,7 @@ import com.jobradar.matching.Fixtures;
 import com.jobradar.matching.application.port.BulletStore;
 import com.jobradar.matching.application.port.DownstreamException;
 import com.jobradar.matching.application.port.MatchStore.Previous;
+import com.jobradar.matching.application.port.MatchStore.StoredMatch;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.ProfileDirectory;
@@ -24,6 +26,7 @@ import com.jobradar.matching.application.port.ProfileDirectory.Profile;
 import com.jobradar.matching.application.port.UserProfileStore;
 import com.jobradar.matching.domain.EligibilityFilter;
 import com.jobradar.matching.domain.MatchingPreferences;
+import com.jobradar.matching.domain.PostingSnapshot;
 import com.jobradar.matching.domain.UserMatchingProfile;
 import java.time.Clock;
 import java.time.Duration;
@@ -159,6 +162,47 @@ class ProfileSyncTest {
         verify(scorer).scoreForUser(any(), any(), any(), any());
     }
 
+    @Test
+    void hidingACompanyTakesItsJobsOffTheListWithoutReadingAnyPostingsText() {
+        givenProfile(List.of(unchanged), excluding("company:Acme"));
+        when(bullets.hashes(userId)).thenReturn(Map.of(unchanged.id(), Hashing.sha256(unchanged.text())));
+        when(users.findForUpdate(userId)).thenReturn(Optional.of(stored(Fixtures.student())));
+        var hidden = Fixtures.internship(Duration.ofHours(1));
+        var other = new PostingSnapshot(UUID.randomUUID(), "Backend Intern", "Beta", null, null, null, null, null, 0,
+                "greenhouse", 0.9, null, null, NOW, null);
+        var shown = List.of(match(hidden), match(other));
+        when(matches.outlines(userId)).thenReturn(shown);
+
+        sync.onProfileChanged(userId, Set.of(ProfileSection.PREFERENCES));
+
+        verify(users).upsert(any(), eq(NOW));
+        verify(scorer).recheckEligibility(any(), eq(shown.getFirst()));
+        verifyNoMoreInteractions(scorer);
+        verifyNoInteractions(postings);
+    }
+
+    @Test
+    void takingAnExclusionBackScoresThePostingsAgain() {
+        givenProfile(List.of(unchanged));
+        when(bullets.hashes(userId)).thenReturn(Map.of(unchanged.id(), Hashing.sha256(unchanged.text())));
+        when(users.findForUpdate(userId)).thenReturn(Optional.of(stored(excluding("company:Acme"))));
+        givenOneOpenPosting();
+
+        sync.onProfileChanged(userId, Set.of(ProfileSection.PREFERENCES));
+
+        verify(scorer).scoreForUser(any(), any(), any(), any());
+    }
+
+    private static MatchingPreferences excluding(String word) {
+        var s = Fixtures.student();
+        return new MatchingPreferences(s.roles(), s.levels(), s.cities(), s.remote(), s.jobTypes(), s.maxPostingAgeDays(),
+                List.of(word), s.titleKeywords(), s.maxYearsExperience(), s.timezone());
+    }
+
+    private StoredMatch match(PostingSnapshot posting) {
+        return new StoredMatch(MatchScorer.ineligible(userId, posting, "x", NOW), posting);
+    }
+
     private UserMatchingProfile stored(MatchingPreferences preferences) {
         return new UserMatchingProfile(userId, preferences, List.of(), List.of("Acme"));
     }
@@ -170,7 +214,11 @@ class ProfileSyncTest {
     }
 
     private void givenProfile(List<Bullet> profileBullets) {
-        when(directory.find(userId)).thenReturn(Optional.of(new Profile(userId, Fixtures.student(), profileBullets,
+        givenProfile(profileBullets, Fixtures.student());
+    }
+
+    private void givenProfile(List<Bullet> profileBullets, MatchingPreferences preferences) {
+        when(directory.find(userId)).thenReturn(Optional.of(new Profile(userId, preferences, profileBullets,
                 List.of(), List.of("Acme"))));
     }
 }

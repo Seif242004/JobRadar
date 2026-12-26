@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -77,13 +78,24 @@ public class ProfileSync {
         UserMatchingProfile user = new UserMatchingProfile(userId, profile.preferences(), profile.tracks(),
                 profile.watchlist());
         // Locks the row until this sync is over, so a second event of the same burst sees its result.
-        boolean known = users.findForUpdate(userId).filter(user::equals).isPresent();
+        Optional<UserMatchingProfile> before = users.findForUpdate(userId);
+        boolean known = before.filter(user::equals).isPresent();
         boolean bulletsChanged = syncBullets(profile, now);
-        if (known && !bulletsChanged && !embeddings.hasPendingBullets(userId)) {
+        boolean settled = !bulletsChanged && !embeddings.hasPendingBullets(userId);
+        if (known && settled) {
             log.debug("Nothing new in profile {} since its last sync", userId);
             return;
         }
         users.upsert(user, now);
+        if (settled && before.filter(b -> onlyExcludesMore(user, b)).isPresent()) {
+            // Hiding a company or a word: no posting is new to them, so nothing needs scoring or its text read.
+            long removed = matches.outlines(userId).stream()
+                    .filter(m -> EligibilityFilter.excluded(m.posting(), user.preferences()) != null)
+                    .filter(m -> scorer.recheckEligibility(user, m))
+                    .count();
+            log.info("Took {} matches off the list of user {} after new exclusions", removed, userId);
+            return;
+        }
 
         List<String> degraded = new ArrayList<>();
         try {
@@ -122,6 +134,11 @@ public class ProfileSync {
         matches.expire(now);
         users.markChecked(userId, EligibilityFilter.VERSION);
         log.info("Re-scored {} candidates of {} open postings for user {}", scored, open.size(), userId);
+    }
+
+    private static boolean onlyExcludesMore(UserMatchingProfile now, UserMatchingProfile before) {
+        return now.preferences().onlyExcludesMoreThan(before.preferences()) && now.tracks().equals(before.tracks())
+                && now.watchlist().equals(before.watchlist());
     }
 
     /**

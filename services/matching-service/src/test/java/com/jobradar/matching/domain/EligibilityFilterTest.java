@@ -24,6 +24,11 @@ class EligibilityFilterTest {
                 description == null ? 0 : description.length(), "greenhouse", 0.9, deadline, postedAt, firstSeenAt, null);
     }
 
+    private static PostingSnapshot from(String company) {
+        return new PostingSnapshot(UUID.randomUUID(), "Backend Engineer", company, "Cairo", null, null, null,
+                "Fresh graduates welcome.", 24, "greenhouse", 0.9, null, null, NOW, null);
+    }
+
     private static PostingSnapshot posting(String title, String location, String remotePolicy, Instant deadline) {
         // The description carries the early-career signal most tests are not about.
         return view(title, location, remotePolicy, "Open to fresh graduates.", deadline, null, NOW);
@@ -161,6 +166,15 @@ class EligibilityFilterTest {
                     .isEqualTo("Title matches none of your target roles");
             assertThat(EligibilityFilter.check(withDescription("Backend Sales Engineer", null), user, NOW).reason())
                     .isEqualTo("Title has excluded word \"sales\"");
+        }
+
+        @Test
+        void aHiddenCompanyIsTurnedDownByItsWholeNameOnly() {
+            var user = prefs(List.of(), List.of(), List.of("FULL_TIME"), List.of(), List.of("company: ACME  Labs"), 2);
+
+            assertThat(EligibilityFilter.check(from("Acme Labs"), user, NOW).reason()).isEqualTo("You hid jobs from Acme Labs");
+            assertThat(EligibilityFilter.check(from("Acme"), user, NOW).eligible()).isTrue();
+            assertThat(EligibilityFilter.check(from(null), user, NOW).eligible()).isTrue();
         }
 
         @Test

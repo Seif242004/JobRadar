@@ -13,7 +13,7 @@ import java.util.Set;
  * @param remote             accepted remote policies: REMOTE, HYBRID, ONSITE; empty means any
  * @param jobTypes           FULL_TIME, INTERNSHIP, PART_TIME, WORKING_STUDENT, CONTRACT; empty means any
  * @param maxPostingAgeDays  older postings are rejected; 0 means the v1 default of 7 days
- * @param excludeKeywords    a title containing one of these is rejected
+ * @param excludeKeywords    a title containing one of these is rejected; {@code company:Acme} rejects that company
  * @param titleKeywords      when not empty, the title must contain one of these
  * @param maxYearsExperience most years a posting may ask for while entry-level only
  * @param timezone           IANA zone, used for "today" in the stats
@@ -74,6 +74,13 @@ public record MatchingPreferences(
             return true;
         }
         return remote.contains(p);
+    }
+
+    /** Whether these are {@code before} plus more excluded words: they can only take matches away. */
+    public boolean onlyExcludesMoreThan(MatchingPreferences before) {
+        return excludeKeywords.containsAll(before.excludeKeywords)
+                && new MatchingPreferences(roles, levels, cities, remote, jobTypes, maxPostingAgeDays,
+                        before.excludeKeywords, titleKeywords, maxYearsExperience, timezone).equals(before);
     }
 
     private static List<String> copy(List<String> values) {
