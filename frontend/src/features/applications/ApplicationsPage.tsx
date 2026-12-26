@@ -36,7 +36,7 @@ export function ApplicationsPage() {
         label={en.applications.title}
         value={tab}
         onChange={(next) => {
-          setParams({ tab: next }, { replace: true });
+          setParams({ tab: next }, { replace: true, preventScrollReset: true });
         }}
         tabs={TABS.map((id) => ({
           id,
@@ -44,7 +44,7 @@ export function ApplicationsPage() {
           count: counts[id],
         }))}
       />
-      <div id="apps-panel" role="tabpanel" aria-labelledby={`apps-tab-${tab}`}>
+      <div id="apps-panel" role="tabpanel" aria-labelledby={`apps-tab-${tab}`} className="min-w-0">
         {tab === 'queue' ? (
           <ReviewQueue />
         ) : tab === 'tracker' ? (

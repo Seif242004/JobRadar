@@ -14,6 +14,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { formatAge, formatDate } from '@/lib/time';
+import { useOpened } from './opened';
 
 /** How long a mouse rests on a card before its job is fetched. */
 const INTENT_MS = 150;
@@ -60,6 +61,7 @@ export function MatchRow({
   onHide: (match: MatchSummary) => void;
 }) {
   const saved = match.feedback === 'SAVED';
+  const opened = useOpened().has(match.postingId);
   const remote = labelOf(en.remote, match.remotePolicy);
   const tags = facetTags(match);
   const queryClient = useQueryClient();
@@ -111,7 +113,10 @@ export function MatchRow({
           {/* Expand the same element: this title becomes the posting page's heading. The link
             stretches over the whole card, so a tap anywhere opens the job; the buttons sit above it. */}
           <h3
-            className="line-clamp-2 font-sans text-lg leading-snug font-semibold tracking-normal text-ink"
+            className={cn(
+              'line-clamp-2 font-sans text-lg leading-snug font-semibold tracking-normal',
+              opened ? 'text-ink-2' : 'text-ink',
+            )}
             style={{ viewTransitionName: `posting-${match.postingId}` }}
           >
             <Link
@@ -136,7 +141,7 @@ export function MatchRow({
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <FitMark level={levelOf(match)} />
-          {isNewJob(match.ageMinutes) && (
+          {!opened && isNewJob(match.ageMinutes) && (
             <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-ink">
               {en.newJob}
             </span>
@@ -144,6 +149,7 @@ export function MatchRow({
           <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
             {formatAge(match.ageMinutes)}
           </time>
+          {opened && <span className="text-xs text-ink-3">{en.matches.opened}</span>}
         </div>
         {!compact && match.reason && (
           <p className="line-clamp-2 border-l-2 border-accent-soft pl-2.5 text-sm text-ink">{match.reason}</p>

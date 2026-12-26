@@ -104,7 +104,7 @@ export function useMatchFilters() {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const clear = () => {
     set(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])));

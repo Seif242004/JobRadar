@@ -42,6 +42,17 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
       ro.disconnect();
     };
   }, [selectedIndex, labels]);
+  // Opened on a tab that sits past the edge (a link to Stats on a phone): bring it into view. Sideways
+  // only, so the page itself never moves.
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = strip.current;
+    const el = refs.current[selectedIndex];
+    if (!row || !el || row.scrollWidth <= row.clientWidth) return;
+    const right = el.offsetLeft + el.offsetWidth;
+    if (el.offsetLeft < row.scrollLeft) row.scrollLeft = el.offsetLeft;
+    else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth;
+  }, [selectedIndex, labels]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex((t) => t.id === value);
     let next = index;
@@ -60,6 +71,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
   };
   return (
     <div
+      ref={strip}
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}

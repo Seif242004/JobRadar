@@ -43,10 +43,13 @@ export function CvStudioPage() {
   const waiting = (suggestions.data?.length ?? 0) + (drafts.data?.length ?? 0);
 
   const go = (next: Tab) => {
-    setParams({ tab: next }, { replace: true });
+    setParams({ tab: next }, { replace: true, preventScrollReset: true });
   };
   const pick = (id: string) => {
-    setParams(id ? { tab: 'tailor', posting: id } : { tab: 'tailor' }, { replace: true });
+    setParams(id ? { tab: 'tailor', posting: id } : { tab: 'tailor' }, {
+      replace: true,
+      preventScrollReset: true,
+    });
   };
 
   return (
