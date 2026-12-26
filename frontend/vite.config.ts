@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: true,
+      // Small fonts were written into the stylesheet as data: addresses, which the page's security
+      // policy (csp.ts) refuses, so the browser dropped them.
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
       rollupOptions: {
         output: {
           manualChunks: {
