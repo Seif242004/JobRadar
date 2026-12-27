@@ -26,6 +26,8 @@ import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
+import { editMatches } from '@/features/matches/matchCache';
+import { useMatchActions } from '@/features/matches/useMatchActions';
 import { useHideCompany } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
 import { useTailor } from '@/features/cv-studio/useTailor';
@@ -71,7 +73,7 @@ export function PostingPage() {
     // kind null takes the last action back (an unsave).
     mutationFn: ({ kind }: { kind: FeedbackKind | null }) =>
       kind ? matchingApi.feedback(postingId, kind) : matchingApi.clearFeedback(postingId),
-    // Saving and unsaving flip the flag immediately; the server call confirms it.
+    // Saving and unsaving flip the flag immediately, on every list too; the server call confirms it.
     onMutate: async ({ kind }) => {
       if (kind !== 'SAVED' && kind !== null) return undefined;
       await queryClient.cancelQueries({ queryKey: qk.matches.detail(postingId) });
@@ -81,6 +83,7 @@ export function PostingPage() {
           ...previous,
           feedback: kind,
         });
+      editMatches(queryClient, (m) => (m.postingId === postingId ? { ...m, feedback: kind } : m));
       return { previous };
     },
     onError: (error, _vars, context) => {
@@ -94,23 +97,10 @@ export function PostingPage() {
 
   // Skip and Hide act at once and offer Undo, instead of asking first (Doherty threshold, and
   // Nielsen #3: an undo is a better exit than a confirm). The list refreshes behind the toast.
+  const { hide } = useMatchActions();
   const dismiss = (kind: 'SKIPPED' | 'HIDDEN') => {
-    feedback.mutate({ kind });
+    hide({ postingId, feedback: match.data?.feedback }, kind);
     void navigate('/matches', { viewTransition: true });
-    toast.show(kind === 'HIDDEN' ? t.hiddenToast : t.skippedToast, 'info', {
-      durationMs: 7000,
-      action: {
-        label: en.app.undo,
-        onClick: () => {
-          void matchingApi
-            .clearFeedback(postingId)
-            .then(() => queryClient.invalidateQueries({ queryKey: qk.matches.all }))
-            .catch((error: unknown) => {
-              toast.show(messageOf(error), 'error');
-            });
-        },
-      },
-    });
   };
 
   // A tailored CV opens as soon as it is ready, so the person sees what an employer would get.

@@ -157,11 +157,8 @@ export function userIdForRefresh(token: string): string | null {
   return null;
 }
 
-/** Matches whose posting the user has not hidden or skipped. */
-export const isHidden = (postingId: string) => {
-  const kind = db.feedback.get(postingId);
-  return kind === 'HIDDEN' || kind === 'SKIPPED';
-};
+/** Postings the user hid; a skipped one stays listed, marked, as the server does it. */
+export const isHidden = (postingId: string) => db.feedback.get(postingId) === 'HIDDEN';
 
 export function profileFor(userId: string): Profile {
   let p = db.profiles.get(userId);

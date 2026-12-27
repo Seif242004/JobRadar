@@ -16,6 +16,7 @@ import { Joined } from '@/components/ui/Joined';
 import { Page, Panel } from '@/components/ui/Page';
 import { PullIndicator } from '@/components/ui/PullIndicator';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { wanted } from '@/features/matches/hiddenCompanies';
 import { MatchRow } from '@/features/matches/MatchRow';
 import { useMatchActions } from '@/features/matches/useMatchActions';
 import { useProfile } from '@/features/matches/useProfile';
@@ -95,11 +96,12 @@ export function RadarPage() {
     !useMediaQuery('(min-width: 48rem)'),
   );
 
-  /** Every job the radar can show: not hidden, inside the user's own age limit. */
-  const all = useMemo(
-    () => (radar.data?.items ?? []).filter((m) => m.feedback !== 'HIDDEN' && m.ageMinutes <= maxAge),
-    [radar.data, maxAge],
-  );
+  /** Every job the radar can show: not hidden or skipped, inside the user's own age limit. */
+  const excluded = profile.data?.preferences.excludeKeywords;
+  const all = useMemo(() => {
+    const keep = wanted(excluded);
+    return (radar.data?.items ?? []).filter((m) => keep(m) && m.ageMinutes <= maxAge);
+  }, [radar.data, maxAge, excluded]);
   const [level, setLevel] = useState<LevelFilter>('ALL');
   const perLevel = useMemo(() => {
     const out: Record<FitLevel, number> = { TOP: 0, GOOD: 0, POSSIBLE: 0 };
