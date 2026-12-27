@@ -154,12 +154,5 @@ begin
             end loop;
         end if;
     end loop;
-
-    -- PROBE (removed before the merge)
-    for r in select left(title, 80) as title, location, lower(description) ~ '\ywir\y.*\yund\y' as german,
-                    lower(description) ~ 'worldwide|anywhere in the world|emea|work from anywhere' as wide, lower(description) ~ 'germany|deutschland' as names
-             from matching.posting_embedding where closed_at is null and source = 'arbeitnow' and remote_policy = 'REMOTE' and country is null order by 3, 1 limit 120 loop
-        raise notice 'an;%;%;%;%;%', r.title, r.location, r.german, r.wide, r.names;
-    end loop;
 end
 $$;
