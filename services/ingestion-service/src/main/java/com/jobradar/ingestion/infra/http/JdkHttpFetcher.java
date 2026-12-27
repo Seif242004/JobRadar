@@ -42,7 +42,7 @@ public class JdkHttpFetcher implements HttpFetcher {
                 .timeout(readTimeout)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/json, text/html;q=0.9, */*;q=0.5");
-        headers.forEach(builder::header);
+        headers.forEach(builder::setHeader); // in place of the default: added to it, a page reader asked for JSON first
         try {
             HttpResponse<InputStream> response = client.send(builder.GET().build(), HttpResponse.BodyHandlers.ofInputStream());
             String body;
