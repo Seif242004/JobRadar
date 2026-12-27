@@ -229,12 +229,14 @@ export function ExpandingSearch({
   onCommit,
   label,
   className,
+  placeholder = en.matches.searchShort,
   alwaysOpen = false,
 }: {
   value: string;
   onCommit: (value: string) => void;
   label: string;
   className?: string;
+  placeholder?: string;
   /** Stay a full search bar, as at the top of a phone app, instead of folding to an icon. */
   alwaysOpen?: boolean;
 }) {
@@ -288,7 +290,7 @@ export function ExpandingSearch({
         aria-label={label}
         tabIndex={open ? 0 : -1}
         value={draft}
-        placeholder={en.matches.searchShort}
+        placeholder={placeholder}
         onChange={(e) => {
           setDraft(e.target.value);
         }}

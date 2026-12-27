@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -16,7 +16,9 @@ const t = en.notifications;
 export function NotificationsPage() {
   const notifications = useNotifications();
   const markRead = useMarkRead();
-  const items = useMemo(() => notifications.data?.pages.flatMap((p) => p.items) ?? [], [notifications.data]);
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const all = useMemo(() => notifications.data?.pages.flatMap((p) => p.items) ?? [], [notifications.data]);
+  const items = onlyUnread ? all.filter((n) => !n.readAt) : all;
   const unread = notifications.data?.pages[0]?.unreadCount ?? 0;
   return (
     <Page
@@ -33,10 +35,22 @@ export function NotificationsPage() {
         <SkeletonList />
       ) : notifications.isError && !notifications.data ? (
         <ErrorState error={notifications.error} onRetry={() => void notifications.refetch()} />
-      ) : items.length === 0 ? (
+      ) : all.length === 0 ? (
         <EmptyState icon="bell" body={t.empty} />
       ) : (
         <>
+          {(onlyUnread || (unread > 0 && unread < all.length)) && (
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start text-sm text-ink-2">
+              <input
+                type="checkbox"
+                checked={onlyUnread}
+                onChange={(e) => setOnlyUnread(e.target.checked)}
+                className="size-4 accent-[var(--accent)]"
+              />
+              {t.onlyUnread}
+            </label>
+          )}
+          {items.length === 0 && <EmptyState icon="bell" body={t.noneUnread} />}
           {byDay(items).map((group) => (
             <section key={group.day} aria-labelledby={`day-${group.day}`} className="flex flex-col gap-2">
               <h2

@@ -33,15 +33,19 @@ import { withScheme } from '@/features/share/sharedLink';
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
+import { settings as settingsText } from '@/i18n/settings';
+import { onboarding as onboardingText } from '@/i18n/onboarding';
+import { share as shareText } from '@/i18n/share';
 import { fmt } from '@/i18n/fmt';
-import { ApiError, messageOf } from '@/lib/http/errors';
+import { ApiError, messageOf, newToServer } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { deviceZone, formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
+import { useInstall } from '@/lib/install';
 import { clearDrafts } from '@/lib/useDraft';
 import { putBack, useUndoable } from '@/lib/useUndoable';
 import { pushBlocker, subscribeToPush } from '@/lib/webPush';
 
-const t = en.settings;
+const t = settingsText;
 
 function Section({
   id,
@@ -123,6 +127,7 @@ export function SettingsPage() {
             <AccountSection />
             <PasswordSection />
             <AppearanceSection />
+            <AppSection />
           </>
         )}
         {tab === 'search' && (
@@ -354,7 +359,7 @@ function TrackCompanyForm() {
         setError(null);
         setEmails([]);
         if (!/^https?:\/\/\S+\.\S+/i.test(withScheme(url.trim()))) {
-          setError(en.share.badLink);
+          setError(shareText.badLink);
           return;
         }
         track.mutate();
@@ -559,6 +564,11 @@ function PasswordSection() {
       }
     },
   });
+  const others = useMutation({
+    mutationFn: () => identityApi.signOutOthers(),
+    onSuccess: () => toast.show(t.signedOutOthers, 'success'),
+    onError: (e) => toast.show(newToServer(e), 'error'),
+  });
   const ready =
     values.current.length > 0 &&
     values.next.length > 0 &&
@@ -599,6 +609,12 @@ function PasswordSection() {
           </Button>
         </div>
       </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="max-w-prose min-w-0 flex-1 basis-64 text-sm text-ink-2">{t.signOutOthersLede}</p>
+        <Button loading={others.isPending} onClick={() => others.mutate()}>
+          {t.signOutOthers}
+        </Button>
+      </div>
     </Section>
   );
 }
@@ -620,7 +636,7 @@ function PreferencesSection() {
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
   return (
-    <Section id="preferences" title={t.sections.preferences} lede={en.onboarding.prefsSettingsLede}>
+    <Section id="preferences" title={t.sections.preferences} lede={onboardingText.prefsSettingsLede}>
       {!current ? (
         <Skeleton className="h-64" />
       ) : (
@@ -1276,6 +1292,23 @@ function AppearanceSection() {
           ))}
         </Select>
       </Field>
+    </Section>
+  );
+}
+
+/** Shown only where it can be done, and gone once it has been. */
+function AppSection() {
+  const { way, install } = useInstall();
+  if (way === 'installed' || way === 'none') return null;
+  return (
+    <Section id="app" title={t.sections.app} lede={t.appLede}>
+      {way === 'button' ? (
+        <Button icon="download" onClick={() => void install()}>
+          {t.install}
+        </Button>
+      ) : (
+        <p className="text-ink">{t.installApple}</p>
+      )}
     </Section>
   );
 }

@@ -63,11 +63,12 @@ export function MatchRow({
   onSave: (match: MatchSummary) => void;
   /** Hide from the card's eye button. */
   onHide: (match: MatchSummary) => void;
-  /** Takes back a skip, where skipped jobs are listed. */
+  /** Takes back a skip or a hide, where those jobs are listed. */
   onPutBack?: ((match: MatchSummary) => void) | undefined;
 }) {
   const saved = match.feedback === 'SAVED';
   const skipped = match.feedback === 'SKIPPED';
+  const hidden = match.feedback === 'HIDDEN';
   const opened = useOpened().has(match.postingId);
   const remote = labelOf(en.remote, match.remotePolicy);
   const tags = facetTags(match);
@@ -122,7 +123,7 @@ export function MatchRow({
           <h3
             className={cn(
               'line-clamp-2 font-sans text-lg leading-snug font-semibold tracking-normal',
-              opened || skipped ? 'text-ink-2' : 'text-ink',
+              opened || skipped || hidden ? 'text-ink-2' : 'text-ink',
             )}
             dir="auto"
             style={{ viewTransitionName: `posting-${match.postingId}` }}
@@ -162,10 +163,10 @@ export function MatchRow({
               {en.matches.applied}
             </span>
           )}
-          {skipped && (
+          {(skipped || hidden) && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-ink">
-              <Icon name="skip" size={14} />
-              {en.matches.skipped}
+              <Icon name={hidden ? 'eyeOff' : 'skip'} size={14} />
+              {hidden ? en.matches.hidden : en.matches.skipped}
             </span>
           )}
           {compact === 'deadline' && match.deadline && (
@@ -244,7 +245,7 @@ export function MatchRow({
             className={saved ? 'save-pop' : undefined}
           />
         </button>
-        {skipped && onPutBack ? (
+        {(skipped || hidden) && onPutBack ? (
           <button
             type="button"
             aria-label={fmt(en.matches.putBackJob, { title })}

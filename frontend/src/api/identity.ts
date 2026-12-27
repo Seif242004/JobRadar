@@ -97,6 +97,10 @@ export const identityApi = {
     });
     session.set(tokens);
   },
+  /** Signs out every other device; this one goes on with a fresh pair. */
+  async signOutOthers() {
+    session.set(await request('/users/me/sign-out-others', { method: 'POST', schema: tokensSchema }));
+  },
   async deleteMe() {
     await request('/users/me', { method: 'DELETE' });
     session.clear();

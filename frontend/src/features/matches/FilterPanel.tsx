@@ -13,6 +13,7 @@ import { Checkbox, Field, Input, Select, ToggleGroup } from '@/components/ui/Fie
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { SavedFilterChips } from './SavedFilterChips';
 import { POSTED_DAYS, PRESETS, presetOn, type FilterPatch } from './filters';
 
 const t = en.matches;
@@ -78,6 +79,7 @@ export function FilterPanel({
   set,
   clear,
   active,
+  searchesAll = false,
   inSheet = false,
   className,
 }: {
@@ -88,6 +90,8 @@ export function FilterPanel({
   set: (patch: FilterPatch) => void;
   clear: () => void;
   active: number;
+  /** The server looks through the whole posting, not only its title and company. */
+  searchesAll?: boolean;
   /** On a phone the search box and the quick picks sit above the list already. */
   inSheet?: boolean;
   className?: string;
@@ -116,6 +120,7 @@ export function FilterPanel({
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-sm font-medium text-ink">{t.quickPicks}</legend>
             <div className="flex flex-wrap gap-2">
+              <SavedFilterChips params={params} set={set} className="min-h-9 pointer-coarse:min-h-11" />
               {PRESETS.map((p) => {
                 const on = presetOn(params, p.patch);
                 return (
@@ -141,7 +146,7 @@ export function FilterPanel({
             </div>
           </fieldset>
 
-          <Field label={t.search} hint={t.searchHint}>
+          <Field label={t.search} hint={searchesAll ? t.searchAllHint : t.searchHint}>
             <DebouncedInput
               type="search"
               value={filters.q ?? ''}

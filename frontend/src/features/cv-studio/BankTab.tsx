@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import type { Profile } from '@/api/profile';
 import { profileApi } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
-import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { BaseCvsTab } from './BaseCvsTab';
 import { BulletsTab } from './BulletsTab';
 import { SuggestionCard } from './SuggestionCard';
 
-const t = en.cv;
+const t = cvText;
 
 /**
  * Everything about the bullets in one list: rewrites waiting for a decision first (only when there

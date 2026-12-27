@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import {
@@ -24,7 +25,7 @@ import {
 } from './model';
 import { loadResume } from './storage';
 
-const t = en.resume;
+const t = resumeText;
 
 type Lists = Pick<Resume, 'education' | 'experience' | 'projects' | 'skills'>;
 type ListKey = keyof Lists;

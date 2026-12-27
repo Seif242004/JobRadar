@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { SuggestionDiff } from './SuggestionDiff';
 
-const t = en.cv;
+const t = cvText;
 
 export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
   const queryClient = useQueryClient();

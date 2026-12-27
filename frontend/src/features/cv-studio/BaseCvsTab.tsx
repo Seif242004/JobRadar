@@ -8,10 +8,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Checkbox, Field, Input } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 
-const t = en.cv;
+const t = cvText;
 
 export function BaseCvsTab({ profile }: { profile: Profile }) {
   const queryClient = useQueryClient();

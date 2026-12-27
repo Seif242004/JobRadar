@@ -8,11 +8,14 @@ import { Select } from '@/components/ui/Field';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { FollowUpDialog } from '@/features/applications/FollowUpDialog';
+import { useUndoMove } from '@/features/applications/useUndoMove';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { messageOf } from '@/lib/http/errors';
 import { formatDate } from '@/lib/time';
+import { AppliedOn } from './AppliedOn';
+import { ApplicationNotes, InterviewTime } from './ApplicationNotes';
 
 const t = en.posting.progress;
 const words = en.applications;
@@ -28,6 +31,7 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const id = useId();
+  const undoMove = useUndoMove();
   const [writing, setWriting] = useState(false);
   // The apply button asks for this already; both read the same answer.
   const tracked = useQuery({
@@ -45,7 +49,11 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
     mutationFn: (status: ApplicationStatus) => applicationsApi.setStatus(app?.id ?? '', status),
     onSuccess: (updated: Application) => {
       queryClient.setQueryData(qk.applications.forPosting(postingId), updated);
-      toast.show(fmt(words.moved, { status: words.statuses[updated.status] }), 'success');
+      toast.show(
+        fmt(words.moved, { status: words.statuses[updated.status] }),
+        'success',
+        undoMove.action(updated),
+      );
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.applications.all }),
@@ -53,6 +61,9 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
   if (!shown) return null;
   const moves = nextStatuses(app);
   const steps = detail.data?.history ?? [];
+  // Missing, not null, on a server that cannot keep notes or take a change back.
+  const keeps = app.notes !== undefined;
+  const lastByHand = steps.length > 1 && steps.at(-1)?.actor === 'USER' && app.status !== 'APPROVED';
   const waiting = app.status === 'SENT' || app.status === 'APPLIED_MANUALLY';
   return (
     <Panel className="flex flex-col gap-4 p-5" aria-labelledby={`${id}-title`}>
@@ -119,6 +130,22 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
       {waiting && (
         <Button size="sm" icon="pen" className="w-fit" onClick={() => setWriting(true)}>
           {t.followUp}
+        </Button>
+      )}
+      {keeps && app.status === 'APPLIED_MANUALLY' && <AppliedOn key={app.sentAt} app={app} />}
+      {keeps && (app.status === 'INTERVIEW' || app.interviewAt) && (
+        <InterviewTime key={app.interviewAt} app={app} />
+      )}
+      {keeps && <ApplicationNotes app={app} />}
+      {keeps && lastByHand && app.status !== 'SENT' && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="retry"
+          className="w-fit"
+          onClick={() => undoMove.undo(app.id)}
+        >
+          {t.undo}
         </Button>
       )}
       <FollowUpDialog

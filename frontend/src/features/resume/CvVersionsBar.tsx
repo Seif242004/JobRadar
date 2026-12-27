@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { ChoiceGroup, Field, Input } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import {
@@ -19,7 +20,7 @@ import {
   type CvVersionEntry,
 } from './library';
 
-const t = en.resume.library;
+const t = resumeText.library;
 
 /**
  * The row of CVs above CV studio: one tab per version (AI, Backend, Main…), the active one being

@@ -9,10 +9,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { formatAgeSince } from '@/lib/time';
 
-const t = en.cv;
+const t = cvText;
 
 /** The tailored CVs already made, newest first. Phone first: the job's title gets the full width. */
 export function VersionsTab({ onView }: { onView: (cv: CvVersion) => void }) {

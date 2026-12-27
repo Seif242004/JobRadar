@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router';
 import { en } from '@/i18n/en';
+import { settings as settingsText } from '@/i18n/settings';
 import { cn } from '@/lib/cn';
 import { useActionBar } from '@/lib/useActionBar';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
-const t = en.settings;
+const t = settingsText;
 
 /**
  * Save for a long form. While there are changes it sticks to the bottom of the screen, above the

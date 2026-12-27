@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, Field, Input, ToggleGroup } from '@/components/ui/Field';
 import { hiddenCompanies, withoutCompany } from '@/features/matches/hiddenCompanies';
 import { en } from '@/i18n/en';
+import { onboarding as onboardingText } from '@/i18n/onboarding';
 import { fmt } from '@/i18n/fmt';
 import { CvPreferencesHint } from './CvPreferencesHint';
 import type { PreferencesFormValue } from './prefsForm';
 
-const t = en.onboarding;
+const t = onboardingText;
 
 /** Search preferences, shared by the onboarding wizard and Settings. */
 export function PreferencesForm({

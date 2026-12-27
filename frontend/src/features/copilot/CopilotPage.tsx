@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
+import { copilot as copilotText } from '@/i18n/copilot';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useDraft } from '@/lib/useDraft';
@@ -32,7 +33,7 @@ import { Markdown } from './Markdown';
 import { ToolCard } from './ToolCard';
 import { useAgentChat } from './useAgentChat';
 
-const t = en.copilot;
+const t = copilotText;
 const EMPTY: ChatTurn[] = [];
 const turnAction =
   'inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 text-sm text-ink-3 hover:bg-raised hover:text-ink pointer-coarse:min-h-11';
@@ -156,7 +157,9 @@ export function CopilotPage() {
   const suggestions =
     mode === 'CV_BUILDER'
       ? t.cvBuilderSuggestions
-      : [track ? fmt(t.suggestTrack, { track }) : t.suggestToday, ...t.suggestions];
+      : postingId
+        ? t.jobSuggestions
+        : [track ? fmt(t.suggestTrack, { track }) : t.suggestToday, ...t.suggestions];
   const newChat = () => {
     stop();
     setChatsOpen(false);

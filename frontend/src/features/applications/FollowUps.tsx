@@ -10,7 +10,7 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt, plural } from '@/i18n/fmt';
-import { messageOf } from '@/lib/http/errors';
+import { messageOf, newToServer } from '@/lib/http/errors';
 import { FollowUpDialog } from './FollowUpDialog';
 import { daysBetween } from './followUpDays';
 
@@ -66,6 +66,14 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
     onError: (e) => toast.show(messageOf(e), 'error'),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.applications.all }),
   });
+  const later = useMutation({
+    mutationFn: () => applicationsApi.followUpLater(f.id, 3),
+    onSuccess: () => {
+      drop();
+      toast.show(t.snoozed, 'success');
+    },
+    onError: (e) => toast.show(newToServer(e), 'error'),
+  });
   const days = f.daysSinceSent ?? (f.sentAt ? daysBetween(f.sentAt, new Date()) : null);
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-3">
@@ -93,6 +101,9 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
             {t.markGhosted}
           </Button>
         )}
+        <Button size="sm" variant="ghost" loading={later.isPending} onClick={() => later.mutate()}>
+          {t.later}
+        </Button>
         <Button size="sm" variant="ghost" icon="pen" onClick={() => setWriting(true)}>
           {t.followUpMessage.action}
         </Button>

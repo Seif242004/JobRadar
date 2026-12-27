@@ -19,13 +19,15 @@ import { PreferencesForm } from './PreferencesForm';
 import { formToPrefs, prefsToForm } from './prefsForm';
 import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
+import { onboarding as onboardingText } from '@/i18n/onboarding';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { deviceZone } from '@/lib/time';
 import { splitList, useDraft } from '@/lib/useDraft';
 
-const t = en.onboarding;
+const t = onboardingText;
 const STEPS = ['cv', 'header', 'preferences', 'tracks', 'done'] as const;
 type Step = (typeof STEPS)[number];
 
@@ -216,7 +218,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>
-                {en.resume.replace}
+                {resumeText.replace}
               </Button>
               <ButtonLink size="sm" icon="pen" to="/cv?tab=resume">
                 {t.cvEdit}
@@ -225,7 +227,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
           </div>
           <div className="flex flex-col gap-2 border-t border-line pt-4">
             <p className="text-sm text-ink-2">
-              {bank.blocked ? en.resume.bank.template : en.resume.bank.hint}
+              {bank.blocked ? resumeText.bank.template : resumeText.bank.hint}
             </p>
             <div>
               <Button
@@ -236,8 +238,8 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
                 onClick={() => bank.save.mutate()}
               >
                 {bank.pending === 0
-                  ? en.resume.bank.upToDate
-                  : fmt(en.resume.bank.actionCount, { n: bank.pending })}
+                  ? resumeText.bank.upToDate
+                  : fmt(resumeText.bank.actionCount, { n: bank.pending })}
               </Button>
             </div>
           </div>
@@ -618,7 +620,7 @@ function TracksStep({
               <Field label={t.trackRoles} hint={t.rolesHint}>
                 <Input value={tr.roles} onChange={(e) => update(tr.key, { roles: e.target.value })} />
               </Field>
-              <Field label={t.trackKeywords} hint={en.onboarding.languagesHint}>
+              <Field label={t.trackKeywords} hint={onboardingText.languagesHint}>
                 <Input value={tr.keywords} onChange={(e) => update(tr.key, { keywords: e.target.value })} />
               </Field>
               {tracks.length > 1 && (

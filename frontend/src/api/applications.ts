@@ -45,6 +45,9 @@ export const applicationSchema = z.object({
   proposedBy: z.enum(['USER', 'AGENT', 'SYSTEM']).nullish(),
   sendState: z.enum(SEND_STATES).nullish(),
   lastSendError: z.string().nullish(),
+  /** The person's own notes. Missing, not null, from a server that cannot keep them (or undo a change). */
+  notes: z.string().nullable().optional(),
+  interviewAt: z.string().nullish(),
 });
 export type Application = z.infer<typeof applicationSchema>;
 
@@ -238,12 +241,34 @@ export const applicationsApi = {
       body: note ? { status, note } : { status },
       schema: applicationSchema,
     }),
+  /** Takes back the last change the person made, as if it never happened. */
+  undo: (id: string) =>
+    request(`/applications/${enc(id)}/undo`, { method: 'POST', schema: applicationSchema }),
+  saveNotes: (id: string, notes: string) =>
+    request(`/applications/${enc(id)}/notes`, { method: 'PUT', body: { notes }, schema: applicationSchema }),
+  /** The day really applied, for one written down later (YYYY-MM-DD). */
+  appliedOn: (id: string, on: string) =>
+    request(`/applications/${enc(id)}/applied-on`, {
+      method: 'PUT',
+      body: { on },
+      schema: applicationSchema,
+    }),
+  /** Null when the interview is off. */
+  saveInterview: (id: string, at: string | null) =>
+    request(`/applications/${enc(id)}/interview`, { method: 'PUT', body: { at }, schema: applicationSchema }),
   stats: (signal?: AbortSignal) => request('/applications/stats', { schema: applicationStatsSchema, signal }),
 
   followUpsDue: (signal?: AbortSignal) =>
     request('/applications/follow-ups/due', { schema: z.array(dueFollowUpSchema), signal }),
   followUpDone: (id: string) =>
     request(`/applications/follow-ups/${enc(id)}/done`, { method: 'POST', schema: followUpSchema }),
+
+  followUpLater: (id: string, days: number) =>
+    request(`/applications/follow-ups/${enc(id)}/snooze`, {
+      method: 'POST',
+      body: { days },
+      schema: followUpSchema,
+    }),
 
   gmail: (signal?: AbortSignal) => request('/applications/gmail', { schema: gmailStatusSchema, signal }),
   /** Returns Google's consent URL; the browser goes there and Google sends it back to /settings. */

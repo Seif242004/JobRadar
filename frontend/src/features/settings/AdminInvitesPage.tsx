@@ -10,13 +10,13 @@ import { Field, Input, Select } from '@/components/ui/Field';
 import { Page, Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { settings as settingsText } from '@/i18n/settings';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { messageOf } from '@/lib/http/errors';
 import { formatDate } from '@/lib/time';
 
-const t = en.settings;
+const t = settingsText;
 const DAY_CHOICES = [1, 7, 14, 30, 90] as const;
 
 /** Admin view: create one-time invite codes, copy them, and revoke the ones nobody used. */

@@ -5,12 +5,13 @@ import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
 import { Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { onboarding as onboardingText } from '@/i18n/onboarding';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { putBack, useUndoable } from '@/lib/useUndoable';
 
-const t = en.onboarding;
+const t = onboardingText;
 
 /**
  * Draft bullets (status DRAFT, from a PDF, the copilot or a v1 import) waiting for the user to confirm
@@ -100,7 +101,7 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
             <li key={d.id} className="flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
                 <Select
-                  aria-label={en.cv.section}
+                  aria-label={cvText.section}
                   className="h-8 w-auto text-sm"
                   value={v.section}
                   onChange={(e) => {
@@ -112,14 +113,14 @@ export function DraftList({ emptyText }: { emptyText?: string }) {
                 >
                   {SECTIONS.map((s) => (
                     <option key={s} value={s}>
-                      {en.cv.sections[s]}
+                      {cvText.sections[s]}
                     </option>
                   ))}
                 </Select>
                 {d.group && <span>{d.group}</span>}
               </div>
               <Textarea
-                aria-label={en.cv.text}
+                aria-label={cvText.text}
                 value={v.text}
                 rows={2}
                 onChange={(e) => {

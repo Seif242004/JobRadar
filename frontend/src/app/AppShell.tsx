@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
 import { identityApi } from '@/api/identity';
 import { qk } from '@/api/queryKeys';
@@ -12,11 +12,12 @@ import { useLiveNotifications } from '@/features/notifications/useLiveNotificati
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { useHideOnScroll } from '@/lib/useHideOnScroll';
+import { setBadge } from '@/lib/appBadge';
 import { clearDrafts } from '@/lib/useDraft';
+import { clearSavedFilters } from '@/features/matches/savedFilters';
 import { useOnline } from '@/lib/useOnline';
 import { useViewportLift } from '@/lib/useViewportLift';
-import { GuidedTour } from '@/features/tour/GuidedTour';
-import { useFirstRunTour } from '@/features/tour/tourStore';
+import { useFirstRunTour, useTourOpen } from '@/features/tour/tourStore';
 import { AccountMenu } from './AccountMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 import { PageAnnouncer } from './PageAnnouncer';
@@ -48,12 +49,16 @@ const NAV: NavItem[] = [
   { to: '/settings', label: en.nav.settings, icon: 'gear', mobile: false },
 ];
 
+// Seen once, or when asked for from Help: its code and words come only then.
+const GuidedTour = lazy(() => import('@/features/tour/GuidedTour').then((m) => ({ default: m.GuidedTour })));
+
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
 
 /** The first part of a path: "/copilot/abc" is in "/copilot". */
 const section = (pathname: string) => `/${pathname.split('/')[1] ?? ''}`;
 
 export function AppShell() {
+  const tourOpen = useTourOpen();
   const location = useLocation();
   const navigation = useNavigation();
   const navigate = useNavigate();
@@ -103,6 +108,8 @@ export function AppShell() {
     // The next person to sign in on this device starts empty.
     queryClient.clear();
     clearDrafts();
+    clearSavedFilters();
+    setBadge(0);
   };
 
   return (
@@ -283,7 +290,11 @@ export function AppShell() {
         </nav>
       )}
       <PageAnnouncer />
-      {!onboarding && <GuidedTour />}
+      {!onboarding && tourOpen && (
+        <Suspense fallback={null}>
+          <GuidedTour />
+        </Suspense>
+      )}
     </div>
   );
 }

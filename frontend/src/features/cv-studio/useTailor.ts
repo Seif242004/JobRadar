@@ -6,9 +6,10 @@ import { useProfile } from '@/features/matches/useProfile';
 import { useResume } from '@/features/resume/storage';
 import { useSaveToBank } from '@/features/resume/useSaveToBank';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { messageOf } from '@/lib/http/errors';
 
-const t = en.cv;
+const t = cvText;
 
 /**
  * Tailors a CV for a posting and opens it when it is ready. Tailoring picks from the bullet bank, so

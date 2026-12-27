@@ -12,13 +12,13 @@ import { FitScore } from '@/components/domain/FitScore';
 import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
 import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
 import { LiquidMark, OverflowMenu } from '@/components/ui/Craft';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
@@ -27,7 +27,7 @@ import { daysUntil, formatAgeSince, formatDate, formatDeadline } from '@/lib/tim
 import { useActionBar } from '@/lib/useActionBar';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
-import { editMatches, settled } from '@/features/matches/matchCache';
+import { countMark, editMatches, settled } from '@/features/matches/matchCache';
 import { useMatchActions } from '@/features/matches/useMatchActions';
 import { useHideCompany } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
@@ -95,10 +95,14 @@ function Job({ postingId }: { postingId: string }) {
           feedback: kind,
         });
       editMatches(queryClient, (m) => (m.postingId === postingId ? { ...m, feedback: kind } : m));
+      countMark(queryClient, previous?.feedback ?? null, kind);
       return { previous };
     },
     onError: (error, _vars, context) => {
-      if (context?.previous) queryClient.setQueryData(qk.matches.detail(postingId), context.previous);
+      if (context?.previous) {
+        queryClient.setQueryData(qk.matches.detail(postingId), context.previous);
+        countMark(queryClient, _vars.kind, context.previous.feedback ?? null);
+      }
       toast.show(messageOf(error), 'error');
     },
     onSuccess: () => {
@@ -139,7 +143,9 @@ function Job({ postingId }: { postingId: string }) {
   const shownJob = posting.data ?? knownMatch(queryClient, postingId);
   const tabName = shownJob
     ? [shownJob.title, shownJob.companyName].filter(Boolean).join(', ')
-    : en.nav.matches;
+    : posting.isError
+      ? t.notFoundTitle
+      : en.nav.matches;
   useEffect(() => {
     document.title = `${tabName} · ${en.app.titleSuffix}`;
   }, [tabName]);
@@ -169,7 +175,16 @@ function Job({ postingId }: { postingId: string }) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 md:px-8">
         {gone ? (
-          <EmptyState body={t.notFound} action={<ButtonLink to="/matches">{t.back}</ButtonLink>} />
+          <>
+            <h1 className="mb-2 text-3xl font-semibold">{t.notFoundTitle}</h1>
+            <p className="mb-5 max-w-prose text-ink-2">{t.notFound}</p>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink to="/matches" variant="primary">
+                {t.back}
+              </ButtonLink>
+              <ButtonLink to="/applications?tab=tracker">{t.notFoundTracker}</ButtonLink>
+            </div>
+          </>
         ) : (
           <ErrorState error={posting.error} onRetry={() => void posting.refetch()} />
         )}
@@ -485,8 +500,8 @@ function Job({ postingId }: { postingId: string }) {
                         {v.status === 'PENDING'
                           ? t.tailoring
                           : v.status === 'FAILED'
-                            ? en.cv.failed
-                            : fmt(en.cv.ats, { n: Math.round(v.atsScore ?? 0) })}
+                            ? cvText.failed
+                            : fmt(cvText.ats, { n: Math.round(v.atsScore ?? 0) })}
                       </span>
                       {v.createdAt && (
                         <>
@@ -506,7 +521,7 @@ function Job({ postingId }: { postingId: string }) {
                         }}
                       >
                         <Icon name="file" size={14} />
-                        {en.cv.view.action}
+                        {cvText.view.action}
                       </button>
                     )}
                   </li>

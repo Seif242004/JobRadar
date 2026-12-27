@@ -17,12 +17,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { cn } from '@/lib/cn';
 import { byRole } from './byRole';
 import { messageOf } from '@/lib/http/errors';
 import { DraftList } from './DraftList';
 
-const t = en.cv;
+const t = cvText;
 
 /** Applies a change to the cached profile and returns the previous value for rollback. */
 function useProfileOptimism() {

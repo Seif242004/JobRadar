@@ -7,12 +7,12 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
 import { Page, Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { share as shareText } from '@/i18n/share';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { bookmarkletHref, isWebLink, readShared, unreadableSite, withScheme } from './sharedLink';
 
-const t = en.share;
+const t = shareText;
 
 /** Problem codes that mean "the link is fine, but only pasted text will do". */
 const NEEDS_TEXT = new Set(['host-not-fetched', 'robots-disallowed', 'posting-unreadable']);

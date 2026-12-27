@@ -4,10 +4,11 @@ import { profileApi, type CvPreferences } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
 import { en } from '@/i18n/en';
+import { onboarding as onboardingText } from '@/i18n/onboarding';
 import { fmt } from '@/i18n/fmt';
 import { applyCvPreferences, matchesCv, type PreferencesFormValue } from './prefsForm';
 
-const t = en.onboarding.fromCv;
+const t = onboardingText.fromCv;
 
 function stageLine(s: CvPreferences): string {
   const year = s.graduationYear ?? undefined;

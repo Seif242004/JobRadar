@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { setBadge } from '@/lib/appBadge';
 import { cn } from '@/lib/cn';
 import { useSheetDrag } from '@/lib/motion';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -30,6 +31,10 @@ export function NotificationBell() {
   const button = useRef<HTMLButtonElement>(null);
   const first = notifications.data?.pages[0];
   const unread = first?.unreadCount ?? 0;
+  const known = first !== undefined;
+  useEffect(() => {
+    if (known) setBadge(unread);
+  }, [known, unread]);
   const drag = useSheetDrag(() => {
     setOpen(false);
   });

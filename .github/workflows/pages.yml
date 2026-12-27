@@ -39,6 +39,8 @@ jobs:
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          # Shared links show a picture, which needs the site's full address (frontend/preview.ts).
+          VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           VITE_API_MOCK: ${{ vars.API_BASE_URL == '' && 'true' || 'false' }}
           VITE_DEMO_URL: ${{ vars.API_BASE_URL != '' && format('/{0}/demo/', github.event.repository.name) || '' }}
         run: npm run build && mv dist site
@@ -47,6 +49,7 @@ jobs:
         if: vars.API_BASE_URL != ''
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/demo/
+          VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/demo/
           VITE_API_MOCK: "true"
           VITE_DEMO_SITE: "true"
         run: npm run build && mv dist site/demo

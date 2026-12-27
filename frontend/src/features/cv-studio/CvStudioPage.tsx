@@ -7,7 +7,7 @@ import { Page } from '@/components/ui/Page';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { useProfile } from '@/features/matches/useProfile';
-import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { MyCvTab } from '@/features/resume/MyCvTab';
 import { BankTab } from './BankTab';
 import { TailorTab } from './TailorTab';
@@ -53,15 +53,15 @@ export function CvStudioPage() {
   };
 
   return (
-    <Page title={en.cv.title} wide={tab !== 'bullets'}>
+    <Page title={cvText.title} wide={tab !== 'bullets'}>
       <Tabs
         idPrefix="cv"
-        label={en.cv.title}
+        label={cvText.title}
         value={tab}
         onChange={go}
         tabs={TABS.map((id) => ({
           id,
-          label: en.cv.steps[id],
+          label: cvText.steps[id],
           count: id === 'bullets' && waiting > 0 ? waiting : undefined,
         }))}
       />

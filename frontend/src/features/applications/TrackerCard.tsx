@@ -8,7 +8,7 @@ import { Joined } from '@/components/ui/Joined';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
-import { formatAgeSince } from '@/lib/time';
+import { formatAgeSince, formatWhen } from '@/lib/time';
 
 const t = en.applications;
 
@@ -78,6 +78,18 @@ export function Card({ app, onMove, onRetry, retrying, grip }: CardProps & { gri
         </div>
         {!grip && move}
       </div>
+      {app.interviewAt && app.status === 'INTERVIEW' && (
+        <p className="flex items-center gap-1.5 text-ink">
+          <Icon name="clock" size={14} className="shrink-0" />
+          {fmt(t.interviewAt, { when: formatWhen(app.interviewAt) })}
+        </p>
+      )}
+      {app.notes && (
+        <p dir="auto" className="line-clamp-2 border-l-2 border-line-strong pl-2 text-ink-2">
+          <span className="sr-only">{t.hasNotes}: </span>
+          {app.notes}
+        </p>
+      )}
       {app.status === 'APPROVED' && app.sendState && app.sendState !== 'SENT' && (
         <p className={cn('text-sm', sendProblem ? 'text-warm' : 'text-ink-2')}>
           {labelOf(t.sendStates, app.sendState)}

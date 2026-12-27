@@ -13,7 +13,9 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { NextInterview } from './NextInterview';
 import { Card, type CardProps } from './TrackerCard';
+import { useUndoMove } from './useUndoMove';
 
 const Board = lazy(() => import('./Board').then((m) => ({ default: m.Board })));
 
@@ -59,6 +61,7 @@ export function Tracker() {
   const board = useMediaQuery('(min-width: 48rem)');
   const queryClient = useQueryClient();
   const toast = useToast();
+  const undoMove = useUndoMove();
   const all = useQuery({
     queryKey: qk.applications.list(),
     queryFn: ({ signal }) => applicationsApi.listAll(signal),
@@ -80,7 +83,8 @@ export function Tracker() {
       if (ctx?.previous) queryClient.setQueryData(qk.applications.list(), ctx.previous);
       toast.show(messageOf(e), 'error');
     },
-    onSuccess: (_a, { status }) => toast.show(fmt(t.moved, { status: t.statuses[status] }), 'success'),
+    onSuccess: (app, { status }) =>
+      toast.show(fmt(t.moved, { status: t.statuses[status] }), 'success', undoMove.action(app)),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.applications.all }),
   });
   // A failed email send is retried by approving again; the user clicks it, nothing retries by itself.
@@ -139,6 +143,7 @@ export function Tracker() {
   const none = q !== '' && [...byStatus.values()].every((items) => items.length === 0);
   const find = (
     <>
+      <NextInterview applications={tracked} />
       {tracked.length >= SEARCH_FROM && (
         <ExpandingSearch
           alwaysOpen

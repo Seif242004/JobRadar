@@ -266,7 +266,7 @@ export function RadarPage() {
         />
       </ul>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_26rem] xl:gap-8">
         {/* The radar and the job picked on it. */}
         <Panel className="order-1 flex flex-col gap-4 self-start p-4 sm:p-5">
           <div className="flex items-baseline justify-between gap-3">

@@ -110,6 +110,9 @@ export const matchStatsSchema = z.object({
   perFit: z.partialRecord(fitLevelSchema, z.number()).optional(),
   newHotToday: z.number().default(0),
   total: z.number().default(0),
+  /** What the person saved or hid; missing from a server that cannot sort or list hidden jobs either. */
+  saved: z.number().optional(),
+  hidden: z.number().optional(),
 });
 export type MatchStats = z.infer<typeof matchStatsSchema>;
 
@@ -140,6 +143,9 @@ export type JobField = (typeof FIELDS)[number];
 export const REMOTE_POLICIES = ['REMOTE', 'HYBRID', 'ONSITE'] as const;
 export type RemotePolicy = (typeof REMOTE_POLICIES)[number];
 
+export const MATCH_SORTS = ['BEST', 'NEWEST', 'CLOSING'] as const;
+export type MatchSort = (typeof MATCH_SORTS)[number];
+
 /** Everything GET /matches can filter on. Lists are alternatives; different filters all apply. */
 export interface MatchFilters {
   /** Undefined lists every band. */
@@ -161,6 +167,10 @@ export interface MatchFilters {
   salary?: boolean;
   /** Only the jobs the user saved. */
   saved?: boolean;
+  /** Only the jobs the user hid. */
+  hidden?: boolean;
+  /** Undefined is by fit and freshness. */
+  sort?: MatchSort | undefined;
   limit?: number;
 }
 
@@ -185,6 +195,8 @@ export function matchQuery(f: MatchFilters, cursor?: string | null) {
     students: flag(f.students),
     salary: flag(f.salary),
     saved: flag(f.saved),
+    hidden: flag(f.hidden),
+    sort: f.sort,
     limit: f.limit ?? 20,
     cursor,
   });
