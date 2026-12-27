@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
-import { CAREER_FIELDS, type CareerField } from '@/api/common';
+import { CAREER_FIELDS } from '@/api/common';
 import { identityApi, userSchema } from '@/api/identity';
 import { FRESH_MS, fromOpening } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
@@ -213,7 +213,8 @@ export function AppShell() {
                 <select
                   value={demoField()}
                   onChange={(e) => {
-                    window.location.assign(demoAs(e.target.value as CareerField));
+                    const field = CAREER_FIELDS.find((f) => f === e.target.value);
+                    if (field) window.location.assign(demoAs(field));
                   }}
                   className="min-h-10 rounded-sm bg-transparent px-1 font-medium text-ink"
                 >

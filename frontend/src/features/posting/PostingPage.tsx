@@ -45,6 +45,7 @@ import { ScoreBreakdown } from './ScoreBreakdown';
 import { shareJob, shareUrl } from './share';
 import { addDeadline } from './calendar';
 import { neighbours, placeBefore } from './trail';
+import { yearsAsked } from './yearsAsked';
 
 const t = en.posting;
 
@@ -568,6 +569,8 @@ function JobFacts({ posting: p, pay }: { posting: Posting; pay?: string | null |
   if (p.location) facts.push([f.location, p.location]);
   if (remote) facts.push([f.workStyle, labelOf(en.remote, remote) ?? remote]);
   if (level) facts.push([f.level, labelOf(en.levels, level) ?? level]);
+  const years = yearsAsked(p.description);
+  if (years) facts.push([f.experience, years]);
   if (type) facts.push([f.type, labelOf(en.jobTypes, type) ?? type]);
   const posted = p.postedAt ?? p.firstSeenAt;
   if (posted) facts.push([f.posted, formatAgeSince(posted)]);

@@ -394,6 +394,7 @@ export const en = {
       location: 'Location',
       workStyle: 'Work style',
       level: 'Level',
+      experience: 'Experience',
       type: 'Type',
       posted: 'Posted',
       pay: 'Pay',
