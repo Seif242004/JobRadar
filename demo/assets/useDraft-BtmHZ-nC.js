@@ -1,0 +1,2 @@
+import{a as o}from"./query-BZRR6aTc.js";function u(e,s){const t=`jobradar.draft.${e}`,[r,n]=o.useState(()=>{try{const a=sessionStorage.getItem(t);if(a)return JSON.parse(a)}catch{}return s()});return o.useEffect(()=>{try{sessionStorage.setItem(t,JSON.stringify(r))}catch{}},[t,r]),[r,n,()=>{sessionStorage.removeItem(t)}]}const f=e=>e.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);export{f as s,u};
+//# sourceMappingURL=useDraft-BtmHZ-nC.js.map
