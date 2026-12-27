@@ -771,6 +771,21 @@ jobradar:
           rotate: true
           titleWords: *careerWords
           skipWords: *aboveJunior
+      - key: careers:pfizer
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          sitemapUrl: https://pfizer.wd1.myworkdayjobs.com/PfizerCareers/siteMap.xml
+          jobUrlPattern: /job/Egypt[^/]*/
+          idPattern: _(\w+?)(?:-\d+)?$
+          idPrefix: 'pfizer:'
+          companyName: Pfizer
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
       # EY, whose AI hub in Cairo hires engineers.
       - key: successfactors:ey
         type: successfactors

@@ -205,7 +205,7 @@ in `application.yml`:
 
 | Hiring system | Read with | Employers |
 | --- | --- | --- |
-| Workday | `careers`: sitemap, then job pages | PwC (Cairo technology centre and its campus programme) |
+| Workday | `careers`: sitemap, then job pages | PwC (Cairo technology centre and its campus programme), Pfizer |
 | SAP SuccessFactors | `successfactors`: sitemap or search page, then job pages | VOIS, Capgemini, EY, Atos, Aramex, CMA CGM, Standard Chartered, Boehringer Ingelheim, JTI, Juhayna |
 | Avature | `avature`: search page, then job pages | Siemens, Deloitte |
 | Phenom | `careers` with `country`: the search page carries the jobs of the first page | Mastercard, Cisco, HPE, BCG, GE HealthCare, ABB, P&G, DHL, GSK, Philip Morris, Thales, Baker Hughes, Roche, MSD, Mars |
@@ -231,7 +231,8 @@ Looked at and left out:
 | We Work Remotely | Its API terms forbid saving or storing its data, and JobRadar keeps postings. |
 | Working Nomads | Its JSON feed publishes no terms of use, so there is nothing to stay within. |
 | Forasna | Wuzzuf's sister site for non-office jobs; it refuses cloud servers the same way and adds no software roles. |
-| Workday sites other than PwC (Valeo, Intel, Accenture, Cadence, NXP, Pfizer, Samsung and 20 more) | Workday answers a GitHub runner with HTTP 429 even for `robots.txt`. |
+| Valeo, Intel, Cadence, Analog Devices, Red Hat, Broadcom, LSEG, Rockwell, KONE, Samsung | The job list that their Workday sites publish names none in Egypt; for most it stops at 100 jobs. |
+| NXP, Marvell, Accenture | Their Workday sites answered with an error or asked to wait (2026-12-27). |
 | The Muse | Its terms forbid bots and copying, though it lists Siemens and IBM jobs in Cairo. |
 | 4dayweek.io, workingstudentjobs.de | Their API terms rule out filling another job board. |
 | RemoteJobs.org | It marks jobs "Anywhere in the World" that are open to one country only. |
