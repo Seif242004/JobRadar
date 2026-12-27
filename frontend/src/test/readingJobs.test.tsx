@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { matchingApi } from '@/api/matching';
@@ -48,11 +48,15 @@ it('takes a job that was applied to off its list, and marks it under All', async
   await screen.findAllByRole('heading', { level: 3 });
   const card = container.querySelector('h3 a[href*="/postings/"]');
   const applied = card?.getAttribute('href') ?? '';
+  const top = Number(within(screen.getByRole('tab', { name: /^Top match/ })).getByText(/^\d+$/).textContent);
   await router.navigate(applied);
   await user.click(await screen.findByRole('button', { name: 'I already applied' }));
+  await user.click(await screen.findByRole('button', { name: 'Yes, track it' }));
   await screen.findByRole('link', { name: 'Open in Applications' });
   await router.navigate('/matches?band=TOP');
   await screen.findAllByRole('heading', { level: 3 });
+  expect(await screen.findByRole('tab', { name: /^Top match/ })).toHaveTextContent(String(top - 1));
+  expect(container.querySelector('h3 a[href*="/postings/"]')).not.toBeNull();
   expect(container.querySelector(`a[href="${applied}"]`)).toBeNull();
 });
 

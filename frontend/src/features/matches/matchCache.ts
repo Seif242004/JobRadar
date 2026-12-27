@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { levelOf, matchingApi, type MatchFilters, type MatchStats, type MatchSummary } from '@/api/matching';
 import { forgetTag } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
+import { knownMatch } from './knownMatch';
 
 /** The two shapes a cached list has: one answer (the radar, the CV pickers) or pages (Matches). */
 interface Listed {
@@ -30,13 +31,14 @@ export function editMatches(client: QueryClient, edit: (match: MatchSummary) => 
     client.setQueryData<Listed>(key, (data) => data && edited(data, (items) => items.map(edit)));
 }
 
-function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1) {
+/** @param total false for jobs that leave the bands and fit levels but stay under All */
+function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1, total = true) {
   client.setQueryData<MatchStats>(qk.matches.stats, (stats) => {
     if (!stats) return stats;
     const next = { ...stats, perBand: { ...stats.perBand }, perFit: stats.perFit && { ...stats.perFit } };
     for (const m of matches) {
       const level = levelOf(m);
-      next.total = Math.max(0, next.total + by);
+      if (total) next.total = Math.max(0, next.total + by);
       next.perBand[m.band] = Math.max(0, (next.perBand[m.band] ?? 0) + by);
       if (next.perFit) next.perFit[level] = Math.max(0, (next.perFit[level] ?? 0) + by);
     }
@@ -98,9 +100,20 @@ export function settled(client: QueryClient, postingId: string) {
   });
 }
 
+const handled = (m: MatchSummary) => m.feedback === 'SKIPPED' || m.feedback === 'APPLIED';
+
+/** Puts the person's mark on a job everywhere it is listed, and keeps the counts of the tabs in step. */
+export function markMatch(client: QueryClient, postingId: string, feedback: MatchSummary['feedback']) {
+  const before = knownMatch(client, postingId);
+  editMatches(client, (m) => (m.postingId === postingId ? { ...m, feedback } : m));
+  if (!before) return;
+  const after = { ...before, feedback };
+  if (handled(before) !== handled(after)) count(client, [before], handled(after) ? -1 : 1, false);
+}
+
 /** A job that was applied to leaves the radar and the fit tabs, on every device; All keeps it, marked. */
 export function markAppliedInLists(client: QueryClient, postingId: string) {
-  editMatches(client, (m) => (m.postingId === postingId ? { ...m, feedback: 'APPLIED' } : m));
+  markMatch(client, postingId, 'APPLIED');
   // The tracker has it either way, so a mark that fails to save is not worth an error.
   matchingApi
     .feedback(postingId, 'APPLIED')

@@ -233,7 +233,11 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false }: P
           <AlreadyApplied
             short={oneRow}
             pending={markApplied.isPending}
-            onClick={() => markApplied.mutate()}
+            onClick={() => {
+              // Beside Apply under the thumb it is easy to hit by mistake, and it takes the job off the radar.
+              if (oneRow) setAsking(true);
+              else markApplied.mutate();
+            }}
           />
         )}
       </div>

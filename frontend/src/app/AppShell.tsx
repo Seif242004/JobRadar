@@ -100,6 +100,7 @@ export function AppShell() {
     await navigate('/start');
     // The next person to sign in on this device starts empty.
     queryClient.clear();
+    sessionStorage.removeItem('jobradar.draft.copilot');
   };
 
   return (

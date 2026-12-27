@@ -5,7 +5,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { buzz } from '@/lib/haptics';
 import { messageOf } from '@/lib/http/errors';
-import { editMatches, refreshSoon, settled, takeOut } from './matchCache';
+import { markMatch, refreshSoon, settled, takeOut } from './matchCache';
 
 const t = en.matches;
 
@@ -23,7 +23,7 @@ export function useMatchActions() {
       const saving = match.feedback !== 'SAVED';
       const before = match.feedback ?? null;
       const mark = (feedback: MatchSummary['feedback']) => {
-        editMatches(queryClient, (m) => (m.postingId === match.postingId ? { ...m, feedback } : m));
+        markMatch(queryClient, match.postingId, feedback);
       };
       buzz(saving ? 12 : 6);
       mark(saving ? 'SAVED' : null);
@@ -48,7 +48,7 @@ export function useMatchActions() {
       buzz(10);
       const same = (m: MatchSummary) => m.postingId === match.postingId;
       const mark = (feedback: MatchSummary['feedback']) => {
-        editMatches(queryClient, (m) => (same(m) ? { ...m, feedback } : m));
+        markMatch(queryClient, match.postingId, feedback);
       };
       // A skipped job stays under All, so it is only marked; a hidden one goes from everywhere.
       if (kind === 'SKIPPED') mark(kind);
