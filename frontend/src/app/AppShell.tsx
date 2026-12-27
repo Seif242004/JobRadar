@@ -304,7 +304,10 @@ export function AppShell() {
                           strokeWidth={isActive ? 2.25 : 1.75}
                         />
                       </span>
-                      <span className="max-w-full truncate" aria-hidden={item.short ? true : undefined}>
+                      <span
+                        className="max-w-full truncate max-[350px]:text-[0.65rem] max-[350px]:tracking-tight"
+                        aria-hidden={item.short ? true : undefined}
+                      >
                         {item.short ?? item.label}
                       </span>
                       {item.short && <span className="sr-only">{item.label}</span>}

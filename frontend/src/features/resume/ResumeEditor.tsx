@@ -405,7 +405,7 @@ function Entry({
             )}
           />
           <span className="min-w-0">
-            <span className="block truncate font-medium">
+            <span className="line-clamp-2 font-medium">
               <span className="sr-only">{t.edit} </span>
               {title}
             </span>
