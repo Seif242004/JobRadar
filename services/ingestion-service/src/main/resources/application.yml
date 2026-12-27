@@ -97,8 +97,8 @@ jobradar:
         config:
           maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
       # Himalayas: remote jobs open to someone in Egypt. No key needed. The feed covers every profession,
-      # so the title must name a software, data or AI role. Three views, because the newest page alone
-      # rarely shows the few internships and entry-level roles.
+      # so the title must name a software, data or AI role; the internship and entry-level views keep the other
+      # fields people can choose too. Three views, because the newest page alone rarely shows those few roles.
       - key: himalayas:egypt
         type: himalayas
         schedule: PT2H
@@ -117,7 +117,7 @@ jobradar:
           employmentType: Intern
           sort: recent
           pages: 2
-          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+          keywords: &everyField software, developer, engineer, devops, data, ai, ml, machine learning, cloud, security, cyber, java, python, react, angular, .net, php, frontend, backend, full stack, web, mobile, android, ios, qa, test, tester, testing, it, technology, technical, network, system, sap, bi, power bi, automation, analytics, digital, intern, interns, internship, trainee, student, working student, graduate program, fresh graduate, back-end, front-end, full-stack, node, nodejs, platform, programmer, graduate, account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance, marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events, mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability
       - key: himalayas:egypt-entry-level
         type: himalayas
         schedule: PT6H
@@ -127,7 +127,7 @@ jobradar:
           seniority: Entry-level
           sort: recent
           pages: 4
-          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+          keywords: *everyField
       # Workable's search across every employer. A location alone returns all professions in no useful
       # order (5 software roles among the first 40 jobs in Egypt, checked 2026-12-25), so each source asks
       # for the roles wanted: early-career ones most often. Workable refuses the ninth request or so from
@@ -141,7 +141,7 @@ jobradar:
           locations: Egypt
           queries: intern, junior
           pages: 3
-          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
+          keywords: *everyField
       - key: workable:egypt-tech
         type: workable
         schedule: PT6H
@@ -158,7 +158,7 @@ jobradar:
         config:
           locations: Egypt
           queries: fresh graduate, trainee
-          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
+          keywords: *everyField
       # The other fields people can choose. Each asks for the job titles most used there: Workable's search has no
       # field of its own, and a refusal keeps what was read and tries again an hour later.
       - key: workable:egypt-finance
@@ -579,7 +579,7 @@ jobradar:
         config:
           boardToken: advansys-esc-1
           companyName: Advansys
-          keywords: &everyField software, developer, engineer, devops, data, ai, ml, machine learning, cloud, security, cyber, java, python, react, angular, .net, php, frontend, backend, full stack, web, mobile, android, ios, qa, test, tester, testing, it, technology, technical, network, system, sap, bi, power bi, automation, analytics, digital, intern, interns, internship, trainee, student, working student, graduate program, fresh graduate, back-end, front-end, full-stack, node, nodejs, platform, programmer, graduate, account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance, marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events, mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability
+          keywords: *everyField
       - key: workable-board:sumerge-1
         type: workable-board
         schedule: PT6H

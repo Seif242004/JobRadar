@@ -86,6 +86,23 @@ own structured fields, then the text, so "Werkstudent", "Summer training" and "G
 are read correctly even when a board labels them full-time. The Matches page filters on all of them;
 see [20-heuristic-evaluation.md](20-heuristic-evaluation.md#13-matches-filters-m5).
 
+### The four fields
+
+A person looks in one or more fields: tech, finance, business, and mechatronics and automation (`preferences.fields`).
+No field means tech, which is what every account looked for before 2026-12-27, so nothing changes for an account until
+its owner chooses. `CareerField` in matching-service reads the fields of a job from its title alone, because a
+description names every department of the employer:
+
+- A title can belong to several. "Embedded Software Engineer" is tech and mechatronics, "Business Analyst" tech and business.
+- A programme that names no department ("Graduate Program 2027") is shown to everyone.
+- Call-centre, cashier, real-estate sales, teaching and legal roles are shown to nobody.
+- The field filter on the Matches page has *Finance* and *Mechatronics and automation* beside the tech fields.
+
+The sources bring every field: the employers' own sites and the Egyptian Workable boards share one word list
+(`&everyField` in `application.yml`), and three Workable searches ask for the titles most used in finance, business and
+mechatronics. A CV suggests the field from its degree and skills (`CvPreferenceInference`), and `skills.txt` holds the
+skills of all four for tailoring. Tested on the titles that these sources had open on 2026-12-27.
+
 ## Contact emails
 
 Many Egyptian and Gulf postings, and many small companies' careers pages, ask for a CV by e-mail
