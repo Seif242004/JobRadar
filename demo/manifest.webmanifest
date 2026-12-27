@@ -24,6 +24,16 @@
   },
   "shortcuts": [
     { "name": "Add a job", "url": "./share", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    {
+      "name": "Tracker",
+      "url": "./applications?tab=tracker",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Saved jobs",
+      "url": "./matches?band=SAVED",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
     { "name": "Matches", "url": "./matches", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
