@@ -85,6 +85,10 @@ public class PublicBoardConnector implements SourceConnector {
     private static final Pattern SEPARATORS = Pattern.compile("[/_\\-]+");
     private static final DateTimeFormatter PAGE_DATE = DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH);
 
+    /** Asked for alone: Workday answers a request that also takes XML with a pointer for its own script, not the page. */
+    private static final String HTML = "text/html";
+    private static final String XML = "application/xml, text/xml";
+
     private record Cached(RawPosting posting, Instant at) {}
 
     private final String type;
@@ -222,7 +226,7 @@ public class PublicBoardConnector implements SourceConnector {
      * links the same job twice, once on its title and once on a "Read more": the longer text is the title.
      */
     Map<String, String> fromListing(URI listing, Pattern jobUrl, String country, int perMinute) {
-        String body = get(listing, perMinute).body();
+        String body = get(listing, HTML, perMinute).body();
         Map<String, String> found = PhenomListing.jobs(listing, body, country);
         if (!found.isEmpty()) {
             return found;
@@ -239,7 +243,7 @@ public class PublicBoardConnector implements SourceConnector {
 
     /** Job URLs in a sitemap (or the job sitemaps of an index), most recently modified first. */
     List<String> fromSitemap(URI sitemap, Pattern jobUrl, Pattern include, int perMinute) {
-        Document xml = Jsoup.parse(get(sitemap, perMinute).body(), "", Parser.xmlParser());
+        Document xml = Jsoup.parse(get(sitemap, XML, perMinute).body(), "", Parser.xmlParser());
         if (!xml.select("sitemapindex").isEmpty()) {
             List<String> urls = new ArrayList<>();
             int opened = 0;
@@ -275,7 +279,7 @@ public class PublicBoardConnector implements SourceConnector {
         if (!robots.allows(url)) {
             return Optional.empty();
         }
-        FetchResponse page = get(url, perMinute);
+        FetchResponse page = get(url, HTML, perMinute);
         String closed = config.string("closedPattern");
         if (closed != null && Pattern.compile(closed).matcher(page.body()).find()) {
             return Optional.empty();
@@ -322,14 +326,14 @@ public class PublicBoardConnector implements SourceConnector {
      * One GET under the site's rules: robots.txt, the per-host budget, and a pause on any refusal.
      * Same-host redirects are followed (each hop re-checked); a redirect elsewhere is not.
      */
-    FetchResponse get(URI start, int perMinute) {
+    FetchResponse get(URI start, String accept, int perMinute) {
         URI current = start;
         for (int hop = 0; hop < 3; hop++) {
             if (!robots.allows(current)) {
                 throw new SourceFetchException(current.getHost() + "'s robots.txt does not allow " + current.getPath());
             }
             limiter.acquire(current.getHost(), perMinute);
-            FetchResponse response = http.get(current, Map.of("Accept", "text/html,application/xhtml+xml,application/xml"));
+            FetchResponse response = http.get(current, Map.of("Accept", accept));
             if (response.status() == 429) {
                 throw new SourceRateLimitedException(type, response.retryAfter());
             }
