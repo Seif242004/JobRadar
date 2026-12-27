@@ -1,7 +1,11 @@
 package com.jobradar.matching.api;
 
 import com.jobradar.matching.application.MatchQueries;
+import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
@@ -19,8 +23,9 @@ import org.springframework.web.context.request.ServletWebRequest;
  * read from the database, none written as JSON and none sent.
  *
  * <p>The tag covers the user, the exact request and the store's stamp. Ages, bands and "today" move with
- * the clock alone, so it also changes every {@link #MAX_AGE_ERROR}, and with every restart, since a new
- * version may answer differently.
+ * the clock alone, so it also changes every {@link #MAX_AGE_ERROR}, and with every new version, since that
+ * may answer differently. A restart of the same version changes nothing: the free host stops the server when
+ * nobody uses it, so with few users nearly every visit meets a fresh start.
  */
 @Component
 class MatchCaching {
@@ -33,7 +38,7 @@ class MatchCaching {
 
     private final MatchQueries queries;
     private final Clock clock;
-    private final String startedAs = UUID.randomUUID().toString();
+    private final String version = version();
 
     MatchCaching(MatchQueries queries, Clock clock) {
         this.queries = queries;
@@ -48,8 +53,31 @@ class MatchCaching {
         return ResponseEntity.ok().eTag(tag).cacheControl(KEEP_AND_ASK).body(body.get());
     }
 
+    /** How far bands may lag in a list kept for opening the app; the web app keeps counting the ages itself. */
+    static final Duration OPENING_MAX_ERROR = Duration.ofHours(1);
+
+    /** Stands for the radar's list and counts, to tell whether what a browser kept is still current. */
+    String openingTag(UUID userId, int days) {
+        String what = String.join("\n", version, userId.toString(), Integer.toString(days), queries.stamp(userId),
+                Long.toString(clock.millis() / OPENING_MAX_ERROR.toMillis()));
+        return DigestUtils.md5DigestAsHex(what.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** When this code was built, from its jar; classes that are not in a jar count as new at every start. */
+    private static String version() {
+        try {
+            Path jar = Path.of(MatchCaching.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (Files.isRegularFile(jar)) {
+                return jar.getFileName() + " " + Files.getLastModifiedTime(jar).toMillis() + " " + Files.size(jar);
+            }
+        } catch (IOException | URISyntaxException | RuntimeException e) {
+            // An unusual class loader: fall through.
+        }
+        return UUID.randomUUID().toString();
+    }
+
     private String tag(UUID userId, ServletWebRequest request) {
-        String what = String.join("\n", startedAs, userId.toString(), request.getRequest().getRequestURI(),
+        String what = String.join("\n", version, userId.toString(), request.getRequest().getRequestURI(),
                 String.valueOf(request.getRequest().getQueryString()), queries.stamp(userId),
                 Long.toString(clock.millis() / MAX_AGE_ERROR.toMillis()));
         // Weak: the gateway may compress the body on the way out.

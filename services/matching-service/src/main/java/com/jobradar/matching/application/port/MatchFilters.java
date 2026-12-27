@@ -46,6 +46,12 @@ public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, L
                 null, null, false, false, false);
     }
 
+    /** Every match dated on or after this instant, as the radar shows them. */
+    public static MatchFilters postedSince(Instant since) {
+        return new MatchFilters(null, null, null, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
+                null, since, false, false, false);
+    }
+
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.strip();
     }
