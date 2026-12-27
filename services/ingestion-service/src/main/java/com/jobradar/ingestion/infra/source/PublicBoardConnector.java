@@ -18,15 +18,17 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,7 +40,7 @@ import org.jsoup.parser.Parser;
 /**
  * Reads a public job board the way a search engine does: its public listing pages or job sitemap,
  * then each job page's own schema.org {@code JobPosting} data. Used for Wuzzuf, Bayt and the career sites
- * that employers run on SAP SuccessFactors.
+ * that employers run on SAP SuccessFactors or Avature.
  *
  * <p>The rules it keeps, whatever the configuration says:
  * <ul>
@@ -55,6 +57,11 @@ import org.jsoup.parser.Parser;
  * (regex whose group 1 is the job's ID in that URL), {@code idPrefix} (put before that ID where several
  * sites share this type and an ID is only unique inside one), optional {@code keywords} (a job URL must contain
  * one of them), {@code maxJobsPerRun} and {@code sitemapInclude} (regex of child sitemaps to open).
+ *
+ * <p>For a site whose job addresses are only numbers and whose pages carry no job data (Avature), the listing
+ * says what the page does not: {@code titlePattern} (regex the text of a job's link must match, which then is
+ * the title), {@code location} (what the listing was searched for) and {@code postedPattern} (regex whose
+ * group 1 is the page's own posting date, like {@code 11-Dec-2026}).
  */
 public class PublicBoardConnector implements SourceConnector {
 
@@ -66,6 +73,8 @@ public class PublicBoardConnector implements SourceConnector {
     private static final List<String> CHALLENGE_MARKERS = List.of(
             "cf-challenge", "challenge-platform", "g-recaptcha", "h-captcha", "hcaptcha.com",
             "verify you are human", "are you a robot", "unusual traffic", "access denied", "just a moment...");
+
+    private static final DateTimeFormatter PAGE_DATE = DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH);
 
     private record Cached(RawPosting posting, Instant at) {}
 
@@ -102,12 +111,14 @@ public class PublicBoardConnector implements SourceConnector {
         int max = Math.max(1, config.integer("maxJobsPerRun", DEFAULT_MAX_JOBS));
         int perMinute = source.rateLimitPerMinute();
 
+        Pattern titlePattern = config.string("titlePattern") == null ? null : Pattern.compile(config.string("titlePattern"));
+
         // Each listing page and the sitemap is tried on its own; a moved page does not lose the others.
-        Set<String> jobUrls = new LinkedHashSet<>();
+        Map<String, String> jobUrls = new LinkedHashMap<>(); // address -> the text of its link, "" from a sitemap
         List<String> failures = new ArrayList<>();
         for (String listing : config.strings("listingUrls")) {
             try {
-                jobUrls.addAll(fromListing(URI.create(listing), jobUrl, perMinute));
+                fromListing(URI.create(listing), jobUrl, perMinute).forEach(jobUrls::putIfAbsent);
             } catch (SourceRateLimitedException e) {
                 throw e;
             } catch (SourceFetchException e) {
@@ -116,8 +127,9 @@ public class PublicBoardConnector implements SourceConnector {
         }
         if (config.string("sitemapUrl") != null) {
             try {
-                jobUrls.addAll(fromSitemap(URI.create(config.string("sitemapUrl")), jobUrl,
-                        Pattern.compile(config.string("sitemapInclude", "job")), perMinute));
+                fromSitemap(URI.create(config.string("sitemapUrl")), jobUrl,
+                        Pattern.compile(config.string("sitemapInclude", "job")), perMinute)
+                        .forEach(url -> jobUrls.putIfAbsent(url, ""));
             } catch (SourceRateLimitedException e) {
                 throw e;
             } catch (SourceFetchException e) {
@@ -128,31 +140,38 @@ public class PublicBoardConnector implements SourceConnector {
             throw new SourceFetchException(String.join("; ", failures));
         }
         List<RawPosting> postings = new ArrayList<>();
-        for (String url : jobUrls) {
+        for (Map.Entry<String, String> link : jobUrls.entrySet()) {
+            String url = link.getKey();
             if (postings.size() >= max) {
                 break;
             }
             if (!keywords.isEmpty() && keywords.stream().noneMatch(url.toLowerCase(Locale.ROOT)::contains)) {
                 continue;
             }
-            readJob(URI.create(url), idPattern, config.string("idPrefix", ""), config.string("companyName"), perMinute)
+            if (titlePattern != null && !titlePattern.matcher(link.getValue()).find()) {
+                continue;
+            }
+            readJob(URI.create(url), titlePattern == null ? null : link.getValue(), idPattern, config, perMinute)
                     .ifPresent(postings::add);
         }
         evictOld();
         return postings;
     }
 
-    /** Job links on a listing page, in page order (boards list newest first). */
-    List<String> fromListing(URI listing, Pattern jobUrl, int perMinute) {
+    /**
+     * Job links on a listing page and their text, in page order (boards list newest first). A card often
+     * links the same job twice, once on its title and once on a "Read more": the longer text is the title.
+     */
+    Map<String, String> fromListing(URI listing, Pattern jobUrl, int perMinute) {
         Document page = Jsoup.parse(get(listing, perMinute).body(), listing.toString());
-        Set<String> found = new LinkedHashSet<>();
+        Map<String, String> found = new LinkedHashMap<>();
         for (Element link : page.select("a[href]")) {
             String href = stripFragment(link.absUrl("href"));
             if (jobUrl.matcher(href).find()) {
-                found.add(href);
+                found.merge(href, link.text().strip(), (a, b) -> b.length() > a.length() ? b : a);
             }
         }
-        return List.copyOf(found);
+        return found;
     }
 
     /** Job URLs in a sitemap (or the job sitemaps of an index), most recently modified first. */
@@ -183,7 +202,8 @@ public class PublicBoardConnector implements SourceConnector {
                 .toList();
     }
 
-    private Optional<RawPosting> readJob(URI url, Pattern idPattern, String idPrefix, String companyFallback,
+    /** @param listedTitle the title the listing gives, for a page that does not say it reliably; or null */
+    private Optional<RawPosting> readJob(URI url, String listedTitle, Pattern idPattern, SourceConfig config,
             int perMinute) {
         Cached cached = pages.get(url.toString());
         if (cached != null && cached.at().isAfter(clock.instant().minus(PAGE_CACHE_TTL))) {
@@ -202,19 +222,32 @@ public class PublicBoardConnector implements SourceConnector {
         }
         Optional<RawPosting> posting = HtmlPostingExtractor.extract(page.body()).map(job -> new RawPosting(
                 type,
-                idPrefix + externalId(url.toString(), idPattern),
-                job.companyName() != null ? job.companyName() : companyFallback,
-                job.title(),
-                job.location(),
+                config.string("idPrefix", "") + externalId(url.toString(), idPattern),
+                // A page without job data names the site, not the employer.
+                listedTitle == null && job.companyName() != null ? job.companyName() : config.string("companyName"),
+                listedTitle != null ? listedTitle : job.title(),
+                job.location() != null ? job.location() : config.string("location"),
                 job.remotePolicy(),
                 job.description(),
                 ApplyChannel.WEB,
                 url.toString(),
                 job.deadline(),
-                job.postedAt(),
+                job.postedAt() != null ? job.postedAt() : postedAt(job.description(), config.string("postedPattern")),
                 job.employmentType()));
         posting.ifPresent(p -> pages.put(url.toString(), new Cached(p, clock.instant())));
         return posting;
+    }
+
+    private static Instant postedAt(String text, String pattern) {
+        Matcher date = pattern == null || text == null ? null : Pattern.compile(pattern).matcher(text);
+        if (date == null || !date.find()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(date.group(1), PAGE_DATE).atStartOfDay(ZoneOffset.UTC).toInstant();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     /**

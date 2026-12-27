@@ -58,6 +58,14 @@ class SecurityTests extends GatewayTestSupport {
     }
 
     @Test
+    void onlyAdminsReachTheAdminPages() {
+        for (String path : new String[] {"/api/admin/overview", "/api/admin/people", "/api/sources/stats"}) {
+            getAs(TestTokens.user("user-1"), path).expectStatus().isForbidden();
+            assertThat(echoOf(getAs(TestTokens.admin("admin-1"), path)).path()).isEqualTo(path.substring("/api".length()));
+        }
+    }
+
+    @Test
     void onlyAdminsMayRunASource() {
         client.post().uri("/api/sources/remotive/run")
                 .header(HttpHeaders.AUTHORIZATION, bearer(TestTokens.user("user-1")))

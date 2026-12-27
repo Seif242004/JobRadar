@@ -121,6 +121,18 @@ public class InMemoryPostingStore implements PostingStore {
     }
 
     @Override
+    public List<com.jobradar.ingestion.application.SourceStats.PerSource> countOpenBySource(Instant since) {
+        return rows.values().stream().filter(Posting::open)
+                .collect(java.util.stream.Collectors.groupingBy(p -> String.valueOf(p.sourceKey()),
+                        java.util.TreeMap::new, java.util.stream.Collectors.toList()))
+                .entrySet().stream()
+                .map(e -> new com.jobradar.ingestion.application.SourceStats.PerSource(
+                        "null".equals(e.getKey()) ? null : e.getKey(), e.getValue().size(),
+                        e.getValue().stream().filter(p -> !p.firstSeenAt().isBefore(since)).count()))
+                .toList();
+    }
+
+    @Override
     public List<UUID> recordMissedRun(String sourceKey, Instant runStartedAt, int threshold) {
         List<UUID> due = new ArrayList<>();
         for (Posting p : List.copyOf(rows.values())) {

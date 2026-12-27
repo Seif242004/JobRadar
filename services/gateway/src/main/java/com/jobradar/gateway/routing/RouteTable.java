@@ -19,6 +19,7 @@ public final class RouteTable {
     public static final List<ServiceRoute> ROUTES = List.of(
             prefix("identity-auth", Backend.IDENTITY, "/api/auth", "/auth").publicAccess(),
             prefix("identity-users", Backend.IDENTITY, "/api/users", "/users"),
+            prefix("identity-admin", Backend.IDENTITY, "/api/admin", "/admin"),
             prefix("identity-invites", Backend.IDENTITY, "/api/invites", "/invites"),
             prefix("profile", Backend.PROFILE, "/api/profile", "/profiles"),
             prefix("ingestion-postings", Backend.INGESTION, "/api/postings", "/postings"),

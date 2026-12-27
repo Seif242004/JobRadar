@@ -49,6 +49,12 @@ public class GatewaySecurityConfig {
     /** Pausing a source is an operator action too; ingestion-service checks the role again. */
     static final String ADMIN_ONLY_SOURCE_PAUSE = "/api/sources/*/paused";
 
+    /** What each source brings is for operators. */
+    static final String ADMIN_ONLY_SOURCE_STATS = "/api/sources/stats";
+
+    /** The admin's own pages; identity-service checks the role again. */
+    static final String ADMIN_ONLY_PAGES = "/api/admin/**";
+
     @Bean
     SecurityWebFilterChain gatewaySecurityFilterChain(ServerHttpSecurity http) {
         List<String> publicPaths = new ArrayList<>(List.of(ALWAYS_PUBLIC));
@@ -67,6 +73,8 @@ public class GatewaySecurityConfig {
                         .pathMatchers(publicPaths.toArray(String[]::new)).permitAll()
                         .pathMatchers(HttpMethod.POST, ADMIN_ONLY_SOURCE_RUN).hasRole("ADMIN")
                         .pathMatchers(HttpMethod.PUT, ADMIN_ONLY_SOURCE_PAUSE).hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET, ADMIN_ONLY_SOURCE_STATS).hasRole("ADMIN")
+                        .pathMatchers(ADMIN_ONLY_PAGES).hasRole("ADMIN")
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer

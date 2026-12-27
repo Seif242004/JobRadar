@@ -8,8 +8,9 @@ The web app only talks to the gateway. The gateway strips the `/api/<service>` p
 | --- | --- | --- |
 | `/api/auth/**` | identity-service `/auth/**` | public (rate limited by IP) |
 | `/api/users/**`, `/api/invites/**` | identity-service | JWT |
+| `/api/admin/**` | identity-service | JWT with ADMIN (`GET /admin/overview`, `GET /admin/people?q=`; read-only) |
 | `/api/profile/**` | profile-service `/profiles/**` | JWT |
-| `/api/postings/**`, `/api/sources/**` | ingestion-service | JWT (`POST /sources/*/run` and `PUT /sources/*/paused` need ADMIN) |
+| `/api/postings/**`, `/api/sources/**` | ingestion-service | JWT (`POST /sources/*/run`, `PUT /sources/*/paused` and `GET /sources/stats` need ADMIN) |
 | `/api/matches/**`, `/api/search/**` | matching-service | JWT |
 | `/api/cv/**`, `/api/ats/**` | tailoring-service `/cv-versions/**`, `/ats/**` | JWT |
 | `/api/cv-plan`, `/api/cv-render` | tailoring-service `/cv-plan` (AI plan for a CV the browser holds), `/cv-render` (draws such a CV as a PDF; stores nothing) | JWT |

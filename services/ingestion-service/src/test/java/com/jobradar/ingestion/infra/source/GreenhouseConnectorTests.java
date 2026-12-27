@@ -128,15 +128,31 @@ class GreenhouseConnectorTests {
     }
 
     @Test
-    void aBoardOnTheEuInstanceIsReadFromTheEuApi() {
+    void aBoardOnTheEuInstanceIsReadFromTheSameAddress() {
         Fixtures.FakeHttp euHttp = new Fixtures.FakeHttp()
-                .fixture("https://boards-api.eu.greenhouse.io/v1/boards/gitlab/jobs?content=true", "greenhouse/gitlab.json");
+                .fixture("https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true", "greenhouse/gitlab.json");
         var eu = new GreenhouseConnector(Fixtures.jsonFetch(euHttp));
 
         List<RawPosting> postings = eu.fetch(Sources.of("greenhouse:gitlab", "greenhouse",
-                java.util.Map.of("boardToken", "gitlab", "companyName", "GitLab", "region", "eu")));
+                java.util.Map.of("boardToken", "gitlab", "companyName", "GitLab")));
 
         assertThat(postings).hasSize(3);
         assertThat(postings.get(2).externalId()).isEqualTo("gitlab:8771512002");
+    }
+
+    @Test
+    void keywordsKeepOnlyTheTitlesThatNameOne() {
+        Fixtures.FakeHttp board = new Fixtures.FakeHttp()
+                .fixture("https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true", "greenhouse/gitlab.json");
+
+        List<String> all = titles(board, "");
+        List<String> kept = titles(board, "engineer");
+
+        assertThat(kept).isNotEmpty().hasSizeLessThan(all.size()).allMatch(t -> t.contains("Engineer"));
+    }
+
+    private static List<String> titles(Fixtures.FakeHttp http, String keywords) {
+        return new GreenhouseConnector(Fixtures.jsonFetch(http)).fetch(Sources.of("greenhouse:gitlab", "greenhouse",
+                java.util.Map.of("boardToken", "gitlab", "keywords", keywords))).stream().map(RawPosting::title).toList();
     }
 }

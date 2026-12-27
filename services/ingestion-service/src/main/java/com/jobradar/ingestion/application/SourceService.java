@@ -25,6 +25,9 @@ public class SourceService {
 
     private static final Duration LISTING_TTL = Duration.ofMinutes(1);
 
+    /** Longer than the slowest schedule (four days), so one missed run does not read as "not set up". */
+    private static final Duration RUN_ELSEWHERE = Duration.ofDays(9);
+
     private record Listing(List<SourceView> sources, Instant readAt) {}
 
     private final SourceStore sources;
@@ -70,8 +73,8 @@ public class SourceService {
                 .sorted(Comparator.comparing(SourceDefinition::key))
                 .map(s -> {
                     boolean isPaused = paused.contains(s.key());
-                    boolean configured = configured(s);
                     SourceRun last = latest.get(s.key());
+                    boolean configured = configured(s) || runElsewhere(last, now);
                     return new SourceView(s, configured, last, isPaused,
                             SourceHealth.assess(s, isPaused, configured, last, now));
                 })
@@ -82,9 +85,10 @@ public class SourceService {
     public SourceView view(String key) {
         SourceDefinition s = require(key);
         boolean isPaused = sources.pausedKeys().contains(key);
-        boolean configured = configured(s);
         SourceRun last = runs.latest(key).orElse(null);
-        return new SourceView(s, configured, last, isPaused, SourceHealth.assess(s, isPaused, configured, last, clock.instant()));
+        Instant now = clock.instant();
+        boolean configured = configured(s) || runElsewhere(last, now);
+        return new SourceView(s, configured, last, isPaused, SourceHealth.assess(s, isPaused, configured, last, now));
     }
 
     /** Switches a source off or back on; it keeps its run history either way. */
@@ -141,6 +145,14 @@ public class SourceService {
 
     private SourceDefinition require(String key) {
         return sources.findByKey(key).orElseThrow(() -> ApiException.notFound("Source", key));
+    }
+
+    /**
+     * On the free deploy the hourly refresh reads the sources and holds their keys; the website's server has
+     * none. A source with a recent run is set up there, whatever this process is missing.
+     */
+    private static boolean runElsewhere(SourceRun last, Instant now) {
+        return last != null && last.startedAt().isAfter(now.minus(RUN_ELSEWHERE));
     }
 
     private boolean configured(SourceDefinition source) {

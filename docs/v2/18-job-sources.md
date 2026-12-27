@@ -66,14 +66,15 @@ Settings → Job sources lists every source with its health, worst first:
 | Working | The last read finished without errors. |
 | Partly working | The last read finished, but some pages failed. |
 | Waiting for its first read | It runs on its next schedule. |
-| Needs a free API key | Add the key (for example `JSEARCH_API_KEY`) to the server's `.env`. |
+| Needs a free API key | Add the key (for example `JSEARCH_API_KEY`) to the server's `.env`. On the free deploy the hourly refresh holds the keys, so a source with a run in the last nine days counts as set up. |
 | Slowing down | The site answered 429, so JobRadar backs off before it tries again. |
 | Site said no | The site answered 403, 503 or a challenge page. JobRadar leaves it alone for 12 hours and does not try to get around it. |
 | Failing | The last read failed for another reason. It retries on its schedule. |
 | Paused / Off | An admin paused it, or the server settings turned it off. |
 
 An admin can pause and resume a source from the same list (`PUT /api/sources/{key}/paused`). A pause
-survives restarts; the `enabled` flag in `application.yml` still wins over it.
+survives restarts; the `enabled` flag in `application.yml` still wins over it. `GET /api/sources/stats`
+(admins) tells how many open jobs each source has, how many are new today and when a source last ran.
 
 ## Filtering what the sources find
 
@@ -129,8 +130,8 @@ Telecommunication Services for Egypt; Procore Technologies and Bosch, both limit
 and TeamViewer (Germany only), Raisin, IONOS and QuantCo for working-student roles. Two board options
 make the large ones usable:
 
-- `region: eu` on a Greenhouse source reads Greenhouse's EU instance (job-boards.eu.greenhouse.io),
-  which German employers often use and which the main API does not serve.
+- `keywords` on any board source keeps only the titles that name one, for an employer that also hires
+  drivers or sales people. (Boards on Greenhouse's EU instance need no option: the usual API serves them.)
 - `country: eg` (any two-letter code) on a SmartRecruiters source keeps a worldwide employer's board
   to that country. These boards also refresh every 6 hours, since each run reads up to 60 job ads.
 
@@ -187,6 +188,17 @@ Added on 2026-12-25, after a check of about 300 company boards and a dozen other
 - **Switched off:** Robusta's Workable board and Sylndr's Lever board, which answer 404. Robusta's jobs still
   arrive through the Workable search.
 
+Added on 2026-12-27:
+
+- **Back on:** Raisin and IONOS (the usual Greenhouse API serves EU boards; the EU address in use since
+  2026-12-19 never existed) and Ziina, which moved to Ashby.
+- **Siemens** (`avature:siemens-egypt`): mostly Siemens EDA's software teams in New Cairo and their student
+  programme. The career site runs on Avature. Its `robots.txt` allows the search and the job pages, whose
+  addresses are only numbers, so the listing's link text picks the software jobs below senior level.
+- **Six employers' own Workable boards:** Advansys, Sumerge, Nawy, Dsquares, BlueCloud and SSC HR Solutions, tech
+  titles only. `workable:egypt-graduates` searches Workable for *fresh graduate* and *trainee* roles.
+- **Closed by the company:** Robusta, Sylndr and MaxAB answer 404 (`offReason: closed`).
+
 `probe_boards.py` in `.github/scripts` is that check of company boards; the Sources workflow runs it when asked.
 
 Looked at and left out:
@@ -197,6 +209,10 @@ Looked at and left out:
 | Working Nomads | Its JSON feed publishes no terms of use, so there is nothing to stay within. |
 | Forasna | Wuzzuf's sister site for non-office jobs; it refuses cloud servers the same way and adds no software roles. |
 | Workday boards (Valeo, PwC, Dell, Vodafone, HPE and 25 more) | Workday answers a GitHub runner with HTTP 429 even for `robots.txt`. |
+| The Muse | Its terms forbid bots and copying, though it lists Siemens and IBM jobs in Cairo. |
+| 4dayweek.io, workingstudentjobs.de | Their API terms rule out filling another job board. |
+| RemoteJobs.org | It marks jobs "Anywhere in the World" that are open to one country only. |
+| Jobgether | Its API returns no job text, so nothing can be matched. |
 | EY, Atos, Oracle Egypt | EY's and Oracle's jobs in Egypt are senior or ERP consulting, Atos had one (2026-12-26). |
 | Microsoft Careers | Its `robots.txt` disallows the search address. |
 | The Muse | Its public API answers 404. |

@@ -49,6 +49,8 @@ jobradar:
     refresh-token-ttl: ${JOBRADAR_REFRESH_TOKEN_TTL:30d}
     service-token-ttl: ${JOBRADAR_SERVICE_TOKEN_TTL:10m}
     invite-ttl: 7d
+    # What the database plan allows, for the admin page's "how full" bar (Supabase's free plan: 500 MB).
+    database-limit: ${DATABASE_LIMIT:500MB}
     # BCrypt cost: each step up doubles the work, for us and for someone guessing a stolen hash. OWASP's
     # minimum is 10. At 12 one check took 3.3 s on a tenth of a processor (Render's free plan), and people
     # signing in together waited in line for it; at 10 it takes 0.85 s. Raise it with the hardware.

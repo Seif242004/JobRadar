@@ -177,6 +177,13 @@ class ConnectorConfiguration {
         return new PublicBoardConnector("successfactors", http, limiter, robots, clock);
     }
 
+    /** Employers' career sites on Avature (Siemens), within each site's robots.txt. */
+    @Bean
+    PublicBoardConnector avatureConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("avature", http, limiter, robots, clock);
+    }
+
     @Bean
     GmailAlertConnector gmailAlertConnector(IngestionProperties properties, JsonMapper json) {
         IngestionProperties.Gmail gmail = properties.gmail();
