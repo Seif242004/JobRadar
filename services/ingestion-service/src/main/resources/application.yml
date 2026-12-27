@@ -571,13 +571,15 @@ jobradar:
           companyName: QuantCo
       # Added 2026-12-27: Egyptian employers whose own Workable boards listed open software roles in Cairo, Maadi
       # or 6th of October (Advansys alone had four junior developer roles). They hire for every profession, so
-      # keywords keep the titles of the fields people can choose, and nothing else is stored.
+      # keywords keep the titles of the fields people can choose, and locations leaves out their jobs in the Gulf:
+      # nothing else is stored.
       - key: workable-board:advansys-esc-1
         type: workable-board
         schedule: PT3H
         rate-limit-per-minute: 6
         config:
           boardToken: advansys-esc-1
+          locations: Egypt, Remote
           companyName: Advansys
           keywords: *everyField
       - key: workable-board:sumerge-1
@@ -586,6 +588,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: sumerge-1
+          locations: Egypt, Remote
           companyName: Sumerge
           keywords: *everyField
       - key: workable-board:nawy-real-estate
@@ -594,6 +597,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: nawy-real-estate
+          locations: Egypt, Remote
           companyName: Nawy
           keywords: *everyField
       - key: workable-board:dsquares-loyalty-dmcc
@@ -602,6 +606,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: dsquares-loyalty-dmcc
+          locations: Egypt, Remote
           companyName: Dsquares
           keywords: *everyField
       - key: workable-board:bluecloud-technologies
@@ -610,6 +615,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: bluecloud-technologies
+          locations: Egypt, Remote
           companyName: BlueCloud Technologies
           keywords: *everyField
       - key: workable-board:ssc-hr
@@ -618,6 +624,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: ssc-hr
+          locations: Egypt, Remote
           companyName: SSC HR Solutions
           keywords: *everyField
       # Public job boards, read logged out like a search engine: listing pages and job pages that
@@ -1610,6 +1617,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: mozn-ai
+          locations: Egypt, Remote
           companyName: Mozn
           keywords: *techWords
       - key: workable-board:lucidya
@@ -1618,6 +1626,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: lucidya
+          locations: Egypt, Remote
           companyName: Lucidya
           keywords: *techWords
       - key: workable-board:cequens
@@ -1626,6 +1635,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: cequens
+          locations: Egypt, Remote
           companyName: CEQUENS
           keywords: *techWords
       - key: greenhouse:jumia

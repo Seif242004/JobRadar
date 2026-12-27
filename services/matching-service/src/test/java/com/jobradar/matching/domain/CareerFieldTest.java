@@ -44,6 +44,14 @@ class CareerFieldTest {
             Portfolio & Program Management - Agile Practitioner             | TECH
             IT Asset Management                                             | TECH
             SAP Plant Maintenance Consultant                                | TECH
+            Mid-Level Backend Java Engineer - Banking Sector                | TECH
+            HR Manager (manufacturing - chemicals)                          | BUSINESS
+            Budget and Cost Controller (manufacturing or industrial)        | FINANCE
+            Solar Sales Representative                                      | BUSINESS
+            Electrical Design Engineer - Consultant                         | MECHATRONICS
+            Commissioning Technician (Electrical)                           | MECHATRONICS
+            Disaster Recovery Automation Manager                            | TECH
+            Applied ML Engineer, Agents & Automation                        | TECH
             Application Engineer - Low Voltage Switchgear                   | MECHATRONICS
             Automation Anywhere (RPA) Developer                             | TECH
             QA Automation Engineer                                          | TECH

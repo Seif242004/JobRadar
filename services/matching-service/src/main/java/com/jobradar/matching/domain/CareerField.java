@@ -57,8 +57,9 @@ public enum CareerField {
 
     /** "Test automation", "RPA" and "marketing automation" have nothing to do with machines. */
     private static final Pattern OFFICE_AUTOMATION = Pattern.compile(
-            "\\b(test\\w*|qa|sqa|sdet|rpa|devops|cloud|crm|erp|sap|oracle|odoo|marketing|finance|pharmacist|software|web|it|business process|workflow|ai|data|content|media"
-                    + "|video|game|support) .*(automation|production|maintenance|manufacturing)"
+            "\\b(dr|disaster recovery|agents?|ml|test\\w*|qa|sqa|sdet|rpa|devops|cloud|crm|erp|sap|oracle|odoo|marketing|finance|pharmacist|software|web|it|business process|workflow|ai|data|content|media"
+                    + "|video|game|support)\\b.*(automation|automotive|production|maintenance|manufacturing)"
+                    + "|dr orchestration"
                     + "|automation (test\\w*|qa|anywhere|developer)|automation.*\\b(qa|test\\w*|selenium|crm|rpa)\\b"
                     + "|production support|site reliability");
 
@@ -74,23 +75,33 @@ public enum CareerField {
             "\\b(intern(ship)?s?|trainee|graduates?|fresh grad\\w*|early careers?|(summer|winter|talent|campus|student|rotational"
                     + "|leadership|young) (training|programme?|academy|internships?))\\b|تدريب|متدرب|حديث[يي] التخرج");
 
+    /** A builder of systems, whatever the employer's sector: "Backend Engineer - Banking Sector" is no finance role. */
+    private static final Pattern BUILDER = Pattern.compile(
+            "\\b(developers?|engineer|architect|full[- ]?stack|data|application support|teacher)\\b");
+
+    /** Who works on machines: "HR Manager (manufacturing)" and "Solar Sales Representative" do not. */
+    private static final Pattern HANDS_ON = Pattern.compile("\\b(engineer\\w*|engr|technician|technical office|supervisor|mechatronics?)\\b");
+
     /** What the fields of a title are: empty when it names none. */
     public static Set<CareerField> of(String lowerTitle) {
         EnumSet<CareerField> fields = EnumSet.noneOf(CareerField.class);
-        boolean finance = FINANCE_TITLE.matcher(lowerTitle).find();
+        boolean finance = FINANCE_TITLE.matcher(lowerTitle).find() && !BUILDER.matcher(lowerTitle).find();
         // An "Investment Banking Analyst" is no more a tech role than a "Tax Associate" is.
         String forTech = finance ? lowerTitle.replaceAll("\\b(analyst|research)\\b", " ") : lowerTitle;
         boolean tech = TECH_TITLE.matcher(forTech).find();
+        boolean business = BUSINESS_TITLE.matcher(lowerTitle).find();
+        boolean mechatronics = MECHATRONICS_TITLE.matcher(lowerTitle).find() && !OFFICE_AUTOMATION.matcher(lowerTitle).find()
+                && (!(finance || business) || HANDS_ON.matcher(lowerTitle).find());
         if (tech) {
             fields.add(TECH);
         }
         if (finance) {
             fields.add(FINANCE);
         }
-        if (BUSINESS_TITLE.matcher(lowerTitle).find() || (!tech && !finance && BUSINESS_UNLESS_TECH.matcher(lowerTitle).find())) {
+        if (business || (!tech && !finance && !mechatronics && BUSINESS_UNLESS_TECH.matcher(lowerTitle).find())) {
             fields.add(BUSINESS);
         }
-        if (MECHATRONICS_TITLE.matcher(lowerTitle).find() && !OFFICE_AUTOMATION.matcher(lowerTitle).find()) {
+        if (mechatronics) {
             fields.add(MECHATRONICS);
         }
         return fields;
