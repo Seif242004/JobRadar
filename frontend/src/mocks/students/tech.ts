@@ -323,7 +323,7 @@ export const TECH: Student = {
       focus:
         'Builds Java and Spring Boot services with Kafka and PostgreSQL, and cares about fast, well-tested APIs.',
       asks: 'Java 21, Spring Boot, PostgreSQL, Kafka and Docker',
-      missing: ['kubernetes', 'grpc'],
+      missing: ['Kubernetes', 'gRPC'],
     },
     {
       name: 'AI engineering',
@@ -348,7 +348,7 @@ export const TECH: Student = {
       focus:
         'Works in Python and PyTorch, with shipped projects in Arabic document reading and retrieval with LLMs.',
       asks: 'Python, PyTorch, Hugging Face and a vector database',
-      missing: ['mlops'],
+      missing: ['MLOps'],
     },
     {
       name: 'Full-stack',
@@ -371,7 +371,7 @@ export const TECH: Student = {
       focus:
         'Builds React and TypeScript front ends on Spring Boot or Node.js back ends, from database to screen.',
       asks: 'React, TypeScript, Node.js and PostgreSQL',
-      missing: ['graphql'],
+      missing: ['GraphQL'],
     },
   ],
   companies: [

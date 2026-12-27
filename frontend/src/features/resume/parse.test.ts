@@ -124,3 +124,47 @@ describe('sections a CV names its own way', () => {
     expect(r.experience[0]).toMatchObject({ role: 'Backend Intern', company: 'Acme, Cairo', team: '' });
   });
 });
+
+describe('CVs from outside tech', () => {
+  const cv = (experience: string, education: string, skills: string, courses: string) =>
+    parseResumeText([
+      'Mona Ali',
+      'mona@example.com | +20 100 000 0000 | Cairo, Egypt',
+      education,
+      'Cairo University\tSep 2022 – Jul 2026',
+      'Bachelor of Commerce, Accounting',
+      experience,
+      'Audit Trainee\tJul 2025 – Sep 2025',
+      'Nile Audit Partners',
+      '• Tested 120 invoices against contracts',
+      skills,
+      'Accounting: IFRS, VAT',
+      courses,
+      'Financial Modeling, 2026',
+    ]);
+
+  it.each([
+    ['Summer Training', 'Educational Background', 'Computer Skills', 'Courses & Certifications'],
+    ['Internships and Training', 'Academic Qualifications', 'Key Skills', 'Professional Certificates'],
+    ['Work Experience & Internships', 'Education', 'Skills & Competencies', 'Certifications and Courses'],
+    ['PRACTICAL TRAINING', 'ACADEMIC BACKGROUND', 'AREAS OF EXPERTISE', 'TRAINING COURSES'],
+  ])('reads "%s", "%s", "%s" and "%s"', (...headings) => {
+    const read = cv(...headings);
+    expect(read.education[0]?.school).toBe('Cairo University');
+    expect(read.experience).toHaveLength(1);
+    expect(read.experience[0]).toMatchObject({ role: 'Audit Trainee', company: 'Nile Audit Partners' });
+    expect(read.experience[0]?.bullets).toEqual(['Tested 120 invoices against contracts']);
+    expect(read.skills).toMatchObject([{ label: 'Accounting', items: 'IFRS, VAT' }]);
+    expect(read.extra).toHaveLength(1);
+  });
+
+  it('reads a graduation project as a project', () => {
+    const read = parseResumeText([
+      'Omar Nabil',
+      'Graduation Project',
+      'Company Valuation | Excel\t2026',
+      '• Built a cash flow model',
+    ]);
+    expect(read.projects[0]).toMatchObject({ name: 'Company Valuation', tech: 'Excel' });
+  });
+});

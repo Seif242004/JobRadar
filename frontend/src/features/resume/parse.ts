@@ -37,28 +37,96 @@ export interface ResumeLine {
 
 type SectionKind = 'contact' | 'summary' | 'education' | 'experience' | 'projects' | 'skills' | 'other';
 
+/** "Skills and Tools" and "Skills & Tools" alike. */
+const names = (...list: string[]) =>
+  new RegExp(`^(?:${list.join('|').replaceAll(' & ', ' (?:and|&) ')})$`, 'i');
+
 const HEADINGS: [SectionKind, RegExp][] = [
-  ['contact', /^(contact|contact (info|information|details)|personal (info|information|details))$/i],
-  ['education', /^(education|academic background|academics|education (and|&) training)$/i],
+  [
+    'contact',
+    names('contact', 'contact (?:info|information|details)', 'personal (?:info|information|details|data)'),
+  ],
+  [
+    'education',
+    names(
+      'education',
+      'academics',
+      '(?:academic|educational) (?:background|qualifications?|history|education)',
+      'qualifications',
+      'education & (?:training|qualifications)',
+    ),
+  ],
   [
     'experience',
-    /^((work|professional|relevant|technical|research|internship|industry|teaching|engineering) experience|experience|employment( history)?|work history|internships?|leadership( (and|&) (activities|involvement))?|activities|volunteering|volunteer experience|extracurricular( activities)?|positions)$/i,
+    names(
+      '(?:work|professional|relevant|technical|research|internship|industry|teaching|engineering|practical|training) experience',
+      '(?:work|professional) experience & (?:internships?|trainings?)',
+      'experiences?',
+      'employment(?: history)?',
+      '(?:work|career) history',
+      'professional background',
+      'internships?',
+      'internships? & (?:trainings?|experience)',
+      'trainings? & internships?',
+      '(?:summer|practical|professional|field|industrial) (?:trainings?|internships?)',
+      'leadership(?: & (?:activities|involvement))?',
+      '(?:student |university )?activities',
+      'volunteering',
+      'volunteer(?:ing)? (?:experience|work|activities)',
+      'extra-?curriculars?(?: activities)?',
+      'positions',
+    ),
   ],
   [
     'projects',
-    /^((personal|academic|selected|technical|side|software|key|notable|university) projects|projects|projects (and|&) research|research projects)$/i,
+    names(
+      '(?:personal|academic|selected|technical|side|software|key|notable|university|course|engineering|graduation) projects?',
+      'projects?',
+      'projects & research',
+      'research projects',
+    ),
   ],
   [
     'skills',
-    /^(skills|technical skills|skills (and|&) (interests|tools|technologies)|technologies|tools|core (skills|competencies)|tech stack|competencies|programming languages)$/i,
+    names(
+      '(?:technical |computer |software |it |soft |personal |professional |interpersonal |hard |key |core )?skills',
+      'skills & (?:interests|tools|technologies|abilities|competencies)',
+      '(?:technologies|tools)(?: & (?:technologies|tools|software))?',
+      '(?:core )?competencies',
+      'tech stack',
+      'programming languages',
+      '(?:technical|areas of) expertise',
+    ),
   ],
   [
     'summary',
-    /^((professional |career |personal )?(summary|profile)|objective|career objective|about( me)?)$/i,
+    names(
+      '(?:professional |career |personal |executive )?(?:summary|profile)',
+      '(?:career )?objective',
+      'personal statement',
+      'about(?: me)?',
+    ),
   ],
   [
     'other',
-    /^(awards|honou?rs( (and|&) awards)?|achievements|certifications?|certificates|licenses( (and|&) certifications)?|publications|languages|interests|hobbies|references|courses|relevant coursework|coursework)$/i,
+    names(
+      'awards',
+      'honou?rs(?: & awards)?',
+      'awards & (?:honou?rs|achievements|certifications)',
+      'achievements',
+      '(?:professional )?(?:certifications?|certificates)',
+      'licenses(?: & certifications)?',
+      '(?:training )?(?:courses|trainings?|workshops)(?: & (?:courses|trainings?|workshops|certifications?|certificates))?',
+      '(?:certifications?|certificates) & (?:courses|trainings?|workshops|awards)',
+      'professional (?:development|courses)',
+      'publications',
+      'languages?(?: skills)?',
+      'interests',
+      'hobbies',
+      'references',
+      '(?:relevant )?coursework',
+      'memberships',
+    ),
   ],
 ];
 

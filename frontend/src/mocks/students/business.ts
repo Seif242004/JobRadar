@@ -244,7 +244,7 @@ export const BUSINESS: Student = {
       coverNote: 'Your Instagram growth and ad tests at Mokattam Foods are the closest match.',
       focus: 'Plans content and ads, tests them in small steps and reports what worked.',
       asks: 'social media, Meta or Google Ads, content planning and Excel',
-      missing: ['seo', 'google ads'],
+      missing: ['SEO', 'Google Ads'],
     },
     {
       name: 'Human resources',
@@ -268,7 +268,7 @@ export const BUSINESS: Student = {
       focus:
         'Screens, schedules and follows up so that hiring managers and new joiners know what comes next.',
       asks: 'recruitment, onboarding, labour law basics and Excel',
-      missing: ['hris', 'payroll'],
+      missing: ['HRIS', 'Payroll'],
     },
     {
       name: 'Supply chain',
@@ -284,7 +284,7 @@ export const BUSINESS: Student = {
       coverNote: 'Your purchase-order tracking at Delta Textiles and the pharmacy planner fit this work.',
       focus: 'Keeps orders, suppliers and stock in step, with simple Excel tools people actually use.',
       asks: 'purchasing, inventory, Excel and an ERP system',
-      missing: ['sap'],
+      missing: ['SAP'],
     },
   ],
   companies: [

@@ -1,7 +1,7 @@
 /** The words of one part of the app, loaded with it (see en.ts). */
 export const help = {
   title: 'How JobRadar works',
-  lede: 'What each part does and what to do next. Press ? anywhere to come back here.',
+  lede: 'What each part does and what to do next.',
   flowTitle: 'The daily loop',
   flow: [
     {
@@ -63,7 +63,7 @@ export const help = {
     },
   ],
   shortcutsTitle: 'Keyboard shortcuts',
-  shortcutsLede: 'Press g, then a letter, to jump to a page. Shortcuts pause while you type in a field.',
+  shortcutsLede: 'Press ? anywhere to come back here, or g, then a letter, to jump to a page. Shortcuts pause while you type in a field.',
   goTo: 'g then {key}',
   privacyTitle: 'Your data',
   privacy:

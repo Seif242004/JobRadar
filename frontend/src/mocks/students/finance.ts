@@ -254,7 +254,7 @@ export const FINANCE: Student = {
       coverNote: 'Your weekly bank reconciliations at Qasr Logistics are the closest match.',
       focus: 'Reconciles accounts, posts in SAP and keeps ledgers that close on time.',
       asks: 'bookkeeping, IFRS, Excel and an ERP such as SAP or Oracle',
-      missing: ['oracle', 'payroll'],
+      missing: ['Oracle', 'Payroll'],
     },
     {
       name: 'Financial analysis',
@@ -277,7 +277,7 @@ export const FINANCE: Student = {
       coverNote: 'Your cash forecast and the cement valuation are the closest match to this work.',
       focus: 'Builds Excel models that others can follow, from cash forecasts to company valuations.',
       asks: 'financial modeling, Excel, financial statement analysis and Power BI',
-      missing: ['sql'],
+      missing: ['SQL'],
     },
     {
       name: 'Audit',
@@ -298,7 +298,7 @@ export const FINANCE: Student = {
       coverNote: 'Your audit season at Zahran & Partners covers the fieldwork this team does.',
       focus: 'Tests controls and balances carefully and reports exceptions in plain words.',
       asks: 'IFRS, audit fieldwork, Excel and clear working papers',
-      missing: ['acca'],
+      missing: ['ACCA'],
     },
   ],
   companies: [

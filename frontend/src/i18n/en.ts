@@ -612,7 +612,7 @@ export const en = {
       'Drag cards between columns, or use the move menu on each card. Sending happens only from the review queue.',
     trackerEmpty: 'No applications yet. Approved and sent applications show up here.',
     followUpMessage: {
-      action: 'Write the message',
+      action: 'Write message',
       title: 'Follow-up message',
       lede: 'Short and to the point. Change what you like, then send it from your own mail.',
       subject: 'Subject',
@@ -642,7 +642,7 @@ export const en = {
     snoozed: 'We will remind you again in 3 days.',
     followUpDueOne: 'Sent 1 day ago',
     followUpDueToday: 'Sent today',
-    markDone: 'Mark followed up',
+    markDone: 'Followed up',
     markGhosted: 'Mark no answer',
     ghostHint: 'No reply in over three weeks. If you have stopped waiting, mark it as no answer.',
     followedUp: 'Marked as followed up.',

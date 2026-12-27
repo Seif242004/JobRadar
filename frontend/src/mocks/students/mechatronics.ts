@@ -244,7 +244,7 @@ export const MECHATRONICS: Student = {
       coverNote: 'Your S7-1200 and WinCC work at Papyrus Paper Mills is the closest match.',
       focus: 'Programs Siemens PLCs and HMI screens and tests them on the machine with the operators.',
       asks: 'PLC programming, HMI or SCADA, control panels and electrical drawings',
-      missing: ['profinet', 'scada'],
+      missing: ['PROFINET', 'SCADA'],
     },
     {
       name: 'Maintenance',
@@ -267,7 +267,7 @@ export const MECHATRONICS: Student = {
       coverNote: 'Your maintenance training at Mokattam Foods is the closest match.',
       focus: 'Finds why machines stop, fixes the cause and keeps the plan simple enough to follow.',
       asks: 'preventive maintenance, motors and drives, reading drawings and working in shifts',
-      missing: ['hydraulics', 'pneumatics'],
+      missing: ['Hydraulics', 'Pneumatics'],
     },
     {
       name: 'Mechanical design',
@@ -288,7 +288,7 @@ export const MECHATRONICS: Student = {
       coverNote: 'Your pump parts at Siwa Pumps and the bracket study are the closest match.',
       focus: 'Designs parts in SolidWorks with tolerances a workshop can hold, and checks them in ANSYS.',
       asks: 'SolidWorks or AutoCAD, tolerances, stress analysis and workshop practice',
-      missing: ['catia'],
+      missing: ['CATIA'],
     },
   ],
   companies: [
