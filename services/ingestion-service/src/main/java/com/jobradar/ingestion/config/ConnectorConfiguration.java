@@ -170,6 +170,13 @@ class ConnectorConfiguration {
         return new PublicBoardConnector("bayt", http, limiter, robots, clock);
     }
 
+    /** Employers' career sites on SAP SuccessFactors (VOIS, Capgemini), within each site's robots.txt. */
+    @Bean
+    PublicBoardConnector successFactorsConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("successfactors", http, limiter, robots, clock);
+    }
+
     @Bean
     GmailAlertConnector gmailAlertConnector(IngestionProperties properties, JsonMapper json) {
         IngestionProperties.Gmail gmail = properties.gmail();

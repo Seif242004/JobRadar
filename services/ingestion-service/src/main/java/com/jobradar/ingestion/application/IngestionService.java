@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
@@ -52,6 +53,9 @@ public class IngestionService {
 
     /** Close reason used by {@link PostingCloser}; a re-listed posting past its deadline stays closed. */
     static final String DEADLINE_PASSED = "deadline-passed";
+
+    /** Reasons that an unchanged listing does not undo. */
+    private static final Set<String> CLOSED_FOR_GOOD = Set.of(DEADLINE_PASSED, PostingCloser.LINK_CLOSED);
 
     /** Listings compared with the catalog per query. */
     private static final int LOOKUP_BATCH = 500;
@@ -97,8 +101,18 @@ public class IngestionService {
         this.storing = new Semaphore(concurrentStores > 0 ? concurrentStores : Integer.MAX_VALUE, true);
     }
 
-    /** Ingests the postings of one source run, each in its own transaction. */
+    /** {@link #ingest(SourceDefinition, List, boolean)} for a source that lists every job of one board. */
     public BatchResult ingest(SourceDefinition source, List<RawPosting> raws) {
+        return ingest(source, raws, true);
+    }
+
+    /**
+     * Ingests the postings of one source run, each in its own transaction.
+     *
+     * @param completeListing the source lists all of a board, so its key on a posting decides what is closed as
+     *                        gone. Searches overlap instead: two of them can list one job.
+     */
+    public BatchResult ingest(SourceDefinition source, List<RawPosting> raws, boolean completeListing) {
         int created = 0;
         int updated = 0;
         int unchanged = 0;
@@ -108,7 +122,7 @@ public class IngestionService {
         List<RawPosting> toStore = new ArrayList<>();
         for (int from = 0; from < raws.size(); from += LOOKUP_BATCH) {
             List<RawPosting> batch = raws.subList(from, Math.min(raws.size(), from + LOOKUP_BATCH));
-            List<RawPosting> changed = inTurn(() -> markUnchanged(source, batch));
+            List<RawPosting> changed = inTurn(() -> markUnchanged(source, batch, completeListing));
             unchanged += batch.size() - changed.size();
             toStore.addAll(changed);
         }
@@ -148,8 +162,12 @@ public class IngestionService {
      * (new, changed, closed or never fingerprinted) for {@link #ingestOne}. Most of a board is the same
      * as an hour ago; reading and rewriting each of those postings used to be most of what a refresh
      * asked of the database.
+     *
+     * <p>A job closed for good (its deadline passed, or its own page says it is closed) that a slow site still
+     * lists the same way is left closed, unread. It used to be read and rewritten every hour, and one whose
+     * page said closed was even opened again until the next check of that page.
      */
-    private List<RawPosting> markUnchanged(SourceDefinition source, List<RawPosting> batch) {
+    private List<RawPosting> markUnchanged(SourceDefinition source, List<RawPosting> batch, boolean completeListing) {
         Map<String, Map<String, Listed>> known = new HashMap<>();
         batch.stream().collect(Collectors.groupingBy(RawPosting::source,
                         Collectors.mapping(RawPosting::externalId, Collectors.toSet())))
@@ -158,11 +176,15 @@ public class IngestionService {
         List<UUID> seen = new ArrayList<>();
         for (RawPosting raw : batch) {
             Listed listed = known.get(raw.source()).get(raw.externalId());
-            if (listed != null && listed.open() && listed.fingerprint() != null
-                    && (listed.alias() || Objects.equals(listed.sourceKey(), source.key()))
-                    && listed.fingerprint().equals(fingerprint(raw))) {
-                seen.add(listed.postingId());
-            } else {
+            if (listed == null || listed.fingerprint() == null || !listed.fingerprint().equals(fingerprint(raw))) {
+                rest.add(raw);
+            } else if (listed.open()) {
+                if (listed.alias() || !completeListing || Objects.equals(listed.sourceKey(), source.key())) {
+                    seen.add(listed.postingId());
+                } else {
+                    rest.add(raw);
+                }
+            } else if (listed.closeReason() == null || !CLOSED_FOR_GOOD.contains(listed.closeReason())) {
                 rest.add(raw);
             }
         }

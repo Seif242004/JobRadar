@@ -71,10 +71,10 @@ public class InMemoryPostingStore implements PostingStore {
             Map.Entry<UUID, String> alias = aliases.get(source + "/" + id);
             if (alias != null) {
                 Posting p = rows.get(alias.getKey());
-                listed.put(id, new Listed(p.id(), alias.getValue(), p.sourceKey(), p.open(), true));
+                listed.put(id, new Listed(p.id(), alias.getValue(), p.sourceKey(), p.open(), p.closeReason(), true));
             }
             rows.values().stream().filter(p -> p.source().equals(source) && p.externalId().equals(id)).findFirst()
-                    .ifPresent(p -> listed.put(id, new Listed(p.id(), listings.get(p.id()), p.sourceKey(), p.open(), false)));
+                    .ifPresent(p -> listed.put(id, new Listed(p.id(), listings.get(p.id()), p.sourceKey(), p.open(), p.closeReason(), false)));
         }
         return listed;
     }

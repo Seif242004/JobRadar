@@ -118,6 +118,9 @@ SOURCES = [
     # Added 2026-12-25.
     ("himalayas:egypt-internships", "https://himalayas.app/jobs/api/search?country=Egypt&employment_type=Intern&page=1", count_json("jobs"), False),
     ("amazon:egypt", "https://www.amazon.jobs/en/search.json?normalized_country_code%5B%5D=EGY&result_limit=100", count_json("jobs"), False),
+    # Added 2026-12-26.
+    ("successfactors:vodafone", "https://opportunities.vodafone.com/sitemap.xml", count_links(r"/job/(?:Cairo|Giza)-[^<]+"), True),
+    ("successfactors:capgemini", "https://careers.capgemini.com/sitemap.xml", count_links(r"/job/(?:Cairo|Giza)-[^<]+"), True),
     ("wuzzuf:egypt-tech", "https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt",
      count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
     ("bayt:egypt-uae-tech", "https://www.bayt.com/en/egypt/jobs/",

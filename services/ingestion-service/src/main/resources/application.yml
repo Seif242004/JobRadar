@@ -605,6 +605,35 @@ jobradar:
         config:
           country: EGY
           keywords: software, developer, engineer, data, machine learning, ai, ml, cloud, devops, systems, solutions architect, it
+      # Career sites that employers run on SAP SuccessFactors: the public sitemap names every open job with its
+      # city and title, so only the Egyptian tech ones below senior level are opened (21 of 111 on 2026-12-26).
+      # Same rules as Wuzzuf: robots.txt before every page, slow, and a refusal pauses the source.
+      - key: successfactors:vodafone
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://opportunities.vodafone.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:Cairo|New-Cairo|Giza|Alexandria|Egypt)-(?!.*\b(?:senior|sr|lead|leader|head|manager|director|principal|architect|sme|expert)\b).+/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'vodafone:'
+          companyName: Vodafone
+          keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience
+          maxJobsPerRun: 25
+      - key: successfactors:capgemini
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.capgemini.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:Cairo|New-Cairo|Giza|Alexandria|Egypt)-(?!.*\b(?:senior|sr|lead|leader|head|manager|director|principal|architect|sme|expert)\b).+/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'capgemini:'
+          companyName: Capgemini
+          keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience
+          maxJobsPerRun: 30
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days
       # and run on schedules that add up to 6 a day (about 180 a month), student searches most often:

@@ -44,9 +44,10 @@ public interface PostingStore {
      *
      * @param fingerprint of the listing when last stored; null for one stored before fingerprints existed
      * @param sourceKey   the source that lists the posting; the canonical posting's own for an alias
+     * @param closeReason why the posting was closed; null while it is open
      * @param alias       the listing was merged into another source's posting
      */
-    record Listed(UUID postingId, String fingerprint, String sourceKey, boolean open, boolean alias) {}
+    record Listed(UUID postingId, String fingerprint, String sourceKey, boolean open, String closeReason, boolean alias) {}
 
     void insert(Posting posting);
 

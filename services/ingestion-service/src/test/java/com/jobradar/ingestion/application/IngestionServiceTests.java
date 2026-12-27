@@ -150,6 +150,56 @@ class IngestionServiceTests {
     }
 
     @Test
+    void aJobWhosePageSaysClosedStaysClosedWhileASearchStillListsItTheSameWay() {
+        SourceDefinition search = Sources.of("jsearch:egypt", "jsearch", java.util.Map.of());
+        RawPosting job = raw("jsearch", "1", "Acme", "Backend Engineer", "https://acme.example/jobs/1");
+        p.ingestion.ingest(search, List.of(job), false);
+        p.closer.closeLinkClosed(p.postings.all().getFirst().id());
+        p.events.clear();
+        p.postings.fullReads = 0;
+        p.postings.fullWrites = 0;
+
+        BatchResult again = p.ingestion.ingest(search, List.of(job), false);
+
+        assertThat(again.unchanged()).isEqualTo(1);
+        assertThat(p.postings.all()).singleElement().satisfies(posting -> assertThat(posting.open()).isFalse());
+        assertThat(p.postings.fullReads + p.postings.fullWrites).isZero();
+        assertThat(p.events.events).isEmpty();
+
+        // A change to the listing is news: the job is read and opened again.
+        p.ingestion.ingest(search, List.of(Postings.withTitle(job, "Senior Backend Engineer")), false);
+        assertThat(p.postings.all().getFirst().open()).isTrue();
+    }
+
+    @Test
+    void aJobTwoSearchesListIsNotReadAgainEachTimeTheyTakeTurns() {
+        RawPosting job = raw("workable", "1", "Acme", "Backend Engineer", "https://acme.example/jobs/1");
+        SourceDefinition all = Sources.of("workable:egypt", "workable", java.util.Map.of());
+        SourceDefinition tech = Sources.of("workable:egypt-tech", "workable", java.util.Map.of());
+        p.ingestion.ingest(all, List.of(job), false);
+        p.postings.fullReads = 0;
+        p.postings.fullWrites = 0;
+        p.clock.advance(Duration.ofHours(1));
+
+        p.ingestion.ingest(tech, List.of(job), false);
+        p.ingestion.ingest(all, List.of(job), false);
+
+        assertThat(p.postings.fullReads + p.postings.fullWrites).isZero();
+        assertThat(p.postings.all()).singleElement()
+                .satisfies(posting -> assertThat(posting.lastSeenAt()).isEqualTo(p.clock.instant()));
+    }
+
+    @Test
+    void aBoardUnderANewKeyTakesItsPostingsOver() {
+        p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
+        SourceDefinition renamed = Sources.of("greenhouse:gitlab-new", "greenhouse", java.util.Map.of("boardToken", "gitlab"));
+
+        p.ingestion.ingest(renamed, List.of(gitlabJob("1", "Backend Engineer")));
+
+        assertThat(p.postings.all().getFirst().sourceKey()).isEqualTo("greenhouse:gitlab-new");
+    }
+
+    @Test
     void aMaterialChangeIsPublishedAsUpdatedWithTheChangedFields() {
         p.ingestion.ingest(gitlab, List.of(gitlabJob("1", "Backend Engineer")));
         p.events.clear();

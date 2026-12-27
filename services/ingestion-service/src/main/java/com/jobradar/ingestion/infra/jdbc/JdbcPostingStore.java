@@ -111,11 +111,12 @@ class JdbcPostingStore implements PostingStore {
         }
         // Aliases first: a posting stored under the listing's own ID replaces an older alias of it.
         jdbc.sql("""
-                select a.external_id, p.id, a.listing_hash, p.source_key, p.closed_at is null as open, true as alias
+                select a.external_id, p.id, a.listing_hash, p.source_key, p.closed_at is null as open, p.close_reason,
+                       true as alias
                 from posting_alias a join posting p on p.id = a.posting_id
                 where a.source = :source and a.external_id = any(cast(:ids as text[]))
                 union all
-                select external_id, id, listing_hash, source_key, closed_at is null, false
+                select external_id, id, listing_hash, source_key, closed_at is null, close_reason, false
                 from posting where source = :source and external_id = any(cast(:ids as text[]))
                 order by alias desc
                 """)
@@ -124,7 +125,7 @@ class JdbcPostingStore implements PostingStore {
                 .query(rs -> {
                     listed.put(rs.getString("external_id"), new Listed(rs.getObject("id", UUID.class),
                             rs.getString("listing_hash"), rs.getString("source_key"), rs.getBoolean("open"),
-                            rs.getBoolean("alias")));
+                            rs.getString("close_reason"), rs.getBoolean("alias")));
                 });
         return listed;
     }
