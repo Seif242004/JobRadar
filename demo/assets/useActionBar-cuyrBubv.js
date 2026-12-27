@@ -1,0 +1,2 @@
+import{a as s}from"./query-D6Q4mYAF.js";function u(t){const r=s.useRef(null);return s.useEffect(()=>{const e=r.current;if(!t||!e||typeof ResizeObserver>"u")return;const o=document.documentElement,n=new ResizeObserver(()=>{o.style.setProperty("--action-bar-h",`${e.offsetHeight}px`)});return n.observe(e),()=>{n.disconnect(),o.style.removeProperty("--action-bar-h")}},[t]),r}export{u};
+//# sourceMappingURL=useActionBar-cuyrBubv.js.map
