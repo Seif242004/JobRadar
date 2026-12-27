@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -21,8 +21,8 @@ const start = prefsToForm({
 
 let latest: PreferencesFormValue = start;
 
-function Harness() {
-  const [value, setValue] = useState(start);
+function Harness({ from = start }: { from?: PreferencesFormValue }) {
+  const [value, setValue] = useState(from);
   return (
     <PreferencesForm
       value={value}
@@ -60,5 +60,31 @@ describe('PreferencesForm', () => {
     await user.tab();
     expect(latest.dailyApplicationCap).toBe(50);
     expect(cap).toHaveValue(50);
+  });
+
+  it('changes the field, moves the starter roles with it and offers more', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Harness from={{ ...start, fields: [], rolesText: 'Backend Engineer, Software Engineer' }} />,
+    );
+    const field = within(screen.getByRole('group', { name: 'Your field' }));
+    const tech = field.getByRole('button', { name: 'Tech' });
+    expect(tech).toHaveAttribute('aria-pressed', 'true');
+    await user.click(tech); // one field always stays picked
+    expect(tech).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(field.getByRole('button', { name: 'Finance' }));
+    await user.click(tech);
+    expect(latest.fields).toEqual(['FINANCE']);
+    expect(screen.getByLabelText('Roles')).toHaveValue('Accountant, Financial Analyst');
+    await user.click(screen.getByRole('button', { name: 'Add Auditor' }));
+    expect(latest.rolesText).toBe('Accountant, Financial Analyst, Auditor');
+  });
+
+  it('does not offer fields while the server does not know them', () => {
+    signInDemo();
+    renderWithProviders(<Harness />);
+    expect(screen.queryByRole('group', { name: 'Your field' })).not.toBeInTheDocument();
   });
 });

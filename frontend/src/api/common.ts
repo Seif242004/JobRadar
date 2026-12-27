@@ -59,6 +59,11 @@ export const JOB_TYPES = [
 export const jobTypeSchema = z.enum(JOB_TYPES);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
+/** The kinds of work a person looks for (profile-service CareerField). */
+export const CAREER_FIELDS = ['TECH', 'FINANCE', 'BUSINESS', 'MECHATRONICS'] as const;
+export const careerFieldSchema = z.enum(CAREER_FIELDS);
+export type CareerField = z.infer<typeof careerFieldSchema>;
+
 /** ingestion-service trust signals (TrustAssessment). */
 export const trustSchema = z.object({
   score: z.number(),

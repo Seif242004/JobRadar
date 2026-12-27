@@ -19,6 +19,7 @@ const student: CvPreferences = {
   roles: ['Java Backend Developer', 'AI Engineer'],
   levels: ['INTERN', 'JUNIOR'],
   jobTypes: ['INTERNSHIP', 'WORKING_STUDENT'],
+  fields: ['TECH'],
   stage: 'STUDENT',
   graduationYear: 2027,
   evidence: {},

@@ -374,6 +374,7 @@ const profile: HttpHandler[] = [
               jobTypes: ['INTERNSHIP', 'WORKING_STUDENT', 'PART_TIME'],
               stage: 'STUDENT',
               graduationYear: new Date().getFullYear() + 1,
+              fields: ['TECH'],
               evidence: {
                 'Java Backend Developer': ['java', 'spring boot', 'postgresql'],
                 'Full-Stack Developer': ['react', 'typescript', 'node.js'],

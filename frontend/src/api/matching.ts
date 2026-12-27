@@ -136,7 +136,9 @@ export const FIELDS = [
   'QA',
   'DESIGN',
   'PRODUCT',
+  'FINANCE',
   'BUSINESS',
+  'MECHATRONICS',
   'OTHER',
 ] as const;
 export type JobField = (typeof FIELDS)[number];

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { JOB_TYPES, LEVELS, REMOTE_POLICIES } from '@/api/common';
+import { CAREER_FIELDS, JOB_TYPES, LEVELS, REMOTE_POLICIES } from '@/api/common';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, Field, Input, ToggleGroup } from '@/components/ui/Field';
 import { hiddenCompanies, withoutCompany } from '@/features/matches/hiddenCompanies';
 import { en } from '@/i18n/en';
 import { onboarding as onboardingText } from '@/i18n/onboarding';
 import { fmt } from '@/i18n/fmt';
+import { chosenFields, roleIdeas, rolesAfterFieldChange, starterRoles, withRole } from './careerFields';
 import { CvPreferencesHint } from './CvPreferencesHint';
 import type { PreferencesFormValue } from './prefsForm';
 
@@ -23,12 +24,60 @@ export function PreferencesForm({
   autoFillFromCv?: boolean;
 }) {
   const hidden = hiddenCompanies(value.excludeKeywords);
+  const fields = chosenFields(value.fields);
+  const ideas = value.fields ? roleIdeas(value.fields, value.rolesText).slice(0, 4) : [];
   return (
     <div className="grid gap-5">
       <CvPreferencesHint value={value} onChange={onChange} autoFill={autoFillFromCv} />
-      <Field label={t.roles} hint={t.rolesHint}>
-        <Input value={value.rolesText} onChange={(e) => onChange({ ...value, rolesText: e.target.value })} />
-      </Field>
+      {value.fields && (
+        <div className="grid gap-1.5">
+          <ToggleGroup
+            label={t.fields}
+            options={CAREER_FIELDS}
+            value={fields}
+            onChange={(next) => {
+              if (next.length === 0) return; // one field always stays picked
+              onChange({
+                ...value,
+                fields: next,
+                rolesText: rolesAfterFieldChange(value.rolesText, value.fields, next),
+              });
+            }}
+            labelOf={(f) => en.careerFields[f]}
+          />
+          <p className="text-sm text-ink-3">{t.fieldsHint}</p>
+        </div>
+      )}
+      <div className="grid gap-2">
+        <Field
+          label={t.roles}
+          hint={fmt(t.rolesHint, { examples: starterRoles(fields.slice(0, 1)).join(', ') })}
+        >
+          <Input
+            value={value.rolesText}
+            onChange={(e) => onChange({ ...value, rolesText: e.target.value })}
+          />
+        </Field>
+        {ideas.length > 0 && (
+          <div>
+            <p className="mb-2 text-sm text-ink-3">{t.rolesIdeas}</p>
+            <ul className="flex flex-wrap gap-2">
+              {ideas.map((role) => (
+                <li key={role}>
+                  <Button
+                    size="sm"
+                    icon="plus"
+                    aria-label={fmt(t.addRole, { role })}
+                    onClick={() => onChange({ ...value, rolesText: withRole(value.rolesText, role) })}
+                  >
+                    {role}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
       <ToggleGroup
         label={t.levels}
         options={LEVELS}

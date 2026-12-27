@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { request } from '@/lib/http/client';
 import { ApiError } from '@/lib/http/errors';
-import { REMOTE_POLICIES, jobTypeSchema, levelSchema, qs, type RemotePolicy } from './common';
+import {
+  careerFieldSchema,
+  REMOTE_POLICIES,
+  jobTypeSchema,
+  levelSchema,
+  qs,
+  type RemotePolicy,
+} from './common';
 
 /** profile-service via /api/profile/** (the gateway rewrites to /profiles/**). */
 export const SECTIONS = ['EXPERIENCE', 'PROJECT', 'EDUCATION', 'SKILL', 'AWARD', 'OTHER'] as const;
@@ -72,6 +79,8 @@ export const preferencesSchema = z.object({
   excludeKeywords: z.array(z.string()).default([]),
   timezone: z.string().nullish(),
   dailyApplicationCap: z.number().default(10),
+  /** Empty means tech. Missing from a server that does not know fields yet: the choice is then not offered. */
+  fields: z.array(careerFieldSchema).optional(),
   /** Set once onboarding completed; the router gates the wizard on it. */
   onboardingCompletedAt: z.string().nullish(),
 });
@@ -177,7 +186,7 @@ export const cvImportSchema = z.object({
   detectedHeader: headerSchema.nullish(),
   headerUpdated: z.boolean().default(false),
   truncated: z.boolean().default(false),
-  /** Preferences the server filled from the CV because they were empty: roles, levels, jobTypes. */
+  /** Preferences the server filled from the CV because they were empty: roles, levels, jobTypes, fields. */
   preferencesFilled: z.array(z.string()).default([]),
 });
 export type CvImport = z.infer<typeof cvImportSchema>;
@@ -189,6 +198,8 @@ export const cvPreferencesSchema = z.object({
   jobTypes: z.array(jobTypeSchema).default([]),
   stage: z.enum(['STUDENT', 'GRADUATE', 'UNKNOWN']).default('UNKNOWN'),
   graduationYear: z.number().int().nullish(),
+  /** The field the CV belongs to, when its degree or skills name one. */
+  fields: z.array(careerFieldSchema).default([]),
   /** The CV skills behind each suggested role. */
   evidence: z.record(z.string(), z.array(z.string())).default({}),
 });

@@ -17,6 +17,8 @@ const ENTRY = /entry[- ]level|\bgraduates?\b|\bfresh(er| grad(uate)?s?)?\b|new g
 const JUNIOR = /\b(junior|jr\.?)\b/;
 const FOR_STUDENTS = /\bstudents?\b|undergraduate|final[- ]year|currently enrolled|enrolled (in|at)/;
 const FIELDS: [string, RegExp][] = [
+  ['FINANCE', /financ|account(ant|ing)|audit|treasury|payroll|\btax\b/],
+  ['MECHATRONICS', /mechatronic|mechanical|electrical|\bplc\b|maintenance|^automation engineer/],
   ['SECURITY', /secur|cyber|penetration|appsec/],
   ['DATA_AI', /\bdata\b|machine learning|\bml\b|\bai\b|\bnlp\b|computer vision|analytics|scientist|\bllm/],
   ['QA', /\bqa\b|quality (assurance|engineer)|\btest(er|ing)?\b/],

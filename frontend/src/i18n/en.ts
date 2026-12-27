@@ -125,6 +125,12 @@ export const en = {
     CONTRACT: 'Contract',
     FREELANCE: 'Freelance',
   },
+  careerFields: {
+    TECH: 'Tech',
+    FINANCE: 'Finance',
+    BUSINESS: 'Business',
+    MECHATRONICS: 'Mechatronics and automation',
+  },
   auth: {
     signInTitle: 'Sign in to JobRadar',
     signInLede: 'Fresh postings from Egypt and remote teams, ranked against your CV.',
@@ -346,7 +352,9 @@ export const en = {
     QA: 'Testing',
     DESIGN: 'Design',
     PRODUCT: 'Product',
+    FINANCE: 'Finance',
     BUSINESS: 'Business',
+    MECHATRONICS: 'Mechatronics and automation',
     OTHER: 'Other',
   } as Record<string, string>,
   posting: {
