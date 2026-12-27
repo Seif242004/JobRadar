@@ -11,6 +11,9 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+      # The lines of a CV are saved together: one trip to the database instead of one per line.
+      hibernate.jdbc.batch_size: 50
+      hibernate.order_inserts: true
   flyway:
     enabled: true
   kafka:

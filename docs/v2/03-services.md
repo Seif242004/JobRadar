@@ -32,7 +32,7 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 ## identity-service
 
 - **Responsibility:** invite-only sign-up, login, refresh-token rotation with reuse detection, logout,
-  account deletion (publishes `user.deleted` so every service erases that user's data), RS256 signing
+  account deletion (publishes `user.deleted` so every service erases that user's data), ES256 signing
   keys exposed as JWKS, client-credentials tokens for service-to-service calls.
 - **Data:** `app_user`, `invite`, `refresh_token`, `signing_key`, `service_client`.
 - **API:** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`,
@@ -59,7 +59,8 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
 - **Data:** `preferences`, `track`, `bullet`, `bullet_draft`, `cv_suggestion`, `cv_header`,
   `base_cv`, `base_cv_bullet`, `watchlist_entry`.
 - **API:** CRUD under `/profiles/me/**`, `POST /profiles/me/import` (v1 seed JSON),
-  `POST /profiles/me/imports/pdf`, `GET|POST /profiles/me/drafts`, `POST /profiles/me/drafts/{id}/confirm`,
+  `POST /profiles/me/imports/pdf`, `POST /profiles/me/bullets/batch` (up to 200 lines, one
+  event), `GET|POST /profiles/me/drafts`, `POST /profiles/me/drafts/{id}/confirm`,
   `GET|POST /profiles/me/suggestions`, `POST /profiles/me/suggestions/{id}/{accept|reject}`,
   CRUD `/profiles/me/tracks`.
 - **Events out:** `profile.changed` (preferences, tracks, bullets, base CVs or header changed;

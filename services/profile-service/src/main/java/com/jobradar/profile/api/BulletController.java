@@ -47,6 +47,13 @@ class BulletController {
         return bullets.create(user.id(), request.toInput());
     }
 
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add the lines of a CV at once (active immediately); ones already there are skipped")
+    public List<BulletView> createAll(CurrentUser user, @Valid @RequestBody BulletsRequest request) {
+        return bullets.createAll(user.id(), request.bullets().stream().map(BulletRequest::toInput).toList());
+    }
+
     @GetMapping("/{id}")
     public BulletView get(CurrentUser user, @PathVariable UUID id) {
         return bullets.get(user.id(), id);

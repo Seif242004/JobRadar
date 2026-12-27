@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -72,6 +73,42 @@ public class BulletService {
         Bullet bullet = add(userId, enricher.toContent(input), BulletStatus.ACTIVE, BulletSource.MANUAL);
         changes.record(userId, ProfileSection.BULLETS);
         return BulletView.of(bullet);
+    }
+
+    /**
+     * All the lines of a CV the user added, active immediately and announced once: saving them one by one
+     * was a request each, and matching scored every job again after each. A line the user already has in that
+     * section is skipped, or brought back if it was archived. Returns the ones added or brought back.
+     */
+    @Transactional
+    public List<BulletView> createAll(UUID userId, List<BulletInput> inputs) {
+        provisioning.ensureProfile(userId);
+        Map<String, Bullet> have = new HashMap<>();
+        for (Bullet bullet : bullets.findByUserIdOrderBySectionAscPositionAscCreatedAtAsc(userId)) {
+            have.merge(bullet.section() + "|" + bullet.text(), bullet, (a, b) -> a.isActive() ? a : b);
+        }
+        Map<BulletSection, Integer> next = new EnumMap<>(BulletSection.class);
+        Instant now = clock.instant();
+        List<Bullet> added = new ArrayList<>();
+        for (BulletInput input : inputs) {
+            BulletContent content = enricher.toContent(input);
+            Bullet existing = have.get(content.section() + "|" + content.text());
+            if (existing == null) {
+                int position = next.computeIfAbsent(content.section(), s -> bullets.nextPosition(userId, s));
+                next.put(content.section(), position + 1);
+                existing = bullets.save(Bullet.create(UuidV7.next(clock), userId, content, BulletStatus.ACTIVE,
+                        BulletSource.MANUAL, position, now));
+                have.put(content.section() + "|" + content.text(), existing);
+                added.add(existing);
+            } else if (existing.status() == BulletStatus.ARCHIVED) {
+                existing.restore(now);
+                added.add(existing);
+            }
+        }
+        if (!added.isEmpty()) {
+            changes.record(userId, ProfileSection.BULLETS);
+        }
+        return added.stream().map(BulletView::of).toList();
     }
 
     @Transactional
