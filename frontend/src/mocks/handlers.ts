@@ -132,7 +132,12 @@ const identity: HttpHandler[] = [
     const userId = userIdForRefresh(token);
     if (!userId) return problem(401, 'invalid-refresh-token', 'Your session ended.');
     db.refreshTokens.delete(token);
-    return HttpResponse.json(issueTokens(userId));
+    // Someone who comes back gets what the app opens with in the same answer.
+    const url = new URL(request.url);
+    return HttpResponse.json({
+      ...issueTokens(userId),
+      ...(url.searchParams.has('parts') && { opening: openingAnswer(url, userId) }),
+    });
   }),
   http.post(api('/auth/logout'), async ({ request }) => {
     const body = await readJson(request);
@@ -847,25 +852,28 @@ const notificationList = (url: URL) => ({
   unreadCount: db.notifications.filter((x) => !x.readAt).length,
 });
 
+/** Without `days` the server uses the limit in the person's profile and says which it was. */
+function openingAnswer(url: URL, userId: string) {
+  const parts = (url.searchParams.get('parts') ?? '').split(',');
+  const days = Number(url.searchParams.get('days') ?? profileFor(userId).preferences.maxPostingAgeDays);
+  const matches = matchList(new URL(`/matches?limit=100&postedWithinDays=${days}`, url));
+  const tag = `t${JSON.stringify([matches.items.length, [...db.feedback]]).length}`;
+  return {
+    ...(parts.includes('me') && { me: [...db.users.values()].find((u) => u.id === userId) }),
+    ...(parts.includes('profile') && { profile: profileFor(userId) }),
+    ...(parts.includes('sources') && { sources: { items: db.sources } }),
+    ...(parts.includes('notifications') && { notifications: notificationList(new URL('/', url)) }),
+    ...(parts.includes('matches') && { matchesTag: tag, matchesDays: days }),
+    ...(parts.includes('matches') &&
+      url.searchParams.get('seen') !== tag && { matches, stats: matchStats() }),
+  };
+}
+
 const matching: HttpHandler[] = [
   // Everything the radar opens with, in one answer (services/lite Opening.java).
   http.get(
     api('/opening'),
-    authed(({ request, userId }) => {
-      const url = new URL(request.url);
-      const parts = (url.searchParams.get('parts') ?? '').split(',');
-      const list = new URL(`/matches?limit=100&postedWithinDays=${url.searchParams.get('days')}`, url);
-      const matches = matchList(list);
-      const tag = `t${JSON.stringify([matches.items.length, [...db.feedback]]).length}`;
-      return HttpResponse.json({
-        ...(parts.includes('profile') && { profile: profileFor(userId) }),
-        ...(parts.includes('sources') && { sources: { items: db.sources } }),
-        ...(parts.includes('notifications') && { notifications: notificationList(new URL('/', url)) }),
-        ...(parts.includes('matches') && { matchesTag: tag }),
-        ...(parts.includes('matches') &&
-          url.searchParams.get('seen') !== tag && { matches, stats: matchStats() }),
-      });
-    }),
+    authed(({ request, userId }) => HttpResponse.json(openingAnswer(new URL(request.url), userId))),
   ),
   http.get(
     api('/matches/stats'),

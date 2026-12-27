@@ -29,6 +29,10 @@ import reactor.core.scheduler.Schedulers;
  * others wait their turn, which costs nothing. Who would wait too long is asked to come back in a few seconds
  * (503, {@code Retry-After}, {@link #HEADER}), which the web app does by itself.
  *
+ * <p>Someone waiting for the app to open sees nothing yet, while someone turning a page still has the last one in
+ * front of them, so {@link #FIRST} go ahead of the rest. Every {@value #FAIR}th place goes to the longest waiting
+ * of the others, or a stream of newcomers would keep them out.
+ *
  * <p>Only short work takes turns: reads, sign-ins and profile or match changes. Live streams, the copilot and
  * CV tailoring mostly wait for something else and would hold a place for minutes. Runs first, before the
  * token check, so that turning someone away costs next to nothing. Off (0) unless configured.
@@ -42,6 +46,10 @@ public class BusyFilter implements WebFilter, Ordered {
 
     private static final String STREAM = "/api/notifications/stream";
 
+    /** What the first screen waits for. */
+    static final List<String> FIRST = List.of("/api/auth/", "/api/opening");
+    static final int FAIR = 4;
+
     static final int MAX_WAITING = 200;
     /**
      * Live notification streams open at once. Each keeps two connections and their buffers in memory for as long
@@ -52,11 +60,21 @@ public class BusyFilter implements WebFilter, Ordered {
     static final int STREAM_RETRY_SECONDS = 300;
     /** Longer than this and the visitor has likely given up; the web app then tries again. */
     static final Duration MAX_WAIT = Duration.ofSeconds(20);
+    /**
+     * For {@link #FIRST}. Coming back means the end of the queue again, and with 100 people opening the app within
+     * a minute most were sent there twice. Render closes a connection that is quiet for 100 seconds.
+     */
+    static final Duration FIRST_WAIT = Duration.ofSeconds(75);
 
     private static final class Visitor {
         private final Sinks.Empty<Void> turn = Sinks.empty();
+        private final boolean first;
         private boolean admitted;
         private boolean gone;
+
+        private Visitor(boolean first) {
+            this.first = first;
+        }
     }
 
     private static final class Busy extends RuntimeException {
@@ -67,19 +85,24 @@ public class BusyFilter implements WebFilter, Ordered {
 
     private final int limit;
     private final Duration maxWait;
+    private final Duration firstWait;
     private final List<String> origins;
+    /** Both guarded by {@code waiting}. */
     private final ArrayDeque<Visitor> waiting = new ArrayDeque<>();
+    private final ArrayDeque<Visitor> waitingFirst = new ArrayDeque<>();
+    private int handedOver;
     private int working;
     private final AtomicInteger streams = new AtomicInteger();
 
     @Autowired
     public BusyFilter(@Value("${jobradar.gateway.max-in-flight:0}") int limit, GatewayProperties properties) {
-        this(limit, MAX_WAIT, properties.allowedOrigins());
+        this(limit, MAX_WAIT, FIRST_WAIT, properties.allowedOrigins());
     }
 
-    BusyFilter(int limit, Duration maxWait, List<String> origins) {
+    BusyFilter(int limit, Duration maxWait, Duration firstWait, List<String> origins) {
         this.limit = limit;
         this.maxWait = maxWait;
+        this.firstWait = firstWait;
         this.origins = origins;
     }
 
@@ -95,7 +118,7 @@ public class BusyFilter implements WebFilter, Ordered {
         if (limit <= 0 || !takesTurns(exchange.getRequest())) {
             return chain.filter(exchange);
         }
-        return Mono.usingWhen(Mono.defer(this::enter), visitor -> chain.filter(exchange), this::leave)
+        return Mono.usingWhen(Mono.defer(() -> enter(goesFirst(exchange.getRequest()))), visitor -> chain.filter(exchange), this::leave)
                 .onErrorResume(Busy.class, busy ->
                         // Spread out, or everyone turned away together would come back together.
                         turnAway(exchange, ThreadLocalRandom.current().nextInt(3, 12)));
@@ -110,25 +133,30 @@ public class BusyFilter implements WebFilter, Ordered {
                 || path.startsWith("/api/matches/");
     }
 
+    private static boolean goesFirst(ServerHttpRequest request) {
+        String path = request.getPath().pathWithinApplication().value();
+        return FIRST.stream().anyMatch(path::startsWith);
+    }
+
     /** Gives the visitor once it is their turn. */
-    private Mono<Visitor> enter() {
-        Visitor visitor = new Visitor();
+    private Mono<Visitor> enter(boolean first) {
+        Visitor visitor = new Visitor(first);
         synchronized (waiting) {
             if (working < limit) {
                 working++;
                 visitor.admitted = true;
                 return Mono.just(visitor);
             }
-            if (waiting.size() >= MAX_WAITING) {
+            if (waiting.size() + waitingFirst.size() >= MAX_WAITING) {
                 return Mono.error(new Busy());
             }
-            waiting.add(visitor);
+            (first ? waitingFirst : waiting).add(visitor);
         }
         return visitor.turn.asMono()
                 // On another thread: the one that lets someone in is finishing an answer of its own.
                 .publishOn(Schedulers.parallel())
                 .thenReturn(visitor)
-                .timeout(maxWait, Mono.error(Busy::new))
+                .timeout(first ? firstWait : maxWait, Mono.error(Busy::new))
                 .doOnCancel(() -> giveUp(visitor))
                 .doOnError(e -> giveUp(visitor));
     }
@@ -141,7 +169,7 @@ public class BusyFilter implements WebFilter, Ordered {
                 return;
             }
             visitor.gone = true;
-            waiting.remove(visitor);
+            (visitor.first ? waitingFirst : waiting).remove(visitor);
             hadPlace = visitor.admitted;
         }
         if (hadPlace) {
@@ -161,11 +189,12 @@ public class BusyFilter implements WebFilter, Ordered {
         });
     }
 
-    /** Hands a freed place to whoever waited longest. */
+    /** Hands a freed place to whoever waited longest, those opening the app first. */
     private void admitNext() {
         Visitor next;
         synchronized (waiting) {
-            next = waiting.poll();
+            boolean others = waitingFirst.isEmpty() || (++handedOver % FAIR == 0 && !waiting.isEmpty());
+            next = (others ? waiting : waitingFirst).poll();
             if (next == null) {
                 working--;
                 return;

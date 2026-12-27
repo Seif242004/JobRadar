@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.support.GenericApplicationContext;
@@ -448,7 +449,8 @@ public final class LiteLauncher {
                     .registerSingleton("liteStartingPageHandOver", new StartingPageHandOver(starting)));
         }
         app.addInitializers(context -> ((GenericApplicationContext) context).registerBean("liteOpening",
-                RouterFunction.class, () -> opening.route(context.getBean(RateLimiters.class))));
+                RouterFunction.class, () -> opening.route(context.getBean(RateLimiters.class),
+                        context.getBean("ipKeyResolver", KeyResolver.class))));
         List<String> a = new ArrayList<>(List.of(
                 "--spring.config.location=classpath:/lite/gateway/",
                 "--spring.main.banner-mode=off",

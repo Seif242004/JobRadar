@@ -12,8 +12,7 @@ import { session } from '@/lib/http/session';
  * refreshes behind them, instead of showing empty boxes while a small server answers.
  *
  * Only what the main screens list is kept, never CV text, chats or e-mail drafts. It goes away on
- * sign-out, after a week, and whenever a new version of the site is published (the stored shape may
- * have changed by then).
+ * sign-out, after a week, and when a new version of the site changes what the kept answers look like.
  */
 const KEY = 'jobradar.lastSeen';
 const MAX_AGE_MS = 7 * 24 * 60 * 60_000;
@@ -21,11 +20,11 @@ const SAVE_DELAY_MS = 1_500;
 /** Filtered match lists pile up quickly; the ones opened last are enough. */
 const MAX_LISTS = 3;
 
-/** This file's URL carries the build's content hash, so every published version has its own mark. */
-const BUILD = import.meta.url;
+/** Set by the build (shape.ts): the same for every published version that reads the server's answers alike. */
+const SHAPE = __KEPT_SHAPE__;
 
 interface Stored {
-  build: string;
+  shape: string;
   savedAt: number;
   state: DehydratedState;
 }
@@ -68,7 +67,7 @@ export function restoreLastSeen(client: QueryClient, now = Date.now()) {
     const raw = localStorage.getItem(KEY);
     if (!raw) return;
     const stored = JSON.parse(raw) as Stored;
-    if (!session.refreshToken || stored.build !== BUILD || now - stored.savedAt > MAX_AGE_MS) {
+    if (!session.refreshToken || stored.shape !== SHAPE || now - stored.savedAt > MAX_AGE_MS) {
       forgetLastSeen();
       return;
     }
@@ -98,7 +97,7 @@ export function saveLastSeen(client: QueryClient, now = Date.now()) {
     isKept(query.queryKey) &&
     (!isFilteredList(query.queryKey) || lists.includes(query));
   const stored: Stored = {
-    build: BUILD,
+    shape: SHAPE,
     savedAt: now,
     state: dehydrate(client, { shouldDehydrateQuery: keep, shouldDehydrateMutation: () => false }),
   };

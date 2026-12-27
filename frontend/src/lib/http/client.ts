@@ -48,12 +48,28 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 /** Answers to /auth/refresh that mean the refresh token itself is no good (unknown, expired, reused). */
 const REJECTED_STATUSES = new Set([400, 401, 403]);
 
+/** What the next refresh asks for beside its tokens; see refreshBringing. */
+let alongside: { query: string; give: (answer: unknown) => void } | null = null;
+
 async function defaultRefresh(): Promise<Tokens> {
+  const extra = alongside;
+  alongside = null;
+  try {
+    const { tokens, opening } = await askForTokens(extra?.query);
+    extra?.give(opening);
+    return tokens;
+  } catch (error) {
+    extra?.give(null);
+    throw error;
+  }
+}
+
+async function askForTokens(query?: string): Promise<{ tokens: Tokens; opening: unknown }> {
   const refreshToken = session.refreshToken;
   if (!refreshToken) throw new SessionExpiredError();
   let res: Response;
   try {
-    res = await fetchAwake(`${API_BASE}/auth/refresh`, {
+    res = await fetchAwake(`${API_BASE}/auth/refresh${query ? `?${query}` : ''}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ refreshToken }),
@@ -65,11 +81,14 @@ async function defaultRefresh(): Promise<Tokens> {
   if (REJECTED_STATUSES.has(res.status)) throw new SessionExpiredError();
   // A 5xx, a 429, or a server still starting after the wake limit: try again later, keep the session.
   if (!res.ok) throw new ServerUnavailableError(res.status);
-  const json = (await res.json()) as Partial<Tokens>;
+  const json = (await res.json()) as Partial<Tokens> & { opening?: unknown };
   if (typeof json.accessToken !== 'string' || typeof json.refreshToken !== 'string') {
     throw new SessionExpiredError();
   }
-  return { accessToken: json.accessToken, refreshToken: json.refreshToken };
+  return {
+    tokens: { accessToken: json.accessToken, refreshToken: json.refreshToken },
+    opening: json.opening,
+  };
 }
 
 /**
@@ -112,6 +131,24 @@ export function refreshSession(): Promise<boolean> {
       refreshInFlight = null;
     });
   return refreshInFlight;
+}
+
+/**
+ * Refreshes the session and asks, in the same request, for what the app opens with (`query` as for GET
+ * /opening). Coming back otherwise means two requests in a row, each waiting its turn on a busy server.
+ * Resolves undefined when the server knows no such thing, or when a refresh was already on its way, and null
+ * when the refresh failed.
+ */
+export function refreshBringing(query: string): Promise<unknown> {
+  if (refreshInFlight) return Promise.resolve(undefined);
+  const answer = new Promise<unknown>((give) => {
+    alongside = { query, give };
+  });
+  refreshSession().then(
+    () => alongside?.give(undefined),
+    () => alongside?.give(undefined),
+  );
+  return answer;
 }
 
 function buildInit(options: RequestOptions<unknown>, accept: string): RequestInit {

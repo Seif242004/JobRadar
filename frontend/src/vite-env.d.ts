@@ -16,3 +16,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** See shape.ts. */
+declare const __KEPT_SHAPE__: string;

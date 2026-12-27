@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { cspPlugin } from './csp';
 import { previewPlugin } from './preview';
+import { keptShape } from './shape';
 import { speedupsPlugin } from './speedups';
 
 // The dev server proxies /api to a running gateway unless mock mode is on, in which case the
@@ -15,6 +16,7 @@ export default defineConfig(({ mode }) => {
   return {
     // GitHub Pages serves the app under /<repo>/; VITE_BASE_PATH sets it there and stays "/" elsewhere.
     base: env.VITE_BASE_PATH || '/',
+    define: { __KEPT_SHAPE__: JSON.stringify(keptShape()) },
     plugins: [
       react(),
       tailwindcss(),

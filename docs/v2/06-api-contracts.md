@@ -62,8 +62,11 @@ The web app only talks to the gateway. The gateway strips the `/api/<service>` p
   (name, profile, sources, notifications, matches with their counts) in one request instead of six. Each
   part is byte for byte what its own endpoint answers. `seen` is the matches tag from last time; if it still
   holds, that part is only the tag. A part that fails is left out and the web app asks for it on its own, as
-  it does when the server has no such endpoint.
-- **Busy server (lite only):** at most 12 short requests are worked on at once and the rest wait in order.
+  it does when the server has no such endpoint. `POST /api/auth/refresh?parts=...` renews the session and answers
+  the same under `opening`, so someone who comes back waits for one request instead of two. Without `days` the
+  person's own age limit is used and named as `matchesDays`.
+- **Busy server (lite only):** at most 12 short requests are worked on at once and the rest wait in order,
+  those opening the app (`/auth/*`, `/opening`) first; every 4th place goes to the others.
   When 200 wait or one waited 20 seconds the answer is 503 with `X-JobRadar-Busy: true` and `Retry-After`;
   the web app retries quietly. At most 150 live notification streams are open at once; without one the bell
   is refreshed every few minutes.
