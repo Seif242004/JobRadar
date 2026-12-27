@@ -25,10 +25,13 @@ import java.util.UUID;
  * @param forStudents  only postings open to students
  * @param withSalary   only postings that publish their pay
  * @param saved        only postings the user saved
+ * @param hidden       only postings the user hid, so one can be put back
+ * @param sort         the order of the list; null for {@link MatchSort#BEST}
  */
 public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, List<String> countries, List<String> remote,
         boolean includeRemoteAnywhere, List<String> kinds, List<String> seniorities, List<String> fields,
-        String company, Instant postedSince, boolean forStudents, boolean withSalary, boolean saved) {
+        String company, Instant postedSince, boolean forStudents, boolean withSalary, boolean saved,
+        boolean hidden, MatchSort sort) {
 
     public MatchFilters {
         countries = countries == null ? List.of() : List.copyOf(countries);
@@ -36,6 +39,7 @@ public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, L
         kinds = kinds == null ? List.of() : List.copyOf(kinds);
         seniorities = seniorities == null ? List.of() : List.copyOf(seniorities);
         fields = fields == null ? List.of() : List.copyOf(fields);
+        sort = sort == null ? MatchSort.BEST : sort;
         text = blankToNull(text);
         company = blankToNull(company);
     }
@@ -43,13 +47,13 @@ public record MatchFilters(Band band, FitLevel fit, UUID trackId, String text, L
     /** Only a band and a track, as the list took before the filters. */
     public static MatchFilters of(Band band, UUID trackId) {
         return new MatchFilters(band, null, trackId, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
-                null, null, false, false, false);
+                null, null, false, false, false, false, null);
     }
 
     /** Every match dated on or after this instant, as the radar shows them. */
     public static MatchFilters postedSince(Instant since) {
         return new MatchFilters(null, null, null, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
-                null, since, false, false, false);
+                null, since, false, false, false, false, null);
     }
 
     private static String blankToNull(String s) {

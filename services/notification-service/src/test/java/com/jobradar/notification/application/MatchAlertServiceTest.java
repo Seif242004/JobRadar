@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import com.jobradar.contracts.events.Band;
 import com.jobradar.contracts.events.CvTailored;
 import com.jobradar.contracts.events.MatchScored;
+import com.jobradar.contracts.events.SavedJobClosing;
 import com.jobradar.notification.TestClock;
 import com.jobradar.notification.application.port.PendingBatchStore;
 import com.jobradar.notification.application.port.PostingLookup;
@@ -147,6 +148,17 @@ class MatchAlertServiceTest {
         service.onMatchScored(UUID.randomUUID(), clock.instant(), scored(Band.HOT, 90.0, 1));
 
         assertThat(sentDraft().kind()).isEqualTo(NotificationKind.MATCH);
+    }
+
+    @Test
+    void aSavedJobThatClosesSoonIsNamedWithItsLastDay() {
+        service.onSavedClosing(UUID.randomUUID(),
+                new SavedJobClosing(USER, POSTING, java.time.Instant.parse("2026-12-17T22:30:00Z")));
+
+        assertThat(sentDraft().kind()).isEqualTo(NotificationKind.SAVED_CLOSING);
+        // 22:30 UTC on the 17th is already the 18th in Cairo.
+        assertThat(sentDraft().body()).isEqualTo("You saved this job. The last day to apply is Fri 18 Dec.");
+        assertThat(sentDraft().dedupeKey()).isEqualTo("SAVED_CLOSING:" + POSTING);
     }
 
     private NotificationDraft sentDraft() {

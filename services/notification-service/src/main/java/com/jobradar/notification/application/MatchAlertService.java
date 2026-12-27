@@ -2,6 +2,7 @@ package com.jobradar.notification.application;
 
 import com.jobradar.contracts.events.CvTailored;
 import com.jobradar.contracts.events.MatchScored;
+import com.jobradar.contracts.events.SavedJobClosing;
 import com.jobradar.notification.application.port.AlertCandidateStore;
 import com.jobradar.notification.application.port.PendingBatchStore;
 import com.jobradar.notification.application.port.PostingLookup;
@@ -15,6 +16,7 @@ import com.jobradar.starter.events.IdempotentConsumer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -83,6 +85,16 @@ public class MatchAlertService {
         }
         Instant now = clock.instant();
         evaluate(candidates.recordCv(event.userId(), event.postingId(), event.cvVersionId(), event.atsScore(), now), now);
+    }
+
+    @Transactional
+    public void onSavedClosing(UUID eventId, SavedJobClosing event) {
+        if (!idempotency.firstDelivery(eventId)) {
+            return;
+        }
+        LocalDate day = LocalDate.ofInstant(event.deadline(), preferences.getOrCreate(event.userId(), null).zone());
+        notifier.notify(event.userId(), NotificationTexts.savedClosing(event.postingId(),
+                postings.find(event.postingId()).orElse(null), day));
     }
 
     /** Strong hot matches whose wait for a CV is over: apply-now if the CV came, else a plain hot push. */

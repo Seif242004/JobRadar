@@ -66,7 +66,7 @@ public class MatchQueries {
         List<StoredMatch> rows = matches.list(userId, filters, BandWindow.at(now), after, limit + 1);
         boolean more = rows.size() > limit;
         List<StoredMatch> page = more ? rows.subList(0, limit) : rows;
-        String next = more ? encode(page.getLast()) : null;
+        String next = more ? encode(Position.of(page.getLast(), filters.sort())) : null;
         return CursorPage.of(page.stream().map(m -> view(m, now, List.of())).toList(), next);
     }
 
@@ -105,7 +105,8 @@ public class MatchQueries {
         for (FitLevel level : FitLevel.values()) {
             perFit.put(level, counts.perFit() == null ? 0L : counts.perFit().getOrDefault(level, 0L));
         }
-        return new MatchStats(perBand, perFit, counts.newHotToday(), counts.total());
+        return new MatchStats(perBand, perFit, counts.newHotToday(), counts.total(), counts.saved(),
+                counts.hidden());
     }
 
     static MatchView view(StoredMatch stored, Instant now, List<BulletView> best) {
@@ -116,17 +117,16 @@ public class MatchQueries {
         return new MatchView(stored, band, priority, age.toMinutes(), best);
     }
 
-    private static String encode(StoredMatch last) {
-        return CursorPage.encode(Long.toHexString(Double.doubleToLongBits(last.match().rankKey())) + ":"
-                + last.match().postingId());
+    private static String encode(Position last) {
+        return CursorPage.encode(Long.toHexString(Double.doubleToLongBits(last.key())) + ":" + last.postingId());
     }
 
     private static Position decode(String cursor) {
         String raw = CursorPage.decode(cursor);
         int colon = raw.indexOf(':');
         try {
-            double rankKey = Double.longBitsToDouble(Long.parseUnsignedLong(raw.substring(0, colon), 16));
-            return new Position(rankKey, UUID.fromString(raw.substring(colon + 1)));
+            double key = Double.longBitsToDouble(Long.parseUnsignedLong(raw.substring(0, colon), 16));
+            return new Position(key, UUID.fromString(raw.substring(colon + 1)));
         } catch (RuntimeException e) {
             throw ApiException.badRequest("invalid-cursor", "Invalid cursor", "the cursor is not one this API issued");
         }
@@ -140,6 +140,7 @@ public class MatchQueries {
         }
     }
 
-    /** Current counts per band, the hot ones that arrived today (user's time zone), and the total. */
-    public record MatchStats(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total) {}
+    /** Current counts per band, the hot ones that arrived today (user's time zone), the total, and what they saved or hid. */
+    public record MatchStats(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total,
+            long saved, long hidden) {}
 }

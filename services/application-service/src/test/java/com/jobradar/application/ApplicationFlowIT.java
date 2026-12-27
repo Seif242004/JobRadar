@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -193,6 +194,20 @@ class ApplicationFlowIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.history.length()").value(5))
                     .andExpect(jsonPath("$.history[4].note").value("Tuesday 11:00"));
+            // Dropped on the wrong stage: taken back, history row and all. Notes and the interview time stay.
+            mvc.perform(put("/applications/{id}/notes", first).with(user()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"notes\": \"Ask about the team\"}")).andExpect(status().isOk());
+            mvc.perform(put("/applications/{id}/interview", first).with(user()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"at\": \"2027-01-05T09:00:00Z\"}")).andExpect(status().isOk());
+            mvc.perform(post("/applications/{id}/status", first).with(user()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\": \"REJECTED\"}")).andExpect(status().isOk());
+            mvc.perform(post("/applications/{id}/undo", first).with(user()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("INTERVIEW"));
+            mvc.perform(get("/applications/{id}", first).with(user()))
+                    .andExpect(jsonPath("$.history.length()").value(5))
+                    .andExpect(jsonPath("$.notes").value("Ask about the team"))
+                    .andExpect(jsonPath("$.interviewAt").value("2027-01-05T09:00:00Z"));
             mvc.perform(get("/applications/stats").with(user()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.dailyCap").value(1))

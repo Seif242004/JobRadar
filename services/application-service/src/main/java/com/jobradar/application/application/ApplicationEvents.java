@@ -26,6 +26,11 @@ public class ApplicationEvents {
         publisher.publishEvent(new ApplicationProposed(a.userId(), a.id(), a.postingId(), a.channel()));
     }
 
+    /** A step taken back: only the change itself, never the milestone again. */
+    public void undone(Application a, ApplicationStatus from) {
+        publisher.publishEvent(new ApplicationStatusChanged(a.userId(), a.id(), a.postingId(), from, a.status()));
+    }
+
     /** One transition: always {@code status-changed}, plus the milestone event when there is one. */
     public void transitioned(Application a, ApplicationStatus from) {
         if (a.status() == ApplicationStatus.APPROVED) {

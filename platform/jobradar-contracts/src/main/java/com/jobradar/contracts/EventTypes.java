@@ -11,6 +11,7 @@ import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.contracts.events.PostingIngested;
 import com.jobradar.contracts.events.PostingUpdated;
 import com.jobradar.contracts.events.ProfileChanged;
+import com.jobradar.contracts.events.SavedJobClosing;
 import com.jobradar.contracts.events.UserDeleted;
 import com.jobradar.contracts.events.UserRegistered;
 import java.util.Map;
@@ -27,6 +28,7 @@ public final class EventTypes {
             Map.entry(PostingUpdated.TYPE, PostingUpdated.class),
             Map.entry(PostingClosed.TYPE, PostingClosed.class),
             Map.entry(MatchScored.TYPE, MatchScored.class),
+            Map.entry(SavedJobClosing.TYPE, SavedJobClosing.class),
             Map.entry(FeedbackRecorded.TYPE, FeedbackRecorded.class),
             Map.entry(CvTailored.TYPE, CvTailored.class),
             Map.entry(ApplicationProposed.TYPE, ApplicationProposed.class),

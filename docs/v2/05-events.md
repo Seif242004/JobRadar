@@ -71,6 +71,7 @@ only as the user's own feedback, `POST /matches/{postingId}/feedback` with kind 
 | `posting.updated` | `postingId, fields[]` |
 | `posting.closed` | `postingId, reason` |
 | `match.scored` | `userId, postingId, eligible, fitScore?, rankerScore?, band, priority, reason?, ageMinutes` |
+| `match.saved-closing` | `userId, postingId, deadline` |
 | `feedback.recorded` | `userId, postingId, kind: APPLIED\|SKIPPED\|SAVED\|HIDDEN, fitScore?` |
 | `cv.tailored` | `userId, postingId, cvVersionId, atsScore, pdfKey` |
 | `application.proposed` | `userId, applicationId, postingId, channel` |

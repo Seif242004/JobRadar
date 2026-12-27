@@ -12,4 +12,9 @@ public record BandWindow(Instant hotSince, Instant warmSince, double hotMinFit) 
     public static BandWindow at(Instant now) {
         return new BandWindow(now.minus(Bands.HOT_WINDOW), now.minus(Bands.WARM_WINDOW), Bands.HOT_MIN_FIT);
     }
+
+    /** The instant the window was made for. */
+    public Instant now() {
+        return hotSince.plus(Bands.HOT_WINDOW);
+    }
 }

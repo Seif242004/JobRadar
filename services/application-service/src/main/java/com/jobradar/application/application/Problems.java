@@ -65,6 +65,11 @@ public final class Problems {
                 "the cover note can only change while the application waits for approval");
     }
 
+    public static ApiException nothingToUndo() {
+        return ApiException.conflict("nothing-to-undo", "Nothing to take back",
+                "only the last change you made yourself can be taken back; an approval or a sent email cannot");
+    }
+
     public static ApiException gmailNotLinked() {
         return ApiException.conflict("gmail-not-linked", "Gmail not linked",
                 "link your Gmail account in Settings before approving email applications; nothing was sent");

@@ -64,7 +64,7 @@ final class World {
             settings, clock);
     final ProposalService proposals = new ProposalService(applications, history, cvVersions, postings, profiles,
             applicationEvents, processed, clock);
-    final StatusService statuses = new StatusService(applications, ledger, transitions, ghostPolicy, clock);
+    final StatusService statuses = new StatusService(applications, history, ledger, transitions, ghostPolicy, clock);
     final ManualApplyService manualApply = new ManualApplyService(applications, history, cvVersions, postings, ledger,
             transitions, statuses, clock);
     final ApplicationQueryService queries = new ApplicationQueryService(applications, history, followUps, ledger,

@@ -10,6 +10,7 @@ import com.jobradar.matching.api.MatchResponses.Stats;
 import com.jobradar.matching.application.FeedbackService;
 import com.jobradar.matching.application.MatchQueries;
 import com.jobradar.matching.application.port.MatchFilters;
+import com.jobradar.matching.application.port.MatchSort;
 import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.starter.web.ApiException;
@@ -67,6 +68,7 @@ class MatchController {
             @RequestParam(required = false) Integer postedWithinDays,
             @RequestParam(defaultValue = "false") boolean students, @RequestParam(defaultValue = "false") boolean salary,
             @RequestParam(defaultValue = "false") boolean saved,
+            @RequestParam(defaultValue = "false") boolean hidden, @RequestParam(required = false) MatchSort sort,
             @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit) {
         if (postedWithinDays != null && (postedWithinDays < 1 || postedWithinDays > 365)) {
             throw ApiException.badRequest("invalid-filter", "Invalid filter", "postedWithinDays must be 1 to 365");
@@ -76,7 +78,7 @@ class MatchController {
                 allowed(seniority, PostingFacets.SENIORITIES, "seniority"), allowed(field, PostingFacets.FIELDS, "field"),
                 limited(company, "company"),
                 postedWithinDays == null ? null : clock.instant().minus(Duration.ofDays(postedWithinDays)),
-                students, salary, saved);
+                students, salary, saved, hidden, sort);
         int size = CursorPage.limit(limit);
         return caching.unlessUnchanged(user.id(), request, () -> {
             var page = queries.list(user.id(), filters, cursor, size);

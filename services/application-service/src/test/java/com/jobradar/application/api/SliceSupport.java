@@ -30,13 +30,14 @@ final class SliceSupport {
         return new ApplicationView(id, UUID.randomUUID(), UUID.randomUUID(), ApplyChannel.EMAIL, "jobs@acme.example",
                 null, status, "Dear team,", NOW, NOW, status == ApplicationStatus.PROPOSED ? null : NOW,
                 status == ApplicationStatus.SENT ? NOW : null, "Backend Engineer", "Acme", "wuzzuf", null,
-                ProposedBy.SYSTEM, status == ApplicationStatus.SENT ? "SENT" : null, null);
+                ProposedBy.SYSTEM, status == ApplicationStatus.SENT ? "SENT" : null, null,
+                null, null);
     }
 
     static ApplicationView web(UUID id, ApplicationStatus status) {
         String url = "https://boards.greenhouse.io/acme/jobs/1";
         return new ApplicationView(id, UUID.randomUUID(), UUID.randomUUID(), ApplyChannel.ATS, url, url, status,
                 null, NOW, NOW, null, null, "Platform Engineer", "Acme", "greenhouse", null, ProposedBy.USER, null,
-                null);
+                null, "Ask about the team", NOW);
     }
 }

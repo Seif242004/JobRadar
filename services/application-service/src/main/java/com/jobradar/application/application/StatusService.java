@@ -1,15 +1,20 @@
 package com.jobradar.application.application;
 
 import com.jobradar.application.application.port.ApplicationRepository;
+import com.jobradar.application.application.port.HistoryRepository;
 import com.jobradar.application.application.port.SendLedger;
 import com.jobradar.application.application.port.SendLedger.State;
 import com.jobradar.application.application.view.ApplicationView;
 import com.jobradar.application.domain.Actor;
 import com.jobradar.application.domain.Application;
 import com.jobradar.application.domain.GhostPolicy;
+import com.jobradar.application.domain.HistoryEntry;
 import com.jobradar.application.domain.IllegalTransitionException;
 import com.jobradar.contracts.events.ApplicationStatus;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -32,14 +37,16 @@ public class StatusService {
     public static final String SKIPPED = "skipped";
 
     private final ApplicationRepository applications;
+    private final HistoryRepository history;
     private final SendLedger ledger;
     private final Transitions transitions;
     private final GhostPolicy ghostPolicy;
     private final Clock clock;
 
-    public StatusService(ApplicationRepository applications, SendLedger ledger, Transitions transitions,
+    public StatusService(ApplicationRepository applications, HistoryRepository history, SendLedger ledger, Transitions transitions,
             GhostPolicy ghostPolicy, Clock clock) {
         this.applications = applications;
+        this.history = history;
         this.ledger = ledger;
         this.transitions = transitions;
         this.ghostPolicy = ghostPolicy;
@@ -90,6 +97,45 @@ public class StatusService {
         }
         transitions.move(application, ApplicationStatus.WITHDRAWN, Actor.USER, SKIPPED);
         return view(application);
+    }
+
+    /** Takes back the user's last change, as if it never happened. */
+    @Transactional
+    public ApplicationView undo(UUID userId, UUID applicationId) {
+        Application application = find(userId, applicationId);
+        List<HistoryEntry> entries = new ArrayList<>(history.findByApplicationIdOrderByOccurredAtAsc(applicationId));
+        // By stage and not only by time: creating and applying in one tap can carry the same instant.
+        HistoryEntry last = entries.reversed().stream().filter(application::mayUndo).findFirst()
+                .orElseThrow(Problems::nothingToUndo);
+        entries.remove(last);
+        if (entries.isEmpty() || entries.getLast().occurredAt().isAfter(last.occurredAt())) {
+            throw Problems.nothingToUndo();
+        }
+        transitions.undo(application, last, entries.getLast());
+        return view(application);
+    }
+
+    /** The user's own notes, at any stage. */
+    @Transactional
+    public ApplicationView writeNotes(UUID userId, UUID applicationId, String notes) {
+        Application application = find(userId, applicationId);
+        application.writeNotes(notes);
+        applications.save(application);
+        return view(application);
+    }
+
+    /** When the interview is; null when it is off. */
+    @Transactional
+    public ApplicationView planInterview(UUID userId, UUID applicationId, Instant at) {
+        Application application = find(userId, applicationId);
+        application.planInterview(at);
+        applications.save(application);
+        return view(application);
+    }
+
+    private Application find(UUID userId, UUID applicationId) {
+        return applications.findByIdAndUserId(applicationId, userId)
+                .orElseThrow(() -> Problems.applicationNotFound(applicationId));
     }
 
     @Transactional

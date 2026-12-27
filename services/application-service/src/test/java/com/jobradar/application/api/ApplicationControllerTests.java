@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -89,6 +90,29 @@ class ApplicationControllerTests {
     @Test
     void anUnknownStatusIsABadRequest() throws Exception {
         mvc.perform(get("/applications").param("status", "SHIPPED").with(user()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void takesBackAChangeAndKeepsNotesAndTheInterviewTime() throws Exception {
+        UUID id = UUID.randomUUID();
+        given(statuses.undo(USER, id)).willReturn(web(id, ApplicationStatus.APPLIED_MANUALLY));
+        given(statuses.writeNotes(USER, id, "Ask about the team")).willReturn(web(id, ApplicationStatus.SENT));
+        given(statuses.planInterview(USER, id, NOW)).willReturn(web(id, ApplicationStatus.INTERVIEW));
+
+        mvc.perform(post("/applications/{id}/undo", id).with(user()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPLIED_MANUALLY"));
+        mvc.perform(put("/applications/{id}/notes", id).with(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notes\": \"Ask about the team\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notes").value("Ask about the team"));
+        mvc.perform(put("/applications/{id}/interview", id).with(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"at\": \"" + NOW + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.interviewAt").value(NOW.toString()));
+        mvc.perform(put("/applications/{id}/notes", id).with(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notes\": \"" + "x".repeat(4001) + "\"}"))
                 .andExpect(status().isBadRequest());
     }
 

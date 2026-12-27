@@ -101,10 +101,11 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   the agent.
 - **Data:** `posting_embedding`, `bullet_embedding`, `match`, `feedback`, `user_matching_profile`.
 - **API:** `GET /matches` (by band, track, text, country, remote, job kind, level, field, company,
-  date posted, open to students and published pay; cursor), `GET /matches/facets` (counts per filter value), `GET /matches/{postingId}`, `POST /matches/{postingId}/feedback`,
+  date posted, open to students and published pay; `saved`, `hidden`; `sort=BEST|NEWEST|CLOSING`; cursor), `GET /matches/facets` (counts per filter value), `GET /matches/{postingId}`, `POST /matches/{postingId}/feedback`,
   `GET /search/semantic?q=`, `GET /matches/stats`.
 - **Events in:** `posting.ingested`, `posting.closed`, `profile.changed`, `user.deleted`.
-- **Events out:** `match.scored` (key = user id), `feedback.recorded`.
+- **Events out:** `match.scored` (key = user id), `feedback.recorded`, `match.saved-closing` (once per saved job
+  whose deadline is within 48 hours).
 - **Calls:** llm-gateway (embeddings, rerank), ranker-service (scores), profile-service (bullets),
   ingestion-service (posting text).
 
@@ -139,7 +140,9 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   `?postingId=` returns the one for a posting), `POST /applications` (propose),
   `POST /applications/applied` ("I applied on the site": creates or moves the application to
   `APPLIED_MANUALLY` and schedules the follow-up, safe to repeat), `POST /applications/{id}/approve`, `POST /applications/approve-batch`,
-  `POST /applications/{id}/skip`, `POST /applications/{id}/status`, `GET /applications/stats`.
+  `POST /applications/{id}/skip`, `POST /applications/{id}/status`, `GET /applications/stats`,
+  `PUT /applications/{id}/notes`, `PUT /applications/{id}/interview`, `POST /applications/{id}/undo` (the user's
+  last change), `POST /applications/follow-ups/{id}/snooze`.
 - **Events in:** `cv.tailored` (creates or updates a proposal), `user.deleted`.
 - **Events out:** `application.proposed`, `application.approved`, `application.sent`,
   `application.status-changed`.

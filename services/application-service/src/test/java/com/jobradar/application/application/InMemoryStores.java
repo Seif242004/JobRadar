@@ -112,6 +112,11 @@ final class InMemoryStores {
         }
 
         @Override
+        public void delete(HistoryEntry entry) {
+            rows.remove(entry);
+        }
+
+        @Override
         public List<HistoryEntry> findByUserId(UUID userId) {
             return rows.stream().filter(e -> e.userId().equals(userId)).toList();
         }

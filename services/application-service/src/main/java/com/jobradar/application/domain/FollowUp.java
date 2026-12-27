@@ -71,6 +71,21 @@ public class FollowUp {
         }
     }
 
+    /** Still no answer and no time for it now: remind again at {@code until}. */
+    public void snooze(Instant until, Instant now) {
+        dueAt = until;
+        status = FollowUpStatus.SCHEDULED;
+        updatedAt = now;
+    }
+
+    /** The answer that made it moot was a mistake, so the reminder is on again. */
+    public void reopen(Instant now) {
+        if (status == FollowUpStatus.CANCELLED) {
+            status = FollowUpStatus.SCHEDULED;
+            updatedAt = now;
+        }
+    }
+
     public void complete(Instant now) {
         status = FollowUpStatus.DONE;
         updatedAt = now;
