@@ -27,8 +27,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>Config: {@code country}, {@code pages}, and optionally {@code seniority} (for example
  * {@code Entry-level}), {@code employmentType} ({@code Intern}), {@code queries}, {@code sort}
- * ({@code recent}) and {@code keywords}: each query is a search of its own with {@code pages} pages, and the title must name one and none of the
- * {@code skipWords}, since the feed covers every profession.
+ * ({@code recent}), {@code keywords} and {@code skipWords}. Each query is a search of its own with
+ * {@code pages} pages. The feed covers every profession, so a title must name a keyword and no skipped word.
  *
  * <p>Its terms: jobs may be shown in your own app, never forwarded to other job boards or
  * aggregators; show a visible source link; use the application link unchanged. So the apply URL is
