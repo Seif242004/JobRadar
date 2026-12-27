@@ -97,7 +97,7 @@ jobradar:
         config:
           maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
       # Himalayas: remote jobs open to someone in Egypt. skipWords leaves out piecework for training AI models, which
-      # was 19 of the 21 software titles in the newest pages (2026-12-27). No key needed. The feed covers every profession,
+      # was 19 of the 21 software titles in the newest pages (2026-12-27); the main view reads six pages to get past it. No key needed. The feed covers every profession,
       # so the title must name a software, data or AI role; the internship and entry-level views keep the other
       # fields people can choose too. Three views, because the newest page alone rarely shows those few roles.
       - key: himalayas:egypt
@@ -107,7 +107,7 @@ jobradar:
         config:
           country: Egypt
           sort: recent
-          pages: 3
+          pages: 6
           keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
           skipWords: &piecework expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $
       - key: himalayas:egypt-internships
