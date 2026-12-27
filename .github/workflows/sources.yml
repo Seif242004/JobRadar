@@ -48,7 +48,7 @@ jobs:
         run: python3 .github/scripts/probe_boards.py
       - name: Look at employers' career sites
         if: inputs.careers
-        run: python3 .github/scripts/probe_careers.py | tee "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/scripts/look_careers.py | tee "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.careers && !cancelled() }}
         with:
