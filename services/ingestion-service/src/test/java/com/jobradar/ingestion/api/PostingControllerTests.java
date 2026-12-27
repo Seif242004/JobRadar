@@ -73,7 +73,7 @@ class PostingControllerTests {
 
     @Test
     void returnsOnePostingWithItsTrust() throws Exception {
-        given(queries.get(POSTING)).willReturn(ApiFixtures.posting());
+        given(queries.page(POSTING)).willReturn(ApiFixtures.posting());
 
         mvc.perform(get("/postings/{id}", POSTING).with(user()))
                 .andExpect(status().isOk())
@@ -86,7 +86,7 @@ class PostingControllerTests {
 
     @Test
     void anUnknownPostingIsNotFound() throws Exception {
-        given(queries.get(POSTING)).willThrow(ApiException.notFound("Posting", POSTING));
+        given(queries.page(POSTING)).willThrow(ApiException.notFound("Posting", POSTING));
 
         mvc.perform(get("/postings/{id}", POSTING).with(user())).andExpect(status().isNotFound());
     }

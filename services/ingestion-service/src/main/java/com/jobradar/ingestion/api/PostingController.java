@@ -13,6 +13,7 @@ import com.jobradar.starter.web.CursorPage;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,8 +61,11 @@ class PostingController {
     }
 
     @GetMapping("/{id}")
-    PostingResponse get(@PathVariable UUID id) {
-        return PostingResponse.of(queries.get(id));
+    ResponseEntity<PostingResponse> get(@PathVariable UUID id) {
+        // The browser keeps it as long as the server does: going back to a job asks nothing.
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(PostingQueryService.PAGE_KEEP).cachePrivate())
+                .body(PostingResponse.of(queries.page(id)));
     }
 
     /**
