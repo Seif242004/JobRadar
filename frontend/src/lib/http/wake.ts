@@ -77,7 +77,18 @@ function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
   });
 }
 
-/** fetch(), but a "starting" 503 is retried until the server is up or WAKE_LIMIT_MS has passed. */
+/** The server is up but has all the work it can take, so it asks to come back in a few seconds. */
+function isBusy(res: Response): boolean {
+  return res.status === 503 && res.headers.get('X-JobRadar-Busy') === 'true';
+}
+
+/** How long to keep coming back to a busy server; what was seen last time stays on screen meanwhile. */
+export const BUSY_LIMIT_MS = 90_000;
+
+/**
+ * fetch(), but a "starting" 503 is retried until the server is up or WAKE_LIMIT_MS has passed, and a
+ * "busy" one, quietly, for up to BUSY_LIMIT_MS.
+ */
 export async function fetchAwake(
   url: string,
   init: RequestInit = {},
@@ -86,6 +97,11 @@ export async function fetchAwake(
 ): Promise<Response> {
   const deadline = now() + WAKE_LIMIT_MS;
   let res = await fetch(url, init);
+  const busyUntil = now() + BUSY_LIMIT_MS;
+  while (isBusy(res) && now() < busyUntil) {
+    await wait(delayFor(res) * (0.75 + Math.random() * 0.5), init.signal);
+    res = await fetch(url, init);
+  }
   if (!isStarting(res)) return res;
   begin();
   try {

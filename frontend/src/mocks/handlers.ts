@@ -382,6 +382,21 @@ const profile: HttpHandler[] = [
       return HttpResponse.json(bullet, { status: 201 });
     }),
   ),
+  http.post(
+    api(`${P}/bullets/batch`),
+    authed(async ({ request, userId }) => {
+      const { bullets } = (await readJson(request)) as { bullets?: Record<string, unknown>[] };
+      const p = profileFor(userId);
+      const added = (bullets ?? [])
+        .filter((b) => !p.bullets.some((x) => x.text === b.text && x.section === b.section))
+        .map((b) => {
+          const bullet = bulletFrom(b, { position: nextPosition(p) });
+          p.bullets.push(bullet);
+          return bullet;
+        });
+      return HttpResponse.json(added, { status: 201 });
+    }),
+  ),
   http.put(
     api(`${P}/bullets/order`),
     authed(async ({ request, userId }) => {

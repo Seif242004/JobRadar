@@ -59,7 +59,7 @@ export function AppShell() {
     queryKey: qk.me,
     queryFn: ({ signal }) => identityApi.me(signal),
     // Name and e-mail change only through Settings, which puts the new ones here itself.
-    staleTime: 60 * 60_000,
+    staleTime: 12 * 60 * 60_000,
   });
   useLiveNotifications();
   const onboarding = location.pathname.startsWith('/welcome');

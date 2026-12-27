@@ -77,16 +77,19 @@ export function RadarPage() {
       matchingApi.list({ trackId, limit: 100, postedWithinDays: maxAgeDays }, null, signal),
     enabled: !profile.isLoading,
     refetchInterval: REFRESH_EVERY,
+    staleTime: REFRESH_EVERY,
   });
   const stats = useQuery({
     queryKey: qk.matches.stats,
     queryFn: ({ signal }) => matchingApi.stats(signal),
     refetchInterval: REFRESH_EVERY,
+    staleTime: REFRESH_EVERY,
   });
   const sources = useQuery({
     queryKey: qk.sources,
     queryFn: ({ signal }) => ingestionApi.sources(signal),
-    staleTime: 5 * 60_000,
+    // Only says when the sources last ran, which is once an hour.
+    staleTime: 30 * 60_000,
   });
 
   const { refetch: refetchRadar } = radar;
