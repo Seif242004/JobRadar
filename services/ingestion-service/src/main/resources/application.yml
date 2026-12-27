@@ -1145,23 +1145,6 @@ jobradar:
           maxJobsPerRun: 15
           titleWords: *careerWords
           skipWords: *aboveJunior
-      - key: careers:merck
-        type: careers
-        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
-        schedule: PT12H
-        rate-limit-per-minute: 15
-        config:
-          listingUrls: >-
-            https://careers.merckgroup.com/global/en/search-results?keywords=Egypt
-          country: Egypt
-          jobUrlPattern: /job/[^/]+$
-          idPattern: /job/([^/]+)$
-          idPrefix: 'merck:'
-          companyName: Merck Group
-          location: Egypt
-          maxJobsPerRun: 15
-          titleWords: *careerWords
-          skipWords: *aboveJunior
       - key: careers:mars
         type: careers
         enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
@@ -1180,6 +1163,16 @@ jobradar:
           titleWords: *careerWords
           skipWords: *aboveJunior
       # Career sites on Oracle Recruiting, read through the search their own page uses.
+      - key: mcloud:dxc
+        type: mcloud
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          organization: 2492
+          companyName: DXC Technology
+          keywords: *careerWords
+          skipWords: *aboveJunior
       - key: oracle:oracle
         type: oracle
         enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
@@ -1444,6 +1437,7 @@ jobradar:
           idPattern: -(\w+)$
           idPrefix: 'espace:'
           companyName: eSpace
+          companyFixed: true
           location: "Alexandria, Egypt"
           maxJobsPerRun: 15
           titleWords: *careerWords
@@ -1521,6 +1515,7 @@ jobradar:
         config:
           boardToken: jumia
           companyName: Jumia
+          locations: Egypt, Cairo, Remote
           keywords: *techWords
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days

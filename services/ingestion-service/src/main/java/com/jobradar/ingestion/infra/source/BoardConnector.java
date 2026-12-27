@@ -11,7 +11,8 @@ import java.util.Optional;
 /**
  * Base of the ATS board connectors: one source per company board, configured with
  * {@code boardToken}, optionally {@code companyName}, and optionally {@code keywords}: a word the title must
- * contain, for a company that hires far more than software people. One request lists the whole board, so a
+ * contain, for a company that hires far more than software people, and {@code locations}: places one of which
+ * the job's location must name, for a company that hires in many countries. One request lists the whole board, so a
  * posting missing from it really is gone ({@link #completeListing()}).
  *
  * <p>A board that answers 404 (renamed or removed token) fails its run, which shows on
@@ -28,8 +29,10 @@ abstract class BoardConnector implements SourceConnector, AtsJobSource {
     public final List<RawPosting> fetch(SourceDefinition source) {
         String token = source.config().require("boardToken");
         List<String> keywords = TextFilters.normalised(source.config().strings("keywords"));
+        List<String> places = TextFilters.normalised(source.config().strings("locations"));
         return fetchBoard(token, source.config().string("companyName", token), source.rateLimitPerMinute(),
-                source.config()).stream().filter(p -> TextFilters.anyKeyword(p.title(), keywords)).toList();
+                source.config()).stream().filter(p -> TextFilters.anyKeyword(p.title(), keywords))
+                .filter(p -> TextFilters.openTo(p.location(), places)).toList();
     }
 
     /** Reads every open posting of one board. */

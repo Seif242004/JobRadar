@@ -66,7 +66,8 @@ import org.jsoup.parser.Parser;
  * <p>For employers who hire for everything, everywhere: {@code titleWords} (a word of the job's title or address
  * must start with one of these; three letters or fewer must be the whole word), {@code skipWords} (a job whose title or address has one
  * of these whole words is not read, like {@code senior}), {@code country} (for a Phenom search page, which lists
- * the country of each job), {@code titleCut} (regex removed from a page's title, like the site's own name) and
+ * the country of each job), {@code titleCut} (regex removed from a page's title, like the site's own name), {@code companyFixed: true} (a site
+ * that names itself instead of the employer: {@code companyName} always wins) and
  * {@code closedPattern} (regex that only the page of a closed job matches). {@code rotate: true} reads a
  * different part of a list longer than {@code maxJobsPerRun} on each run, so that all of it is read in turn.
  */
@@ -164,6 +165,7 @@ public class PublicBoardConnector implements SourceConnector {
             wanted = thisRunsPart(wanted, max, source.schedule());
         }
         List<RawPosting> postings = new ArrayList<>();
+        String unread = null;
         for (Map.Entry<String, String> link : wanted) {
             if (postings.size() >= max) {
                 break;
@@ -176,7 +178,12 @@ public class PublicBoardConnector implements SourceConnector {
                     throw e;
                 }
                 break; // the site wants no more for now: keep what it gave, and ask again on the next run
+            } catch (SourceFetchException e) {
+                unread = e.getMessage(); // one broken or removed job page does not fail the run
             }
+        }
+        if (postings.isEmpty() && unread != null) {
+            throw new SourceFetchException("no job page could be read; the last one: " + unread);
         }
         evictOld();
         return postings;
@@ -268,14 +275,7 @@ public class PublicBoardConnector implements SourceConnector {
         if (!robots.allows(url)) {
             return Optional.empty();
         }
-        FetchResponse page;
-        try {
-            page = get(url, perMinute);
-        } catch (SourceRateLimitedException e) {
-            throw e;
-        } catch (SourceFetchException e) {
-            return Optional.empty(); // one broken or removed job page does not fail the run
-        }
+        FetchResponse page = get(url, perMinute);
         String closed = config.string("closedPattern");
         if (closed != null && Pattern.compile(closed).matcher(page.body()).find()) {
             return Optional.empty();
@@ -285,7 +285,8 @@ public class PublicBoardConnector implements SourceConnector {
                 type,
                 config.string("idPrefix", "") + externalId(url.toString(), idPattern),
                 // A page without job data names the site, not the employer.
-                listedTitle == null && job.companyName() != null ? job.companyName() : config.string("companyName"),
+                listedTitle == null && job.companyName() != null
+                        && !"true".equalsIgnoreCase(config.string("companyFixed")) ? job.companyName() : config.string("companyName"),
                 listedTitle != null ? listedTitle : titleCut == null ? job.title() : job.title().replaceAll(titleCut, "").strip(),
                 job.location() != null ? job.location() : config.string("location"),
                 job.remotePolicy(),

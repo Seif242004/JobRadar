@@ -20,6 +20,7 @@ import com.jobradar.ingestion.infra.source.HimalayasConnector;
 import com.jobradar.ingestion.infra.source.JobicyConnector;
 import com.jobradar.ingestion.infra.source.JSearchConnector;
 import com.jobradar.ingestion.infra.source.LeverConnector;
+import com.jobradar.ingestion.infra.source.MCloudConnector;
 import com.jobradar.ingestion.infra.source.OracleRecruitingConnector;
 import com.jobradar.ingestion.infra.source.PublicBoardConnector;
 import com.jobradar.ingestion.infra.source.RemoteOkConnector;
@@ -196,6 +197,12 @@ class ConnectorConfiguration {
     @Bean
     OracleRecruitingConnector oracleRecruitingConnector(JsonFetch json, RobotsCache robots) {
         return new OracleRecruitingConnector(json, robots);
+    }
+
+    /** Employers' career sites on M-Cloud (DXC), within its robots.txt. */
+    @Bean
+    MCloudConnector mCloudConnector(JsonFetch json, RobotsCache robots) {
+        return new MCloudConnector(json, robots);
     }
 
     @Bean

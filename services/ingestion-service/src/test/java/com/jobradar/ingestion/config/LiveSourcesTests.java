@@ -61,6 +61,7 @@ class LiveSourcesTests {
         for (SourceConnector connector : List.of(wiring.careersConnector(pages, limiter, robots, clock),
                 wiring.successFactorsConnector(pages, limiter, robots, clock),
                 wiring.avatureConnector(pages, limiter, robots, clock), wiring.oracleRecruitingConnector(json, robots),
+                wiring.mCloudConnector(json, robots),
                 wiring.greenhouseConnector(json), wiring.smartRecruitersConnector(json))) {
             connectors.put(connector.type(), connector);
         }

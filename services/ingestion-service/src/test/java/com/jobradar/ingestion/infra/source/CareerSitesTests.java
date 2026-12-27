@@ -153,6 +153,40 @@ class CareerSitesTests {
     }
 
     @Test
+    void readsTheJobSearchOfDxc() {
+        http.on("https://jobsapi-internal.m-cloud.io/robots.txt", new FetchResponse(404, "", null, null))
+                .on(MCloudConnector.API + "?Organization=2492&Limit=100&offset=1&facet%5B%5D=primary_country%3AEG", FetchResponse.ok("""
+                        {"totalHits":2,"queryResult":[
+                        {"clientid":"515","title":"Junior Software Engineer","primary_city":"Cairo","compliment":"Egypt",
+                        "description":"<p>Write Java.</p>","employment_type":"Full time","close_date":null,
+                        "open_date":"2026-12-23T00:00:00Z","url":"https://careers.dxc.com/job/2390/junior-software-engineer/"},
+                        {"clientid":"516","title":"Lead Technical Architect","primary_city":"Cairo","compliment":"Egypt",
+                        "url":"https://careers.dxc.com/job/2391/lead/"}]}"""));
+        MCloudConnector connector = new MCloudConnector(
+                new JsonFetch(http, Fixtures.noWaitLimiter(), JsonMapper.builder().build()),
+                new RobotsCache(http, Fixtures.noWaitLimiter(), Clock.systemUTC(), Duration.ofHours(1), 60));
+
+        assertThat(connector.fetch(Sources.of("mcloud:dxc", "mcloud", Map.of("organization", 2492, "companyName", "DXC Technology",
+                "keywords", "software, technical", "skipWords", "senior, lead")))).singleElement().satisfies(p -> {
+            assertThat(p.externalId()).isEqualTo("2492:515");
+            assertThat(p.location()).isEqualTo("Cairo, Egypt");
+            assertThat(p.description()).isEqualTo("Write Java.");
+            assertThat(p.applyUrl()).isEqualTo("https://careers.dxc.com/job/2390/junior-software-engineer/");
+            assertThat(p.postedAt()).isEqualTo(Instant.parse("2026-12-23T00:00:00Z"));
+        });
+    }
+
+    @Test
+    void saysSoWhenNoJobPageCouldBeRead() {
+        http.on(SITE + "/siteMap.xml", FetchResponse.ok("<urlset><url><loc>" + SITE
+                        + "/job/Cairo/Data-Engineer_1</loc></url></urlset>"))
+                .on(SITE + "/job/Cairo/Data-Engineer_1", new FetchResponse(500, "", null, null));
+
+        assertThatThrownBy(() -> at(NOW).fetch(source(Map.of("sitemapUrl", SITE + "/siteMap.xml", "jobUrlPattern", "/job/Cairo/"))))
+                .hasMessageContaining("no job page could be read").hasMessageContaining("HTTP 500");
+    }
+
+    @Test
     void readsAnOracleRecruitingSite() {
         String host = "https://example.oraclecloud.com";
         String api = host + "/hcmRestApi/resources/latest/";
