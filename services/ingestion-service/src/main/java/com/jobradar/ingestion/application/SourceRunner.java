@@ -9,6 +9,7 @@ import com.jobradar.ingestion.domain.RawPosting;
 import com.jobradar.ingestion.domain.RunStatus;
 import com.jobradar.ingestion.domain.SourceDefinition;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -84,7 +85,7 @@ public class SourceRunner {
         try {
             SourceConnector connector = connectors.find(source.type())
                     .orElseThrow(() -> new IllegalStateException("no connector for source type '" + source.type() + "'"));
-            List<RawPosting> fetched = connector.fetch(source);
+            List<RawPosting> fetched = recent(connector.fetch(source), source.config().integer("maxAgeDays", 0));
             BatchResult result = ingestion.ingest(source, fetched, connector.completeListing());
             // A run where some postings failed to store must not close them for being "missing".
             int closed = connector.completeListing() && result.errors() == 0 ? closer.closeMissing(source, startedAt) : 0;
@@ -114,6 +115,18 @@ public class SourceRunner {
         } finally {
             sources.releaseLease(source.key());
         }
+    }
+
+    /**
+     * A big employer's site keeps a job open for a year or two, and nobody's list shows one that old: with
+     * {@code maxAgeDays} in a source's config, a job published longer ago is not stored. An undated one is kept.
+     */
+    private List<RawPosting> recent(List<RawPosting> postings, int maxAgeDays) {
+        if (maxAgeDays <= 0) {
+            return postings;
+        }
+        Instant oldest = clock.instant().minus(Duration.ofDays(maxAgeDays));
+        return postings.stream().filter(p -> p.postedAt() == null || p.postedAt().isAfter(oldest)).toList();
     }
 
     private static String truncate(String text) {

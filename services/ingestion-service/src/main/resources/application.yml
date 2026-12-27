@@ -740,6 +740,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 10
         config:
+          maxAgeDays: 90
           sitemapUrl: https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers/siteMap.xml
           jobUrlPattern: /job/Cairo[^/]*/
           idPattern: _(\w+?)(?:-\d+)?$
@@ -748,8 +749,7 @@ jobradar:
           companyFixed: true
           titleCut: ^ETIC\W+
           location: "Cairo, Egypt"
-          maxJobsPerRun: 20
-          rotate: true
+          maxJobsPerRun: 30
           titleWords: &careerWords software, developer, engineer, devops, data, ai, ml, machine learning, cloud, security, cyber, java, python, react, angular, .net, php, frontend, backend, full stack, web, mobile, android, ios, qa, test, tester, testing, it, technology, technical, network, system, sap, bi, power bi, automation, analytics, digital, intern, interns, internship, trainee, student, working student, graduate program, fresh graduate
           skipWords: &aboveJunior senior, sr, staff, lead, leader, head, manager, director, principal, architect, expert, sme, vp, chief, president, partner, supervisor
       # PwC's graduate programmes and internships, on a site of their own.
@@ -759,6 +759,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 10
         config:
+          maxAgeDays: 90
           sitemapUrl: https://pwc.wd3.myworkdayjobs.com/Global_Campus_Careers/siteMap.xml
           jobUrlPattern: /job/Cairo[^/]*/
           idPattern: _(\w+?)(?:-\d+)?$
@@ -767,8 +768,7 @@ jobradar:
           companyFixed: true
           titleCut: ^ETIC\W+
           location: "Cairo, Egypt"
-          maxJobsPerRun: 20
-          rotate: true
+          maxJobsPerRun: 30
           titleWords: *careerWords
           skipWords: *aboveJunior
       - key: careers:pfizer
@@ -777,6 +777,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 10
         config:
+          maxAgeDays: 90
           sitemapUrl: https://pfizer.wd1.myworkdayjobs.com/PfizerCareers/siteMap.xml
           jobUrlPattern: /job/Egypt[^/]*/
           idPattern: _(\w+?)(?:-\d+)?$
@@ -793,6 +794,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.ey.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -807,6 +809,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.atos.net/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -821,6 +824,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.aramex.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -835,6 +839,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.cmacgm-group.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -849,6 +854,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.standardchartered.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -863,6 +869,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.boehringer-ingelheim.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -877,6 +884,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.jti.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -891,6 +899,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.juhayna.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
           idPattern: /(\d+)/?$
@@ -906,6 +915,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=0,
             https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=6,
@@ -929,6 +939,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.mastercard.com/us/en/search-results?keywords=Egypt
           country: Egypt
@@ -946,6 +957,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.cisco.com/global/en/search-results?keywords=Egypt
           country: Egypt
@@ -963,6 +975,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.hpe.com/us/en/search-results?keywords=Egypt
           country: Egypt
@@ -980,6 +993,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.bcg.com/global/en/search-results?keywords=Egypt
           country: Egypt
@@ -997,6 +1011,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.gehealthcare.com/global/en/search-results?keywords=Egypt
           country: Egypt
@@ -1014,6 +1029,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.abb/global/en/search-results?keywords=Egypt,
             https://careers.abb/global/en/search-results?keywords=Egypt&from=10
@@ -1032,6 +1048,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://www.pgcareers.com/mea/en/search-results?keywords=Egypt,
             https://www.pgcareers.com/mea/en/search-results?keywords=Egypt&from=10
@@ -1050,6 +1067,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.dhl.com/global/en/search-results?keywords=Egypt,
             https://careers.dhl.com/global/en/search-results?keywords=Egypt&from=10
@@ -1068,6 +1086,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://jobs.gsk.com/gb/en/search-results?keywords=Egypt
           country: Egypt
@@ -1085,6 +1104,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://join.pmicareers.com/gb/en/search-results?keywords=Egypt
           country: Egypt
@@ -1102,6 +1122,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.thalesgroup.com/global/en/search-results?keywords=Egypt
           country: Egypt
@@ -1119,6 +1140,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.bakerhughes.com/global/en/search-results?keywords=Egypt
           country: Egypt
@@ -1136,6 +1158,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.roche.com/global/en/search-results?keywords=Egypt
           country: Egypt
@@ -1153,6 +1176,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://jobs.msd.com/gb/en/search-results?keywords=Egypt
           country: Egypt
@@ -1170,6 +1194,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://careers.mars.com/mea/en/search-results?keywords=Egypt
           country: Egypt
@@ -1188,6 +1213,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 10
         config:
+          maxAgeDays: 90
           organization: 2492
           companyName: DXC Technology
           keywords: *careerWords
@@ -1198,6 +1224,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           host: eeho.fa.us2.oraclecloud.com
           site: CX_45001
           companyName: Oracle
@@ -1209,6 +1236,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           host: ibqbjb.fa.ocs.oraclecloud.com
           site: CX_1
           companyName: Honeywell
@@ -1220,6 +1248,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           host: hdjq.fa.us2.oraclecloud.com
           site: CX_1
           companyName: Emerson
@@ -1231,6 +1260,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           host: fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com
           site: CX_1
           companyName: Nokia
@@ -1242,6 +1272,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           host: enterpriseplatform.dell.com
           site: careers
           companyName: Dell Technologies
@@ -1253,6 +1284,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           host: iacfgs.fa.ocs.oraclecloud.com
           site: Expleo
           companyName: Expleo
@@ -1265,6 +1297,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.loreal.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
           idPattern: /(\d+)$
@@ -1279,6 +1312,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.unilever.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
           idPattern: /(\d+)$
@@ -1293,6 +1327,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.sanofi.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
           idPattern: /(\d+)$
@@ -1307,6 +1342,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.astrazeneca.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
           idPattern: /(\d+)$
@@ -1321,6 +1357,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.halliburton.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
           idPattern: /(\d+)$
@@ -1335,6 +1372,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.synopsys.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
           idPattern: /(\d+)$
@@ -1350,6 +1388,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://jobs.ericsson.com/careers/sitemap_index.xml?domain=ericsson.com
           sitemapInclude: sitemap
           jobUrlPattern: (?i)/careers/job/\d+-[^?]*egypt
@@ -1367,6 +1406,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://career.luxoft.com/jobs?country=Egypt&perPage=60
           jobUrlPattern: ^https://career\.luxoft\.com/jobs/[a-z0-9-]+-\d+$
@@ -1384,6 +1424,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.deliveryhero.com/sitemap.xml
           sitemapInclude: sitemap
           jobUrlPattern: (?i)/job/.+-in-.*egypt-jid-\d+$
@@ -1399,6 +1440,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://www.careers.jnj.com/sitemap.xml
           jobUrlPattern: /en/jobs/r-\d+/[^/]*egypt/$
           idPattern: /jobs/r-(\d+)/
@@ -1414,6 +1456,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://linkdevelopment.com/sitemap_index.xml
           sitemapInclude: (?i)opportunit|career|job
           jobUrlPattern: /careers/opportunities/[a-z0-9-]*egypt[a-z0-9-]*/$
@@ -1433,6 +1476,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           listingUrls: >-
             https://www.blink22.com/careers/
           jobUrlPattern: ^https://www\.blink22\.com/careers/[a-z0-9-]+/?$
@@ -1451,6 +1495,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://espace-for-software-development.talentlyft.com/sitemap.xml
           jobUrlPattern: /jobs/[a-z0-9-]+-\w+$
           idPattern: -(\w+)$
@@ -1468,6 +1513,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 15
         config:
+          maxAgeDays: 90
           sitemapUrl: https://careers.nagwa.com/sitemap_index.xml
           sitemapInclude: .
           jobUrlPattern: /en/\d+/$
@@ -1482,6 +1528,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 30
         config:
+          maxAgeDays: 90
           boardToken: SAPITBusinessSysteme
           companyName: SAP
           country: eg
@@ -1491,6 +1538,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 30
         config:
+          maxAgeDays: 90
           boardToken: NielsenIQ
           companyName: NielsenIQ
           country: eg
@@ -1500,6 +1548,7 @@ jobradar:
         schedule: PT12H
         rate-limit-per-minute: 30
         config:
+          maxAgeDays: 90
           boardToken: SGS
           companyName: SGS
           country: eg

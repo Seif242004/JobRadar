@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,13 +77,15 @@ class LiveSourcesTests {
                 }
             }
         }
-        StringBuilder report = new StringBuilder("| Source | Jobs | Seconds | Note |\n|---|---|---|---|\n");
+        StringBuilder report = new StringBuilder("| Source | Jobs | Of the last 90 days | Seconds | Note |\n|---|---|---|---|---|\n");
         StringBuilder titles = new StringBuilder();
         long characters = 0;
         for (Future<Read> run : runs) {
             Read read = run.get();
             long empty = read.postings().stream().filter(p -> p.description() == null || p.description().length() < 200).count();
-            report.append("| %s | %d | %d | %s |%n".formatted(read.key(), read.postings().size(), read.millis() / 1000,
+            long recent = read.postings().stream()
+                    .filter(p -> p.postedAt() == null || p.postedAt().isAfter(Instant.now().minus(Duration.ofDays(90)))).count();
+            report.append("| %s | %d | %d | %d | %s |%n".formatted(read.key(), read.postings().size(), recent, read.millis() / 1000,
                     read.error() != null ? read.error() : empty > 0 ? empty + " with little or no text" : ""));
             for (RawPosting p : read.postings()) {
                 int length = p.description() == null ? 0 : p.description().length();

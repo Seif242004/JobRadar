@@ -3,11 +3,14 @@ package com.jobradar.ingestion.application;
 import static com.jobradar.ingestion.support.Postings.raw;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jobradar.contracts.events.ApplyChannel;
 import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.ingestion.application.port.SourceFetchException;
 import com.jobradar.ingestion.application.port.SourceBlockedException;
 import com.jobradar.ingestion.application.port.SourceRateLimitedException;
+import com.jobradar.ingestion.domain.RawPosting;
 import com.jobradar.ingestion.domain.RunStatus;
+import com.jobradar.ingestion.domain.SourceConfig;
 import com.jobradar.ingestion.domain.SourceDefinition;
 import com.jobradar.ingestion.domain.SourceRun;
 import com.jobradar.ingestion.support.InMemorySourceRunStore;
@@ -18,6 +21,7 @@ import com.jobradar.ingestion.support.Sources;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +54,26 @@ class SourceRunnerTests {
         assertThat(run.error()).isNull();
         assertThat(sources.leases).isEmpty();
         assertThat(sources.findByKey(board.key()).orElseThrow().lastRunAt()).isEqualTo(run.startedAt());
+    }
+
+    @Test
+    void jobsPublishedLongAgoAreNotStoredWhereTheSourceSaysSo() {
+        lever.answer = s -> List.of(posted("bosta:1", 10), posted("bosta:2", 400), posted("bosta:3", null));
+        SourceDefinition site = new SourceDefinition(board.key(), board.type(), new SourceConfig(Map.of("boardToken", "bosta", "maxAgeDays", 90)),
+                true, board.schedule(), board.rateLimitPerMinute(), null, null);
+
+        UUID id = runner.start(site).orElseThrow();
+        queued.removeFirst().run();
+
+        SourceRun run = runs.findById(id).orElseThrow();
+        assertThat(run.fetched()).isEqualTo(2);
+        assertThat(run.created()).isEqualTo(2);
+    }
+
+    private RawPosting posted(String id, Integer daysAgo) {
+        return new RawPosting("lever", id, "Bosta", "Engineer " + id, "Cairo", null, "Text of " + id, ApplyChannel.WEB,
+                "https://jobs.lever.co/bosta/" + id, null,
+                daysAgo == null ? null : p.clock.instant().minus(Duration.ofDays(daysAgo)), null);
     }
 
     @Test
