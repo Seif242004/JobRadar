@@ -536,7 +536,9 @@ const ALIASES: Record<string, string[]> = {
   jwt: ['json web tokens'],
   sitecore: ['sitecoreai'],
   ddd: ['domain driven design'],
-  erp: ['enterprise resource planning'],
+  // Naming one is naming the kind.
+  erp: ['enterprise resource planning', 'sap', 'odoo', 'microsoft dynamics', 'dynamics 365'],
+  crm: ['salesforce', 'hubspot', 'zoho'],
   'microsoft dynamics': ['dynamics 365'],
   bloomberg: ['bloomberg terminal'],
   forecasting: ['financial forecasting'],
@@ -666,7 +668,7 @@ const STRICT: Record<string, RegExp> = {
   gmp: /(?<!\w)GMP(?!\w)/,
   haccp: /(?<!\w)HACCP(?!\w)/,
   cmms: /(?<!\w)CMMS(?!\w)/,
-  'p&id': /(?<!\w)P\&ID(?!\w)/,
+  'p&id': /(?<!\w)P&ID(?!\w)/,
 };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
