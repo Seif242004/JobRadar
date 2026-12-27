@@ -241,6 +241,57 @@ const invites: HttpHandler[] = [
   ),
 ];
 
+/** Invented people, so the admin page of the demo has someone to show. */
+const DEMO_PEOPLE = ['Omar Hassan', 'Mariam Adel', 'Youssef Nabil', 'Salma Farouk', 'Karim Mostafa'];
+
+const admin: HttpHandler[] = [
+  http.get(
+    api('/admin/overview'),
+    authed(({ userId }) => {
+      if (!isAdmin(userId)) return problem(403, 'forbidden', 'Only an admin can see this.');
+      return HttpResponse.json({
+        people: db.users.size + DEMO_PEOPLE.length,
+        seenThisWeek: db.users.size + 3,
+        joinedThisWeek: 2,
+        openInvites: db.invites.filter((i) => i.status === 'PENDING').length,
+        databaseBytes: 98_000_000,
+        databaseLimitBytes: 500_000_000,
+        serverStartedAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+      });
+    }),
+  ),
+  http.get(
+    api('/admin/people'),
+    authed(({ request, userId }) => {
+      if (!isAdmin(userId)) return problem(403, 'forbidden', 'Only an admin can see this.');
+      const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
+      const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+      const items = [
+        ...[...db.users.entries()].map(([email, u]) => ({
+          id: u.id,
+          email,
+          displayName: u.displayName,
+          admin: u.roles.includes('ADMIN'),
+          createdAt: day(40),
+          lastSeenAt: now(),
+        })),
+        ...DEMO_PEOPLE.map((displayName, i) => ({
+          id: `person-${String(i)}`,
+          email: `${displayName.toLowerCase().replace(' ', '.')}@example.com`,
+          displayName,
+          admin: false,
+          createdAt: day(i * 6 + 1),
+          lastSeenAt: i === 4 ? null : day(i * 2),
+        })),
+      ];
+      return HttpResponse.json({
+        items: items.filter((p) => (p.displayName ?? '').toLowerCase().includes(q) || p.email.includes(q)),
+        total: items.length,
+      });
+    }),
+  ),
+];
+
 const P = '/profile/me';
 const REQUIRED_BULLETS = 5;
 
@@ -2085,6 +2136,25 @@ const ingestionSources: HttpHandler[] = [
     api('/sources'),
     authed(() => HttpResponse.json({ items: db.sources })),
   ),
+  http.get(
+    api('/sources/stats'),
+    authed(({ userId }) => {
+      if (!isAdmin(userId)) return problem(403, 'forbidden', 'Only an admin can see this.');
+      const counted = db.sources
+        .filter((s) => s.lastRun && s.lastRun.fetched > 0)
+        .map((s) => ({
+          key: s.key,
+          openJobs: Math.round((s.lastRun?.fetched ?? 0) * 0.8),
+          newToday: s.lastRun?.created ?? 0,
+        }));
+      return HttpResponse.json({
+        lastRefreshAt: new Date(Date.now() - 18 * 60_000).toISOString(),
+        openJobs: counted.reduce((sum, s) => sum + s.openJobs, 0),
+        newToday: counted.reduce((sum, s) => sum + s.newToday, 0),
+        sources: counted,
+      });
+    }),
+  ),
   http.put(
     api('/sources/:key/paused'),
     authed<{ key: string }>(async ({ request, params, userId }) => {
@@ -2105,6 +2175,7 @@ const ingestionSources: HttpHandler[] = [
 export const handlers: HttpHandler[] = [
   ...identity,
   ...invites,
+  ...admin,
   ...profile,
   ...matching,
   ...tailoring,

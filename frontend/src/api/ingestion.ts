@@ -80,6 +80,8 @@ export const sourceSchema = z.object({
   /** The careers page a tracked company was added from, and the addresses it lists for applicants. */
   careersPage: z.string().nullish(),
   contactEmails: z.array(z.string()).default([]),
+  /** Why the server's settings switched it off: "closed" or "moved". */
+  offReason: z.string().nullish(),
 });
 export type Source = z.infer<typeof sourceSchema>;
 
@@ -116,6 +118,15 @@ export type CompanySite = z.infer<typeof companySiteSchema>;
 /** GET /sources, unwrapped to the list itself. */
 export const sourceListSchema = z.object({ items: z.array(sourceSchema) }).transform((r) => r.items);
 
+/** GET /sources/stats (admins): what each source brings. */
+export const sourceStatsSchema = z.object({
+  lastRefreshAt: z.string().nullish(),
+  openJobs: z.number(),
+  newToday: z.number(),
+  sources: z.array(z.object({ key: z.string().nullish(), openJobs: z.number(), newToday: z.number() })),
+});
+export type SourceStats = z.infer<typeof sourceStatsSchema>;
+
 export const ingestionApi = {
   /** 201 new, 200 already in the catalog; the same key replays the first answer for 24 hours. */
   addManual: (input: ManualPostingInput, idempotencyKey = newIdempotencyKey()) =>
@@ -123,6 +134,7 @@ export const ingestionApi = {
   posting: (id: string, signal?: AbortSignal) =>
     request(`/postings/${encodeURIComponent(id)}`, { schema: postingSchema, signal }),
   sources: (signal?: AbortSignal) => request('/sources', { schema: sourceListSchema, signal }),
+  sourceStats: (signal?: AbortSignal) => request('/sources/stats', { schema: sourceStatsSchema, signal }),
   /** 201 when the board is new, 200 when the server already reads it. */
   track: (url: string, companyName?: string) =>
     request('/sources/track', { method: 'POST', body: { url, companyName }, schema: sourceSchema }),

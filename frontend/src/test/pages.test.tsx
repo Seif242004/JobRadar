@@ -441,7 +441,13 @@ describe('job sources', () => {
     const user = userEvent.setup();
     renderRoute('/admin/sources');
     const section = await screen.findByRole('region', { name: 'Job sources' });
-    const bayt = await within(section).findByText('Bayt · egypt-uae-tech');
+    await user.click(await within(section).findByText('The site says no (1)'));
+    const bayt = within(section).getByText('Bayt · egypt-uae-tech');
+    // The rest wait in groups that open with a tap; one that a company closed says so.
+    await user.click(within(section).getByText('Working (3)'));
+    await user.click(within(section).getByText('Off (1)'));
+    expect(within(section).getByText('The company closed this job board.')).toBeInTheDocument();
+    expect(await within(section).findByText('51 open jobs, 9 new today')).toBeInTheDocument();
     expect(within(section).getByText('Site said no')).toBeInTheDocument();
     expect(within(section).getByText('Needs a free API key')).toBeInTheDocument();
     // The blocked source sits above the healthy ones.
@@ -457,7 +463,7 @@ describe('job sources', () => {
     expect(await screen.findByText('Wuzzuf · egypt-tech is paused.')).toBeInTheDocument();
   });
 
-  it('keeps source status away from someone who is not an admin', async () => {
+  it('keeps the admin page away from someone who is not an admin', async () => {
     signInDemo();
     for (const u of db.users.values()) u.roles = ['USER'];
     renderRoute('/admin/sources');
@@ -469,7 +475,6 @@ describe('job sources', () => {
     const user = userEvent.setup();
     signInDemo();
     renderRoute('/admin/invites');
-    expect(await screen.findByRole('heading', { name: 'Invite codes' })).toBeInTheDocument();
     const list = await screen.findByRole('region', { name: 'Your codes' });
     expect(await within(list).findByText('K7QM-WX3P-9TRF-2HDN')).toBeInTheDocument();
     // Used and expired codes are listed but cannot be revoked.
@@ -497,7 +502,7 @@ describe('job sources', () => {
     for (const u of db.users.values()) u.roles = ['USER'];
     renderRoute('/admin/invites');
     expect(
-      await screen.findByText(/Only an admin of this JobRadar server can manage invite codes/),
+      await screen.findByText(/Only an admin of this JobRadar server can open this page/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create code' })).not.toBeInTheDocument();
   });

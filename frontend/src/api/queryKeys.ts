@@ -52,4 +52,9 @@ export const qk = {
   },
   llmUsage: (days: number) => ['llm', 'usage', days] as const,
   sources: ['sources'] as const,
+  sourceStats: ['sources', 'stats'] as const,
+  admin: {
+    overview: ['admin', 'overview'] as const,
+    people: (q: string) => ['admin', 'people', q] as const,
+  },
 };
