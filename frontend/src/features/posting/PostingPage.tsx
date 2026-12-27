@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi, type Posting } from '@/api/ingestion';
@@ -12,31 +12,35 @@ import { FitScore } from '@/components/domain/FitScore';
 import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
 import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
 import { LiquidMark, OverflowMenu } from '@/components/ui/Craft';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
-import { formatAgeSince, formatDate } from '@/lib/time';
+import { daysUntil, formatAgeSince, formatDate, formatDeadline } from '@/lib/time';
+import { useActionBar } from '@/lib/useActionBar';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
-import { editMatches, settled } from '@/features/matches/matchCache';
+import { countMark, editMatches, settled } from '@/features/matches/matchCache';
 import { useMatchActions } from '@/features/matches/useMatchActions';
 import { useHideCompany } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
 import { useTailor } from '@/features/cv-studio/useTailor';
+import { useKeys } from '@/features/help/shortcuts';
 import { useCanTailorLocally } from '@/features/resume/library';
 import { TailorDialog } from '@/features/resume/TailorDialog';
 import { ColdEmailDialog } from '@/features/coldEmail/ColdEmailDialog';
+import { ApplicationProgress } from './ApplicationProgress';
 import { ApplyPanel } from './ApplyPanel';
 import { JobDescription } from './JobDescription';
 import { JobSkills } from './JobSkills';
+import { SameCompany } from './SameCompany';
 import { ScoreBreakdown } from './ScoreBreakdown';
 import { shareJob, shareUrl } from './share';
 import { addDeadline } from './calendar';
@@ -91,10 +95,14 @@ function Job({ postingId }: { postingId: string }) {
           feedback: kind,
         });
       editMatches(queryClient, (m) => (m.postingId === postingId ? { ...m, feedback: kind } : m));
+      countMark(queryClient, previous?.feedback ?? null, kind);
       return { previous };
     },
     onError: (error, _vars, context) => {
-      if (context?.previous) queryClient.setQueryData(qk.matches.detail(postingId), context.previous);
+      if (context?.previous) {
+        queryClient.setQueryData(qk.matches.detail(postingId), context.previous);
+        countMark(queryClient, _vars.kind, context.previous.feedback ?? null);
+      }
       toast.show(messageOf(error), 'error');
     },
     onSuccess: () => {
@@ -130,6 +138,28 @@ function Job({ postingId }: { postingId: string }) {
   const tailorLocally = useCanTailorLocally();
   const [tailoringHere, setTailoringHere] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const bar = useActionBar<HTMLDivElement>(!wide);
+  // This page has no Page frame, so it names the tab, the history entry and the app switcher itself.
+  const shownJob = posting.data ?? knownMatch(queryClient, postingId);
+  const tabName = shownJob
+    ? [shownJob.title, shownJob.companyName].filter(Boolean).join(', ')
+    : posting.isError
+      ? t.notFoundTitle
+      : en.nav.matches;
+  useEffect(() => {
+    document.title = `${tabName} · ${en.app.titleSuffix}`;
+  }, [tabName]);
+
+  useKeys({
+    j: () => around?.next && turnTo(around.next),
+    k: () => around?.prev && turnTo(around.prev),
+    s: () => {
+      if (match.data) feedback.mutate({ kind: match.data.feedback === 'SAVED' ? null : 'SAVED' });
+    },
+    x: () => {
+      dismiss('HIDDEN');
+    },
+  });
 
   const hideCompany = useHideCompany();
   const share = async (job: Posting) => {
@@ -145,7 +175,16 @@ function Job({ postingId }: { postingId: string }) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 md:px-8">
         {gone ? (
-          <EmptyState body={t.notFound} action={<ButtonLink to="/matches">{t.back}</ButtonLink>} />
+          <>
+            <h1 className="mb-2 text-3xl font-semibold">{t.notFoundTitle}</h1>
+            <p className="mb-5 max-w-prose text-ink-2">{t.notFound}</p>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink to="/matches" variant="primary">
+                {t.back}
+              </ButtonLink>
+              <ButtonLink to="/applications?tab=tracker">{t.notFoundTracker}</ButtonLink>
+            </div>
+          </>
         ) : (
           <ErrorState error={posting.error} onRetry={() => void posting.refetch()} />
         )}
@@ -168,8 +207,17 @@ function Job({ postingId }: { postingId: string }) {
   const saved = m?.feedback === 'SAVED';
   const flagged = p ? p.trust.flags.length > 0 || p.trust.lowTrust : false;
 
+  const similar = new URLSearchParams({ band: 'ALL' });
+  if (m?.kind) similar.set('kind', m.kind);
+  if (m?.field) similar.set('field', m.field);
   const apply = (
-    <ApplyPanel inBar={!wide} postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />
+    <ApplyPanel
+      inBar={!wide}
+      postingId={postingId}
+      posting={p}
+      cvVersionId={latestCv?.id ?? null}
+      similar={`/matches?${similar.toString()}`}
+    />
   );
 
   const score = match.isPending ? (
@@ -185,6 +233,7 @@ function Job({ postingId }: { postingId: string }) {
     </div>
   ) : null;
 
+  const progress = <ApplicationProgress postingId={postingId} />;
   const skills = job && <JobSkills job={job} />;
 
   const description = (
@@ -329,6 +378,7 @@ function Job({ postingId }: { postingId: string }) {
               <>
                 <h1
                   className="handoff text-2xl font-semibold md:text-3xl"
+                  dir="auto"
                   style={{ viewTransitionName: `posting-${postingId}` }}
                 >
                   {p.title}
@@ -337,12 +387,13 @@ function Job({ postingId }: { postingId: string }) {
                   <span className="font-medium text-ink">{p.companyName}</span>
                   {m && <FitMark level={levelOf(m)} />}
                 </p>
-                <JobFacts posting={p} />
+                <JobFacts posting={p} pay={m?.salary} />
               </>
             ) : known ? (
               <>
                 <h1
                   className="text-2xl font-semibold md:text-3xl"
+                  dir="auto"
                   style={{ viewTransitionName: `posting-${postingId}` }}
                 >
                   {known.title}
@@ -361,7 +412,15 @@ function Job({ postingId }: { postingId: string }) {
             )}
           </header>
 
+          {p?.closedAt && (
+            <div className="rounded-md border border-line-strong bg-raised p-4">
+              <p className="font-medium text-ink">{fmt(t.closed, { age: formatAgeSince(p.closedAt) })}</p>
+              <p className="mt-1 text-sm text-ink-2">{t.closedBody}</p>
+            </div>
+          )}
+
           {!wide && actions}
+          {!wide && progress}
 
           {m && !m.eligible && m.ineligibleReason && (
             <p className="rounded-md border border-line-strong bg-raised p-3 text-sm text-ink-2">
@@ -375,10 +434,12 @@ function Job({ postingId }: { postingId: string }) {
           {description}
           {!wide && skills}
           {!wide && score}
+          {p?.companyName && <SameCompany postingId={postingId} company={p.companyName} />}
         </article>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
           {wide && actions}
+          {wide && progress}
 
           {p && p.contactEmails.length > 0 && (
             <Panel className="flex flex-col gap-2 p-5">
@@ -439,8 +500,8 @@ function Job({ postingId }: { postingId: string }) {
                         {v.status === 'PENDING'
                           ? t.tailoring
                           : v.status === 'FAILED'
-                            ? en.cv.failed
-                            : fmt(en.cv.ats, { n: Math.round(v.atsScore ?? 0) })}
+                            ? cvText.failed
+                            : fmt(cvText.ats, { n: Math.round(v.atsScore ?? 0) })}
                       </span>
                       {v.createdAt && (
                         <>
@@ -460,7 +521,7 @@ function Job({ postingId }: { postingId: string }) {
                         }}
                       >
                         <Icon name="file" size={14} />
-                        {en.cv.view.action}
+                        {cvText.view.action}
                       </button>
                     )}
                   </li>
@@ -482,7 +543,10 @@ function Job({ postingId }: { postingId: string }) {
 
       {/* Fitts's law on phones: the apply action stays under the thumb, above the bottom bar. */}
       {!wide && (
-        <div className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8">
+        <div
+          ref={bar}
+          className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8"
+        >
           {apply}
         </div>
       )}
@@ -494,7 +558,7 @@ function Job({ postingId }: { postingId: string }) {
  * The facts people check first (where, how, what level, how fresh): a line or two on a phone, so the
  * description starts higher, and a labelled grid where there is room.
  */
-function JobFacts({ posting: p }: { posting: Posting }) {
+function JobFacts({ posting: p, pay }: { posting: Posting; pay?: string | null | undefined }) {
   const f = en.posting.facts;
   const known = (v: string | null | undefined) => (v && v !== 'UNKNOWN' ? v : null);
   const remote = known(p.remotePolicy);
@@ -507,15 +571,13 @@ function JobFacts({ posting: p }: { posting: Posting }) {
   if (type) facts.push([f.type, labelOf(en.jobTypes, type) ?? type]);
   const posted = p.postedAt ?? p.firstSeenAt;
   if (posted) facts.push([f.posted, formatAgeSince(posted)]);
+  if (pay) facts.push([f.pay, pay]);
   if (p.deadline) {
-    const date = formatDate(p.deadline);
-    // Without its label, on a phone, a bare date could be anything.
+    const days = daysUntil(p.deadline);
+    const near = days >= 0 && days <= 14;
     facts.push([
       f.deadline,
-      <Fragment key="deadline">
-        <span className="sm:hidden">{fmt(t.deadline, { date })}</span>
-        <span className="max-sm:hidden">{date}</span>
-      </Fragment>,
+      `${formatDeadline(p.deadline)}${near ? ` (${formatDate(p.deadline)})` : ''}`,
       'text-deadline sm:text-deadline',
     ]);
   }

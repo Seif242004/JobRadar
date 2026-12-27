@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
+import { OverflowMenu } from '@/components/ui/Craft';
 import { Field, Input, Textarea } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import {
@@ -23,7 +25,7 @@ import {
 } from './model';
 import { loadResume } from './storage';
 
-const t = en.resume;
+const t = resumeText;
 
 type Lists = Pick<Resume, 'education' | 'experience' | 'projects' | 'skills'>;
 type ListKey = keyof Lists;
@@ -390,7 +392,6 @@ function Entry({
         <button
           type="button"
           aria-expanded={open}
-          aria-label={fmt(t.expand, { name: title })}
           onClick={onToggle}
           className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left hover:bg-raised md:px-5"
         >
@@ -403,13 +404,29 @@ function Entry({
             )}
           />
           <span className="min-w-0">
-            <span className="block truncate font-medium">{title}</span>
+            <span className="block truncate font-medium">
+              <span className="sr-only">{t.edit} </span>
+              {title}
+            </span>
             {sub && <span className="block truncate text-sm text-ink-3">{sub}</span>}
           </span>
         </button>
-        <IconButton icon="arrowUp" size="sm" label={t.moveUp} disabled={!onUp} onClick={onUp} />
-        <IconButton icon="arrowDown" size="sm" label={t.moveDown} disabled={!onDown} onClick={onDown} />
-        <IconButton icon="trash" size="sm" label={t.remove} onClick={onRemove} />
+        {/* In one menu, so a phone shows the whole name of the role instead of three small buttons. */}
+        <OverflowMenu
+          quiet
+          label={fmt(t.moreFor, { name: title })}
+          items={[
+            ...(onUp ? [{ id: 'up', label: t.moveUp, icon: 'arrowUp' as const, onSelect: onUp }] : []),
+            ...(onDown
+              ? [{ id: 'down', label: t.moveDown, icon: 'arrowDown' as const, onSelect: onDown }]
+              : []),
+            { id: 'remove', label: t.remove, icon: 'trash', onSelect: onRemove, tone: 'danger' },
+          ]}
+        >
+          <span aria-hidden className="text-lg leading-none">
+            ⋯
+          </span>
+        </OverflowMenu>
       </div>
       {open && (
         <div className="flex flex-col gap-4 border-t border-line bg-canvas/40 px-4 py-4 md:px-5">

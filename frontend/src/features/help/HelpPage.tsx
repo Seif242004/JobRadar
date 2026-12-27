@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Page, Panel } from '@/components/ui/Page';
-import { en } from '@/i18n/en';
+import { help as helpText } from '@/i18n/help';
+import { tour as tourText } from '@/i18n/tour';
 import { fmt } from '@/i18n/fmt';
 import { startTour } from '@/features/tour/tourStore';
-import { GO_TO, SINGLE } from './shortcuts';
+import { GO_TO, ON_JOBS, SINGLE } from './shortcuts';
 
-const t = en.help;
+const t = helpText;
 
 /** Help and documentation (Nielsen #10): the loop, where things are, the score in plain words. */
 export function HelpPage() {
@@ -16,7 +17,7 @@ export function HelpPage() {
       lede={t.lede}
       actions={
         <Button variant="primary" icon="radar" onClick={startTour}>
-          {en.tour.restart}
+          {tourText.restart}
         </Button>
       }
     >
@@ -73,6 +74,7 @@ export function HelpPage() {
           {[
             ...GO_TO.map((s) => ({ ...s, keys: fmt(t.goTo, { key: s.key }) })),
             ...SINGLE.map((s) => ({ ...s, keys: s.key })),
+            ...ON_JOBS.map((s) => ({ ...s, keys: s.key })),
           ].map((s) => (
             <li key={s.label} className="flex items-center justify-between gap-3 text-sm">
               <span>{s.label}</span>

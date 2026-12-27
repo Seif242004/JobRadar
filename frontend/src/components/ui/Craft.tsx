@@ -123,10 +123,13 @@ export function OverflowMenu({
   label,
   items,
   align = 'right',
+  quiet = false,
   children,
 }: {
   label: string;
   items: MenuItem[];
+  /** No frame, for a button repeated on every row of a list. */
+  quiet?: boolean;
   align?: 'left' | 'right';
   children?: ReactNode;
 }) {
@@ -161,6 +164,8 @@ export function OverflowMenu({
       <button
         ref={button}
         type="button"
+        aria-label={children ? label : undefined}
+        title={children ? label : undefined}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => {
@@ -169,7 +174,10 @@ export function OverflowMenu({
           setUpward(box ? box.bottom > window.innerHeight - 60 - items.length * 48 : false);
           setOpen((o) => !o);
         }}
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-line-strong bg-surface px-3 text-ink-2 hover:bg-raised hover:text-ink pointer-coarse:h-11"
+        className={cn(
+          'inline-flex h-10 items-center justify-center gap-2 rounded-sm text-ink-2 hover:bg-raised hover:text-ink pointer-coarse:h-11',
+          quiet ? 'w-10 pointer-coarse:w-11' : 'w-full border border-line-strong bg-surface px-3',
+        )}
       >
         {children ?? (
           <>
@@ -221,12 +229,14 @@ export function ExpandingSearch({
   onCommit,
   label,
   className,
+  placeholder = en.matches.searchShort,
   alwaysOpen = false,
 }: {
   value: string;
   onCommit: (value: string) => void;
   label: string;
   className?: string;
+  placeholder?: string;
   /** Stay a full search bar, as at the top of a phone app, instead of folding to an icon. */
   alwaysOpen?: boolean;
 }) {
@@ -280,7 +290,7 @@ export function ExpandingSearch({
         aria-label={label}
         tabIndex={open ? 0 : -1}
         value={draft}
-        placeholder={en.matches.searchShort}
+        placeholder={placeholder}
         onChange={(e) => {
           setDraft(e.target.value);
         }}

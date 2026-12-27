@@ -7,14 +7,15 @@ import { Button, MailButtonLink } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
+import { coldEmail as coldEmailText } from '@/i18n/coldEmail';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { useCvLibrary, versionName } from '@/features/resume/library';
 import { rankVersions, type JobForTailoring } from '@/features/resume/tailor';
 import { coldEmailRequestOf, guessCompanySite, mailtoOf, templateDraft, type EmailDraft } from './draft';
 
-const t = en.coldEmail;
+const t = coldEmailText;
 
 /** The same choice as tailoring: the person lets the AI read the CV being used, remembered here. */
 const AI_KEY = 'jobradar.tailor.ai';
@@ -95,7 +96,7 @@ export function ColdEmailDialog({
 
   const addresses = [...new Set([...posting.contactEmails, ...(check.data?.contactEmails ?? [])])];
   const [to, setTo] = useState(posting.contactEmails[0] ?? '');
-  const cvName = base ? versionName(base, versions.indexOf(base), en.resume.library.first) : '';
+  const cvName = base ? versionName(base, versions.indexOf(base), resumeText.library.first) : '';
 
   const copy = async () => {
     if (!draft) return;
@@ -200,7 +201,7 @@ export function ColdEmailDialog({
                 <Select value={base.id} onChange={(e) => setChosen(e.target.value)}>
                   {pages.map((r) => (
                     <option key={r.version.id} value={r.version.id}>
-                      {versionName(r.version, versions.indexOf(r.version), en.resume.library.first)}
+                      {versionName(r.version, versions.indexOf(r.version), resumeText.library.first)}
                     </option>
                   ))}
                 </Select>

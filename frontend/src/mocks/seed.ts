@@ -17,6 +17,12 @@ import { mockId, pick, rng } from './random';
 
 const MIN = 60_000;
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+/** On the hour, some days ahead. */
+const inDays = (days: number, hour: number) => {
+  const at = new Date(Date.now() + days * 86_400_000);
+  at.setHours(hour, 0, 0, 0);
+  return at.toISOString();
+};
 
 export const TRACKS = [
   {
@@ -1072,6 +1078,8 @@ export function seedApplications(postings: MockPosting[]): Application[] {
       // application-service stores no fit score.
       fitScore: null,
       proposedBy: i === 1 ? 'AGENT' : i === 0 ? 'SYSTEM' : 'USER',
+      notes: status === 'INTERVIEW' ? 'Asked about my Spring Boot project. Prepare a short demo.' : null,
+      interviewAt: status === 'INTERVIEW' ? inDays(2, 11) : null,
       sendState,
       lastSendError:
         sendState === 'FAILED'
@@ -1372,5 +1380,10 @@ export function seedSources(): Source[] {
     ),
     source('lever:instabug', 'lever', 'PT6H', 'WAITING', null, { companyName: 'Instabug' }),
     source('jsearch:egypt-software', 'jsearch', 'P1D', 'NEEDS_SETUP', null, { configured: false }),
+    source('breezy:maxab', 'breezy', 'PT1H', 'OFF', null, {
+      enabled: false,
+      companyName: 'MaxAB',
+      offReason: 'closed',
+    }),
   ];
 }

@@ -34,6 +34,7 @@ export const qk = {
     all: ['applications'] as const,
     list: (status?: ApplicationStatus) => ['applications', 'list', status ?? 'all'] as const,
     forPosting: (postingId: string) => ['applications', 'posting', postingId] as const,
+    detail: (id: string) => ['applications', 'detail', id] as const,
     stats: ['applications', 'stats'] as const,
     followUps: ['applications', 'follow-ups'] as const,
   },
@@ -51,4 +52,9 @@ export const qk = {
   },
   llmUsage: (days: number) => ['llm', 'usage', days] as const,
   sources: ['sources'] as const,
+  sourceStats: ['sources', 'stats'] as const,
+  admin: {
+    overview: ['admin', 'overview'] as const,
+    people: (q: string) => ['admin', 'people', q] as const,
+  },
 };

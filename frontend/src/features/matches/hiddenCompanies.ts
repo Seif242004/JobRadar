@@ -34,10 +34,15 @@ export function isFrom(names: string[]) {
 
 /**
  * Whether a match is still worth showing: not hidden, not from a hidden company, and not already dealt
- * with (skipped or applied to). `handledToo` keeps those last ones, for the All tab.
+ * with (skipped or applied to). `handledToo` keeps those last ones, for the All tab;
+ * `hiddenOnly` is for the list of what was hidden.
  */
-export function wanted(excludeKeywords: string[] | undefined, { handledToo = false } = {}) {
+export function wanted(
+  excludeKeywords: string[] | undefined,
+  { handledToo = false, hiddenOnly = false } = {},
+) {
   const fromHidden = isFrom(hiddenCompanies(excludeKeywords ?? []));
+  if (hiddenOnly) return (m: MatchSummary) => m.feedback === 'HIDDEN';
   return (m: MatchSummary) =>
     m.feedback !== 'HIDDEN' &&
     (handledToo || (m.feedback !== 'SKIPPED' && m.feedback !== 'APPLIED')) &&

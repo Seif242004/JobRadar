@@ -46,6 +46,17 @@ function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1, total =
   });
 }
 
+/** Moves the counts of the Saved tab and of the hidden jobs with what the person just did. */
+export function countMark(client: QueryClient, from: MatchSummary['feedback'], to: MatchSummary['feedback']) {
+  client.setQueryData<MatchStats>(qk.matches.stats, (stats) => {
+    if (!stats || from === to) return stats;
+    const step = (kind: string) => (to === kind ? 1 : 0) - (from === kind ? 1 : 0);
+    const moved = (n: number | undefined, kind: string) =>
+      n === undefined ? undefined : Math.max(0, n + step(kind));
+    return { ...stats, saved: moved(stats.saved, 'SAVED'), hidden: moved(stats.hidden, 'HIDDEN') };
+  });
+}
+
 /**
  * Takes matches off every list, the radar and the counts at once, and returns how to put them back.
  * Only these come back, each where it was: other matches hidden in between stay hidden.
@@ -90,13 +101,15 @@ export function takeOut(client: QueryClient, gone: (match: MatchSummary) => bool
 /**
  * After a save or a hide went through: every list already shows it, so nothing is asked again. It used to
  * ask for every page of the open list, the counts and the filters, seven requests for one hidden job with
- * five pages loaded. Only the Saved list can miss a job, and a job's own page can still show the old mark.
+ * five pages loaded. Only the Saved and Hidden lists can miss a job, and a job's own page can still show the old mark.
  */
 export function settled(client: QueryClient, postingId: string) {
   void client.invalidateQueries({ queryKey: qk.matches.detail(postingId), refetchType: 'none' });
   void client.invalidateQueries({
-    predicate: ({ queryKey: [root, kind, filters] }) =>
-      root === 'matches' && kind === 'list' && (filters as MatchFilters | undefined)?.saved === true,
+    predicate: ({ queryKey: [root, kind, filters] }) => {
+      const f = filters as MatchFilters | undefined;
+      return root === 'matches' && kind === 'list' && (f?.saved === true || f?.hidden === true);
+    },
   });
 }
 
@@ -108,6 +121,7 @@ export function markMatch(client: QueryClient, postingId: string, feedback: Matc
   editMatches(client, (m) => (m.postingId === postingId ? { ...m, feedback } : m));
   if (!before) return;
   const after = { ...before, feedback };
+  countMark(client, before.feedback, feedback);
   if (handled(before) !== handled(after)) count(client, [before], handled(after) ? -1 : 1, false);
 }
 

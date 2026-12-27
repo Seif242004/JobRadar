@@ -55,6 +55,13 @@ const windowLabel = (minutes: number) =>
 /** New matches arrive about once an hour, so asking every minute mostly fetched the same list again. */
 const REFRESH_EVERY = FRESH_MS.matches;
 
+/** A new account's jobs are still being scored for this long after its setup. */
+const FIRST_SCORING_MS = 10 * 60_000;
+const LOOK_AGAIN_MS = { empty: 10_000, filling: 30_000 };
+
+const justSetUp = (completedAt: string | null | undefined) =>
+  Boolean(completedAt) && Date.now() - Date.parse(completedAt ?? '') < FIRST_SCORING_MS;
+
 /**
  * Today at a glance. Three numbers you can tap, the radar (newer is closer to the middle, colour
  * is the fit) with the picked job under it, a row of top picks and two short lists: what just came
@@ -71,6 +78,10 @@ export function RadarPage() {
   const maxAge = maxAgeDays * DAY_MINUTES || DEFAULT_MAX_AGE_MINUTES;
   const queryClient = useQueryClient();
   const actions = useMatchActions();
+  const setUpAt = profile.data?.preferences.onboardingCompletedAt;
+  /** Every few minutes, or sooner while a new account waits for its first jobs. */
+  const lookAgain = (jobs: number | undefined) =>
+    !justSetUp(setUpAt) ? REFRESH_EVERY : jobs ? LOOK_AGAIN_MS.filling : LOOK_AGAIN_MS.empty;
 
   // Ask only for jobs inside the user's age limit. The list is ranked by fit, so without this the
   // 100 best could all be older postings and the radar would show one or two dots.
@@ -84,7 +95,7 @@ export function RadarPage() {
         : matchesFromOpening(queryClient, 'matches', radarKey, maxAgeDays, matchesPage, ask);
     },
     enabled: !profile.isLoading,
-    refetchInterval: REFRESH_EVERY,
+    refetchInterval: (query) => lookAgain(query.state.data?.items.length),
     staleTime: REFRESH_EVERY,
   });
   const stats = useQuery({
@@ -93,7 +104,7 @@ export function RadarPage() {
       matchesFromOpening(queryClient, 'stats', qk.matches.stats, maxAgeDays, matchStatsSchema, () =>
         matchingApi.stats(signal),
       ),
-    refetchInterval: REFRESH_EVERY,
+    refetchInterval: (query) => lookAgain(query.state.data?.total),
     staleTime: REFRESH_EVERY,
   });
   const sources = useQuery({
@@ -183,7 +194,7 @@ export function RadarPage() {
   const lastVisit = useLastVisit('radar');
   const lede = useMemo(() => {
     if (!radar.data) return t.lede;
-    if (all.length === 0) return t.quiet;
+    if (all.length === 0) return justSetUp(setUpAt) ? t.firstLede : t.quiet;
     if (lastVisit === null) return fmt(t.sinceFirst, { n: all.length });
     const now = Date.now();
     const fresh = all.filter((m) => now - m.ageMinutes * 60_000 > lastVisit).length;
@@ -192,7 +203,7 @@ export function RadarPage() {
     return best
       ? fmt(t.sinceLastBest, { title: best.title, company: best.companyName ?? '' })
       : t.sinceLastNone;
-  }, [lastVisit, all, radar.data, best]);
+  }, [lastVisit, all, radar.data, best, setUpAt]);
 
   // When the sources last ran, so a quiet radar reads as "checked, nothing new" and not as broken.
   const sweep = useMemo(() => {
@@ -255,7 +266,7 @@ export function RadarPage() {
         />
       </ul>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_26rem] xl:gap-8">
         {/* The radar and the job picked on it. */}
         <Panel className="order-1 flex flex-col gap-4 self-start p-4 sm:p-5">
           <div className="flex items-baseline justify-between gap-3">
@@ -267,6 +278,8 @@ export function RadarPage() {
             <Skeleton className="mx-auto aspect-square w-full max-w-[22rem] rounded-full sm:max-w-[30rem]" />
           ) : radar.isError && !radar.data ? (
             <ErrorState error={radar.error} onRetry={() => void radar.refetch()} />
+          ) : all.length === 0 && justSetUp(setUpAt) ? (
+            <EmptyState icon="radar" title={t.firstTitle} body={t.firstBody} />
           ) : all.length === 0 ? (
             <EmptyState
               icon="radar"

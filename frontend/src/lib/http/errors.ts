@@ -62,6 +62,12 @@ export class ServerUnavailableError extends Error {
   }
 }
 
+/** For what only the newest server can do: the website goes live first, and an older server answers 404. */
+export const newToServer = (error: unknown) =>
+  error instanceof ApiError && error.status === 404
+    ? 'The server does not have this yet. It works once the new version is running.'
+    : messageOf(error);
+
 export function messageOf(error: unknown): string {
   if (error instanceof ApiError || error instanceof SessionExpiredError) return error.message;
   if (error instanceof ContractError) return 'The server sent something this app does not understand yet.';

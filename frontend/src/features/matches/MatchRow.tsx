@@ -13,7 +13,7 @@ import { Joined } from '@/components/ui/Joined';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
-import { formatAge, formatDate } from '@/lib/time';
+import { formatAge, formatDeadline } from '@/lib/time';
 import { useOpened } from './opened';
 
 /** How long a mouse rests on a card before its job is fetched. */
@@ -48,6 +48,7 @@ export function MatchRow({
   cvReady = false,
   onSave,
   onHide,
+  onPutBack,
   compact,
 }: {
   match: MatchSummary;
@@ -62,8 +63,12 @@ export function MatchRow({
   onSave: (match: MatchSummary) => void;
   /** Hide from the card's eye button. */
   onHide: (match: MatchSummary) => void;
+  /** Takes back a skip or a hide, where those jobs are listed. */
+  onPutBack?: ((match: MatchSummary) => void) | undefined;
 }) {
   const saved = match.feedback === 'SAVED';
+  const skipped = match.feedback === 'SKIPPED';
+  const hidden = match.feedback === 'HIDDEN';
   const opened = useOpened().has(match.postingId);
   const remote = labelOf(en.remote, match.remotePolicy);
   const tags = facetTags(match);
@@ -118,8 +123,9 @@ export function MatchRow({
           <h3
             className={cn(
               'line-clamp-2 font-sans text-lg leading-snug font-semibold tracking-normal',
-              opened ? 'text-ink-2' : 'text-ink',
+              opened || skipped || hidden ? 'text-ink-2' : 'text-ink',
             )}
+            dir="auto"
             style={{ viewTransitionName: `posting-${match.postingId}` }}
           >
             <Link
@@ -140,9 +146,16 @@ export function MatchRow({
         {/* A taste of the job itself, as job boards show under the title, so a card can be judged
             without opening it. */}
         {!compact && match.brief && (
-          <p className="line-clamp-2 text-sm text-ink-2 sm:line-clamp-3">{match.brief}</p>
+          <p dir="auto" className="line-clamp-2 text-sm text-ink-2 sm:line-clamp-3">
+            {match.brief}
+          </p>
         )}
-        <div className={cn('flex flex-wrap items-center gap-y-1 text-sm', compact ? 'gap-x-2' : 'gap-x-3')}>
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-y-1 text-sm',
+            compact ? 'gap-x-2' : 'gap-x-2 sm:gap-x-3',
+          )}
+        >
           <FitMark level={levelOf(match)} />
           {match.feedback === 'APPLIED' && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-ink">
@@ -150,10 +163,14 @@ export function MatchRow({
               {en.matches.applied}
             </span>
           )}
-          {compact === 'deadline' && match.deadline && (
-            <span className="text-deadline">
-              {fmt(en.posting.deadline, { date: formatDate(match.deadline) })}
+          {(skipped || hidden) && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink">
+              <Icon name={hidden ? 'eyeOff' : 'skip'} size={14} />
+              {hidden ? en.matches.hidden : en.matches.skipped}
             </span>
+          )}
+          {compact === 'deadline' && match.deadline && (
+            <span className="whitespace-nowrap text-deadline">{formatDeadline(match.deadline)}</span>
           )}
           {compact !== 'deadline' && !opened && isNewJob(match.ageMinutes) && (
             <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-ink">
@@ -161,7 +178,10 @@ export function MatchRow({
             </span>
           )}
           {compact !== 'deadline' && (
-            <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
+            <time
+              className="text-xs whitespace-nowrap text-ink-3 tabular-nums"
+              dateTime={`PT${Math.round(match.ageMinutes)}M`}
+            >
               {formatAge(match.ageMinutes)}
             </time>
           )}
@@ -190,7 +210,7 @@ export function MatchRow({
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {match.deadline && (
               <span className="inline-flex items-center gap-1 text-deadline">
-                {fmt(en.posting.deadline, { date: formatDate(match.deadline) })}
+                {formatDeadline(match.deadline)}
               </span>
             )}
             {cvReady && (
@@ -205,6 +225,7 @@ export function MatchRow({
       <div className="relative z-10 -my-1.5 flex shrink-0 flex-col items-center gap-0.5">
         <button
           type="button"
+          data-act="save"
           aria-pressed={saved}
           aria-label={fmt(en.matches.saveJob, { title })}
           title={saved ? en.posting.unsave : en.posting.save}
@@ -224,17 +245,32 @@ export function MatchRow({
             className={saved ? 'save-pop' : undefined}
           />
         </button>
-        <button
-          type="button"
-          aria-label={fmt(en.matches.hideJob, { title })}
-          title={en.posting.hide}
-          onClick={() => {
-            onHide(match);
-          }}
-          className="press inline-flex size-11 items-center justify-center rounded-full text-ink-3 hover:bg-surface hover:text-ink"
-        >
-          <Icon name="eyeOff" size={20} />
-        </button>
+        {(skipped || hidden) && onPutBack ? (
+          <button
+            type="button"
+            aria-label={fmt(en.matches.putBackJob, { title })}
+            title={en.matches.putBack}
+            onClick={() => {
+              onPutBack(match);
+            }}
+            className="press inline-flex size-11 items-center justify-center rounded-full text-ink-2 hover:bg-surface hover:text-ink"
+          >
+            <Icon name="retry" size={20} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-act="hide"
+            aria-label={fmt(en.matches.hideJob, { title })}
+            title={en.posting.hide}
+            onClick={() => {
+              onHide(match);
+            }}
+            className="press inline-flex size-11 items-center justify-center rounded-full text-ink-3 hover:bg-surface hover:text-ink"
+          >
+            <Icon name="eyeOff" size={20} />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { AtsTab } from '@/features/resume/AtsTab';
 import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { useWorkProgress } from '@/lib/motion';
 import { useCanTailorLocally } from '@/features/resume/library';
@@ -17,7 +18,7 @@ import { TailorDialog } from '@/features/resume/TailorDialog';
 import { useTailor } from './useTailor';
 import { VersionsTab } from './VersionsTab';
 
-const t = en.cv;
+const t = cvText;
 const SHOWN = 6;
 
 /**
@@ -163,7 +164,6 @@ function JobRow({
         {ready && (
           <Button
             size="sm"
-            variant="primary"
             icon="file"
             onClick={() => {
               onView(cv);
@@ -174,7 +174,7 @@ function JobRow({
         )}
         <Button
           size="sm"
-          variant={ready ? 'secondary' : 'primary'}
+          variant={ready ? 'ghost' : 'secondary'}
           icon={ready ? undefined : 'file'}
           progress={progress}
           disabled={pending}

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
 import { identityApi } from '@/api/identity';
 import { qk } from '@/api/queryKeys';
@@ -12,12 +12,15 @@ import { useLiveNotifications } from '@/features/notifications/useLiveNotificati
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { useHideOnScroll } from '@/lib/useHideOnScroll';
+import { setBadge } from '@/lib/appBadge';
+import { clearDrafts } from '@/lib/useDraft';
+import { clearSavedFilters } from '@/features/matches/savedFilters';
 import { useOnline } from '@/lib/useOnline';
 import { useViewportLift } from '@/lib/useViewportLift';
-import { GuidedTour } from '@/features/tour/GuidedTour';
-import { useFirstRunTour } from '@/features/tour/tourStore';
+import { useFirstRunTour, useTourOpen } from '@/features/tour/tourStore';
 import { AccountMenu } from './AccountMenu';
 import { ErrorBoundary } from './ErrorBoundary';
+import { PageAnnouncer } from './PageAnnouncer';
 
 interface NavItem {
   to: string;
@@ -46,12 +49,19 @@ const NAV: NavItem[] = [
   { to: '/settings', label: en.nav.settings, icon: 'gear', mobile: false },
 ];
 
+/** Only for the people who run this server. */
+const ADMIN_ITEM: NavItem = { to: '/admin', label: en.nav.admin, icon: 'shield', mobile: false };
+
+// Seen once, or when asked for from Help: its code and words come only then.
+const GuidedTour = lazy(() => import('@/features/tour/GuidedTour').then((m) => ({ default: m.GuidedTour })));
+
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
 
 /** The first part of a path: "/copilot/abc" is in "/copilot". */
 const section = (pathname: string) => `/${pathname.split('/')[1] ?? ''}`;
 
 export function AppShell() {
+  const tourOpen = useTourOpen();
   const location = useLocation();
   const navigation = useNavigation();
   const navigate = useNavigate();
@@ -95,12 +105,16 @@ export function AppShell() {
     };
   }, []);
 
+  const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
+
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
     await navigate('/start');
     // The next person to sign in on this device starts empty.
     queryClient.clear();
-    sessionStorage.removeItem('jobradar.draft.copilot');
+    clearDrafts();
+    clearSavedFilters();
+    setBadge(0);
   };
 
   return (
@@ -123,7 +137,7 @@ export function AppShell() {
             <span className="hidden font-display text-lg font-semibold lg:inline">{en.app.name}</span>
           </div>
           <ul className="flex flex-1 flex-col gap-0.5 px-3 py-2">
-            {NAV.map((item) => (
+            {(isAdmin ? [...NAV, ADMIN_ITEM] : NAV).map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
@@ -174,13 +188,18 @@ export function AppShell() {
               <AccountMenu
                 name={me.data?.displayName}
                 email={me.data?.email}
+                admin={isAdmin}
                 demo={MOCK}
                 onSignOut={() => void signOut()}
               />
             </div>
           </header>
           {MOCK && (
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6">
+            <div
+              role="region"
+              aria-label={en.account.demoTitle}
+              className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6"
+            >
               <p className="min-w-0 text-ink-2">
                 <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
                 <span className="hidden sm:inline">{en.account.demoBody}</span>
@@ -276,7 +295,12 @@ export function AppShell() {
           </ul>
         </nav>
       )}
-      {!onboarding && <GuidedTour />}
+      <PageAnnouncer />
+      {!onboarding && tourOpen && (
+        <Suspense fallback={null}>
+          <GuidedTour />
+        </Suspense>
+      )}
     </div>
   );
 }

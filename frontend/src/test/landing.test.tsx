@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TOUR_KEY } from '@/features/tour/tourStore';
-import { en } from '@/i18n/en';
+import { landing as landingText } from '@/i18n/landing';
 import { renderRoute, signInDemo } from './render';
 
 describe('landing page', () => {
@@ -17,11 +17,11 @@ describe('landing page', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
     expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
     // The live site has no demo, so the closing block does not offer one.
-    expect(screen.getByText(en.landing.ctaLedeLive)).toBeInTheDocument();
+    expect(screen.getByText(landingText.ctaLedeLive)).toBeInTheDocument();
     expect(screen.queryByText(/Open the demo/)).not.toBeInTheDocument();
 
     // Each part has its own entry; a guest goes through sign-in and comes back to it.
-    await user.click(screen.getByRole('button', { name: 'Open Matches' }));
+    await user.click(screen.getByRole('button', { name: /Open Matches$/ }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/sign-in');
     });

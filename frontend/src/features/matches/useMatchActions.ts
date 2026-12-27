@@ -5,7 +5,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { buzz } from '@/lib/haptics';
 import { messageOf } from '@/lib/http/errors';
-import { markMatch, refreshSoon, settled, takeOut } from './matchCache';
+import { countMark, markMatch, refreshSoon, settled, takeOut } from './matchCache';
 
 const t = en.matches;
 
@@ -52,12 +52,17 @@ export function useMatchActions() {
       };
       // A skipped job stays under All, so it is only marked; a hidden one goes from everywhere.
       if (kind === 'SKIPPED') mark(kind);
-      const putBack =
-        kind === 'HIDDEN'
-          ? takeOut(queryClient, same)
-          : () => {
-              mark(match.feedback ?? null);
-            };
+      const before = match.feedback ?? null;
+      const back = kind === 'HIDDEN' ? takeOut(queryClient, same) : null;
+      if (back) countMark(queryClient, before, kind);
+      const putBack = back
+        ? () => {
+            back();
+            countMark(queryClient, kind, before);
+          }
+        : () => {
+            mark(before);
+          };
       const sent = matchingApi.feedback(match.postingId, kind);
       sent
         .then(() => {
@@ -94,5 +99,25 @@ export function useMatchActions() {
     [queryClient, toast],
   );
 
-  return { toggleSave, hide };
+  const putBack = useCallback(
+    (match: MatchSummary) => {
+      const before = match.feedback ?? null;
+      markMatch(queryClient, match.postingId, null);
+      matchingApi
+        .clearFeedback(match.postingId)
+        .then(() => {
+          toast.show(t.putBackToast, 'success', { durationMs: 2500 });
+          settled(queryClient, match.postingId);
+          // Nothing here holds a hidden job, so the lists it returns to have to be asked for again.
+          if (before === 'HIDDEN') refreshSoon(queryClient, 300);
+        })
+        .catch((error: unknown) => {
+          markMatch(queryClient, match.postingId, before);
+          toast.show(messageOf(error), 'error');
+        });
+    },
+    [queryClient, toast],
+  );
+
+  return { toggleSave, hide, putBack };
 }

@@ -31,6 +31,20 @@ export function useDraft<T>(
   return [value, setValue, clear];
 }
 
+/** Every half-written form and message, removed on sign-out so the next person starts empty. */
+export function clearDrafts() {
+  try {
+    const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i) ?? '');
+    for (const key of keys) {
+      // The demo's keys carry its prefix (storageScope), which removeItem adds again by itself.
+      const at = key.indexOf('jobradar.draft.');
+      if (at >= 0) sessionStorage.removeItem(key.slice(at));
+    }
+  } catch {
+    /* no storage: nothing was kept */
+  }
+}
+
 export const splitList = (text: string) =>
   text
     .split(/[,\n]/)

@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useCvLibrary, versionName } from '@/features/resume/library';
 import { asWritten, rankVersions, skillsFor, type JobForTailoring } from '@/features/resume/tailor';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 
 const t = en.posting.skills;
@@ -22,7 +23,7 @@ export function JobSkills({ job }: { job: JobForTailoring }) {
     return { have: have.map(shown), missing: missing.map(shown) };
   }, [best, job]);
   if (!best || !split || split.have.length + split.missing.length === 0) return null;
-  const name = versionName(best.version, versions.indexOf(best.version), en.resume.library.first);
+  const name = versionName(best.version, versions.indexOf(best.version), resumeText.library.first);
   return (
     <section aria-labelledby="job-skills" className="flex flex-col gap-3">
       <div>

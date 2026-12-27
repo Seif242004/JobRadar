@@ -2,11 +2,11 @@ import '@fontsource/cmu-serif/latin-500.css';
 import '@fontsource/cmu-serif/latin-500-italic.css';
 import '@fontsource/cmu-serif/latin-700.css';
 import type { ReactNode } from 'react';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { cn } from '@/lib/cn';
 import { companyWithTeam, dateRange, filled, isBlank, sectionOrder, type Resume } from './model';
 
-const t = en.resume.preview;
+const t = resumeText.preview;
 
 /** Only http(s) and mailto links become links on the page; anything else stays plain text. */
 function safeHref(url: string): string | undefined {

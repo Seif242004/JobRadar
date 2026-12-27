@@ -38,6 +38,8 @@ interface Props {
   cvVersionId: string | null;
   /** In the bar under the thumb on a phone: both buttons share one row, so the job keeps the screen. */
   inBar?: boolean;
+  /** Where a closed job sends the person instead: the list of jobs of the same kind. */
+  similar?: string;
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * it in the tracker as "Applied myself" with a follow-up reminder. An email posting drafts the email
  * for the review queue instead, because JobRadar sends it from the user's Gmail after approval.
  */
-export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false }: Props) {
+export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false, similar = '/matches' }: Props) {
   const queryClient = useQueryClient();
   const toast = useToast();
   // Set when the user opened the apply link, so the page asks whether they finished.
@@ -155,6 +157,20 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false }: P
   }
 
   const proposed = application?.status === 'PROPOSED';
+
+  // Taken down: no Apply that leads to an empty page. Someone who applied before can still track it.
+  if (posting.closedAt)
+    return (
+      <div className={cn('flex gap-2', inBar ? 'items-center' : 'flex-col')}>
+        <p className={cn('text-sm font-medium text-ink', inBar && 'min-w-0 flex-1 truncate')}>
+          {fmt(t.closedShort, { age: formatAgeSince(posting.closedAt) })}
+        </p>
+        <AlreadyApplied short={inBar} pending={markApplied.isPending} onClick={() => markApplied.mutate()} />
+        <ButtonLink to={similar} icon="search">
+          {t.similar}
+        </ButtonLink>
+      </div>
+    );
 
   if (email) {
     return (

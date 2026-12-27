@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { ChoiceGroup, Field, Input } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import {
@@ -19,7 +20,7 @@ import {
   type CvVersionEntry,
 } from './library';
 
-const t = en.resume.library;
+const t = resumeText.library;
 
 /**
  * The row of CVs above CV studio: one tab per version (AI, Backend, Main…), the active one being
@@ -59,8 +60,13 @@ export function CvVersionsBar() {
           tone: 'danger',
           onSelect: () => {
             const name = nameOf(active);
-            void removeVersion(active.id).then((ok) => {
-              if (ok) toast.show(fmt(t.removed, { name }), 'info');
+            void removeVersion(active.id).then((removed) => {
+              if (!removed) return;
+              toast.show(fmt(t.removed, { name }), 'info', {
+                durationMs: 10_000,
+                action: { label: en.app.undo, onClick: () => void removed.undo() },
+                onGone: () => void removed.forget(),
+              });
             });
           },
         },
@@ -82,13 +88,12 @@ export function CvVersionsBar() {
           </OverflowMenu>
         )}
       </div>
-      <div role="tablist" aria-label={t.label} className="flex gap-2 overflow-x-auto pb-1">
+      <div role="group" aria-label={t.label} className="flex gap-2 overflow-x-auto pb-1">
         {versions.map((v) => (
           <button
             key={v.id}
             type="button"
-            role="tab"
-            aria-selected={v.active}
+            aria-pressed={v.active}
             onClick={() => void pick(v.id)}
             className={cn(
               'flex min-h-11 shrink-0 flex-col items-start justify-center rounded-sm border px-3 py-1.5 text-left transition-colors duration-[var(--duration-fast)] sm:min-h-10',

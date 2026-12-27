@@ -4,11 +4,12 @@ import type { Part } from './chatModel';
 import { FitScore } from '@/components/domain/FitScore';
 import { Icon } from '@/components/ui/Icon';
 import { Spinner } from '@/components/ui/Spinner';
-import { en } from '@/i18n/en';
+import { copilot as copilotText } from '@/i18n/copilot';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { formatAge } from '@/lib/time';
 
-const t = en.copilot;
+const t = copilotText;
 
 const postingItems = z.object({
   items: z.array(
@@ -125,7 +126,7 @@ function renderResult(name: string, raw: unknown) {
           to={`/postings/${r.data.postingId}`}
           className="font-medium text-accent-strong underline underline-offset-2"
         >
-          {en.cv.openPosting}
+          {cvText.openPosting}
         </Link>
       </p>
     );

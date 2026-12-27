@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { applicationsApi } from '@/api/applications';
 import { labelOf } from '@/api/common';
 import { identityApi } from '@/api/identity';
@@ -22,23 +22,31 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Input, PasswordInput, Select, Switch } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
+import { SaveBar } from '@/components/ui/SaveBar';
+import { applicationsCsv, collectMyData, saveFile } from './exportData';
+import { ContactList } from './ContactList';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
-import { emailsIn, formatSchedule, plainSourceName, sourceName } from '@/features/settings/sources';
+import { emailsIn, plainSourceName, sourceName } from '@/features/settings/sources';
+import { withScheme } from '@/features/share/sharedLink';
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
-import { cn } from '@/lib/cn';
+import { settings as settingsText } from '@/i18n/settings';
+import { onboarding as onboardingText } from '@/i18n/onboarding';
+import { share as shareText } from '@/i18n/share';
 import { fmt } from '@/i18n/fmt';
-import { ApiError, messageOf } from '@/lib/http/errors';
+import { ApiError, messageOf, newToServer } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
-import { formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
+import { deviceZone, formatAgeSince, formatDate } from '@/lib/time';
+import { useInstall } from '@/lib/install';
+import { clearDrafts } from '@/lib/useDraft';
 import { putBack, useUndoable } from '@/lib/useUndoable';
 import { pushBlocker, subscribeToPush } from '@/lib/webPush';
 
-const t = en.settings;
+const t = settingsText;
 
 function Section({
   id,
@@ -65,15 +73,37 @@ function Section({
 type SettingsTab = 'profile' | 'search' | 'notifications' | 'connections' | 'privacy';
 const TABS: SettingsTab[] = ['profile', 'search', 'notifications', 'connections', 'privacy'];
 
+/** The tab each section is on, so a link such as /settings#gmail opens the section it names. */
+const TAB_OF_SECTION: Record<string, SettingsTab> = {
+  account: 'profile',
+  password: 'profile',
+  appearance: 'profile',
+  preferences: 'search',
+  sources: 'search',
+  channels: 'notifications',
+  alerts: 'notifications',
+  gmail: 'connections',
+  usage: 'privacy',
+  export: 'privacy',
+  danger: 'privacy',
+};
+
 /**
  * Settings a person needs, one group at a time: profile, what to look for, how to be told,
  * connected accounts, and privacy. Operator controls (source health, pause switches) live on
- * the admin-only Source status page instead.
+ * the Admin page instead.
  */
 export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
-  const tab: SettingsTab = TABS.includes(raw as SettingsTab) ? (raw as SettingsTab) : 'profile';
+  const section = useLocation().hash.slice(1);
+  // Google's answer to "Connect Gmail" comes back as ?gmail=..., and its message belongs to that section.
+  const linked = TAB_OF_SECTION[section] ?? (params.has('gmail') ? 'connections' : undefined);
+  const tab: SettingsTab = TABS.includes(raw as SettingsTab) ? (raw as SettingsTab) : (linked ?? 'profile');
+  useEffect(() => {
+    if (!section || !TAB_OF_SECTION[section]) return;
+    document.getElementById(section)?.scrollIntoView({ block: 'start' });
+  }, [section, tab]);
   const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
   const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
   return (
@@ -98,6 +128,7 @@ export function SettingsPage() {
             <AccountSection />
             <PasswordSection />
             <AppearanceSection />
+            <AppSection />
           </>
         )}
         {tab === 'search' && (
@@ -116,19 +147,15 @@ export function SettingsPage() {
         {tab === 'privacy' && (
           <>
             <UsageSection isAdmin={isAdmin} />
+            <ExportSection />
             <DeleteSection />
           </>
         )}
       </div>
       {isAdmin && (
-        <p className="text-sm text-ink-3">
-          {t.adminHint}{' '}
-          <Link to="/admin/sources" className="font-medium text-accent-strong hover:underline">
+        <p className="text-sm">
+          <Link to="/admin" className="font-medium text-accent-strong hover:underline">
             {t.adminLink}
-          </Link>
-          {' · '}
-          <Link to="/admin/invites" className="font-medium text-accent-strong hover:underline">
-            {t.invitesLink}
           </Link>
         </p>
       )}
@@ -151,138 +178,40 @@ function FollowCompaniesSection() {
   return (
     <Section id="sources" title={t.sections.follow} lede={t.followLede}>
       <TrackCompanyForm />
-      <h3 className="mt-6 mb-2 text-base font-semibold">{t.followingTitle}</h3>
-      {sources.isPending ? (
-        <Skeleton className="h-24" />
-      ) : sources.isError ? (
-        <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
-      ) : list.length === 0 ? (
-        <EmptyState body={t.sourcesEmpty} />
-      ) : (
-        <ul className="grid gap-x-6 sm:grid-cols-2">
-          {list.map((s) => (
-            <li
-              key={s.key}
-              className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm"
-            >
-              <span className="min-w-0 truncate">{plainSourceName(s.key, s.companyName)}</span>
-              <span className="shrink-0 text-ink-3">
-                {s.paused || s.health === 'PAUSED'
-                  ? t.plainStatus.paused
-                  : s.health === 'NEEDS_SETUP' || !s.configured
-                    ? t.plainStatus.setup
-                    : s.lastRunAt
-                      ? fmt(t.plainStatus.checked, { ago: formatAgeSince(s.lastRunAt) })
-                      : t.plainStatus.on}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
-type HealthTone = 'good' | 'warn' | 'bad' | 'quiet';
-const HEALTH_TONE: Record<string, HealthTone> = {
-  OK: 'good',
-  PARTIAL: 'warn',
-  BACKING_OFF: 'warn',
-  BLOCKED_BY_SITE: 'warn',
-  NEEDS_SETUP: 'quiet',
-  WAITING: 'quiet',
-  PAUSED: 'quiet',
-  OFF: 'quiet',
-  FAILING: 'bad',
-};
-const TONE_CLASS: Record<HealthTone, string> = {
-  good: 'border-success text-success',
-  warn: 'border-warm text-warm',
-  bad: 'border-danger text-danger',
-  quiet: 'border-line-strong text-ink-2',
-};
-/** Worst first, so a source that needs attention sits at the top of the list. */
-const HEALTH_ORDER = [
-  'FAILING',
-  'BLOCKED_BY_SITE',
-  'BACKING_OFF',
-  'PARTIAL',
-  'NEEDS_SETUP',
-  'WAITING',
-  'OK',
-  'PAUSED',
-  'OFF',
-];
-
-/** Every source's health with pause switches: the admin-only Source status page. */
-export function SourceStatusSection() {
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
-  const sources = useQuery({ queryKey: qk.sources, queryFn: ({ signal }) => ingestionApi.sources(signal) });
-  const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
-  const pause = useMutation({
-    mutationFn: ({ key, paused }: { key: string; paused: boolean }) => ingestionApi.setPaused(key, paused),
-    onMutate: async ({ key, paused }) => {
-      // Flip the switch at once; the next GET brings the real health back.
-      await queryClient.cancelQueries({ queryKey: qk.sources });
-      const before = queryClient.getQueryData<Source[]>(qk.sources);
-      queryClient.setQueryData<Source[]>(qk.sources, (list) =>
-        list?.map((s) => (s.key === key ? { ...s, paused, health: paused ? 'PAUSED' : s.health } : s)),
-      );
-      return { before };
-    },
-    onSuccess: (_, { key, paused }) => {
-      const s = queryClient.getQueryData<Source[]>(qk.sources)?.find((x) => x.key === key);
-      toast.show(
-        fmt(paused ? t.sourcePaused : t.sourceResumed, { name: sourceName(key, s?.companyName) }),
-        'success',
-      );
-    },
-    onError: (e, _, ctx) => {
-      if (ctx?.before) queryClient.setQueryData(qk.sources, ctx.before);
-      toast.show(messageOf(e), 'error');
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.sources }),
-  });
-  const sorted = useMemo(
-    () =>
-      [...(sources.data ?? [])].sort(
-        (a, b) =>
-          (HEALTH_ORDER.indexOf(a.health) + 1 || 99) - (HEALTH_ORDER.indexOf(b.health) + 1 || 99) ||
-          a.key.localeCompare(b.key),
-      ),
-    [sources.data],
-  );
-  return (
-    <Section id="sources" title={t.sections.sources} lede={t.sourcesLede}>
-      {sources.isPending ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
-      ) : sources.isError ? (
-        <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
-      ) : sorted.length === 0 ? (
-        <EmptyState body={t.sourcesEmpty} />
-      ) : (
-        <>
-          {!isAdmin && <p className="mb-3 text-sm text-ink-3">{t.sourcesAdminOnly}</p>}
-          <ul className="flex flex-col divide-y divide-line">
-            {sorted.map((source) => (
-              <SourceRow
-                key={source.key}
-                source={source}
-                isAdmin={isAdmin}
-                onPause={(paused) => {
-                  pause.mutate({ key: source.key, paused });
-                }}
-              />
+      {/* Dozens of names nobody edits: one line says how many, a tap lists them. */}
+      <details className="group mt-6">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+          <Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" />
+          {list.length > 0 ? fmt(t.followingCount, { n: list.length }) : t.followingTitle}
+        </summary>
+        {sources.isPending ? (
+          <Skeleton className="h-24" />
+        ) : sources.isError ? (
+          <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
+        ) : list.length === 0 ? (
+          <EmptyState body={t.sourcesEmpty} />
+        ) : (
+          <ul className="grid gap-x-6 sm:grid-cols-2">
+            {list.map((s) => (
+              <li
+                key={s.key}
+                className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm"
+              >
+                <span className="min-w-0 truncate">{plainSourceName(s.key, s.companyName)}</span>
+                <span className="shrink-0 text-ink-3">
+                  {s.paused || s.health === 'PAUSED'
+                    ? t.plainStatus.paused
+                    : s.health === 'NEEDS_SETUP' || !s.configured
+                      ? t.plainStatus.setup
+                      : s.lastRunAt
+                        ? fmt(t.plainStatus.checked, { ago: formatAgeSince(s.lastRunAt) })
+                        : t.plainStatus.on}
+                </span>
+              </li>
             ))}
           </ul>
-        </>
-      )}
+        )}
+      </details>
     </Section>
   );
 }
@@ -296,7 +225,7 @@ function TrackCompanyForm() {
   // A page with no readable board may still list where to send a CV; the server names them.
   const [emails, setEmails] = useState<string[]>([]);
   const track = useMutation({
-    mutationFn: () => ingestionApi.track(url.trim(), company.trim() || undefined),
+    mutationFn: () => ingestionApi.track(withScheme(url.trim()), company.trim() || undefined),
     onSuccess: (source) => {
       const name = sourceName(source.key, source.companyName);
       const isNew = !(queryClient.getQueryData<Source[]>(qk.sources) ?? []).some((s) => s.key === source.key);
@@ -321,8 +250,8 @@ function TrackCompanyForm() {
         e.preventDefault();
         setError(null);
         setEmails([]);
-        if (!/^https?:\/\/\S+\.\S+/i.test(url.trim())) {
-          setError(en.share.badLink);
+        if (!/^https?:\/\/\S+\.\S+/i.test(withScheme(url.trim()))) {
+          setError(shareText.badLink);
           return;
         }
         track.mutate();
@@ -335,8 +264,10 @@ function TrackCompanyForm() {
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <Field label={t.trackUrl} error={error ?? undefined}>
           <Input
-            type="url"
+            type="text"
             inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
             placeholder="https://"
             value={url}
             onChange={(e) => {
@@ -356,92 +287,6 @@ function TrackCompanyForm() {
         </Button>
       </div>
     </form>
-  );
-}
-
-/** Addresses a careers page lists for applicants, each opening the user's own mail app. */
-function ContactList({ label, emails }: { label: string; emails: string[] }) {
-  return (
-    <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-ink-2">
-      <span>{label}</span>
-      {emails.map((address) => (
-        <a
-          key={address}
-          href={`mailto:${address}`}
-          className="font-medium break-all text-accent-strong hover:underline"
-        >
-          {address}
-        </a>
-      ))}
-    </p>
-  );
-}
-
-function SourceRow({
-  source,
-  isAdmin,
-  onPause,
-}: {
-  source: Source;
-  isAdmin: boolean;
-  onPause: (paused: boolean) => void;
-}) {
-  const name = sourceName(source.key, source.companyName);
-  const health = source.health;
-  const label = (t.sourceHealth as Record<string, string>)[health] ?? health;
-  const hint = (t.sourceHealthHint as Record<string, string>)[health];
-  const tone = HEALTH_TONE[health] ?? 'quiet';
-  const run = source.lastRun;
-  const showRetry =
-    source.blockedUntil && new Date(source.blockedUntil).getTime() > Date.now() && !source.paused;
-  return (
-    <li className="flex items-start gap-4 py-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="font-medium">{name}</span>
-          <span
-            className={`rounded-full border px-2 py-0.5 text-xs font-medium ${TONE_CLASS[tone]}`}
-            title={hint}
-          >
-            {label}
-          </span>
-        </div>
-        <p className="mt-1 text-sm text-ink-2">
-          {run
-            ? fmt(t.sourceLastRun, {
-                age: formatAgeSince(run.finishedAt ?? run.startedAt),
-                fetched: run.fetched,
-                created: run.created,
-              })
-            : t.sourceNeverRun}
-          {source.schedule && source.enabled && (
-            <span className="text-ink-3">
-              {' '}
-              · {fmt(t.sourceEvery, { every: formatSchedule(source.schedule) })}
-            </span>
-          )}
-        </p>
-        {source.contactEmails.length > 0 && (
-          <ContactList label={t.sourceContact} emails={source.contactEmails} />
-        )}
-        {hint && tone !== 'good' && <p className="mt-0.5 text-sm text-ink-3">{hint}</p>}
-        {showRetry && source.blockedUntil && (
-          <p className="mt-0.5 text-sm text-ink-3">
-            {fmt(t.sourceNextTry, { time: formatDateTime(source.blockedUntil) })}
-          </p>
-        )}
-      </div>
-      {source.health !== 'OFF' && (
-        <Switch
-          checked={!source.paused}
-          onChange={(on) => {
-            onPause(!on);
-          }}
-          label={fmt(t.sourcePause, { name })}
-          disabled={!isAdmin}
-        />
-      )}
-    </li>
   );
 }
 
@@ -525,6 +370,11 @@ function PasswordSection() {
       }
     },
   });
+  const others = useMutation({
+    mutationFn: () => identityApi.signOutOthers(),
+    onSuccess: () => toast.show(t.signedOutOthers, 'success'),
+    onError: (e) => toast.show(newToServer(e), 'error'),
+  });
   const ready =
     values.current.length > 0 &&
     values.next.length > 0 &&
@@ -565,6 +415,12 @@ function PasswordSection() {
           </Button>
         </div>
       </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="max-w-prose min-w-0 flex-1 basis-64 text-sm text-ink-2">{t.signOutOthersLede}</p>
+        <Button loading={others.isPending} onClick={() => others.mutate()}>
+          {t.signOutOthers}
+        </Button>
+      </div>
     </Section>
   );
 }
@@ -586,7 +442,7 @@ function PreferencesSection() {
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
   return (
-    <Section id="preferences" title={t.sections.preferences} lede={en.onboarding.prefsSettingsLede}>
+    <Section id="preferences" title={t.sections.preferences} lede={onboardingText.prefsSettingsLede}>
       {!current ? (
         <Skeleton className="h-64" />
       ) : (
@@ -598,25 +454,7 @@ function PreferencesSection() {
           }}
         >
           <PreferencesForm value={current} onChange={setForm} />
-          {/* Unsaved changes keep Save in reach at the bottom of the screen, above the phone's tab bar. */}
-          <div
-            className={cn(
-              form &&
-                'bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:mx-0 md:px-0',
-            )}
-          >
-            <Button type="submit" variant="primary" disabled={!form} loading={save.isPending}>
-              {en.app.save}
-            </Button>
-            {form && (
-              <>
-                <Button variant="ghost" onClick={() => setForm(null)}>
-                  {t.discard}
-                </Button>
-                <span className="text-sm text-ink-3">{t.unsaved}</span>
-              </>
-            )}
-          </div>
+          <SaveBar dirty={form !== null} saving={save.isPending} onDiscard={() => setForm(null)} />
         </form>
       )}
     </Section>
@@ -641,6 +479,7 @@ function GmailSection() {
       setCallbackError(labelOf(t.gmailErrors, reason ?? 'exchange-failed'));
     }
     const next = new URLSearchParams(params);
+    next.set('tab', 'connections');
     next.delete('gmail');
     next.delete('reason');
     setParams(next, { replace: true, preventScrollReset: true });
@@ -679,9 +518,9 @@ function GmailSection() {
       ) : !gmail.data.configured ? (
         <p className="text-ink-2">{t.gmailNotConfigured}</p>
       ) : gmail.data.linked ? (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <p className="break-words text-ink">
+            <p className="text-ink wrap-anywhere">
               {fmt(t.gmailSendingAs, { sender: gmail.data.sender ?? t.gmailYourAccount })}
             </p>
             {gmail.data.linkedAt && (
@@ -690,12 +529,17 @@ function GmailSection() {
               </p>
             )}
           </div>
-          <Button variant="secondary" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+          <Button
+            variant="secondary"
+            className="self-start sm:self-auto"
+            loading={disconnect.isPending}
+            onClick={() => disconnect.mutate()}
+          >
             {t.gmailDisconnect}
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 text-ink-2">{t.gmailNotLinked}</p>
           <Button
             variant="primary"
@@ -718,8 +562,12 @@ function ChannelsSection() {
     queryKey: qk.channels,
     queryFn: ({ signal }) => notificationsApi.channels(signal),
   });
-  const [kind, setKind] = useState<(typeof TYPED_CHANNEL_KINDS)[number]>('NTFY');
-  const [target, setTarget] = useState('');
+  const [kind, setKind] = useState<(typeof TYPED_CHANNEL_KINDS)[number]>('EMAIL');
+  const [typed, setTarget] = useState<string | null>(null);
+  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  // Email is what nearly everyone adds first, and to the address they signed up with.
+  const ownEmail = channels.data?.some((c) => c.kind === 'EMAIL') ? '' : (me.data?.email ?? '');
+  const target = typed ?? (kind === 'EMAIL' ? ownEmail : '');
 
   const update = useMutation({
     mutationFn: (c: Channel) => notificationsApi.updateChannel(c),
@@ -740,7 +588,7 @@ function ChannelsSection() {
     mutationFn: () => notificationsApi.addChannel({ kind, target: target.trim(), enabled: true }),
     onSuccess: (c) => {
       queryClient.setQueryData<Channel[]>(qk.channels, (old) => [...(old ?? []), c]);
-      setTarget('');
+      setTarget(null);
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
@@ -818,7 +666,10 @@ function ChannelsSection() {
           <Field label={t.addChannel}>
             <Select
               value={kind}
-              onChange={(e) => setKind(e.target.value as (typeof TYPED_CHANNEL_KINDS)[number])}
+              onChange={(e) => {
+                setKind(e.target.value as (typeof TYPED_CHANNEL_KINDS)[number]);
+                setTarget(null);
+              }}
             >
               {TYPED_CHANNEL_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -1019,7 +870,11 @@ function AlertsSection() {
               checked={Boolean(value.quietHours)}
               label={t.quietOn}
               onChange={(on) =>
-                setEdit({ ...value, quietHours: on ? { start: '22:00', end: '07:00' } : null })
+                setEdit({
+                  ...value,
+                  quietHours: on ? { start: '22:00', end: '07:00' } : null,
+                  timezone: deviceZone(),
+                })
               }
             />
             <span className="text-ink">{t.quietOn}</span>
@@ -1109,11 +964,7 @@ function AlertsSection() {
               ))}
             </fieldset>
           )}
-          <div>
-            <Button type="submit" variant="primary" disabled={!edit} loading={save.isPending}>
-              {en.app.save}
-            </Button>
-          </div>
+          <SaveBar dirty={edit !== null} saving={save.isPending} onDiscard={() => setEdit(null)} />
         </form>
       )}
     </Section>
@@ -1251,6 +1102,57 @@ function AppearanceSection() {
   );
 }
 
+/** Shown only where it can be done, and gone once it has been. */
+function AppSection() {
+  const { way, install } = useInstall();
+  if (way === 'installed' || way === 'none') return null;
+  return (
+    <Section id="app" title={t.sections.app} lede={t.appLede}>
+      {way === 'button' ? (
+        <Button icon="download" onClick={() => void install()}>
+          {t.install}
+        </Button>
+      ) : (
+        <p className="text-ink">{t.installApple}</p>
+      )}
+    </Section>
+  );
+}
+
+/** A copy to keep: everything as one file, or the applications as a table for a spreadsheet. */
+function ExportSection() {
+  const toast = useToast();
+  const day = new Date().toISOString().slice(0, 10);
+  const everything = useMutation({
+    mutationFn: async () => {
+      const data = await collectMyData();
+      saveFile(`jobradar-my-data-${day}.json`, JSON.stringify(data, null, 2), 'application/json');
+    },
+    onSuccess: () => toast.show(t.exported, 'success'),
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  const table = useMutation({
+    mutationFn: async () => {
+      const { items } = await applicationsApi.listAll();
+      saveFile(`jobradar-applications-${day}.csv`, applicationsCsv(items), 'text/csv');
+    },
+    onSuccess: () => toast.show(t.exported, 'success'),
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  return (
+    <Section id="export" title={t.sections.export} lede={t.exportLede}>
+      <div className="flex flex-wrap gap-2">
+        <Button icon="download" loading={everything.isPending} onClick={() => everything.mutate()}>
+          {t.exportAll}
+        </Button>
+        <Button icon="download" loading={table.isPending} onClick={() => table.mutate()}>
+          {t.exportApplications}
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
 function DeleteSection() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1260,6 +1162,7 @@ function DeleteSection() {
     mutationFn: () => identityApi.deleteMe(),
     onSuccess: () => {
       queryClient.clear();
+      clearDrafts();
       void navigate('/sign-in', { replace: true });
     },
     onError: (e) => toast.show(messageOf(e), 'error'),

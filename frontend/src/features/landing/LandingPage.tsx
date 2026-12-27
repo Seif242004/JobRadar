@@ -8,13 +8,14 @@ import { AnchorButton, Button, ButtonLink } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { DEMO_ACCOUNT, DEMO_URL, MOCK_MODE } from '@/features/auth/demo';
 import { en } from '@/i18n/en';
+import { landing as landingText } from '@/i18n/landing';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { useMagnetic } from '@/lib/motion';
 import { session } from '@/lib/http/session';
 import { usePrefersReducedMotion } from '@/lib/useMediaQuery';
 
-const t = en.landing;
+const t = landingText;
 const REPO = 'https://github.com/Seif242004/JobRadar';
 
 /**
@@ -231,7 +232,6 @@ export function LandingPage() {
                   type="button"
                   onClick={() => void enter(s.to)}
                   disabled={busy !== null}
-                  aria-label={fmt(t.open, { name: s.name })}
                   className="group flex h-full w-full flex-col gap-3 rounded-lg border border-line bg-surface p-5 text-left transition-colors duration-[var(--duration-fast)] hover:border-line-strong hover:bg-raised disabled:opacity-60"
                 >
                   <span className="flex size-10 items-center justify-center rounded-md bg-accent-soft text-accent-strong">

@@ -25,7 +25,7 @@ export function deadlineEvent(
     'PRODID:-//JobRadar//EN',
     'BEGIN:VEVENT',
     `UID:${p.id}@jobradar`,
-    `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    `DTSTAMP:${stamp(now)}`,
     `DTSTART;VALUE=DATE:${day(start)}`,
     `DTEND;VALUE=DATE:${day(new Date(start.getTime() + 86_400_000))}`,
     `SUMMARY:${text(title)}`,
@@ -41,13 +41,62 @@ export function deadlineEvent(
   ].join('\r\n');
 }
 
+const stamp = (at: Date) => at.toISOString().replace(/[-:]|\.\d+/g, '');
+
+/** An hour for the interview, with a reminder the day before and one an hour before. */
+export function interviewEvent(
+  a: { id: string; title: string; company?: string | null | undefined; at: string; notes?: string | null },
+  url: string,
+  now = new Date(),
+): string {
+  const start = new Date(a.at);
+  const title = `Interview: ${[a.title, a.company].filter(Boolean).join(', ')}`;
+  const alarm = (before: string) => [
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${text(title)}`,
+    `TRIGGER:-${before}`,
+    'END:VALARM',
+  ];
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//JobRadar//EN',
+    'BEGIN:VEVENT',
+    // The same id each time, so a new time moves the event instead of adding a second one.
+    `UID:interview-${a.id}@jobradar`,
+    `SEQUENCE:${Math.floor(now.getTime() / 1000)}`,
+    `DTSTAMP:${stamp(now)}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(new Date(start.getTime() + 3_600_000))}`,
+    `SUMMARY:${text(title)}`,
+    ...(a.notes ? [`DESCRIPTION:${text(a.notes)}`] : []),
+    `URL:${url}`,
+    ...alarm('P1D'),
+    ...alarm('PT1H'),
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+}
+
+const pageOf = (postingId: string) =>
+  new URL(`${import.meta.env.BASE_URL}postings/${postingId}`, window.location.origin).href;
+
+export const addDeadline = (p: Parameters<typeof deadlineEvent>[0]) => {
+  handOver(deadlineEvent(p, pageOf(p.id)), 'apply-by.ics');
+};
+
+export const addInterview = (a: Parameters<typeof interviewEvent>[0] & { postingId: string }) => {
+  handOver(interviewEvent(a, pageOf(a.postingId)), 'interview.ics');
+};
+
 /** Hands the event to the phone or computer, which offers to add it to its own calendar. */
-export function addDeadline(p: Parameters<typeof deadlineEvent>[0]) {
-  const page = new URL(`${import.meta.env.BASE_URL}postings/${p.id}`, window.location.origin).href;
-  const href = URL.createObjectURL(new Blob([deadlineEvent(p, page)], { type: 'text/calendar' }));
+function handOver(event: string, name: string) {
+  const href = URL.createObjectURL(new Blob([event], { type: 'text/calendar' }));
   const a = document.createElement('a');
   a.href = href;
-  a.download = 'apply-by.ics';
+  a.download = name;
   a.click();
   window.setTimeout(() => {
     URL.revokeObjectURL(href);

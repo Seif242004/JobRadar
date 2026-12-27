@@ -7,6 +7,7 @@ export const NOTIFICATION_KINDS = [
   'APPLY_NOW',
   'MATCH',
   'WARM_BATCH',
+  'SAVED_CLOSING',
   'DIGEST',
   'PROPOSED',
   'SENT',

@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@/styles/index.css';
 import { App } from '@/app/App';
+import { reloadOnNewRelease } from '@/app/newRelease';
+import { watchInstall } from '@/lib/install';
 import { applyTheme, watchSystemTheme } from '@/lib/theme';
 import { scopeStorage } from '@/lib/storageScope';
 import { followPushClicks } from '@/lib/webPush';
@@ -12,6 +14,8 @@ if (import.meta.env.VITE_DEMO_SITE === 'true') scopeStorage('jobradar.demo:');
 applyTheme();
 watchSystemTheme();
 followPushClicks();
+reloadOnNewRelease();
+watchInstall();
 
 async function start() {
   // GitHub Pages answers a deep link into the demo (/JobRadar/demo/matches) with the real site's 404
@@ -37,14 +41,15 @@ async function start() {
 }
 
 /**
- * Fades the splash out once the app has painted. On a first visit in this browser session it stays
- * up for a moment so the brand registers instead of flashing; after that it goes as soon as it can.
+ * Fades the splash out once the app has painted. On the very first visit it stays up for a moment so the
+ * brand registers instead of flashing; after that it goes as soon as it can. It used to wait on every
+ * opening of the installed app, which starts a new browser session each time.
  */
 function hideSplash() {
   const splash = document.getElementById('splash');
   if (!splash) return;
-  const firstVisit = sessionStorage.getItem('jobradar.splash') !== 'seen';
-  sessionStorage.setItem('jobradar.splash', 'seen');
+  const firstVisit = localStorage.getItem('jobradar.splash') !== 'seen';
+  localStorage.setItem('jobradar.splash', 'seen');
   const wait = firstVisit ? Math.max(0, 900 - performance.now()) : 0;
   window.setTimeout(() => {
     splash.classList.add('gone');

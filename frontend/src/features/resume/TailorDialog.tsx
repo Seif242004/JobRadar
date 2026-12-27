@@ -9,7 +9,7 @@ import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Select } from '@/components/ui/Field';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useCvLibrary, versionName, type CvVersionEntry } from './library';
@@ -26,7 +26,7 @@ import {
   type TailorChange,
 } from './tailor';
 
-const t = en.resume.tailor;
+const t = resumeText.tailor;
 
 /** The person's choice to let the AI read the CV being tailored, remembered on this device. */
 const AI_KEY = 'jobradar.tailor.ai';
@@ -94,7 +94,7 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
   };
   const [view, setView] = useState<'tailored' | 'original'>('tailored');
   const original = useVersionFile(base);
-  const nameOf = (v: CvVersionEntry) => versionName(v, versions.indexOf(v), en.resume.library.first);
+  const nameOf = (v: CvVersionEntry) => versionName(v, versions.indexOf(v), resumeText.library.first);
 
   // Printing names the PDF after the page title, so it reads "Name - Company" in the save dialog.
   const print = () => {

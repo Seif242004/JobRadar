@@ -1,18 +1,26 @@
 import { useSearchParams } from 'react-router';
 import { fitLevelSchema, type FitLevel } from '@/api/common';
-import { FIELDS, JOB_KINDS, REMOTE_POLICIES, SENIORITIES, type MatchFilters } from '@/api/matching';
+import {
+  FIELDS,
+  JOB_KINDS,
+  MATCH_SORTS,
+  REMOTE_POLICIES,
+  SENIORITIES,
+  type MatchFilters,
+  type MatchSort,
+} from '@/api/matching';
 import type { en } from '@/i18n/en';
 
 /** The list tab: one fit level, the jobs with a closing date, the saved jobs, or everything. */
-export type BandView = FitLevel | 'DEADLINE' | 'SAVED' | 'ALL';
-export const LIST_VIEWS: BandView[] = ['TOP', 'GOOD', 'POSSIBLE', 'DEADLINE', 'SAVED', 'ALL'];
+export type BandView = FitLevel | 'DEADLINE' | 'SAVED' | 'HIDDEN' | 'ALL';
+export const LIST_VIEWS: BandView[] = ['TOP', 'GOOD', 'POSSIBLE', 'DEADLINE', 'SAVED', 'HIDDEN', 'ALL'];
 
 /** Links from before fit levels (notifications, bookmarks) used the freshness bands. */
 const LEGACY: Record<string, BandView> = { HOT: 'TOP', WARM: 'GOOD', BACKLOG: 'POSSIBLE' };
 
 function viewOf(raw: string | null): BandView | undefined {
   if (!raw) return undefined;
-  if (raw === 'ALL' || raw === 'DEADLINE' || raw === 'SAVED') return raw;
+  if (raw === 'ALL' || raw === 'DEADLINE' || raw === 'SAVED' || raw === 'HIDDEN') return raw;
   return fitLevelSchema.safeParse(raw).data ?? LEGACY[raw];
 }
 
@@ -35,7 +43,7 @@ export const FILTER_KEYS = [
   'track',
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
-export type FilterPatch = Partial<Record<FilterKey | 'band', string | undefined>>;
+export type FilterPatch = Partial<Record<FilterKey | 'band' | 'sort', string | undefined>>;
 
 /** One-tap filters for the searches students make most. Each also widens the list to every match. */
 export const PRESETS: { id: keyof typeof en.matches.presets; patch: FilterPatch }[] = [
@@ -54,7 +62,10 @@ function listOf<T extends string>(raw: string | null, allowed: readonly T[]): T[
 }
 
 /** Reads the filters from the URL; unknown values are dropped rather than sent to the server. */
-export function readFilters(params: URLSearchParams): {
+export function readFilters(
+  params: URLSearchParams,
+  usualSort?: MatchSort,
+): {
   view: BandView;
   bandChosen: boolean;
   filters: MatchFilters;
@@ -63,12 +74,13 @@ export function readFilters(params: URLSearchParams): {
   const view: BandView = chosen ?? 'TOP';
   const days = params.get('days');
   const country = params.get('country')?.trim();
+  const sort = MATCH_SORTS.find((s) => s === params.get('sort'));
   return {
     view,
     bandChosen: chosen !== undefined,
     filters: {
       band: view === 'DEADLINE' ? 'DEADLINE' : undefined,
-      fit: view === 'DEADLINE' || view === 'ALL' || view === 'SAVED' ? undefined : view,
+      fit: view === 'DEADLINE' || view === 'ALL' || view === 'SAVED' || view === 'HIDDEN' ? undefined : view,
       trackId: params.get('track') ?? undefined,
       q: params.get('q') ?? undefined,
       country: country ? [country] : [],
@@ -82,6 +94,9 @@ export function readFilters(params: URLSearchParams): {
       students: params.get('students') === '1',
       salary: params.get('salary') === '1',
       saved: view === 'SAVED',
+      hidden: view === 'HIDDEN',
+      // Under Closing soon the nearest date comes first unless the person picks another order.
+      sort: sort ?? (view === 'DEADLINE' ? 'CLOSING' : usualSort === 'BEST' ? undefined : usualSort),
     },
   };
 }
@@ -93,6 +108,25 @@ export function activeCount(params: URLSearchParams): number {
 
 export function presetOn(params: URLSearchParams, patch: FilterPatch): boolean {
   return Object.entries(patch).every(([k, v]) => params.get(k) === v);
+}
+
+const SORT_KEY = 'jobradar.sort';
+
+function usualSort(): MatchSort | undefined {
+  try {
+    return localStorage.getItem(SORT_KEY) === 'NEWEST' ? 'NEWEST' : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function rememberSort(sort: MatchSort) {
+  try {
+    if (sort === 'BEST') localStorage.removeItem(SORT_KEY);
+    else localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // Private mode can refuse storage; the order then lasts for this visit.
+  }
 }
 
 /** Filters in the URL, so a filtered list can be bookmarked and the back button works. */
@@ -109,5 +143,10 @@ export function useMatchFilters() {
   const clear = () => {
     set(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])));
   };
-  return { params, set, clear, ...readFilters(params) };
+  /** The order stays for the next visit; closing dates only for this one, since that hides jobs without. */
+  const setSort = (sort: MatchSort) => {
+    if (sort !== 'CLOSING') rememberSort(sort);
+    set({ sort });
+  };
+  return { params, set, setSort, clear, ...readFilters(params, usualSort()) };
 }

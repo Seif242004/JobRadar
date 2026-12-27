@@ -171,6 +171,10 @@ const identity: HttpHandler[] = [
       return HttpResponse.json(issueTokens(userId));
     }),
   ),
+  http.post(
+    api('/users/me/sign-out-others'),
+    authed(({ userId }) => HttpResponse.json(issueTokens(userId))),
+  ),
   http.delete(
     api('/users/me'),
     authed(({ userId }) => {
@@ -233,6 +237,57 @@ const invites: HttpHandler[] = [
       }
       db.invites = db.invites.filter((i) => i !== invite);
       return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
+/** Invented people, so the admin page of the demo has someone to show. */
+const DEMO_PEOPLE = ['Omar Hassan', 'Mariam Adel', 'Youssef Nabil', 'Salma Farouk', 'Karim Mostafa'];
+
+const admin: HttpHandler[] = [
+  http.get(
+    api('/admin/overview'),
+    authed(({ userId }) => {
+      if (!isAdmin(userId)) return problem(403, 'forbidden', 'Only an admin can see this.');
+      return HttpResponse.json({
+        people: db.users.size + DEMO_PEOPLE.length,
+        seenThisWeek: db.users.size + 3,
+        joinedThisWeek: 2,
+        openInvites: db.invites.filter((i) => i.status === 'PENDING').length,
+        databaseBytes: 98_000_000,
+        databaseLimitBytes: 500_000_000,
+        serverStartedAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+      });
+    }),
+  ),
+  http.get(
+    api('/admin/people'),
+    authed(({ request, userId }) => {
+      if (!isAdmin(userId)) return problem(403, 'forbidden', 'Only an admin can see this.');
+      const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
+      const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+      const items = [
+        ...[...db.users.entries()].map(([email, u]) => ({
+          id: u.id,
+          email,
+          displayName: u.displayName,
+          admin: u.roles.includes('ADMIN'),
+          createdAt: day(40),
+          lastSeenAt: now(),
+        })),
+        ...DEMO_PEOPLE.map((displayName, i) => ({
+          id: `person-${String(i)}`,
+          email: `${displayName.toLowerCase().replace(' ', '.')}@example.com`,
+          displayName,
+          admin: false,
+          createdAt: day(i * 6 + 1),
+          lastSeenAt: i === 4 ? null : day(i * 2),
+        })),
+      ];
+      return HttpResponse.json({
+        items: items.filter((p) => (p.displayName ?? '').toLowerCase().includes(q) || p.email.includes(q)),
+        total: items.length,
+      });
     }),
   ),
 ];
@@ -406,6 +461,8 @@ const profile: HttpHandler[] = [
         const b = p.bullets.find((x) => x.id === id);
         if (b) b.position = i;
       });
+      // The server lists bullets in this order, so the demo's profile must too.
+      p.bullets.sort((x, y) => x.section.localeCompare(y.section) || x.position - y.position);
       return HttpResponse.json(
         p.bullets.filter((b) => ids.includes(b.id)).sort((x, y) => x.position - y.position),
       );
@@ -684,6 +741,12 @@ const SUMMARY_KEYS = [
 
 type MockMatch = ReturnType<typeof allMatches>[number];
 
+/** Everything a search looks through. */
+const textOf = (m: MockMatch) => {
+  const p = db.postings.find((x) => x.id === m.postingId);
+  return `${m.title} ${m.companyName ?? ''} ${m.location ?? ''} ${p?.description ?? ''}`.toLowerCase();
+};
+
 /** The same filters GET /matches applies on the server, read from the query string. */
 function matchesFilter(url: URL): (m: MockMatch) => boolean {
   const sp = url.searchParams;
@@ -711,7 +774,7 @@ function matchesFilter(url: URL): (m: MockMatch) => boolean {
     (!band || m.band === band) &&
     (!fit || levelOf(m) === fit) &&
     (!trackId || m.trackId === trackId) &&
-    (!q || `${m.title} ${m.companyName ?? ''}`.toLowerCase().includes(q)) &&
+    q.split(/\s+/).every((word) => textOf(m).includes(word)) &&
     (!company || (m.companyName ?? '').toLowerCase().includes(company)) &&
     (!countries.length ||
       countries.includes((m.country ?? '').toLowerCase()) ||
@@ -746,13 +809,34 @@ function matchStats() {
     perFit[level] = (perFit[level] ?? 0) + 1;
     if (m.band === 'HOT' && m.ageMinutes < 24 * 60) newHotToday += 1;
   }
-  return { perBand, perFit, newHotToday, total: matches.length };
+  const marked = (kind: string) => db.postings.filter((p) => db.feedback.get(p.id) === kind).length;
+  return {
+    perBand,
+    perFit,
+    newHotToday,
+    total: matches.length,
+    saved: marked('SAVED'),
+    hidden: marked('HIDDEN'),
+  };
 }
 
 function matchList(url: URL) {
-  const items = allMatches()
+  const all =
+    url.searchParams.get('hidden') === 'true'
+      ? db.postings.filter((p) => db.feedback.get(p.id) === 'HIDDEN').map((p) => toMatch(p, db.feedback))
+      : allMatches();
+  const sort = url.searchParams.get('sort');
+  const closes = (m: MockMatch) => (m.deadline ? Date.parse(m.deadline) : 0);
+  const items = all
     .filter(matchesFilter(url))
-    .sort((a, b) => b.priority - a.priority)
+    .filter((m) => sort !== 'CLOSING' || closes(m) >= Date.now())
+    .sort((a, b) =>
+      sort === 'NEWEST'
+        ? a.ageMinutes - b.ageMinutes
+        : sort === 'CLOSING'
+          ? closes(a) - closes(b)
+          : b.priority - a.priority,
+    )
     .map((m) => Object.fromEntries(SUMMARY_KEYS.map((k) => [k, m[k]])));
   return page(items, url);
 }
@@ -1337,6 +1421,25 @@ function applicationStats() {
 }
 
 const approveKeys = new Map<string, BulkApprove>();
+/** The stages an application must have passed to be where it is; the sample data keeps only the last. */
+function historyOf(app: Application) {
+  const steps: { to: string; at: string }[] = [{ to: 'PROPOSED', at: app.createdAt }];
+  const out = app.channel === 'EMAIL' || app.status === 'SENT' ? 'SENT' : 'APPLIED_MANUALLY';
+  if (app.sentAt) steps.push({ to: out, at: app.sentAt });
+  if (!steps.some((s) => s.to === app.status))
+    steps.push({ to: app.status, at: app.updatedAt ?? app.sentAt ?? app.createdAt });
+  return steps.map((s, i) => ({
+    from: steps[i - 1]?.to ?? null,
+    to: s.to,
+    actor: 'USER',
+    note: null,
+    occurredAt: s.at,
+  }));
+}
+
+/** What each application was before its last move, for Undo. */
+const lastMove = new Map<string, Pick<Application, 'status' | 'updatedAt'>>();
+
 const appNotFound = () => problem(404, 'not-found', 'Application not found.');
 
 const applications: HttpHandler[] = [
@@ -1371,6 +1474,21 @@ const applications: HttpHandler[] = [
       if (!f) return problem(404, 'not-found', 'Follow-up not found.');
       db.followUps = db.followUps.filter((x) => x.id !== params.id);
       return HttpResponse.json({ id: f.id, applicationId: f.applicationId, dueAt: f.dueAt, status: 'DONE' });
+    }),
+  ),
+  http.post(
+    api('/applications/follow-ups/:id/snooze'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const f = db.followUps.find((x) => x.id === params.id);
+      if (!f) return problem(404, 'not-found', 'Follow-up not found.');
+      const days = Number((await readJson(request)).days);
+      f.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
+      return HttpResponse.json({
+        id: f.id,
+        applicationId: f.applicationId,
+        dueAt: f.dueAt,
+        status: 'SCHEDULED',
+      });
     }),
   ),
   http.get(
@@ -1517,9 +1635,7 @@ const applications: HttpHandler[] = [
       if (!app) return appNotFound();
       return HttpResponse.json({
         ...app,
-        history: [
-          { from: null, to: 'PROPOSED', actor: app.proposedBy, note: null, occurredAt: app.createdAt },
-        ],
+        history: historyOf(app),
         followUps: db.followUps
           .filter((f) => f.applicationId === app.id)
           .map((f) => ({ id: f.id, applicationId: f.applicationId, dueAt: f.dueAt, status: 'DUE' })),
@@ -1568,6 +1684,49 @@ const applications: HttpHandler[] = [
     }),
   ),
   http.post(
+    api('/applications/:id/undo'),
+    authed<{ id: string }>(({ params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      const before = lastMove.get(app.id);
+      if (!before) return problem(409, 'nothing-to-undo', 'There is no change to take back.');
+      lastMove.delete(app.id);
+      Object.assign(app, before);
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.put(
+    api('/applications/:id/notes'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      app.notes = str((await readJson(request)).notes).trim() || null;
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.put(
+    api('/applications/:id/applied-on'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      const on = str((await readJson(request)).on);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || Date.parse(on) > Date.now())
+        return problem(400, 'invalid-date', 'Pick a day in the last year, today included.');
+      app.sentAt = new Date(Math.min(Date.parse(`${on}T12:00:00Z`), Date.now())).toISOString();
+      app.updatedAt = app.sentAt;
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.put(
+    api('/applications/:id/interview'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      app.interviewAt = str((await readJson(request)).at) || null;
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.post(
     api('/applications/:id/status'),
     authed<{ id: string }>(async ({ request, params }) => {
       const to = str((await readJson(request)).status) as ApplicationStatus;
@@ -1582,6 +1741,7 @@ const applications: HttpHandler[] = [
       if (!TRANSITIONS[app.status]?.includes(to)) {
         return problem(409, 'invalid-transition', `It cannot move from ${app.status} to ${to}.`);
       }
+      lastMove.set(app.id, { status: app.status, updatedAt: app.updatedAt });
       app.status = to;
       if (to === 'SENT') app.sendState = 'SENT';
       app.updatedAt = now();
@@ -1976,6 +2136,25 @@ const ingestionSources: HttpHandler[] = [
     api('/sources'),
     authed(() => HttpResponse.json({ items: db.sources })),
   ),
+  http.get(
+    api('/sources/stats'),
+    authed(({ userId }) => {
+      if (!isAdmin(userId)) return problem(403, 'forbidden', 'Only an admin can see this.');
+      const counted = db.sources
+        .filter((s) => s.lastRun && s.lastRun.fetched > 0)
+        .map((s) => ({
+          key: s.key,
+          openJobs: Math.round((s.lastRun?.fetched ?? 0) * 0.8),
+          newToday: s.lastRun?.created ?? 0,
+        }));
+      return HttpResponse.json({
+        lastRefreshAt: new Date(Date.now() - 18 * 60_000).toISOString(),
+        openJobs: counted.reduce((sum, s) => sum + s.openJobs, 0),
+        newToday: counted.reduce((sum, s) => sum + s.newToday, 0),
+        sources: counted,
+      });
+    }),
+  ),
   http.put(
     api('/sources/:key/paused'),
     authed<{ key: string }>(async ({ request, params, userId }) => {
@@ -1996,6 +2175,7 @@ const ingestionSources: HttpHandler[] = [
 export const handlers: HttpHandler[] = [
   ...identity,
   ...invites,
+  ...admin,
   ...profile,
   ...matching,
   ...tailoring,
