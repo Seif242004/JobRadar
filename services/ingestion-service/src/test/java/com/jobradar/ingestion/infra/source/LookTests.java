@@ -18,23 +18,13 @@ class LookTests {
         var http = new JdkHttpFetcher(Duration.ofSeconds(10), Duration.ofSeconds(30), false);
         var limiter = HostRateLimiter.realTime(clock);
         var reader = new PublicBoardConnector("careers", http, limiter, new RobotsCache(http, limiter, clock, Duration.ofHours(1), 10), clock);
-        List<Future<String>> all = new ArrayList<>();
-        try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (String site : "intel.wd1/External valeo.wd3/valeo_jobs pfizer.wd1/PfizerCareers cadence.wd1/External_Careers analogdevices.wd1/External nxp.wd3/careers marvell.wd1/MarvellCareers redhat.wd5/jobs broadcom.wd1/External_Career lseg.wd3/Careers rockwellautomation.wd1/External_Rockwell_Automation kone.wd3/Careers sec.wd3/Samsung_Careers".split(" ")) {
-                all.add(threads.submit(() -> {
-                    String url = "https://" + site.replaceFirst("/", ".myworkdayjobs.com/") + "/siteMap.xml";
-                    try {
-                        List<String> any = reader.fromSitemap(URI.create(url), Pattern.compile("/job/"), Pattern.compile("."), 10);
-                        List<String> egypt = any.stream().filter(u -> u.matches("(?i).*/job/[^/]*(cairo|egypt|giza|alexandria|new-cairo|october|EGY)[^/]*/.*")).toList();
-                        return site + " " + any.size() + " jobs, " + egypt.size() + " in Egypt\nLOOK  " + String.join("\nLOOK  ", egypt.stream().limit(60).map(u -> u.substring(u.indexOf("/job/"))).toList());
-                    } catch (RuntimeException e) {
-                        return site + " " + e;
-                    }
-                }));
-            }
-        }
         StringBuilder out = new StringBuilder();
-        for (var f : all) out.append("LOOK ").append(f.get()).append("\n");
+        for (String u : List.of("https://valeo.wd3.myworkdayjobs.com/robots.txt", "https://valeo.wd3.myworkdayjobs.com/valeo_jobs/siteMap.xml", "https://pwc.wd3.myworkdayjobs.com/robots.txt")) {
+            limiter.acquire(URI.create(u).getHost(), 10);
+            var r = http.get(URI.create(u), Map.of("Accept", "text/html,application/xhtml+xml,application/xml"));
+            String b = r.body().replaceAll("[\\r\\n]+", " ~ ");
+            out.append("LOOK ").append(u).append(" ").append(r.status()).append(" ").append(b.length()).append(" ").append(b, 0, Math.min(1500, b.length())).append(" ... ").append(b.substring(Math.max(0, b.length() - 400))).append("\n");
+        }
         Files.writeString(Path.of("target", "look.txt"), out);
     }
 }
