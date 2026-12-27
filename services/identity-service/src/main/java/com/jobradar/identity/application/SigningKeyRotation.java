@@ -7,9 +7,10 @@ import com.jobradar.identity.config.IdentityProperties;
 import com.jobradar.identity.domain.SigningKey;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -25,6 +26,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * gets old. Rotating regularly limits how long a leaked key is useful; the retired key stays in the
  * JWKS for a grace period so tokens it signed keep verifying until they expire.
  *
+ * <p>Keys are ES256 (P-256). An RSA signature took more CPU than everything else the free host does when
+ * someone opens the app; an elliptic-curve one costs a small part of that. A key from before the switch
+ * counts as due, so the hourly check replaces it: not the start itself, because during a deploy the old
+ * version still runs for a moment and can only read RSA keys.
+ *
  * <p>The active row is locked ({@code SELECT ... FOR UPDATE}) and a partial unique index allows only
  * one {@code ACTIVE} key, so several identity instances can run the schedule without minting two keys.
  */
@@ -32,7 +38,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class SigningKeyRotation {
 
     private static final Logger log = LoggerFactory.getLogger(SigningKeyRotation.class);
-    private static final int RSA_KEY_BITS = 2048;
 
     private final SigningKeyRepository repository;
     private final SigningKeys signingKeys;
@@ -112,10 +117,10 @@ public class SigningKeyRotation {
     }
 
     private String activateNewKey(Instant now) {
-        RSAKey rsaKey = generate(UuidV7.next(clock).toString());
-        repository.save(SigningKeys.toStoredKey(rsaKey, cipher, now));
+        ECKey key = generate(UuidV7.next(clock).toString());
+        repository.save(SigningKeys.toStoredKey(key, cipher, now));
         invalidateAfterCommit();
-        return rsaKey.getKeyID();
+        return key.getKeyID();
     }
 
     private void invalidateAfterCommit() {
@@ -131,15 +136,15 @@ public class SigningKeyRotation {
         }
     }
 
-    static RSAKey generate(String kid) {
+    static ECKey generate(String kid) {
         try {
-            return new RSAKeyGenerator(RSA_KEY_BITS)
+            return new ECKeyGenerator(Curve.P_256)
                     .keyID(kid)
                     .keyUse(KeyUse.SIGNATURE)
-                    .algorithm(JWSAlgorithm.RS256)
+                    .algorithm(JWSAlgorithm.ES256)
                     .generate();
         } catch (JOSEException e) {
-            throw new IllegalStateException("cannot generate an RSA signing key", e);
+            throw new IllegalStateException("cannot generate a signing key", e);
         }
     }
 }

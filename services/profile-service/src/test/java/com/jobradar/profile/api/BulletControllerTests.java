@@ -63,6 +63,26 @@ class BulletControllerTests {
     }
 
     @Test
+    void addsTheLinesOfACvAtOnce() throws Exception {
+        given(bullets.createAll(eq(USER), any())).willReturn(List.of(
+                SliceSupport.bullet(UUID.randomUUID(), BulletStatus.ACTIVE, BulletSource.MANUAL)));
+
+        mvc.perform(post("/profiles/me/bullets/batch").with(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bullets": [{"section": "PROJECT", "text": "One."},
+                                             {"section": "SKILL", "text": "Java"}]}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(1));
+        then(bullets).should().createAll(USER, List.of(BulletInput.of(BulletSection.PROJECT, null, "One."),
+                BulletInput.of(BulletSection.SKILL, null, "Java")));
+
+        mvc.perform(post("/profiles/me/bullets/batch").with(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bullets\": [{\"section\": \"PROJECT\", \"text\": \" \"}]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsAnInvalidBullet() throws Exception {
         mvc.perform(post("/profiles/me/bullets").with(user()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\": \" \", \"priority\": 9}"))

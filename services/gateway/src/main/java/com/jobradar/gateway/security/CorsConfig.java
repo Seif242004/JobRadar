@@ -1,6 +1,7 @@
 package com.jobradar.gateway.security;
 
 import com.jobradar.gateway.config.GatewayProperties;
+import com.jobradar.gateway.filter.BusyFilter;
 import com.jobradar.gateway.filter.RequestIdFilter;
 import java.time.Duration;
 import java.util.List;
@@ -29,7 +30,7 @@ public class CorsConfig {
                 HttpHeaders.CACHE_CONTROL, "Last-Event-ID", "Idempotency-Key", RequestIdFilter.HEADER));
         cors.setExposedHeaders(List.of(RequestIdFilter.HEADER, HttpHeaders.LOCATION, HttpHeaders.RETRY_AFTER,
                 HttpHeaders.CONTENT_DISPOSITION, "X-RateLimit-Remaining", "X-RateLimit-Replenish-Rate",
-                "X-RateLimit-Burst-Capacity", "X-RateLimit-Requested-Tokens"));
+                "X-RateLimit-Burst-Capacity", "X-RateLimit-Requested-Tokens", BusyFilter.HEADER));
         cors.setAllowCredentials(true);
         cors.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

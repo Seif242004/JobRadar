@@ -5,10 +5,13 @@ import com.jobradar.ingestion.application.port.PostingStore;
 import com.jobradar.ingestion.domain.Posting;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +27,44 @@ public class PostingQueryService {
     /** Largest {@code POST /internal/postings/batch}; matching asks for one candidate page at a time. */
     public static final int MAX_BATCH = 200;
 
-    private final PostingStore postings;
+    /** How long a job page may be answered from memory. Jobs change when the hourly update runs, elsewhere. */
+    public static final Duration PAGE_KEEP = Duration.ofMinutes(5);
+    /** A page is a few kB, so this many stay under about 2 MB of the free host's heap. */
+    static final int PAGES_KEPT = 200;
 
-    public PostingQueryService(PostingStore postings) {
+    private record Page(Posting posting, Instant readAt) {}
+
+    private final PostingStore postings;
+    private final Clock clock;
+    private final Map<UUID, Page> pages = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Page> eldest) {
+            return size() > PAGES_KEPT;
+        }
+    };
+
+    public PostingQueryService(PostingStore postings, Clock clock) {
         this.postings = postings;
+        this.clock = clock;
+    }
+
+    /**
+     * A job as its page shows it. The best jobs are opened by many people and are the same for all of them, so
+     * the last ones read are kept in memory. Services that work on a posting use {@link #get}, always current.
+     */
+    public Posting page(UUID id) {
+        Instant now = clock.instant();
+        synchronized (pages) {
+            Page kept = pages.get(id);
+            if (kept != null && now.isBefore(kept.readAt().plus(PAGE_KEEP))) {
+                return kept.posting();
+            }
+        }
+        Posting posting = get(id);
+        synchronized (pages) {
+            pages.put(id, new Page(posting, now));
+        }
+        return posting;
     }
 
     public Posting get(UUID id) {

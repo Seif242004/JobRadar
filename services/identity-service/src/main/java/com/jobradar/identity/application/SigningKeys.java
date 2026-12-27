@@ -5,6 +5,7 @@ import com.jobradar.identity.application.port.SigningKeyRepository;
 import com.jobradar.identity.config.IdentityProperties;
 import com.jobradar.identity.domain.SigningKey;
 import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -12,7 +13,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
-import java.security.interfaces.RSAPrivateKey;
+import java.security.PrivateKey;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.text.ParseException;
@@ -56,7 +57,7 @@ public class SigningKeys {
     private volatile Snapshot snapshot;
     private volatile Instant lastForcedReload = Instant.EPOCH;
     /** This process's own key, made only when no stored key can sign here; never stored. */
-    private RSAKey localKey;
+    private JWK localKey;
 
     public SigningKeys(SigningKeyRepository repository, KeyCipher cipher, IdentityProperties properties, Clock clock) {
         this.repository = repository;
@@ -67,8 +68,8 @@ public class SigningKeys {
     }
 
     /** The private key new tokens are signed with. */
-    public RSAKey activeKey() {
-        RSAKey active = current().active();
+    public JWK activeKey() {
+        JWK active = current().active();
         if (active == null) {
             throw new IllegalStateException("no active signing key; SigningKeyInitializer should have created one");
         }
@@ -99,7 +100,7 @@ public class SigningKeys {
     /** True when the stored private half can be decrypted with the current secret. */
     public boolean canDecrypt(SigningKey key) {
         try {
-            toPrivateRsaKey(key);
+            toPrivateKey(key);
             return true;
         } catch (KeyCipher.KeyDecryptionException e) {
             return false;
@@ -122,13 +123,13 @@ public class SigningKeys {
         }
         List<SigningKey> keys = repository.findPublished(now.minus(retiredKeyGrace));
         List<JWK> published = new ArrayList<>();
-        RSAKey active = null;
+        JWK active = null;
         String unreadableKid = null;
         for (SigningKey key : keys) {
             published.add(parsePublic(key));
             if (key.isActive()) {
                 try {
-                    active = toPrivateRsaKey(key);
+                    active = toPrivateKey(key);
                 } catch (KeyCipher.KeyDecryptionException e) {
                     unreadableKid = key.kid();
                 }
@@ -162,35 +163,40 @@ public class SigningKeys {
         return true;
     }
 
-    private RSAKey toPrivateRsaKey(SigningKey key) {
+    private JWK toPrivateKey(SigningKey key) {
         byte[] pkcs8 = cipher.decrypt(key.privateKeyEncrypted(), key.kid());
+        JWK publicKey = parsePublic(key);
+        boolean ec = publicKey instanceof ECKey;
         try {
-            RSAPrivateKey privateKey = (RSAPrivateKey) KeyFactory.getInstance("RSA")
+            PrivateKey privateKey = KeyFactory.getInstance(ec ? "EC" : "RSA")
                     .generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
-            return new RSAKey.Builder(parsePublic(key)).privateKey(privateKey).build();
+            return ec
+                    ? new ECKey.Builder(publicKey.toECKey()).privateKey(privateKey).build()
+                    : new RSAKey.Builder(publicKey.toRSAKey()).privateKey(privateKey).build();
         } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
-            throw new IllegalStateException("stored private key of " + key.kid() + " is not an RSA PKCS#8 key", e);
+            throw new IllegalStateException("stored private key of " + key.kid() + " is not a PKCS#8 key", e);
         }
     }
 
-    static RSAKey parsePublic(SigningKey key) {
+    static JWK parsePublic(SigningKey key) {
         try {
-            return RSAKey.parse(key.publicJwk());
+            return JWK.parse(key.publicJwk());
         } catch (ParseException e) {
             throw new IllegalStateException("stored public JWK of " + key.kid() + " is invalid", e);
         }
     }
 
     /** Encodes a freshly generated key for storage: public JWK JSON and encrypted PKCS#8 private key. */
-    static SigningKey toStoredKey(RSAKey rsaKey, KeyCipher cipher, Instant now) {
+    static SigningKey toStoredKey(ECKey key, KeyCipher cipher, Instant now) {
         try {
-            String kid = rsaKey.getKeyID();
-            byte[] pkcs8 = rsaKey.toRSAPrivateKey().getEncoded();
-            return SigningKey.activate(kid, rsaKey.toPublicJWK().toJSONString(), cipher.encrypt(pkcs8, kid), now);
+            String kid = key.getKeyID();
+            byte[] pkcs8 = key.toECPrivateKey().getEncoded();
+            return SigningKey.activate(kid, SigningKey.ES256, key.toPublicJWK().toJSONString(),
+                    cipher.encrypt(pkcs8, kid), now);
         } catch (JOSEException e) {
-            throw new IllegalStateException("cannot export the generated RSA key", e);
+            throw new IllegalStateException("cannot export the generated key", e);
         }
     }
 
-    private record Snapshot(RSAKey active, JWKSet published, Instant loadedAt) {}
+    private record Snapshot(JWK active, JWKSet published, Instant loadedAt) {}
 }

@@ -43,7 +43,7 @@ public class IdentityMaintenanceJobs {
     }
 
     /** Checks hourly whether the active signing key is older than the rotation period. */
-    @Scheduled(initialDelayString = "${jobradar.identity.keys.check-interval:PT1H}",
+    @Scheduled(initialDelayString = "${jobradar.identity.keys.first-check:PT5M}",
             fixedDelayString = "${jobradar.identity.keys.check-interval:PT1H}")
     public void rotateSigningKeyIfDue() {
         if (keyRotation.rotateIfDue()) {

@@ -62,6 +62,37 @@ class BulletServiceTest {
     }
 
     @Test
+    void theLinesOfACvAreAddedTogetherAndAnnouncedOnce() {
+        Bullet known = stored(BulletStatus.ACTIVE);
+        Bullet archived = Fixtures.bullet(userId, BulletSection.PROJECT, "An old line.", BulletStatus.ACTIVE);
+        archived.archive(NOW);
+        when(bullets.findByUserIdOrderBySectionAscPositionAscCreatedAtAsc(userId)).thenReturn(List.of(known, archived));
+        when(bullets.nextPosition(userId, BulletSection.EXPERIENCE)).thenReturn(7);
+
+        List<BulletView> added = service.createAll(userId, List.of(
+                BulletInput.of(known.section(), null, known.text()),
+                BulletInput.of(BulletSection.EXPERIENCE, "Acme", "Built an API."),
+                BulletInput.of(BulletSection.EXPERIENCE, "Acme", "Wrote its tests."),
+                BulletInput.of(BulletSection.EXPERIENCE, "Acme", "Wrote its tests."),
+                BulletInput.of(BulletSection.PROJECT, null, "An old line.")));
+
+        assertThat(added).extracting(BulletView::text)
+                .containsExactly("Built an API.", "Wrote its tests.", "An old line.");
+        assertThat(added).extracting(BulletView::position).startsWith(7, 8);
+        assertThat(added).extracting(BulletView::status).containsOnly(BulletStatus.ACTIVE);
+        verify(changes).record(userId, ProfileSection.BULLETS);
+    }
+
+    @Test
+    void linesTheUserAlreadyHasAreNotAnnounced() {
+        Bullet known = stored(BulletStatus.ACTIVE);
+        when(bullets.findByUserIdOrderBySectionAscPositionAscCreatedAtAsc(userId)).thenReturn(List.of(known));
+
+        assertThat(service.createAll(userId, List.of(BulletInput.of(known.section(), null, known.text())))).isEmpty();
+        verifyNoInteractions(changes);
+    }
+
+    @Test
     void editingADraftIsNotAnnounced() {
         Bullet draft = stored(BulletStatus.DRAFT);
         service.update(userId, draft.id(), BulletInput.of(BulletSection.EXPERIENCE, null, "Reworded."));

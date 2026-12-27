@@ -53,6 +53,10 @@ class SourceController {
 
     @GetMapping
     Map<String, List<SourceResponse>> list() {
+        return items(sources);
+    }
+
+    static Map<String, List<SourceResponse>> items(SourceService sources) {
         return Map.of("items", sources.list().stream().map(SourceResponse::of).toList());
     }
 

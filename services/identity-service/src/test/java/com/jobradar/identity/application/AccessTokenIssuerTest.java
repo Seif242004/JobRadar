@@ -9,9 +9,10 @@ import com.jobradar.identity.domain.Role;
 import com.jobradar.identity.support.MutableClock;
 import com.jobradar.identity.support.TestIdentity;
 import com.jobradar.starter.JobRadarProperties;
+import com.jobradar.starter.security.VerifiedTokens;
 import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.crypto.RSASSAVerifier;
-import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,6 +20,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
@@ -30,11 +34,28 @@ class AccessTokenIssuerTest {
             Set.of(Role.USER, Role.ADMIN), identity.clock.instant());
 
     @Test
-    void userTokensAreRs256WithTheDocumentedClaims() throws Exception {
+    void aNewTokenIsKnownInThisJvmExactlyAsADecoderWouldReadIt() {
+        String token = identity.issuer.forUser(user).value();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(identity.signingKeys.jwkSource())
+                .jwsAlgorithms(algorithms -> algorithms.addAll(VerifiedTokens.ALGORITHMS)).build();
+        decoder.setJwtValidator(jwt -> OAuth2TokenValidatorResult.success());
+
+        Jwt known = VerifiedTokens.trusting(TestIdentity.jobRadarProperties().security().jwksUri(),
+                jwt -> OAuth2TokenValidatorResult.success(), identity.clock).find(token).orElseThrow();
+        Jwt read = decoder.decode(token);
+
+        assertThat(known.getClaims()).isEqualTo(read.getClaims());
+        assertThat(known.getHeaders()).isEqualTo(read.getHeaders());
+        assertThat(known.getExpiresAt()).isEqualTo(read.getExpiresAt());
+        assertThat(known.getIssuedAt()).isEqualTo(read.getIssuedAt());
+    }
+
+    @Test
+    void userTokensAreEs256WithTheDocumentedClaims() throws Exception {
         IssuedToken token = identity.issuer.forUser(user);
         SignedJWT jwt = SignedJWT.parse(token.value());
 
-        assertThat(jwt.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.RS256);
+        assertThat(jwt.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.ES256);
         assertThat(jwt.getHeader().getKeyID()).isEqualTo(identity.signingKeys.activeKey().getKeyID());
         var claims = jwt.getJWTClaimsSet();
         assertThat(claims.getIssuer()).isEqualTo(TestIdentity.ISSUER);
@@ -51,8 +72,8 @@ class AccessTokenIssuerTest {
     @Test
     void tokensVerifyAgainstThePublishedKey() throws Exception {
         SignedJWT jwt = SignedJWT.parse(identity.issuer.forUser(user).value());
-        RSAKey published = (RSAKey) identity.signingKeys.publicKeys().getKeyByKeyId(jwt.getHeader().getKeyID());
-        assertThat(jwt.verify(new RSASSAVerifier(published))).isTrue();
+        ECKey published = (ECKey) identity.signingKeys.publicKeys().getKeyByKeyId(jwt.getHeader().getKeyID());
+        assertThat(jwt.verify(new ECDSAVerifier(published))).isTrue();
     }
 
     @Test

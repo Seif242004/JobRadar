@@ -15,6 +15,10 @@ public class InMemorySigningKeyRepository implements SigningKeyRepository {
 
     private final Map<String, SigningKey> rows = new LinkedHashMap<>();
 
+    public void deleteAll() {
+        rows.clear();
+    }
+
     @Override
     public SigningKey save(SigningKey key) {
         boolean anotherActive = rows.values().stream()

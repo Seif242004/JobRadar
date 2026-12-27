@@ -7,9 +7,13 @@ import com.jobradar.identity.domain.KeyStatus;
 import com.jobradar.identity.domain.SigningKey;
 import com.jobradar.identity.infra.crypto.AesGcmKeyCipher;
 import com.jobradar.identity.support.TestIdentity;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +30,7 @@ class SigningKeysTest {
         assertThat(identity.keyRepository.all()).singleElement()
                 .satisfies(key -> {
                     assertThat(key.status()).isEqualTo(KeyStatus.ACTIVE);
-                    assertThat(key.algorithm()).isEqualTo("RS256");
+                    assertThat(key.algorithm()).isEqualTo("ES256");
                     assertThat(key.publicJwk()).doesNotContain("\"d\"");
                 });
     }
@@ -41,7 +45,32 @@ class SigningKeysTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> json = (List<Map<String, Object>>) jwks.toJSONObject(true).get("keys");
         assertThat(json).singleElement().satisfies(key -> assertThat(key).doesNotContainKeys("d", "p", "q", "dp", "dq", "qi")
-                .containsKeys("kty", "n", "e", "kid", "alg", "use"));
+                .containsKeys("kty", "crv", "x", "y", "kid", "alg", "use"));
+    }
+
+    @Test
+    void aStoredRsaKeyKeepsSigningUntilTheCheckReplacesItAndItsTokensStayValid() throws Exception {
+        String ecKid = identity.signingKeys.activeKey().getKeyID();
+        identity.keyRepository.deleteAll();
+        RSAKey rsa = new RSAKeyGenerator(2048).keyID("rsa-1").generate();
+        identity.keyRepository.save(SigningKey.activate("rsa-1", SigningKey.RS256, rsa.toPublicJWK().toJSONString(),
+                identity.cipher.encrypt(rsa.toRSAPrivateKey().getEncoded(), "rsa-1"), identity.clock.instant()));
+        identity.signingKeys.invalidate();
+
+        // The start leaves it alone: the previous version may still be running and reads only RSA keys.
+        identity.rotation.ensureUsableActiveKey();
+        SignedJWT before = SignedJWT.parse(identity.issuer.forClient("job", List.of("internal")).value());
+        assertThat(before.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.RS256);
+        assertThat(before.verify(new RSASSAVerifier(rsa))).isTrue();
+
+        assertThat(identity.rotation.rotateIfDue()).isTrue();
+
+        SignedJWT after = SignedJWT.parse(identity.issuer.forClient("job", List.of("internal")).value());
+        assertThat(after.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.ES256);
+        assertThat(after.getHeader().getKeyID()).isNotIn("rsa-1", ecKid);
+        assertThat(identity.signingKeys.publicKeys().getKeys()).extracting(JWK::getKeyID)
+                .contains("rsa-1", after.getHeader().getKeyID());
+        assertThat(identity.rotation.rotateIfDue()).isFalse();
     }
 
     @Test
@@ -141,7 +170,7 @@ class SigningKeysTest {
                 .ensureUsableActiveKey();
 
         identity.clock.advance(SigningKeys.CACHE_TTL);
-        RSAKey signing = identity.signingKeys.activeKey();
+        JWK signing = identity.signingKeys.activeKey();
 
         assertThat(signing.getKeyID()).startsWith("local-").isNotEqualTo(before);
         assertThat(identity.signingKeys.publicKeys().getKeys()).extracting(JWK::getKeyID)

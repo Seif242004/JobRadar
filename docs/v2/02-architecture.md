@@ -97,7 +97,7 @@ Detail per service is in [03-services.md](03-services.md).
 | Language | Java 21 (LTS), Python 3.12 for the ranker | [ADR 0014](adr/0014-java-21-baseline.md), [ADR 0011](adr/0011-python-ranker-service.md) |
 | Framework | Spring Boot 4.2, Spring Cloud 2026.0, Spring Modulith 2.2 (outbox and event externalization) | [ADR 0003](adr/0003-kafka-with-modulith-outbox.md) |
 | Edge | Spring Cloud Gateway (WebFlux) with Redis rate limiting | [ADR 0006](adr/0006-gateway-and-no-service-registry.md) |
-| Auth | Own identity service issuing RS256 JWTs, JWKS, rotating refresh tokens | [ADR 0005](adr/0005-own-identity-service-with-jwt.md) |
+| Auth | Own identity service issuing ES256 JWTs, JWKS, rotating refresh tokens | [ADR 0005](adr/0005-own-identity-service-with-jwt.md) |
 | Messaging | Apache Kafka (KRaft), JSON events, transactional outbox | [ADR 0002](adr/0002-kafka-as-event-backbone.md), [ADR 0003](adr/0003-kafka-with-modulith-outbox.md) |
 | Data | PostgreSQL 17 + pgvector, database per service, Flyway; JPA or `JdbcClient` per service | [ADR 0004](adr/0004-database-per-service.md), [ADR 0015](adr/0015-jpa-or-jdbc-per-service.md) |
 | Cache | Redis | [ADR 0006](adr/0006-gateway-and-no-service-registry.md) |

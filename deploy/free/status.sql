@@ -65,6 +65,16 @@ begin
         end loop;
     end if;
 
+    -- Which sources keep rewriting jobs: each "changed" is one whole posting read, written and scored again.
+    if to_regclass('ingestion.source_run') is not null then
+        for r in select source_key, count(*) as runs, sum(fetched) as listed, sum(created) as added, sum(updated) as changed
+                 from ingestion.source_run where started_at > now() - interval '24 hours'
+                 group by source_key having sum(updated) > 0 order by sum(updated) desc limit 15 loop
+            raise notice 'status source %: % runs in 24 hours, % listed, % new, % changed',
+                r.source_key, r.runs, r.listed, r.added, r.changed;
+        end loop;
+    end if;
+
     -- The keep-awake job (deploy/free/keep-awake.sql) and how the website answered its pings.
     if to_regclass('cron.job') is not null then
         for r in select active, schedule from cron.job where jobname = 'jobradar-keep-awake' loop

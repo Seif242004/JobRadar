@@ -103,7 +103,7 @@ on four free services instead ([21 · Free split deploy](docs/v2/21-free-split-d
 | Services | Java 21, Spring Boot 4.2, Spring Cloud Gateway (2026.0), Spring Modulith 2.2 outbox, Flyway |
 | Messaging | Apache Kafka 4 (KRaft), JSON events from a shared contracts module, dead-letter topics |
 | Data | PostgreSQL 17 + pgvector (database per service), Redis 7, S3 API |
-| Auth | Own identity service: RS256 JWTs, JWKS with key rotation, rotating refresh tokens, client-credentials service tokens |
+| Auth | Own identity service: ES256 JWTs, JWKS with key rotation, rotating refresh tokens, client-credentials service tokens |
 | AI | Own LLM gateway (native HTTP adapters, routing, budgets, cache), tool-using agent without a framework, PyTorch pairwise ranker on FastAPI |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, SVG radar, MSW mock mode |
 | Observability | OpenTelemetry, Prometheus, Grafana, Tempo, Loki, structured ECS logs |

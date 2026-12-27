@@ -3,6 +3,7 @@ package com.jobradar.lite;
 import com.jobradar.agent.AgentApplication;
 import com.jobradar.application.ApplicationApplication;
 import com.jobradar.gateway.GatewayApplication;
+import com.jobradar.gateway.ratelimit.RateLimitConfig.RateLimiters;
 import com.jobradar.identity.IdentityApplication;
 import com.jobradar.ingestion.IngestionApplication;
 import com.jobradar.llmgateway.LlmGatewayApplication;
@@ -24,6 +25,8 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.web.reactive.function.server.RouterFunction;
 
 /**
  * Runs every JobRadar Java service in one JVM, for hosts with about 512 MB of memory (Render's free web
@@ -202,6 +205,12 @@ public final class LiteLauncher {
     private LiteLauncher() {
     }
 
+    /**
+     * Short requests worked on at once; the rest wait their turn (BusyFilter). A tenth of a CPU finishes them no
+     * faster side by side, and every one in progress holds memory that is then cleaned up more often.
+     */
+    static final int MAX_IN_FLIGHT = 12;
+
     private static final String EVENT_CONCURRENCY = "jobradar.events.local.concurrency";
 
     public static void main(String[] args) throws Exception {
@@ -245,7 +254,7 @@ public final class LiteLauncher {
             System.exit(exit);
             return;
         }
-        contexts.add(startGateway(settings, starting));
+        contexts.add(startGateway(settings, starting, new Opening(contexts)));
         log.info("JobRadar lite is up in {} s, {}", (System.nanoTime() - started) / 1_000_000_000, Memory.report());
         if (Boolean.getBoolean("jobradar.lite.exit-when-up")) {
             // Training run for the class-data archive baked into the image: start everything once, then exit.
@@ -420,7 +429,8 @@ public final class LiteLauncher {
                 && !"false".equalsIgnoreCase(String.valueOf(env.get("JOBRADAR_OWNS_SIGNING_KEYS")).trim());
     }
 
-    static ConfigurableApplicationContext startGateway(LiteSettings settings, StartingPage starting) {
+    static ConfigurableApplicationContext startGateway(LiteSettings settings, StartingPage starting,
+            Opening opening) {
         long t0 = System.nanoTime();
         SpringApplication app = new SpringApplication(GatewayApplication.class);
         app.setWebApplicationType(WebApplicationType.REACTIVE);
@@ -432,6 +442,8 @@ public final class LiteLauncher {
             app.addInitializers(context -> context.getBeanFactory()
                     .registerSingleton("liteStartingPageHandOver", new StartingPageHandOver(starting)));
         }
+        app.addInitializers(context -> ((GenericApplicationContext) context).registerBean("liteOpening",
+                RouterFunction.class, () -> opening.route(context.getBean(RateLimiters.class))));
         List<String> a = new ArrayList<>(List.of(
                 "--spring.config.location=classpath:/lite/gateway/",
                 "--spring.main.banner-mode=off",
@@ -443,6 +455,7 @@ public final class LiteLauncher {
                 // the default (30 sign-ins at once, then 100 a minute), since a whole campus, or a host's
                 // proxy, can share one; identity-service still slows down guessing at a single account.
                 "--jobradar.gateway.rate-limit-store=memory",
+                "--jobradar.gateway.max-in-flight=" + MAX_IN_FLIGHT,
                 "--jobradar.gateway.rate-limit.auth.replenish-rate=5",
                 "--jobradar.gateway.rate-limit.auth.burst-capacity=90",
                 "--jobradar.events.transport=local",

@@ -20,7 +20,7 @@ import org.springframework.http.HttpStatus;
 class PostingQueryServiceTests {
 
     private final Pipeline p = new Pipeline();
-    private final PostingQueryService service = new PostingQueryService(p.postings);
+    private final PostingQueryService service = new PostingQueryService(p.postings, p.clock);
 
     private List<UUID> ingest(int count) {
         List<UUID> ids = new ArrayList<>();
@@ -36,6 +36,18 @@ class PostingQueryServiceTests {
     void anUnknownPostingIsNotFound() {
         assertThatThrownBy(() -> service.get(UUID.randomUUID()))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void aJobPageIsReadOnceForEveryoneWhoOpensItWithinFiveMinutes() {
+        UUID id = ingest(1).get(0);
+        Posting first = service.page(id);
+        p.clock.advance(Duration.ofMinutes(4));
+        assertThat(service.page(id)).isSameAs(first);
+
+        p.clock.advance(Duration.ofMinutes(1));
+        assertThat(service.page(id)).isNotNull();
+        assertThatThrownBy(() -> service.page(UUID.randomUUID())).isInstanceOf(ApiException.class);
     }
 
     @Test
