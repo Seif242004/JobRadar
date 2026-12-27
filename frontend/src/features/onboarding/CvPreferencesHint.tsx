@@ -65,6 +65,12 @@ export function CvPreferencesHint({
         )}
       </div>
       <dl className="mt-3 grid gap-2">
+        {value.fields && s.fields.length > 0 && (
+          <div>
+            <dt className="text-ink-2">{t.field}</dt>
+            <dd>{s.fields.map((f) => en.careerFields[f]).join(', ')}</dd>
+          </div>
+        )}
         {s.roles.length > 0 && (
           <div>
             <dt className="text-ink-2">{t.roles}</dt>

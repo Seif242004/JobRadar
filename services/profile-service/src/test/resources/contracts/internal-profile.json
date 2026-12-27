@@ -21,7 +21,8 @@
     "excludeKeywords": ["senior"],
     "timezone": "Africa/Cairo",
     "dailyApplicationCap": 10,
-    "onboardingCompletedAt": "2026-12-01T12:00:00Z"
+    "onboardingCompletedAt": "2026-12-01T12:00:00Z",
+    "fields": ["TECH", "FINANCE"]
   },
   "bullets": [
     {

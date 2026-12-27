@@ -97,8 +97,8 @@ jobradar:
         config:
           maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
       # Himalayas: remote jobs open to someone in Egypt. No key needed. The feed covers every profession,
-      # so the title must name a software, data or AI role. Three views, because the newest page alone
-      # rarely shows the few internships and entry-level roles.
+      # so the title must name a software, data or AI role; the internship and entry-level views keep the other
+      # fields people can choose too. Three views, because the newest page alone rarely shows those few roles.
       - key: himalayas:egypt
         type: himalayas
         schedule: PT2H
@@ -117,7 +117,7 @@ jobradar:
           employmentType: Intern
           sort: recent
           pages: 2
-          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+          keywords: &everyField software, developer, engineer, devops, data, ai, ml, machine learning, cloud, security, cyber, java, python, react, angular, .net, php, frontend, backend, full stack, web, mobile, android, ios, qa, test, tester, testing, it, technology, technical, network, system, sap, bi, power bi, automation, analytics, digital, intern, interns, internship, trainee, student, working student, graduate program, fresh graduate, back-end, front-end, full-stack, node, nodejs, platform, programmer, graduate, account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance, marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events, mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability
       - key: himalayas:egypt-entry-level
         type: himalayas
         schedule: PT6H
@@ -127,7 +127,7 @@ jobradar:
           seniority: Entry-level
           sort: recent
           pages: 4
-          keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+          keywords: *everyField
       # Workable's search across every employer. A location alone returns all professions in no useful
       # order (5 software roles among the first 40 jobs in Egypt, checked 2026-12-25), so each source asks
       # for the roles wanted: early-career ones most often. Workable refuses the ninth request or so from
@@ -141,7 +141,7 @@ jobradar:
           locations: Egypt
           queries: intern, junior
           pages: 3
-          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
+          keywords: *everyField
       - key: workable:egypt-tech
         type: workable
         schedule: PT6H
@@ -158,7 +158,35 @@ jobradar:
         config:
           locations: Egypt
           queries: fresh graduate, trainee
-          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
+          keywords: *everyField
+      # The other fields people can choose. Each asks for the job titles most used there: Workable's search has no
+      # field of its own, and a refusal keeps what was read and tries again an hour later.
+      - key: workable:egypt-finance
+        type: workable
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+          queries: accountant, finance
+          pages: 2
+          keywords: account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance
+      - key: workable:egypt-business
+        type: workable
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+          queries: marketing, business
+          pages: 2
+          keywords: marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events
+      - key: workable:egypt-mechatronics
+        type: workable
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+          queries: mechanical engineer, electrical engineer, automation engineer, maintenance engineer
+          keywords: mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability, automation
       - key: workable:uae
         type: workable
         schedule: PT6H
@@ -543,55 +571,62 @@ jobradar:
           companyName: QuantCo
       # Added 2026-12-27: Egyptian employers whose own Workable boards listed open software roles in Cairo, Maadi
       # or 6th of October (Advansys alone had four junior developer roles). They hire for every profession, so
-      # keywords keep the tech titles, and nothing else is stored.
+      # keywords keep the titles of the fields people can choose, and locations leaves out their jobs in the Gulf:
+      # nothing else is stored.
       - key: workable-board:advansys-esc-1
         type: workable-board
         schedule: PT3H
         rate-limit-per-minute: 6
         config:
           boardToken: advansys-esc-1
+          locations: Egypt, Remote
           companyName: Advansys
-          keywords: *techWords
+          keywords: *everyField
       - key: workable-board:sumerge-1
         type: workable-board
         schedule: PT6H
         rate-limit-per-minute: 6
         config:
           boardToken: sumerge-1
+          locations: Egypt, Remote
           companyName: Sumerge
-          keywords: *techWords
+          keywords: *everyField
       - key: workable-board:nawy-real-estate
         type: workable-board
         schedule: PT6H
         rate-limit-per-minute: 6
         config:
           boardToken: nawy-real-estate
+          locations: Egypt, Remote
           companyName: Nawy
-          keywords: *techWords
+          keywords: *everyField
       - key: workable-board:dsquares-loyalty-dmcc
         type: workable-board
         schedule: PT6H
         rate-limit-per-minute: 6
         config:
           boardToken: dsquares-loyalty-dmcc
+          locations: Egypt, Remote
           companyName: Dsquares
-          keywords: *techWords
+          keywords: *everyField
       - key: workable-board:bluecloud-technologies
         type: workable-board
         schedule: PT6H
         rate-limit-per-minute: 6
         config:
           boardToken: bluecloud-technologies
+          locations: Egypt, Remote
           companyName: BlueCloud Technologies
-          keywords: *techWords
+          keywords: *everyField
       - key: workable-board:ssc-hr
         type: workable-board
         schedule: PT6H
         rate-limit-per-minute: 6
         config:
           boardToken: ssc-hr
+          locations: Egypt, Remote
           companyName: SSC HR Solutions
-          keywords: *techWords
+          keywords: *everyField
       # Public job boards, read logged out like a search engine: listing pages and job pages that
       # robots.txt allows, a few pages a minute, paused for 12 hours on any block or human check.
       # JOBRADAR_PUBLIC_BOARDS=false turns both off. See docs/v2/18-job-sources.md for the risks.
@@ -672,7 +707,7 @@ jobradar:
         rate-limit-per-minute: 2
         config:
           country: EGY
-          keywords: software, developer, engineer, data, machine learning, ai, ml, cloud, devops, systems, solutions architect, it
+          keywords: software, developer, engineer, data, machine learning, ai, ml, cloud, devops, systems, solutions architect, it, financ, account, marketing, business, operations, supply chain, logistics, hr, human, vendor, category, analyst, maintenance, mechatronic, automation, intern, graduate
       # Career sites that employers run on SAP SuccessFactors: the public sitemap names every open job with its
       # city and title, so only the Egyptian tech ones below senior level are opened (21 of 111 on 2026-12-26).
       # Same rules as Wuzzuf: robots.txt before every page, slow, and a refusal pauses the source.
@@ -684,10 +719,11 @@ jobradar:
         config:
           sitemapUrl: https://opportunities.vodafone.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:Cairo|New-Cairo|Giza|Alexandria|Egypt)-(?!.*\b(?:senior|sr|lead|leader|head|manager|director|principal|architect|sme|expert)\b).+/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'vodafone:'
           companyName: Vodafone
-          keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience
+          keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience, financ, account, audit, tax-, marketing, sales, commercial, human-resources, hr-, procurement, supply-chain, business, analyst
           maxJobsPerRun: 25
       - key: successfactors:capgemini
         type: successfactors
@@ -697,10 +733,11 @@ jobradar:
         config:
           sitemapUrl: https://careers.capgemini.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:Cairo|New-Cairo|Giza|Alexandria|Egypt)-(?!.*\b(?:senior|sr|lead|leader|head|manager|director|principal|architect|sme|expert)\b).+/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'capgemini:'
           companyName: Capgemini
-          keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience
+          keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience, financ, account, audit, tax-, marketing, sales, commercial, human-resources, hr-, procurement, supply-chain, business, analyst
           maxJobsPerRun: 30
       # Siemens in Egypt, most of it Siemens EDA's software teams in New Cairo and their student programme (SSP).
       # The career site runs on Avature: robots.txt allows the search and the job pages. An address there is only
@@ -719,13 +756,17 @@ jobradar:
             https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=18,
             https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=24,
             https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=30,
-            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/intern%20Cairo
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/intern%20Cairo,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/engineer%20Cairo/?folderRecordsPerPage=6&folderOffset=0,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/engineer%20Cairo/?folderRecordsPerPage=6&folderOffset=6,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/finance%20Cairo,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/sales%20Cairo
           jobUrlPattern: ^https://jobs\.siemens\.com/en_US/externaljobs/JobDetail/\d+$
           idPattern: /JobDetail/(\d+)$
           idPrefix: 'siemens:'
           companyName: Siemens
           location: Cairo, Egypt
-          titlePattern: (?i)^(?!.*\b(?:senior|sr|staff|lead|leader|head|manager|director|principal|architect|expert)\b).*\b(?:software|sw|developer|engineer|data|devops|qa|ai|ml|cloud|r&d|java|python|c\+\+|ssp|genesis|graduate|student)\b
+          titlePattern: (?i)^(?!.*\b(?:senior|sr|staff|lead|leader|head|manager|director|principal|architect|expert)\b).*\b(?:software|sw|developer|engineer|data|devops|qa|ai|ml|cloud|r&d|java|python|c\+\+|ssp|genesis|graduate|student|finance|financial|accounting|accountant|controlling|commercial|procurement|buyer|logistics|sales|marketing|hr|automation|electrical|mechanical|commissioning)\b
           postedPattern: Posted since:?\s*(\d{1,2}-[A-Za-z]{3}-\d{4})
           maxJobsPerRun: 30
       # Employers' own career sites, added 2026-12-27 after a check of about 245 of them (docs/v2/18-job-sources.md).
@@ -771,6 +812,25 @@ jobradar:
           maxJobsPerRun: 30
           titleWords: *careerWords
           skipWords: *aboveJunior
+      # PwC's centre again for the other fields, on its own so that these jobs never push the tech ones out of a run.
+      - key: careers:pwc-etic-business
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          maxAgeDays: 365
+          sitemapUrl: https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers/siteMap.xml
+          jobUrlPattern: /job/Cairo[^/]*/
+          idPattern: _(\w+?)(?:-\d+)?$
+          idPrefix: 'pwc:'
+          companyName: PwC
+          companyFixed: true
+          titleCut: ^ETIC\W+
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 15
+          titleWords: account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance, marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events
+          skipWords: *aboveJunior
       - key: careers:pfizer
         type: careers
         enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
@@ -785,7 +845,7 @@ jobradar:
           companyName: Pfizer
           location: "Cairo, Egypt"
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # EY, whose AI hub in Cairo hires engineers.
       - key: successfactors:ey
@@ -797,11 +857,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.ey.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'ey:'
           companyName: EY
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:atos
         type: successfactors
@@ -812,11 +873,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.atos.net/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'atos:'
           companyName: Atos
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:aramex
         type: successfactors
@@ -827,11 +889,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.aramex.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'aramex:'
           companyName: Aramex
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:cma-cgm
         type: successfactors
@@ -842,11 +905,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.cmacgm-group.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'cma-cgm:'
           companyName: CMA CGM
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:standard-chartered
         type: successfactors
@@ -857,11 +921,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.standardchartered.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'standard-chartered:'
           companyName: Standard Chartered
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:boehringer
         type: successfactors
@@ -872,11 +937,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.boehringer-ingelheim.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'boehringer:'
           companyName: Boehringer Ingelheim
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:jti
         type: successfactors
@@ -887,11 +953,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.jti.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'jti:'
           companyName: JTI
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: successfactors:juhayna
         type: successfactors
@@ -902,11 +969,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.juhayna.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'juhayna:'
           companyName: Juhayna
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Deloitte Middle East, six jobs to a page; the titles end with the country.
       - key: avature:deloitte
@@ -930,7 +998,7 @@ jobradar:
           location: "Cairo, Egypt"
           titlePattern: (?i)\b(?:egypt|cairo)\b
           maxJobsPerRun: 20
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Career sites on Phenom: the search page carries its jobs, ten to a page.
       - key: careers:mastercard
@@ -949,7 +1017,7 @@ jobradar:
           companyName: Mastercard
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:cisco
         type: careers
@@ -967,7 +1035,7 @@ jobradar:
           companyName: Cisco
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:hpe
         type: careers
@@ -985,7 +1053,7 @@ jobradar:
           companyName: HPE
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:bcg
         type: careers
@@ -1003,7 +1071,7 @@ jobradar:
           companyName: BCG
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:ge-healthcare
         type: careers
@@ -1021,7 +1089,7 @@ jobradar:
           companyName: GE HealthCare
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:abb
         type: careers
@@ -1040,7 +1108,7 @@ jobradar:
           companyName: ABB
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:pg
         type: careers
@@ -1059,7 +1127,7 @@ jobradar:
           companyName: Procter & Gamble
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:dhl
         type: careers
@@ -1078,7 +1146,7 @@ jobradar:
           companyName: DHL
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:gsk
         type: careers
@@ -1096,7 +1164,7 @@ jobradar:
           companyName: GSK
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:philip-morris
         type: careers
@@ -1114,7 +1182,7 @@ jobradar:
           companyName: Philip Morris International
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:thales
         type: careers
@@ -1132,7 +1200,7 @@ jobradar:
           companyName: Thales
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:baker-hughes
         type: careers
@@ -1150,7 +1218,7 @@ jobradar:
           companyName: Baker Hughes
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:roche
         type: careers
@@ -1168,7 +1236,7 @@ jobradar:
           companyName: Roche
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:msd
         type: careers
@@ -1186,7 +1254,7 @@ jobradar:
           companyName: MSD
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:mars
         type: careers
@@ -1204,7 +1272,7 @@ jobradar:
           companyName: Mars
           location: Egypt
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Career sites on Oracle Recruiting, read through the search their own page uses.
       - key: mcloud:dxc
@@ -1216,7 +1284,7 @@ jobradar:
           maxAgeDays: 365
           organization: 2492
           companyName: DXC Technology
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       - key: oracle:oracle
         type: oracle
@@ -1228,7 +1296,7 @@ jobradar:
           host: eeho.fa.us2.oraclecloud.com
           site: CX_45001
           companyName: Oracle
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       - key: oracle:honeywell
         type: oracle
@@ -1240,7 +1308,7 @@ jobradar:
           host: ibqbjb.fa.ocs.oraclecloud.com
           site: CX_1
           companyName: Honeywell
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       - key: oracle:emerson
         type: oracle
@@ -1252,7 +1320,7 @@ jobradar:
           host: hdjq.fa.us2.oraclecloud.com
           site: CX_1
           companyName: Emerson
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       - key: oracle:nokia
         type: oracle
@@ -1264,7 +1332,7 @@ jobradar:
           host: fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com
           site: CX_1
           companyName: Nokia
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       - key: oracle:dell
         type: oracle
@@ -1276,7 +1344,7 @@ jobradar:
           host: enterpriseplatform.dell.com
           site: careers
           companyName: Dell Technologies
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       - key: oracle:expleo
         type: oracle
@@ -1288,7 +1356,7 @@ jobradar:
           host: iacfgs.fa.ocs.oraclecloud.com
           site: Expleo
           companyName: Expleo
-          keywords: *careerWords
+          keywords: *everyField
           skipWords: *aboveJunior
       # Career sites on Radancy: the city is part of each job's address in the sitemap.
       - key: careers:loreal
@@ -1300,11 +1368,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.loreal.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'loreal:'
           companyName: L'Oréal
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:unilever
         type: careers
@@ -1315,11 +1384,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.unilever.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'unilever:'
           companyName: Unilever
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:sanofi
         type: careers
@@ -1330,11 +1400,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.sanofi.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'sanofi:'
           companyName: Sanofi
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:astrazeneca
         type: careers
@@ -1345,11 +1416,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.astrazeneca.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'astrazeneca:'
           companyName: AstraZeneca
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:halliburton
         type: careers
@@ -1360,11 +1432,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.halliburton.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'halliburton:'
           companyName: Halliburton
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:synopsys
         type: careers
@@ -1375,11 +1448,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.synopsys.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'synopsys:'
           companyName: Synopsys
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Ericsson's support and network teams in Cairo and Smart Village.
       - key: careers:ericsson
@@ -1397,7 +1471,7 @@ jobradar:
           companyName: Ericsson
           location: "Cairo, Egypt"
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Luxoft, DXC's software company; many of its teams in Cairo build car software.
       - key: careers:luxoft
@@ -1415,7 +1489,7 @@ jobradar:
           companyName: DXC Luxoft
           location: "Cairo, Egypt"
           maxJobsPerRun: 20
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # talabat's jobs in Egypt are on the site of its owner.
       - key: careers:delivery-hero
@@ -1428,11 +1502,12 @@ jobradar:
           sitemapUrl: https://careers.deliveryhero.com/sitemap.xml
           sitemapInclude: sitemap
           jobUrlPattern: (?i)/job/.+-in-.*egypt-jid-\d+$
+          location: Egypt
           idPattern: -jid-(\d+)$
           idPrefix: 'delivery-hero:'
           companyName: talabat (Delivery Hero)
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       - key: careers:jnj
         type: careers
@@ -1443,11 +1518,12 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://www.careers.jnj.com/sitemap.xml
           jobUrlPattern: /en/jobs/r-\d+/[^/]*egypt/$
+          location: Egypt
           idPattern: /jobs/r-(\d+)/
           idPrefix: 'jnj:'
           companyName: Johnson & Johnson
           maxJobsPerRun: 10
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Link Development keeps the pages of closed jobs, headed "Now Closed!"; those are left out.
       - key: careers:link-development
@@ -1467,7 +1543,7 @@ jobradar:
           titleCut: (?i)\s*[-–]?\s*egypt\s*\|.*$|\s*\|\s*Link Development$
           closedPattern: (?i)closed-positions-page-header|Now Closed
           maxJobsPerRun: 25
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # A software company in Alexandria.
       - key: careers:blink22
@@ -1486,7 +1562,7 @@ jobradar:
           location: "Alexandria, Egypt"
           titlePattern: \w
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # A software company in Alexandria.
       - key: careers:espace
@@ -1504,7 +1580,7 @@ jobradar:
           companyFixed: true
           location: "Alexandria, Egypt"
           maxJobsPerRun: 15
-          titleWords: *careerWords
+          titleWords: *everyField
           skipWords: *aboveJunior
       # Nagwa's addresses are only numbers, so all of its few job pages are read.
       - key: careers:nagwa
@@ -1559,6 +1635,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: mozn-ai
+          locations: Egypt, Remote
           companyName: Mozn
           keywords: *techWords
       - key: workable-board:lucidya
@@ -1567,6 +1644,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: lucidya
+          locations: Egypt, Remote
           companyName: Lucidya
           keywords: *techWords
       - key: workable-board:cequens
@@ -1575,6 +1653,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           boardToken: cequens
+          locations: Egypt, Remote
           companyName: CEQUENS
           keywords: *techWords
       - key: greenhouse:jumia

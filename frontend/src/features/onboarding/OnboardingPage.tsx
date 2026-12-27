@@ -15,6 +15,7 @@ import { StartCv } from '@/features/resume/StartCv';
 import { useResume } from '@/features/resume/storage';
 import { headerFromResume } from '@/features/resume/toProfile';
 import { useSaveToBank } from '@/features/resume/useSaveToBank';
+import { chosenFields, starterRoles } from './careerFields';
 import { PreferencesForm } from './PreferencesForm';
 import { formToPrefs, prefsToForm } from './prefsForm';
 import { useProfile } from '@/features/matches/useProfile';
@@ -454,7 +455,14 @@ function PreferencesStep({
   const queryClient = useQueryClient();
   const toast = useToast();
   const [form, setForm] = useDraft('onboarding.prefs', () =>
-    prefsToForm(profile.preferences.roles.length ? profile.preferences : DEFAULT_PREFS),
+    prefsToForm(
+      profile.preferences.roles.length
+        ? profile.preferences
+        : {
+            ...DEFAULT_PREFS,
+            fields: profile.preferences.fields && chosenFields(profile.preferences.fields),
+          },
+    ),
   );
   const save = useMutation({
     mutationFn: () => profileApi.savePreferences(formToPrefs(form)),
@@ -508,6 +516,7 @@ function TracksStep({
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const examples = starterRoles(chosenFields(profile.preferences.fields).slice(0, 1));
   const initial = (): TrackForm[] =>
     profile.tracks.length > 0
       ? profile.tracks.map((tr) => ({
@@ -518,7 +527,7 @@ function TracksStep({
           keywords: tr.keywords.join(', '),
           baseCvId: tr.baseCvId ?? '',
         }))
-      : (profile.preferences.roles.length ? profile.preferences.roles : ['Backend Engineer'])
+      : (profile.preferences.roles.length ? profile.preferences.roles : examples.slice(0, 1))
           .slice(0, 2)
           .map((role, i) => ({
             key: `new-${i}`,
@@ -617,7 +626,7 @@ function TracksStep({
                   ))}
                 </Select>
               </Field>
-              <Field label={t.trackRoles} hint={t.rolesHint}>
+              <Field label={t.trackRoles} hint={fmt(t.rolesHint, { examples: examples.join(', ') })}>
                 <Input value={tr.roles} onChange={(e) => update(tr.key, { roles: e.target.value })} />
               </Field>
               <Field label={t.trackKeywords} hint={onboardingText.languagesHint}>

@@ -328,6 +328,14 @@ class MatchingFlowIT {
         assertThat(jdbc.sql("select brief from posting_embedding where posting_id = :p").param("p", fits.id())
                 .query(String.class).single()).startsWith("Open to fresh graduates.");
 
+        // A row whose text was already read gets its new field from the title alone, and its brief stays.
+        jdbc.sql("update posting_embedding set field = 'OTHER', facets_version = 2 where posting_id = :p")
+                .param("p", fits.id()).update();
+        assertThat(postings.backfillFacets(10)).isEqualTo(1);
+        assertThat(postings.backfillFacets(10)).isZero();
+        assertThat(jdbc.sql("select field || ' ' || (brief is not null) || ' ' || facets_version from posting_embedding"
+                + " where posting_id = :p").param("p", fits.id()).query(String.class).single()).isEqualTo("SOFTWARE true 3");
+
         // Past the deadline the match goes; past the age limit too, unless the user acted on it.
         String before = matches.stamp(sara.userId());
         assertThat(matches.stamp(sara.userId())).isEqualTo(before);

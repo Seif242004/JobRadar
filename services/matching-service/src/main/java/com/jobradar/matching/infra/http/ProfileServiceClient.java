@@ -61,12 +61,12 @@ public class ProfileServiceClient implements ProfileDirectory {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PreferencesDto(List<String> roles, List<String> levels, List<String> cities, JsonNode remote,
             List<String> jobTypes, Integer maxPostingAgeDays, List<String> excludeKeywords, List<String> titleKeywords,
-            Integer maxYearsExperience, String timezone) {
+            Integer maxYearsExperience, String timezone, List<String> fields) {
 
         MatchingPreferences toDomain() {
             return new MatchingPreferences(roles, levels, cities, remotePolicies(), jobTypes,
                     maxPostingAgeDays == null ? 0 : maxPostingAgeDays, excludeKeywords, titleKeywords,
-                    maxYearsExperience == null ? 0 : maxYearsExperience, timezone);
+                    maxYearsExperience == null ? 0 : maxYearsExperience, timezone, fields);
         }
 
         private List<String> remotePolicies() {

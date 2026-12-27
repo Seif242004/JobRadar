@@ -110,7 +110,8 @@ public final class SeedTranslator {
                 current.maxPostingAgeDays(),
                 current.excludeKeywords(),
                 current.timezone(),
-                cap);
+                cap,
+                current.fields());
     }
 
     public List<SeedBullet> bullets(ProfileSeed seed) {
@@ -167,6 +168,6 @@ public final class SeedTranslator {
 
     private static PreferenceValues withCap(PreferenceValues v, int cap) {
         return new PreferenceValues(v.roles(), v.levels(), v.cities(), v.remote(), v.jobTypes(),
-                v.maxPostingAgeDays(), v.excludeKeywords(), v.timezone(), cap);
+                v.maxPostingAgeDays(), v.excludeKeywords(), v.timezone(), cap, v.fields());
     }
 }

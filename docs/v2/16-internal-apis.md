@@ -31,7 +31,7 @@ and the agent (fixture: `profile-service/…/contracts/internal-profile.json`).
   "preferences": {"roles": ["Backend Engineer"], "levels": ["INTERN", "JUNIOR"], "cities": ["Cairo"],
                   "remote": ["REMOTE", "HYBRID", "ONSITE"], "jobTypes": ["FULL_TIME", "INTERNSHIP"],
                   "maxPostingAgeDays": 21, "excludeKeywords": ["senior"], "timezone": "Africa/Cairo",
-                  "dailyApplicationCap": 10, "onboardingCompletedAt": "…"},
+                  "dailyApplicationCap": 10, "onboardingCompletedAt": "…", "fields": ["TECH"]},
   "bullets": [{"id": "…", "section": "EXPERIENCE", "group": "Acme — Backend Intern", "text": "…",
                "tags": ["java", "spring"], "skills": ["Java", "Spring Boot"], "metrics": ["40%"], "priority": 3,
                "position": 0, "status": "ACTIVE", "source": "MANUAL", "updatedAt": "…"}],

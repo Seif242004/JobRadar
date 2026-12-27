@@ -61,6 +61,10 @@ public class Preferences {
     @Column(name = "daily_application_cap", nullable = false)
     private int dailyApplicationCap;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false)
+    private List<String> fields = new ArrayList<>();
+
     @Column(name = "onboarding_completed_at")
     private Instant onboardingCompletedAt;
 
@@ -94,6 +98,7 @@ public class Preferences {
         this.excludeKeywords = new ArrayList<>(values.excludeKeywords());
         this.timezone = values.timezone();
         this.dailyApplicationCap = values.dailyApplicationCap();
+        this.fields = names(values.fields());
         this.updatedAt = now;
     }
 
@@ -109,7 +114,8 @@ public class Preferences {
         return new PreferenceValues(roles, enums(levels, Level::valueOf, Level.class),
                 cities, enums(remotePolicies, RemotePolicy::valueOf, RemotePolicy.class),
                 enums(jobTypes, JobType::valueOf, JobType.class),
-                maxPostingAgeDays, excludeKeywords, timezone, dailyApplicationCap);
+                maxPostingAgeDays, excludeKeywords, timezone, dailyApplicationCap,
+                enums(fields, CareerField::valueOf, CareerField.class));
     }
 
     /** The user has said what they are looking for; used by onboarding. */

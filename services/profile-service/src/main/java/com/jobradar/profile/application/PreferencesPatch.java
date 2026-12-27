@@ -1,6 +1,7 @@
 package com.jobradar.profile.application;
 
 import com.jobradar.contracts.events.RemotePolicy;
+import com.jobradar.profile.domain.CareerField;
 import com.jobradar.profile.domain.JobType;
 import com.jobradar.profile.domain.Level;
 import com.jobradar.profile.domain.PreferenceValues;
@@ -20,7 +21,8 @@ public record PreferencesPatch(
         Integer maxPostingAgeDays,
         List<String> excludeKeywords,
         String timezone,
-        Integer dailyApplicationCap) {
+        Integer dailyApplicationCap,
+        Set<CareerField> fields) {
 
     public PreferenceValues applyTo(PreferenceValues current) {
         return new PreferenceValues(
@@ -32,6 +34,7 @@ public record PreferencesPatch(
                 maxPostingAgeDays != null ? maxPostingAgeDays : current.maxPostingAgeDays(),
                 excludeKeywords != null ? excludeKeywords : current.excludeKeywords(),
                 timezone != null ? timezone : current.timezone(),
-                dailyApplicationCap != null ? dailyApplicationCap : current.dailyApplicationCap());
+                dailyApplicationCap != null ? dailyApplicationCap : current.dailyApplicationCap(),
+                fields != null ? fields : current.fields());
     }
 }

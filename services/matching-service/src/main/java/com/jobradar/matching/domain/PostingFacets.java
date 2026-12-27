@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,7 +19,7 @@ import java.util.regex.Pattern;
  *
  * @param kind        FULL_TIME, PART_TIME, INTERNSHIP, WORKING_STUDENT, GRADUATE_PROGRAM, CONTRACT
  * @param seniority   STUDENT, ENTRY, JUNIOR, MID, SENIOR, LEAD or UNKNOWN
- * @param field       SOFTWARE, DATA_AI, INFRA, SECURITY, QA, DESIGN, PRODUCT, BUSINESS or OTHER
+ * @param field       SOFTWARE, DATA_AI, INFRA, SECURITY, QA, DESIGN, PRODUCT, FINANCE, MECHATRONICS, BUSINESS or OTHER
  * @param forStudents the posting is open to people still studying (internships, working-student
  *                    roles, or text such as "final-year students" and "currently enrolled")
  * @param salary      the pay as the posting writes it, for example "EGP 15,000 - 20,000 per month"
@@ -27,14 +28,17 @@ import java.util.regex.Pattern;
 public record PostingFacets(String kind, String seniority, String field, boolean forStudents, String salary,
         String country) {
 
-    /** Bump when the rules change, so the backfill re-reads stored postings. 2 added the stored brief. */
-    public static final int VERSION = 2;
+    /** Bump when the rules change, so the backfill re-reads stored postings. 2 added the stored brief, 3 two fields. */
+    public static final int VERSION = 3;
+    /** The version that last changed what is read from the text: rows from it on are brought up to date from the title. */
+    public static final int TEXT_VERSION = 2;
 
     public static final List<String> KINDS =
             List.of("FULL_TIME", "PART_TIME", "INTERNSHIP", "WORKING_STUDENT", "GRADUATE_PROGRAM", "CONTRACT");
     public static final List<String> SENIORITIES = List.of("STUDENT", "ENTRY", "JUNIOR", "MID", "SENIOR", "LEAD", "UNKNOWN");
     public static final List<String> FIELDS =
-            List.of("SOFTWARE", "DATA_AI", "INFRA", "SECURITY", "QA", "DESIGN", "PRODUCT", "BUSINESS", "OTHER");
+            List.of("SOFTWARE", "DATA_AI", "INFRA", "SECURITY", "QA", "DESIGN", "PRODUCT", "FINANCE", "MECHATRONICS",
+                    "BUSINESS", "OTHER");
 
     private static final Pattern WORKING_STUDENT = Pattern.compile(
             "working[- ]student|werkstudent|student (assistant|worker|job|position)|part[- ]time student|studentische");
@@ -59,6 +63,10 @@ public record PostingFacets(String kind, String seniority, String field, boolean
 
     /** Keyword families checked in order; the first that hits the title wins ("data engineer" is data). */
     private static final Map<String, Pattern> FIELD_RULES = fieldRules();
+    /** Words that settle it: "Embedded Software Engineer" is software, "FinTech Backend Developer" too. */
+    private static final Pattern FIRST_A_TECH_ROLE = Pattern.compile(
+            "software|developer|programmer|back-?end|front-?end|full[- ]?stack|\\bdata\\b|\\bml\\b|\\bai\\b|machine learning|devops"
+                    + "|cloud|cyber|\\bqa\\b|\\bui\\b|\\bux\\b|embedded|firmware|product (manager|owner|designer)");
 
     private static final String CURRENCY = "(?:egp|e£|le|usd|us\\$|\\$|eur|€|gbp|£|aed|sar|qar|kwd|jod|chf|cad|inr|جنيه)";
     private static final String AMOUNT = "\\d{1,3}(?:[,.]\\d{3})*(?:\\.\\d+)?\\s?[kK]?";
@@ -173,7 +181,20 @@ public record PostingFacets(String kind, String seniority, String field, boolean
         return "SENIOR";
     }
 
+    /** The field of a stored posting, for rows whose other facets are up to date. */
+    public static String fieldOf(String title) {
+        return field(lower(title));
+    }
+
     static String field(String title) {
+        Set<CareerField> careers = CareerField.of(title);
+        // "Financial Analyst" and "Automation Engineer" would read as data and software work.
+        if (careers.contains(CareerField.FINANCE) && !FIRST_A_TECH_ROLE.matcher(title).find()) {
+            return "FINANCE";
+        }
+        if (careers.contains(CareerField.MECHATRONICS) && !FIRST_A_TECH_ROLE.matcher(title).find()) {
+            return "MECHATRONICS";
+        }
         for (Map.Entry<String, Pattern> rule : FIELD_RULES.entrySet()) {
             if (rule.getValue().matcher(title).find()) {
                 return rule.getKey();
@@ -235,7 +256,7 @@ public record PostingFacets(String kind, String seniority, String field, boolean
                 "software|developer|engineer|programmer|backend|back-end|frontend|front-end|full[- ]?stack|mobile"
                         + "|android|\\bios\\b|flutter|react|java|python|\\.net|node|embedded|firmware|game"));
         rules.put("BUSINESS", Pattern.compile(
-                "marketing|sales|finance|accountant|account manager|business|operations|\\bhr\\b|human resources"
+                "marketing|sales|commercial|account manager|business|operations|procurement|supply chain|logistics|purchasing|brand|strategy|\\bhr\\b|human resources"
                         + "|recruit|talent|customer|support|consultant"));
         return rules;
     }
