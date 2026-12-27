@@ -49,6 +49,9 @@ const NAV: NavItem[] = [
   { to: '/settings', label: en.nav.settings, icon: 'gear', mobile: false },
 ];
 
+/** Only for the people who run this server. */
+const ADMIN_ITEM: NavItem = { to: '/admin', label: en.nav.admin, icon: 'shield', mobile: false };
+
 // Seen once, or when asked for from Help: its code and words come only then.
 const GuidedTour = lazy(() => import('@/features/tour/GuidedTour').then((m) => ({ default: m.GuidedTour })));
 
@@ -102,6 +105,8 @@ export function AppShell() {
     };
   }, []);
 
+  const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
+
   const signOut = async () => {
     await identityApi.logout().catch(() => undefined);
     await navigate('/start');
@@ -132,7 +137,7 @@ export function AppShell() {
             <span className="hidden font-display text-lg font-semibold lg:inline">{en.app.name}</span>
           </div>
           <ul className="flex flex-1 flex-col gap-0.5 px-3 py-2">
-            {NAV.map((item) => (
+            {(isAdmin ? [...NAV, ADMIN_ITEM] : NAV).map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
@@ -183,6 +188,7 @@ export function AppShell() {
               <AccountMenu
                 name={me.data?.displayName}
                 email={me.data?.email}
+                admin={isAdmin}
                 demo={MOCK}
                 onSignOut={() => void signOut()}
               />

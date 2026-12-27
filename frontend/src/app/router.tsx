@@ -171,14 +171,8 @@ export function routes(queryClient: QueryClient): RouteObject[] {
             { path: 'share', ...page(() => import('@/features/share/SharePage'), 'SharePage') },
             { path: 'help', ...page(() => import('@/features/help/HelpPage'), 'HelpPage') },
             { path: 'settings', ...page(() => import('@/features/settings/SettingsPage'), 'SettingsPage') },
-            {
-              path: 'admin/invites',
-              ...page(() => import('@/features/settings/AdminInvitesPage'), 'AdminInvitesPage'),
-            },
-            {
-              path: 'admin/sources',
-              ...page(() => import('@/features/settings/AdminSourcesPage'), 'AdminSourcesPage'),
-            },
+            // One route for every tab, so switching tabs keeps the page.
+            { path: 'admin/:section?', ...page(() => import('@/features/admin/AdminPage'), 'AdminPage') },
             { path: '*', element: <NotFound /> },
           ],
         },

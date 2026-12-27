@@ -14,11 +14,13 @@ import { useThemeName } from './useThemeName';
 export function AccountMenu({
   name,
   email,
+  admin,
   demo,
   onSignOut,
 }: {
   name: string | null | undefined;
   email: string | undefined;
+  admin: boolean;
   demo: boolean;
   onSignOut: () => void;
 }) {
@@ -89,6 +91,7 @@ export function AccountMenu({
           </div>
           <div className="border-t border-line py-1">
             <Item to="/settings" icon="gear" label={en.nav.settings} onClick={close} />
+            {admin && <Item to="/admin" icon="shield" label={en.nav.admin} onClick={close} />}
             <Item to="/help" icon="help" label={en.nav.help} onClick={close} />
             <button
               type="button"

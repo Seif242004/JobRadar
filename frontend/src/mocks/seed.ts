@@ -1380,5 +1380,10 @@ export function seedSources(): Source[] {
     ),
     source('lever:instabug', 'lever', 'PT6H', 'WAITING', null, { companyName: 'Instabug' }),
     source('jsearch:egypt-software', 'jsearch', 'P1D', 'NEEDS_SETUP', null, { configured: false }),
+    source('breezy:maxab', 'breezy', 'PT1H', 'OFF', null, {
+      enabled: false,
+      companyName: 'MaxAB',
+      offReason: 'closed',
+    }),
   ];
 }

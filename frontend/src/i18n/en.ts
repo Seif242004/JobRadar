@@ -48,6 +48,7 @@ export const en = {
     short: { applications: 'Tracker', cv: 'CV' },
     notifications: 'Notifications',
     settings: 'Settings',
+    admin: 'Admin',
     primary: 'Main',
     themeToLight: 'Switch to light theme',
     themeToDark: 'Switch to dark theme',
