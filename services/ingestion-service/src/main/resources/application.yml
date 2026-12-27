@@ -745,6 +745,8 @@ jobradar:
           idPattern: _(\w+?)(?:-\d+)?$
           idPrefix: 'pwc:'
           companyName: PwC
+          companyFixed: true
+          titleCut: ^ETIC\W+
           location: "Cairo, Egypt"
           maxJobsPerRun: 20
           rotate: true
@@ -762,6 +764,8 @@ jobradar:
           idPattern: _(\w+?)(?:-\d+)?$
           idPrefix: 'pwc:'
           companyName: PwC
+          companyFixed: true
+          titleCut: ^ETIC\W+
           location: "Cairo, Egypt"
           maxJobsPerRun: 20
           rotate: true
