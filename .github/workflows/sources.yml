@@ -11,6 +11,10 @@ on:
         description: Also try candidate company boards
         type: boolean
         default: false
+      careers:
+        description: Only look at employers' career sites (robots.txt and sitemaps)
+        type: boolean
+        default: false
       jsearch:
         description: Test the JSearch key (uses 1 of its 200 free monthly requests)
         type: boolean
@@ -35,14 +39,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Check every source
+        if: ${{ !inputs.careers }}
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
         run: python3 .github/scripts/check_sources.py ${{ inputs.jsearch && '--jsearch' || '' }}
       - name: Try candidate company boards
         if: inputs.candidates
         run: python3 .github/scripts/probe_boards.py
+      - name: Look at employers' career sites
+        if: inputs.careers
+        run: python3 .github/scripts/probe_careers.py | tee "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !inputs.careers && !cancelled() }}
         with:
           name: source-check
           path: source-check.json
