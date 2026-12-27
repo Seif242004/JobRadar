@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * An RS256 key pair. The public half is stored as a JWK (it is published anyway); the private half is
+ * An access-token signing key pair: ES256, or RS256 for keys made before the switch. The public half is stored as a JWK (it is published anyway); the private half is
  * stored only encrypted (AES-GCM, see {@code AesGcmKeyCipher}), so a database dump alone cannot mint
  * tokens.
  */
@@ -21,6 +21,7 @@ import java.util.Objects;
 public class SigningKey {
 
     public static final String RS256 = "RS256";
+    public static final String ES256 = "ES256";
 
     @Id
     private String kid;
@@ -52,9 +53,9 @@ public class SigningKey {
         // for JPA
     }
 
-    private SigningKey(String kid, String publicJwk, String privateKeyEncrypted, Instant createdAt) {
+    private SigningKey(String kid, String algorithm, String publicJwk, String privateKeyEncrypted, Instant createdAt) {
         this.kid = Objects.requireNonNull(kid, "kid");
-        this.algorithm = RS256;
+        this.algorithm = Objects.requireNonNull(algorithm, "algorithm");
         this.publicJwk = Objects.requireNonNull(publicJwk, "publicJwk");
         this.privateKeyEncrypted = Objects.requireNonNull(privateKeyEncrypted, "privateKeyEncrypted");
         this.status = KeyStatus.ACTIVE;
@@ -62,8 +63,9 @@ public class SigningKey {
     }
 
     /** A new key, active from {@code now}. */
-    public static SigningKey activate(String kid, String publicJwk, String privateKeyEncrypted, Instant now) {
-        return new SigningKey(kid, publicJwk, privateKeyEncrypted, now);
+    public static SigningKey activate(String kid, String algorithm, String publicJwk, String privateKeyEncrypted,
+            Instant now) {
+        return new SigningKey(kid, algorithm, publicJwk, privateKeyEncrypted, now);
     }
 
     public void retire(Instant now) {
@@ -78,9 +80,9 @@ public class SigningKey {
         return status == KeyStatus.ACTIVE;
     }
 
-    /** An active key older than the rotation period should be replaced. */
+    /** An active key older than the rotation period, or still an RSA one, should be replaced. */
     public boolean isDueForRotation(Instant now, Duration rotationPeriod) {
-        return isActive() && !now.isBefore(createdAt.plus(rotationPeriod));
+        return isActive() && (!ES256.equals(algorithm) || !now.isBefore(createdAt.plus(rotationPeriod)));
     }
 
     /** Still listed in the JWKS: active, or retired less than {@code grace} ago. */

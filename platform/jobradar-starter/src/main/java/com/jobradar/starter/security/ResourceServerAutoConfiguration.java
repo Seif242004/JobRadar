@@ -73,12 +73,14 @@ public class ResourceServerAutoConfiguration {
         if (properties.security().jwksUri() == null) {
             throw new IllegalStateException("jobradar.security.jwks-uri must point at identity-service's JWKS endpoint");
         }
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(properties.security().jwksUri().toString()).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(properties.security().jwksUri().toString())
+                .jwsAlgorithms(algorithms -> algorithms.addAll(VerifiedTokens.ALGORITHMS))
+                .build();
         OAuth2TokenValidator<Jwt> validator = properties.security().issuer() == null
                 ? JwtValidators.createDefault()
                 : JwtValidators.createDefaultWithIssuer(properties.security().issuer());
         decoder.setJwtValidator(validator);
-        return VerifiedTokens.in(decoder, validator, Clock.systemUTC());
+        return VerifiedTokens.trusting(properties.security().jwksUri(), validator, Clock.systemUTC()).before(decoder);
     }
 
     /** Maps the {@code roles} claim to {@code ROLE_*} and the {@code scope} claim to {@code SCOPE_*}. */

@@ -25,7 +25,7 @@ sequenceDiagram
   Note over G: IP rate limit (5/min), no JWT needed
   G->>I: POST /auth/register
   I->>I: tx: check invite unused, unexpired, email matches if bound<br/>hash password, insert app_user, mark invite used,<br/>outbox user.registered
-  I-->>W: 201 {accessToken (RS256, 15 min), refreshToken, expiresIn}<br/>Cache-Control no-store
+  I-->>W: 201 {accessToken (ES256, 15 min), refreshToken, expiresIn}<br/>Cache-Control no-store
   I--)K: user.registered {userId, email, displayName}
   K--)P: create empty profile and default track
   K--)N: create in-app channel subscription

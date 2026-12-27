@@ -84,7 +84,7 @@ expiring in < 14 days; backup older than 26 h.
 
 ### Authentication and tokens
 
-- **Access tokens:** RS256 JWTs from identity-service, 15 minutes, claims `iss`, `aud`, `sub`
+- **Access tokens:** ES256 JWTs from identity-service, 15 minutes, claims `iss`, `aud`, `sub`
   (user ID), `roles`, `iat`, `exp`, `jti`, header `kid`. Gateway and every service validate them
   against `/.well-known/jwks.json` (defence in depth: a service reached without the gateway is still
   protected) ([ADR 0005](adr/0005-own-identity-service-with-jwt.md)).
@@ -92,7 +92,7 @@ expiring in < 14 days; backup older than 26 h.
   token it signed has expired. Private keys are stored encrypted (AES-GCM, key-encryption key from the
   environment).
 - **Checked signatures are remembered for 5 minutes** (`VerifiedTokens`): the gateway and each service check a
-  token's RSA signature once, then only its expiry and issuer. A withdrawn key therefore stops working within
+  token's signature once, then only its expiry and issuer. A withdrawn key therefore stops working within
   5 minutes. Checking it on every request took over half of a small request's CPU time on the free deploy.
 - **Refresh tokens:** 256-bit random, stored server-side only as a SHA-256 hash, returned in the
   response body with `Cache-Control: no-store`. Each use rotates the token within its `family_id`. If
@@ -169,7 +169,7 @@ Posting descriptions and alert emails are untrusted input that reaches the model
 
 | Threat | Example | Mitigation |
 | --- | --- | --- |
-| **S**poofing | Forged JWT; client sends `X-User-Id` | RS256 + JWKS validated at gateway and service; headers stripped; invite-only sign-up |
+| **S**poofing | Forged JWT; client sends `X-User-Id` | ES256 + JWKS validated at gateway and service; headers stripped; invite-only sign-up |
 | **S**poofing | Stolen refresh token | Rotation with reuse detection revokes the family; strict CSP; HttpOnly cookie as planned hardening |
 | **T**ampering | Altering another user's application via ID guessing | Subject-scoped queries, UUIDv7 IDs, 404 on foreign IDs, tests per service |
 | **T**ampering | Poisoned Kafka record | Kafka not exposed outside the network; schema-checked deserialization; DLT after retries |

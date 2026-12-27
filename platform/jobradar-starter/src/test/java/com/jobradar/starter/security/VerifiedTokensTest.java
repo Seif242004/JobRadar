@@ -51,7 +51,7 @@ class VerifiedTokensTest {
             }
             return Jwt.withTokenValue(token).header("alg", "RS256").subject("u1").expiresAt(expiresAt).build();
         };
-        decoder = VerifiedTokens.in(signature, expiry, time);
+        decoder = new VerifiedTokens(expiry, time).before(signature);
     }
 
     @Test
@@ -79,6 +79,17 @@ class VerifiedTokensTest {
         }
 
         assertThat(checks).hasValue(2);
+    }
+
+    @Test
+    void sharesCheckedTokensOnlyBetweenThoseWhoTrustTheSameKeys() {
+        JwtTimestampValidator any = new JwtTimestampValidator();
+        VerifiedTokens.trusting("keys a", any, time)
+                .remember("t", Jwt.withTokenValue("t").header("alg", "ES256").subject("u1").build());
+
+        assertThat(VerifiedTokens.trusting("keys a", any, time).find("t")).isPresent();
+        assertThat(VerifiedTokens.trusting("keys b", any, time).find("t")).isEmpty();
+        assertThat(new VerifiedTokens(any, time).find("t")).isEmpty();
     }
 
     @Test

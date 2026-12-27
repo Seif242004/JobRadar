@@ -29,7 +29,9 @@ public class LocalJwtDecoderConfig {
 
     @Bean
     JwtDecoder jwtDecoder(SigningKeys signingKeys, JobRadarProperties properties, Clock clock) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(signingKeys.jwkSource()).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(signingKeys.jwkSource())
+                .jwsAlgorithms(algorithms -> algorithms.addAll(VerifiedTokens.ALGORITHMS))
+                .build();
         JwtTimestampValidator expiry = new JwtTimestampValidator();
         expiry.setClock(clock);
         List<OAuth2TokenValidator<Jwt>> checks = new ArrayList<>(List.of(expiry));
@@ -40,6 +42,6 @@ public class LocalJwtDecoderConfig {
         // The given timestamp check replaces the default one, which would read the system clock.
         OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithValidators(checks);
         decoder.setJwtValidator(validator);
-        return VerifiedTokens.in(decoder, validator, clock);
+        return new VerifiedTokens(validator, clock).before(decoder);
     }
 }

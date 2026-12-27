@@ -85,7 +85,7 @@ class IdentityFlowIT {
         // JWKS lists the active key.
         Response jwks = get("/.well-known/jwks.json", null);
         assertThat(jwks.status()).isEqualTo(200);
-        assertThat(jwks.body().get("keys").toString()).contains("RS256");
+        assertThat(jwks.body().get("keys").toString()).contains("ES256");
 
         // The admin issues an invite; a user registers with it.
         Response invite = post("/invites", adminToken, Map.of("email", "seif@jobradar.test"));

@@ -14,7 +14,7 @@ complete. The owner wants to understand token-based auth in depth, and nothing m
 A dedicated identity-service that:
 
 - handles invite-only registration, login, logout and account deletion;
-- issues **RS256 access tokens** (15 minutes) whose public keys are published at
+- issues **ES256 access tokens** (15 minutes) whose public keys are published at
   `/.well-known/jwks.json`; the gateway and every service validate locally;
 - issues **opaque refresh tokens** stored hashed, rotated on every use, grouped in families with
   **reuse detection** (a replayed old token revokes the family);
@@ -33,6 +33,14 @@ for signing in identity ([12](../12-observability-and-security.md#authentication
 - Security-critical code is ours to get right: hashing, rotation, key storage. It is covered by
   focused unit tests and the threat model, and kept small.
 - No social login in v2.0; Google sign-in can be added as another grant later.
+
+## Changed December 2026: ES256 instead of RS256
+
+Signing one token with a 2048-bit RSA key took 14 ms of CPU on the free deploy, and 0.5 ms with a P-256 key.
+On a tenth of a CPU, where every app open signs a token, that was about half of the work. The hourly
+maintenance job replaces an active RSA key by an EC one; both kinds stay accepted until the last RSA token
+has expired. A server from before this change can't read the EC key: to go back to one, delete the `ACTIVE`
+row in `identity.signing_key` first, and it makes itself a new RSA key.
 
 ## Alternatives considered
 

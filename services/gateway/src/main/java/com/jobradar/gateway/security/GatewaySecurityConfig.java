@@ -30,7 +30,7 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
 import reactor.core.publisher.Mono;
 
 /**
- * The gateway's edge check: a valid RS256 access token from identity-service (signature against its
+ * The gateway's edge check: a valid access token from identity-service (signature against its
  * JWKS, expiry, issuer) on every route except the public ones. Services check the token again; the
  * gateway's job is to turn anonymous and forged traffic away before it reaches them.
  *
@@ -81,12 +81,13 @@ public class GatewaySecurityConfig {
     ReactiveJwtDecoder reactiveJwtDecoder(GatewayProperties properties) {
         NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder
                 .withJwkSetUri(properties.jwksUri().toString())
+                .jwsAlgorithms(algorithms -> algorithms.addAll(VerifiedTokens.ALGORITHMS))
                 .build();
         OAuth2TokenValidator<Jwt> validator = properties.issuer() == null || properties.issuer().isBlank()
                 ? JwtValidators.createDefault()
                 : JwtValidators.createDefaultWithIssuer(properties.issuer());
         decoder.setJwtValidator(validator);
-        VerifiedTokens verified = new VerifiedTokens(validator, Clock.systemUTC());
+        VerifiedTokens verified = VerifiedTokens.trusting(properties.jwksUri(), validator, Clock.systemUTC());
         return token -> Mono.justOrEmpty(verified.find(token))
                 .switchIfEmpty(Mono.defer(() -> decoder.decode(token)
                         .doOnNext(jwt -> verified.remember(token, jwt))));
