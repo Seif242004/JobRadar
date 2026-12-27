@@ -719,6 +719,7 @@ jobradar:
         config:
           sitemapUrl: https://opportunities.vodafone.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:Cairo|New-Cairo|Giza|Alexandria|Egypt)-(?!.*\b(?:senior|sr|lead|leader|head|manager|director|principal|architect|sme|expert)\b).+/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'vodafone:'
           companyName: Vodafone
@@ -732,6 +733,7 @@ jobradar:
         config:
           sitemapUrl: https://careers.capgemini.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:Cairo|New-Cairo|Giza|Alexandria|Egypt)-(?!.*\b(?:senior|sr|lead|leader|head|manager|director|principal|architect|sme|expert)\b).+/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'capgemini:'
           companyName: Capgemini
@@ -855,6 +857,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.ey.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'ey:'
           companyName: EY
@@ -870,6 +873,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.atos.net/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'atos:'
           companyName: Atos
@@ -885,6 +889,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.aramex.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'aramex:'
           companyName: Aramex
@@ -900,6 +905,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.cmacgm-group.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'cma-cgm:'
           companyName: CMA CGM
@@ -915,6 +921,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.standardchartered.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'standard-chartered:'
           companyName: Standard Chartered
@@ -930,6 +937,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.boehringer-ingelheim.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'boehringer:'
           companyName: Boehringer Ingelheim
@@ -945,6 +953,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.jti.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'jti:'
           companyName: JTI
@@ -960,6 +969,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.juhayna.com/sitemap.xml
           jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          location: Egypt
           idPattern: /(\d+)/?$
           idPrefix: 'juhayna:'
           companyName: Juhayna
@@ -1358,6 +1368,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.loreal.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'loreal:'
           companyName: L'Oréal
@@ -1373,6 +1384,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.unilever.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'unilever:'
           companyName: Unilever
@@ -1388,6 +1400,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://jobs.sanofi.com/sitemap.xml
           jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'sanofi:'
           companyName: Sanofi
@@ -1403,6 +1416,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.astrazeneca.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'astrazeneca:'
           companyName: AstraZeneca
@@ -1418,6 +1432,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.halliburton.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'halliburton:'
           companyName: Halliburton
@@ -1433,6 +1448,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://careers.synopsys.com/sitemap.xml
           jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          location: Egypt
           idPattern: /(\d+)$
           idPrefix: 'synopsys:'
           companyName: Synopsys
@@ -1486,6 +1502,7 @@ jobradar:
           sitemapUrl: https://careers.deliveryhero.com/sitemap.xml
           sitemapInclude: sitemap
           jobUrlPattern: (?i)/job/.+-in-.*egypt-jid-\d+$
+          location: Egypt
           idPattern: -jid-(\d+)$
           idPrefix: 'delivery-hero:'
           companyName: talabat (Delivery Hero)
@@ -1501,6 +1518,7 @@ jobradar:
           maxAgeDays: 365
           sitemapUrl: https://www.careers.jnj.com/sitemap.xml
           jobUrlPattern: /en/jobs/r-\d+/[^/]*egypt/$
+          location: Egypt
           idPattern: /jobs/r-(\d+)/
           idPrefix: 'jnj:'
           companyName: Johnson & Johnson
