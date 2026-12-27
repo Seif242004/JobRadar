@@ -10,7 +10,8 @@ import java.util.Optional;
 
 /**
  * Base of the ATS board connectors: one source per company board, configured with
- * {@code boardToken} and optionally {@code companyName}. One request lists the whole board, so a
+ * {@code boardToken}, optionally {@code companyName}, and optionally {@code keywords}: a word the title must
+ * contain, for a company that hires far more than software people. One request lists the whole board, so a
  * posting missing from it really is gone ({@link #completeListing()}).
  *
  * <p>A board that answers 404 (renamed or removed token) fails its run, which shows on
@@ -26,16 +27,17 @@ abstract class BoardConnector implements SourceConnector, AtsJobSource {
     @Override
     public final List<RawPosting> fetch(SourceDefinition source) {
         String token = source.config().require("boardToken");
+        List<String> keywords = TextFilters.normalised(source.config().strings("keywords"));
         return fetchBoard(token, source.config().string("companyName", token), source.rateLimitPerMinute(),
-                source.config());
+                source.config()).stream().filter(p -> TextFilters.anyKeyword(p.title(), keywords)).toList();
     }
 
     /** Reads every open posting of one board. */
     abstract List<RawPosting> fetchBoard(String token, String companyName, int perMinute);
 
     /**
-     * Reads one board with the source's other settings. Connectors with board options (a regional
-     * host, a country filter) override this; the rest ignore the extra settings.
+     * Reads one board with the source's other settings. A connector with board options (a country
+     * filter) overrides this; the rest ignore the extra settings.
      */
     List<RawPosting> fetchBoard(String token, String companyName, int perMinute, SourceConfig config) {
         return fetchBoard(token, companyName, perMinute);

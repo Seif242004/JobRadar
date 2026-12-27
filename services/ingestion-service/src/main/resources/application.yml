@@ -150,6 +150,15 @@ jobradar:
           locations: Egypt
           queries: software, developer, AI engineer
           keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
+      # Fresh-graduate roles, which Egyptian employers rarely title "junior" or "intern".
+      - key: workable:egypt-graduates
+        type: workable
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+          queries: fresh graduate, trainee
+          keywords: software, developer, engineer, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, flutter, odoo, programmer, it
       - key: workable:uae
         type: workable
         schedule: PT6H
@@ -211,12 +220,14 @@ jobradar:
           boardToken: tamara
           companyName: Tamara
       # Robusta's board answers 404 (checked 2026-12-25); kept switched off so its stored row stops running.
+      # offReason tells the admin's page why: closed (the board is gone) or moved (another source reads it).
       - key: workable-board:robusta
         type: workable-board
         schedule: PT1H
         enabled: false
         rate-limit-per-minute: 6
         config:
+          offReason: closed
           boardToken: robusta
           companyName: Robusta
       - key: greenhouse:n26
@@ -324,6 +335,7 @@ jobradar:
         schedule: PT1H
         enabled: false
         config:
+          offReason: closed
           boardToken: sylndr
           companyName: Sylndr
       - key: workable-board:finaira
@@ -411,6 +423,7 @@ jobradar:
         schedule: PT1H
         enabled: false
         config:
+          offReason: closed
           boardToken: maxab
           companyName: MaxAB
       - key: recruitee:elmenus
@@ -451,15 +464,21 @@ jobradar:
         config:
           boardToken: soum
           companyName: Soum
+      # Ziina moved from Greenhouse to Ashby (checked 2026-12-27).
       - key: greenhouse:ziina
         type: greenhouse
         schedule: PT2H
         enabled: false
         config:
+          offReason: moved
           boardToken: ziina
           companyName: Ziina
-          # On Greenhouse's EU instance; off for the same reason as Raisin and IONOS below.
-          region: eu
+      - key: ashby:ziina
+        type: ashby
+        schedule: PT2H
+        config:
+          boardToken: ziina
+          companyName: Ziina
       - key: greenhouse:cobblestoneenergy4
         type: greenhouse
         schedule: PT2H
@@ -500,30 +519,79 @@ jobradar:
           boardToken: TeamViewer1
           companyName: TeamViewer
           country: de
-      # Greenhouse's EU instance (job-boards.eu.greenhouse.io): its API host does not resolve
-      # (source check 2026-12-19), so these boards are switched off until another way is found.
+      # On Greenhouse's EU instance (job-boards.eu.greenhouse.io). The usual API address serves these boards
+      # too (checked 2026-12-27); an EU address never existed, which is why they were off from 2026-12-19.
       - key: greenhouse:raisin
         type: greenhouse
-        schedule: PT1H
-        enabled: false
+        schedule: PT2H
         config:
           boardToken: raisin
           companyName: Raisin
-          region: eu
+          keywords: &techWords software, developer, engineer, entwickler, backend, frontend, back-end, front-end, full stack, full-stack, data, devops, java, python, react, angular, node, nodejs, .net, machine learning, ai, ml, cloud, qa, test, mobile, android, ios, platform, security, cyber, programmer, it, intern, internship, praktik, werkstudent, working student, trainee, graduate
       - key: greenhouse:ionos
         type: greenhouse
-        schedule: PT1H
-        enabled: false
+        schedule: PT2H
         config:
           boardToken: ionos2
           companyName: IONOS
-          region: eu
+          keywords: *techWords
       - key: lever:quantco
         type: lever
         schedule: PT1H
         config:
           boardToken: quantco-
           companyName: QuantCo
+      # Added 2026-12-27: Egyptian employers whose own Workable boards listed open software roles in Cairo, Maadi
+      # or 6th of October (Advansys alone had four junior developer roles). They hire for every profession, so
+      # keywords keep the tech titles, and nothing else is stored.
+      - key: workable-board:advansys-esc-1
+        type: workable-board
+        schedule: PT3H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: advansys-esc-1
+          companyName: Advansys
+          keywords: *techWords
+      - key: workable-board:sumerge-1
+        type: workable-board
+        schedule: PT6H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: sumerge-1
+          companyName: Sumerge
+          keywords: *techWords
+      - key: workable-board:nawy-real-estate
+        type: workable-board
+        schedule: PT6H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: nawy-real-estate
+          companyName: Nawy
+          keywords: *techWords
+      - key: workable-board:dsquares-loyalty-dmcc
+        type: workable-board
+        schedule: PT6H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: dsquares-loyalty-dmcc
+          companyName: Dsquares
+          keywords: *techWords
+      - key: workable-board:bluecloud-technologies
+        type: workable-board
+        schedule: PT6H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: bluecloud-technologies
+          companyName: BlueCloud Technologies
+          keywords: *techWords
+      - key: workable-board:ssc-hr
+        type: workable-board
+        schedule: PT6H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: ssc-hr
+          companyName: SSC HR Solutions
+          keywords: *techWords
       # Public job boards, read logged out like a search engine: listing pages and job pages that
       # robots.txt allows, a few pages a minute, paused for 12 hours on any block or human check.
       # JOBRADAR_PUBLIC_BOARDS=false turns both off. See docs/v2/18-job-sources.md for the risks.
@@ -633,6 +701,32 @@ jobradar:
           idPrefix: 'capgemini:'
           companyName: Capgemini
           keywords: software, developer, engineer, devops, data, ai-, machine-learning, cloud, security, java, python, angular, technical, intern, trainee, graduate, student, work-experience
+          maxJobsPerRun: 30
+      # Siemens in Egypt, most of it Siemens EDA's software teams in New Cairo and their student programme (SSP).
+      # The career site runs on Avature: robots.txt allows the search and the job pages. An address there is only
+      # a number, so the listing's own link text picks the software jobs below senior level (35 software jobs in
+      # Cairo on 2026-12-27, six to a page). Same rules as the public boards above.
+      - key: avature:siemens-egypt
+        type: avature
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=0,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=6,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=12,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=18,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=24,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=30,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/intern%20Cairo
+          jobUrlPattern: ^https://jobs\.siemens\.com/en_US/externaljobs/JobDetail/\d+$
+          idPattern: /JobDetail/(\d+)$
+          idPrefix: 'siemens:'
+          companyName: Siemens
+          location: Cairo, Egypt
+          titlePattern: (?i)^(?!.*\b(?:senior|sr|staff|lead|leader|head|manager|director|principal|architect|expert)\b).*\b(?:software|sw|developer|engineer|data|devops|qa|ai|ml|cloud|r&d|java|python|c\+\+|ssp|genesis|graduate|student)\b
+          postedPattern: Posted since:?\s*(\d{1,2}-[A-Za-z]{3}-\d{4})
           maxJobsPerRun: 30
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days

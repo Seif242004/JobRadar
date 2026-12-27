@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jobradar.ingestion.application.CompanyTrackingService;
 import com.jobradar.ingestion.application.SourceService;
+import com.jobradar.ingestion.application.SourceStats;
+import com.jobradar.ingestion.application.SourceStatsService;
 import com.jobradar.ingestion.application.SourceView;
 import com.jobradar.ingestion.domain.RunStatus;
 import com.jobradar.ingestion.domain.SourceConfig;
@@ -50,6 +52,9 @@ class SourceControllerTests {
     @MockitoBean
     CompanyTrackingService tracking;
 
+    @MockitoBean
+    SourceStatsService stats;
+
     @Test
     void anyoneSignedInCanTrackACompanyAndSeesItsCompanyName() throws Exception {
         SourceDefinition careem = new SourceDefinition("greenhouse:careem", "greenhouse",
@@ -66,6 +71,28 @@ class SourceControllerTests {
                 .andExpect(jsonPath("$.companyName").value("Careem"))
                 .andExpect(jsonPath("$.tracked").value(true))
                 .andExpect(jsonPath("$.config").doesNotExist());
+    }
+
+    @Test
+    void onlyAnAdminSeesWhatEachSourceBrings() throws Exception {
+        given(stats.stats()).willReturn(new SourceStats(STARTED, 12, 3,
+                List.of(new SourceStats.PerSource("lever:bosta", 12, 3))));
+
+        mvc.perform(get("/sources/stats").with(user())).andExpect(status().isForbidden());
+        mvc.perform(get("/sources/stats").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openJobs").value(12))
+                .andExpect(jsonPath("$.sources[0].key").value("lever:bosta"))
+                .andExpect(jsonPath("$.sources[0].newToday").value(3));
+    }
+
+    @Test
+    void aSwitchedOffSourceSaysWhy() throws Exception {
+        SourceDefinition maxab = new SourceDefinition("breezy:maxab", "breezy",
+                new SourceConfig(Map.of("companyName", "MaxAB", "offReason", "closed")), false, "PT1H", 4, null, null);
+        given(sources.list()).willReturn(List.of(new SourceView(maxab, true, null, false, SourceHealth.OFF)));
+
+        mvc.perform(get("/sources").with(user())).andExpect(jsonPath("$.items[0].offReason").value("closed"));
     }
 
     private static SourceRun run() {

@@ -2,6 +2,8 @@ package com.jobradar.ingestion.api;
 
 import com.jobradar.ingestion.application.CompanyTrackingService;
 import com.jobradar.ingestion.application.SourceService;
+import com.jobradar.ingestion.application.SourceStats;
+import com.jobradar.ingestion.application.SourceStatsService;
 import com.jobradar.ingestion.domain.SourceRun;
 import com.jobradar.starter.security.CurrentUser;
 import com.jobradar.starter.web.CursorPage;
@@ -30,8 +32,10 @@ class SourceController {
 
     private final SourceService sources;
     private final CompanyTrackingService tracking;
+    private final SourceStatsService stats;
 
-    SourceController(SourceService sources, CompanyTrackingService tracking) {
+    SourceController(SourceService sources, CompanyTrackingService tracking, SourceStatsService stats) {
+        this.stats = stats;
         this.sources = sources;
         this.tracking = tracking;
     }
@@ -58,6 +62,13 @@ class SourceController {
 
     static Map<String, List<SourceResponse>> items(SourceService sources) {
         return Map.of("items", sources.list().stream().map(SourceResponse::of).toList());
+    }
+
+    /** What each source brings: open jobs, new ones today and when a source last ran. */
+    @GetMapping("/stats")
+    @PreAuthorize("hasRole('ADMIN')")
+    SourceStats stats() {
+        return stats.stats();
     }
 
     /** Starts a run now; 202 with the run's ID, which {@code GET /sources/{key}/runs} then shows. */

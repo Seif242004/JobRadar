@@ -103,6 +103,16 @@ class IdentityFlowIT {
         assertThat(me.string("email")).isEqualTo("seif@jobradar.test");
         UUID userId = UUID.fromString(me.string("id"));
 
+        // The admin's pages count and list people; anyone else is refused.
+        Response overview = get("/admin/overview", adminToken);
+        assertThat(overview.status()).isEqualTo(200);
+        assertThat(overview.body().get("people").toString()).isEqualTo("2");
+        assertThat(overview.body().get("seenThisWeek").toString()).isEqualTo("2");
+        assertThat(Long.parseLong(overview.body().get("databaseBytes").toString())).isPositive();
+        assertThat(get("/admin/people?q=SEIF", adminToken).body().get("items").toString())
+                .contains("seif@jobradar.test", "lastSeenAt").doesNotContain("admin@jobradar.test", "password");
+        assertThat(get("/admin/people", registered.string("accessToken")).status()).isEqualTo(403);
+
         // Refresh rotation and reuse detection.
         String first = registered.string("refreshToken");
         Response rotated = post("/auth/refresh", null, Map.of("refreshToken", first));

@@ -10,7 +10,8 @@ declare
 begin
     if to_regclass('identity.app_user') is not null then
         select count(*) into n from identity.app_user;
-        raise notice 'status users: %', n;
+        select count(*) into recent from identity.app_user_role where role = 'ADMIN';
+        raise notice 'status users: % (% admin)', n, recent;
     end if;
     -- Sign-in health: a new signing key on every start, or many sessions ended early, means people
     -- get signed out. A refresh rotates a token; a session ends early on sign-out or token reuse.
@@ -73,6 +74,24 @@ begin
             raise notice 'status source %: % runs in 24 hours, % listed, % new, % changed',
                 r.source_key, r.runs, r.listed, r.added, r.changed;
         end loop;
+    end if;
+
+    -- Every source that is not simply working: switched off, paused, never run, or its last run failed.
+    -- Companies people chose to follow are counted, not named.
+    if to_regclass('ingestion.source') is not null then
+        for r in select case when s.config ? 'trackedBy' then 'a followed company' else s.key end as source,
+                        case when s.paused then 'paused' when not s.enabled then 'off'
+                             when last.status is null then 'never run' else lower(last.status) end as state,
+                        count(*) as sources
+                 from ingestion.source s
+                 left join lateral (select status from ingestion.source_run x where x.source_key = s.key
+                                    order by started_at desc limit 1) last on true
+                 where s.paused or not s.enabled or last.status is distinct from 'SUCCEEDED'
+                 group by 1, 2 order by 2, 1 loop
+            raise notice 'status source % is % (%)', r.source, r.state, r.sources;
+        end loop;
+        select count(*), count(*) filter (where enabled and not paused) into n, recent from ingestion.source;
+        raise notice 'status sources: % (% on)', n, recent;
     end if;
 
     -- The keep-awake job (deploy/free/keep-awake.sql) and how the website answered its pings.

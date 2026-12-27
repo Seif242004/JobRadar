@@ -121,6 +121,18 @@ SOURCES = [
     # Added 2026-12-26.
     ("successfactors:vodafone", "https://opportunities.vodafone.com/sitemap.xml", count_links(r"/job/(?:Cairo|Giza)-[^<]+"), True),
     ("successfactors:capgemini", "https://careers.capgemini.com/sitemap.xml", count_links(r"/job/(?:Cairo|Giza)-[^<]+"), True),
+    # Added 2026-12-27.
+    ("greenhouse:raisin", "https://boards-api.greenhouse.io/v1/boards/raisin/jobs", count_greenhouse, False),
+    ("greenhouse:ionos", "https://boards-api.greenhouse.io/v1/boards/ionos2/jobs", count_greenhouse, False),
+    ("ashby:ziina", "https://api.ashbyhq.com/posting-api/job-board/ziina", count_json("jobs"), False),
+    ("workable-board:advansys-esc-1", "https://apply.workable.com/api/v1/widget/accounts/advansys-esc-1?details=true", count_json("jobs"), False),
+    ("workable-board:sumerge-1", "https://apply.workable.com/api/v1/widget/accounts/sumerge-1?details=true", count_json("jobs"), False),
+    ("workable-board:nawy-real-estate", "https://apply.workable.com/api/v1/widget/accounts/nawy-real-estate?details=true", count_json("jobs"), False),
+    ("workable-board:dsquares-loyalty-dmcc", "https://apply.workable.com/api/v1/widget/accounts/dsquares-loyalty-dmcc?details=true", count_json("jobs"), False),
+    ("workable-board:bluecloud-technologies", "https://apply.workable.com/api/v1/widget/accounts/bluecloud-technologies?details=true", count_json("jobs"), False),
+    ("workable-board:ssc-hr", "https://apply.workable.com/api/v1/widget/accounts/ssc-hr?details=true", count_json("jobs"), False),
+    ("avature:siemens-egypt", "https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=0",
+     count_links(r"/externaljobs/JobDetail/\d+"), True),
     ("wuzzuf:egypt-tech", "https://wuzzuf.net/a/IT-Software-Development-Jobs-in-Egypt",
      count_links(r"https://wuzzuf\.net/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*|/jobs/p/[A-Za-z0-9]+-[^\"'?#\s<]*"), True),
     ("bayt:egypt-uae-tech", "https://www.bayt.com/en/egypt/jobs/",

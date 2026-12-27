@@ -99,6 +99,40 @@ class PublicBoardConnectorTests {
     }
 
     @Test
+    void readsASiteWhoseJobPagesCarryNoJobDataWithTheTitleFromItsListing() {
+        String site = "https://jobs.example.com";
+        String listing = site + "/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=0";
+        String job = site + "/en_US/externaljobs/JobDetail/532664";
+        SourceDefinition cairo = Sources.of("avature:example", "avature", Map.of(
+                "listingUrls", listing, "jobUrlPattern", "/externaljobs/JobDetail/\\d+$",
+                "idPattern", "/JobDetail/(\\d+)$", "idPrefix", "example:", "companyName", "Example", "location", "Cairo, Egypt",
+                "titlePattern", "(?i)^(?!.*\\bsenior\\b).*\\bsoftware\\b",
+                "postedPattern", "Posted since:?\\s*(\\d{1,2}-[A-Za-z]{3}-\\d{4})"));
+        http.on(site + "/robots.txt", FetchResponse.ok("User-agent: *\nAllow: /externaljobs\nDisallow: /*/externaljobs/*qtvc=\n"))
+                .on(listing, FetchResponse.ok("""
+                        <article><h3><a href="/en_US/externaljobs/JobDetail/532664">Software Development Engineer</a></h3>
+                        <span>New Cairo, Al Qahirah, Egypt</span><a href="/en_US/externaljobs/JobDetail/532664">Read more</a></article>
+                        <article><h3><a href="/en_US/externaljobs/JobDetail/528578">Senior Software Engineer</a></h3></article>
+                        <article><h3><a href="/en_US/externaljobs/JobDetail/524654">Payroll Specialist</a></h3></article>"""))
+                .on(job, FetchResponse.ok("""
+                        <html><head><title>Job details | Example jobs</title><meta property="og:site_name" content="Example jobs">
+                        </head><body><nav>Menu</nav><main><h2>Software Development Engineer</h2>
+                        <div>Posted since</div><div>11-Dec-2026</div><p>Build design tools in C++.</p></main></body></html>"""));
+
+        assertThat(new PublicBoardConnector("avature", http, Fixtures.noWaitLimiter(), robots, clock).fetch(cairo))
+                .singleElement().satisfies(p -> {
+                    assertThat(p.externalId()).isEqualTo("example:532664");
+                    assertThat(p.title()).isEqualTo("Software Development Engineer");
+                    assertThat(p.companyName()).isEqualTo("Example");
+                    assertThat(p.location()).isEqualTo("Cairo, Egypt");
+                    assertThat(p.description()).contains("Build design tools in C++.").doesNotContain("Menu");
+                    assertThat(p.postedAt()).isEqualTo(Instant.parse("2026-12-11T00:00:00Z"));
+                });
+        // robots.txt, the listing and the one job that fits: the others were never opened.
+        assertThat(http.requested).hasSize(3);
+    }
+
+    @Test
     void aJobPageReadInTheLastDayIsNotDownloadedAgain() {
         http.fixture(LISTING, "wuzzuf/listing.html").fixture(JAVA_JOB, "wuzzuf/job.html");
 

@@ -1,5 +1,6 @@
 package com.jobradar.ingestion.application.port;
 
+import com.jobradar.ingestion.application.SourceStats;
 import com.jobradar.ingestion.domain.Posting;
 import java.time.Instant;
 import java.util.Collection;
@@ -48,6 +49,9 @@ public interface PostingStore {
      * @param alias       the listing was merged into another source's posting
      */
     record Listed(UUID postingId, String fingerprint, String sourceKey, boolean open, String closeReason, boolean alias) {}
+
+    /** Open jobs of every source and how many of them were first seen at or after {@code since}. */
+    List<SourceStats.PerSource> countOpenBySource(Instant since);
 
     void insert(Posting posting);
 

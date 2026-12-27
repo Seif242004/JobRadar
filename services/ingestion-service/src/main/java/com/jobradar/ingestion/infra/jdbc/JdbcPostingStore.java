@@ -7,6 +7,7 @@ import static com.jobradar.ingestion.infra.jdbc.Sql.ts;
 import com.jobradar.contracts.events.ApplyChannel;
 import com.jobradar.contracts.events.RemotePolicy;
 import com.jobradar.ingestion.application.port.PostingSearch;
+import com.jobradar.ingestion.application.SourceStats;
 import com.jobradar.ingestion.application.port.PostingStore;
 import com.jobradar.ingestion.domain.JobType;
 import com.jobradar.ingestion.domain.Level;
@@ -199,6 +200,18 @@ class JdbcPostingStore implements PostingStore {
                 """)
                 .params(params(p))
                 .update();
+    }
+
+    @Override
+    public List<SourceStats.PerSource> countOpenBySource(Instant since) {
+        return jdbc.sql("""
+                select source_key, count(*) as open_jobs, count(*) filter (where first_seen_at >= :since) as new_jobs
+                from posting where closed_at is null group by source_key order by source_key nulls last
+                """)
+                .param("since", ts(since))
+                .query((rs, n) -> new SourceStats.PerSource(rs.getString("source_key"), rs.getLong("open_jobs"),
+                        rs.getLong("new_jobs")))
+                .list();
     }
 
     @Override

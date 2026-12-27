@@ -45,6 +45,22 @@ class SourceServiceTests {
     }
 
     @Test
+    void aSourceWhoseKeyOnlyTheHourlyRefreshHoldsIsNotShownAsMissingIt() {
+        service.trigger("gmail:alerts");
+        queued.removeFirst().run();
+        gmail.configured = false; // the website's own server has no key
+
+        assertThat(service.view("gmail:alerts")).satisfies(v -> {
+            assertThat(v.configured()).isTrue();
+            assertThat(v.health()).isEqualTo(SourceHealth.OK);
+        });
+        assertThat(service.list().get(0).configured()).isTrue();
+
+        p.clock.advance(Duration.ofDays(10));
+        assertThat(service.view("gmail:alerts").health()).isEqualTo(SourceHealth.NEEDS_SETUP);
+    }
+
+    @Test
     void theListIsReadAgainAfterAMinuteOrAChangeMadeHere() {
         var first = service.list();
         sources.setPaused("remotive:all", true);
