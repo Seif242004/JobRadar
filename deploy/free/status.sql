@@ -86,6 +86,22 @@ begin
         end loop;
     end if;
 
+    -- Sources first read in the last 3 days: whether they bring jobs. A followed company is not named.
+    if to_regclass('ingestion.source_run') is not null then
+        for r in select case when s.config ? 'trackedBy' then 'a followed company' else s.key end as source, x.runs, x.listed, x.added,
+                        round(x.seconds) as seconds,
+                        (select count(*) from ingestion.posting p where p.source_key = s.key and p.closed_at is null) as open
+                 from ingestion.source s
+                 join (select source_key, count(*) as runs, max(fetched) as listed, sum(created) as added,
+                              max(extract(epoch from finished_at - started_at)) as seconds, min(started_at) as first_run
+                       from ingestion.source_run group by source_key) x on x.source_key = s.key
+                 where x.first_run > now() - interval '3 days'
+                 order by open desc, 1 loop
+            raise notice 'status new source %: % runs, longest % seconds, % listed, % new, % open now',
+                r.source, r.runs, r.seconds, r.listed, r.added, r.open;
+        end loop;
+    end if;
+
     -- Every source that is not simply working: switched off, paused, never run, or its last run failed.
     -- Companies people chose to follow are counted, not named.
     if to_regclass('ingestion.source') is not null then
