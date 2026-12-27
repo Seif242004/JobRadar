@@ -18,10 +18,7 @@ export function useSaveToBank(resume: Resume | null, profile: Profile | undefine
   const pending = resume ? newBullets(resume, profile) : [];
   const blocked = resume ? hasTemplateText(resume) : true;
   const save = useMutation({
-    mutationFn: async () => {
-      for (const b of pending) await profileApi.addBullet(b);
-      return pending.length;
-    },
+    mutationFn: () => profileApi.addBullets(pending),
     onSuccess: (n) => {
       void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
       toast.show(fmt(en.resume.bank.saved, { n }), 'success');

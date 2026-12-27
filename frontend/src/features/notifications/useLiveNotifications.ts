@@ -3,9 +3,12 @@ import { useEffect } from 'react';
 import { notificationSchema, notificationsApi } from '@/api/notifications';
 import { qk } from '@/api/queryKeys';
 import { useToast } from '@/components/ui/toastContext';
-import { SessionExpiredError } from '@/lib/http/errors';
+import { ApiError, SessionExpiredError } from '@/lib/http/errors';
 import { readSse } from '@/lib/sse';
 import { prependNotification, type NotificationsData } from './useNotifications';
+
+const FIRST_AFTER_MS = 2_500;
+const FULL_RETRY_MS = 5 * 60_000;
 
 /**
  * Keeps one SSE connection to /notifications/stream open while the app is mounted. New
@@ -22,6 +25,7 @@ export function useLiveNotifications() {
     let timer: number | undefined;
 
     const connect = async () => {
+      let full = false;
       try {
         const stream = await notificationsApi.stream(abort.signal);
         attempt = 0;
@@ -45,14 +49,20 @@ export function useLiveNotifications() {
         }
       } catch (error) {
         if (abort.signal.aborted || error instanceof SessionExpiredError) return;
+        full = error instanceof ApiError && error.status === 503;
       }
       if (abort.signal.aborted) return;
       attempt += 1;
-      const delay = Math.min(60_000, 1000 * 2 ** Math.min(attempt, 6)) * (0.75 + Math.random() * 0.5);
+      // No room for another live connection: look at what arrived meanwhile, and try again in a while.
+      if (full) void queryClient.invalidateQueries({ queryKey: qk.notifications.list });
+      const delay = full
+        ? FULL_RETRY_MS
+        : Math.min(60_000, 1000 * 2 ** Math.min(attempt, 6)) * (0.75 + Math.random() * 0.5);
       timer = window.setTimeout(() => void connect(), delay);
     };
 
-    void connect();
+    // Not while the first screen is still waiting for its own answers from a small server.
+    timer = window.setTimeout(() => void connect(), FIRST_AFTER_MS);
     return () => {
       abort.abort();
       window.clearTimeout(timer);

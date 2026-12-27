@@ -113,14 +113,16 @@ export const companySiteSchema = z.object({
 });
 export type CompanySite = z.infer<typeof companySiteSchema>;
 
+/** GET /sources, unwrapped to the list itself. */
+export const sourceListSchema = z.object({ items: z.array(sourceSchema) }).transform((r) => r.items);
+
 export const ingestionApi = {
   /** 201 new, 200 already in the catalog; the same key replays the first answer for 24 hours. */
   addManual: (input: ManualPostingInput, idempotencyKey = newIdempotencyKey()) =>
     request('/postings/manual', { method: 'POST', body: input, schema: postingSchema, idempotencyKey }),
   posting: (id: string, signal?: AbortSignal) =>
     request(`/postings/${encodeURIComponent(id)}`, { schema: postingSchema, signal }),
-  sources: (signal?: AbortSignal) =>
-    request('/sources', { schema: z.object({ items: z.array(sourceSchema) }), signal }).then((r) => r.items),
+  sources: (signal?: AbortSignal) => request('/sources', { schema: sourceListSchema, signal }),
   /** 201 when the board is new, 200 when the server already reads it. */
   track: (url: string, companyName?: string) =>
     request('/sources/track', { method: 'POST', body: { url, companyName }, schema: sourceSchema }),

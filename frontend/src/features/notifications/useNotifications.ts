@@ -1,5 +1,6 @@
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
-import { notificationsApi, type Notification } from '@/api/notifications';
+import { notificationsApi, notificationsPage, type Notification } from '@/api/notifications';
+import { fromOpening } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
 
 export type NotificationPage = Awaited<ReturnType<typeof notificationsApi.list>>;
@@ -8,7 +9,10 @@ export type NotificationsData = InfiniteData<NotificationPage, string | null>;
 export const useNotifications = () =>
   useInfiniteQuery({
     queryKey: qk.notifications.list,
-    queryFn: ({ pageParam, signal }) => notificationsApi.list(pageParam, signal),
+    queryFn: ({ pageParam, signal }) => {
+      const ask = () => notificationsApi.list(pageParam, signal);
+      return pageParam === null ? fromOpening('notifications', notificationsPage, ask) : ask();
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });

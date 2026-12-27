@@ -19,6 +19,8 @@ export const qk = {
     radar: (trackId?: string) => ['matches', 'radar', trackId ?? 'all'] as const,
     detail: (postingId: string) => ['matches', 'detail', postingId] as const,
     stats: ['matches', 'stats'] as const,
+    /** The server's mark for the radar list and counts kept here; see api/opening.ts. */
+    tag: ['matches', 'tag'] as const,
     facets: ['matches', 'facets'] as const,
   },
   posting: (id: string) => ['postings', id] as const,

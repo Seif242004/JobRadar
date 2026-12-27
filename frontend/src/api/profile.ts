@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { request } from '@/lib/http/client';
+import { ApiError } from '@/lib/http/errors';
 import { REMOTE_POLICIES, jobTypeSchema, levelSchema, qs, type RemotePolicy } from './common';
 
 /** profile-service via /api/profile/** (the gateway rewrites to /profiles/**). */
@@ -235,6 +236,20 @@ export const profileApi = {
     request(`${P}/bullets${qs(filter)}`, { schema: z.array(bulletSchema), signal }),
   addBullet: (input: BulletInput) =>
     request(`${P}/bullets`, { method: 'POST', body: input, schema: bulletSchema }),
+  /**
+   * The lines of a CV at once; ones the profile already has are skipped. Scoring the jobs against them
+   * happens in the background. An older server has no such address, so there they go one by one.
+   */
+  addBullets: async (bullets: BulletInput[]): Promise<number> => {
+    try {
+      const schema = z.array(bulletSchema);
+      return (await request(`${P}/bullets/batch`, { method: 'POST', body: { bullets }, schema })).length;
+    } catch (error) {
+      if (!(error instanceof ApiError) || (error.status !== 404 && error.status !== 405)) throw error;
+    }
+    for (const b of bullets) await profileApi.addBullet(b);
+    return bullets.length;
+  },
   /** Full replace (PUT). Works on drafts and active bullets, not archived ones. */
   updateBullet: (id: string, input: BulletInput) =>
     request(`${P}/bullets/${enc(id)}`, { method: 'PUT', body: input, schema: bulletSchema }),

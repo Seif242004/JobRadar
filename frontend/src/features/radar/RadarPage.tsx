@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FIT_LEVELS, type FitLevel, labelOf } from '@/api/common';
-import { ingestionApi } from '@/api/ingestion';
-import { levelOf, matchingApi, type MatchSummary } from '@/api/matching';
+import { ingestionApi, sourceListSchema } from '@/api/ingestion';
+import { levelOf, matchesPage, matchingApi, matchStatsSchema, type MatchSummary } from '@/api/matching';
+import { FRESH_MS, fromOpening, matchesFromOpening, radarDays } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
 import { fitColor, isNewJob } from '@/components/domain/bands';
 import { FitMark } from '@/components/domain/FitMark';
@@ -51,7 +52,7 @@ const windowLabel = (minutes: number) =>
     : fmt(t.windowDays, { n: Math.max(2, Math.round(minutes / DAY_MINUTES)) });
 
 /** New matches arrive about once an hour, so asking every minute mostly fetched the same list again. */
-const REFRESH_EVERY = 5 * 60_000;
+const REFRESH_EVERY = FRESH_MS.matches;
 
 /**
  * Today at a glance. Three numbers you can tap, the radar (newer is closer to the middle, colour
@@ -65,28 +66,40 @@ export function RadarPage() {
   const trackId = params.get('track') ?? undefined;
   const profile = useProfile();
   const tracks = useMemo(() => profile.data?.tracks ?? [], [profile.data]);
-  const maxAgeDays = Math.min(365, Math.max(1, profile.data?.preferences.maxPostingAgeDays ?? 21));
+  const maxAgeDays = radarDays(profile.data);
   const maxAge = maxAgeDays * DAY_MINUTES || DEFAULT_MAX_AGE_MINUTES;
+  const queryClient = useQueryClient();
   const actions = useMatchActions();
 
   // Ask only for jobs inside the user's age limit. The list is ranked by fit, so without this the
   // 100 best could all be older postings and the radar would show one or two dots.
+  const radarKey = [...qk.matches.radar(trackId), maxAgeDays];
   const radar = useQuery({
-    queryKey: [...qk.matches.radar(trackId), maxAgeDays],
-    queryFn: ({ signal }) =>
-      matchingApi.list({ trackId, limit: 100, postedWithinDays: maxAgeDays }, null, signal),
+    queryKey: radarKey,
+    queryFn: ({ signal }) => {
+      const ask = () => matchingApi.list({ trackId, limit: 100, postedWithinDays: maxAgeDays }, null, signal);
+      return trackId
+        ? ask()
+        : matchesFromOpening(queryClient, 'matches', radarKey, maxAgeDays, matchesPage, ask);
+    },
     enabled: !profile.isLoading,
     refetchInterval: REFRESH_EVERY,
+    staleTime: REFRESH_EVERY,
   });
   const stats = useQuery({
     queryKey: qk.matches.stats,
-    queryFn: ({ signal }) => matchingApi.stats(signal),
+    queryFn: ({ signal }) =>
+      matchesFromOpening(queryClient, 'stats', qk.matches.stats, maxAgeDays, matchStatsSchema, () =>
+        matchingApi.stats(signal),
+      ),
     refetchInterval: REFRESH_EVERY,
+    staleTime: REFRESH_EVERY,
   });
   const sources = useQuery({
     queryKey: qk.sources,
-    queryFn: ({ signal }) => ingestionApi.sources(signal),
-    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => fromOpening('sources', sourceListSchema, () => ingestionApi.sources(signal)),
+    // Only says when the sources last ran, which is once an hour.
+    staleTime: FRESH_MS.sources,
   });
 
   const { refetch: refetchRadar } = radar;

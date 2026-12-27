@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { setRefreshFn, setSessionExpiredHandler } from '@/lib/http/client';
 import { session } from '@/lib/http/session';
@@ -7,6 +7,9 @@ import { mockConfig } from '@/mocks/config';
 import { resetDb } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { TOUR_KEY } from '@/features/tour/tourStore';
+
+// A screen's code loads when it is first opened; with every test file running at once that can take over a second.
+configure({ asyncUtilTimeout: 4000 });
 
 mockConfig.latencyMs = 0;
 mockConfig.tokenDelayMs = 0;

@@ -839,7 +839,7 @@ export const en = {
       upToDate: 'Matching uses every line',
       hint: 'Copies your CV lines into the bullet bank, which matching and tailored CVs read from.',
       template: 'Replace the template text with your own before using it for matching.',
-      saved: 'Added {n} lines to your bullet bank.',
+      saved: 'Added {n} lines. Your matches update by themselves in a minute, so carry on.',
     },
     replaced: 'Started a new CV.',
     download: 'Download PDF',
