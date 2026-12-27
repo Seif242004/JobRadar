@@ -1,15 +1,23 @@
 package com.jobradar.application.application;
 
 import com.jobradar.application.application.port.ApplicationRepository;
+import com.jobradar.application.application.port.HistoryRepository;
 import com.jobradar.application.application.port.SendLedger;
 import com.jobradar.application.application.port.SendLedger.State;
 import com.jobradar.application.application.view.ApplicationView;
 import com.jobradar.application.domain.Actor;
 import com.jobradar.application.domain.Application;
 import com.jobradar.application.domain.GhostPolicy;
+import com.jobradar.application.domain.HistoryEntry;
 import com.jobradar.application.domain.IllegalTransitionException;
 import com.jobradar.contracts.events.ApplicationStatus;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -32,14 +40,16 @@ public class StatusService {
     public static final String SKIPPED = "skipped";
 
     private final ApplicationRepository applications;
+    private final HistoryRepository history;
     private final SendLedger ledger;
     private final Transitions transitions;
     private final GhostPolicy ghostPolicy;
     private final Clock clock;
 
-    public StatusService(ApplicationRepository applications, SendLedger ledger, Transitions transitions,
+    public StatusService(ApplicationRepository applications, HistoryRepository history, SendLedger ledger, Transitions transitions,
             GhostPolicy ghostPolicy, Clock clock) {
         this.applications = applications;
+        this.history = history;
         this.ledger = ledger;
         this.transitions = transitions;
         this.ghostPolicy = ghostPolicy;
@@ -90,6 +100,86 @@ public class StatusService {
         }
         transitions.move(application, ApplicationStatus.WITHDRAWN, Actor.USER, SKIPPED);
         return view(application);
+    }
+
+    /** Takes back the user's last change, as if it never happened. */
+    @Transactional
+    public ApplicationView undo(UUID userId, UUID applicationId) {
+        Application application = find(userId, applicationId);
+        List<HistoryEntry> entries = new ArrayList<>(history.findByApplicationIdOrderByOccurredAtAsc(applicationId));
+        // By stage and not only by time: creating and applying in one tap can carry the same instant.
+        HistoryEntry last = entries.reversed().stream().filter(application::mayUndo).findFirst()
+                .orElseThrow(Problems::nothingToUndo);
+        entries.remove(last);
+        if (entries.isEmpty() || entries.getLast().occurredAt().isAfter(last.occurredAt())) {
+            throw Problems.nothingToUndo();
+        }
+        transitions.undo(application, last, entries.getLast());
+        return view(application);
+    }
+
+    /** Corrects the day the user applied, with the steps before it, the statistics and the reminder. */
+    @Transactional
+    public ApplicationView appliedOn(UUID userId, UUID applicationId, LocalDate day) {
+        Application application = find(userId, applicationId);
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
+        // A day ahead of UTC is still today for someone east of it.
+        if (day.isAfter(today.plusDays(1)) || day.isBefore(today.minusYears(1))) {
+            throw Problems.badAppliedDate();
+        }
+        List<HistoryEntry> entries = history.findByApplicationIdOrderByOccurredAtAsc(applicationId);
+        HistoryEntry applied = entries.stream().filter(e -> e.toStatus() == ApplicationStatus.APPLIED_MANUALLY)
+                .reduce((a, b) -> b).orElseThrow(Problems::noDateToCorrect);
+        if (!application.sentByHand()) {
+            throw Problems.noDateToCorrect();
+        }
+        Instant noon = day.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC);
+        Instant when = noon.isAfter(now) ? now : noon;
+        // What came after stays after: an answer cannot be older than the application it answers.
+        for (HistoryEntry later : entries.subList(entries.indexOf(applied) + 1, entries.size())) {
+            if (!later.occurredAt().isAfter(when)) {
+                throw Problems.badAppliedDate();
+            }
+        }
+        for (HistoryEntry earlier : entries.subList(0, entries.indexOf(applied))) {
+            if (!earlier.occurredAt().isBefore(when)) {
+                replace(earlier, when.minusSeconds(1));
+            }
+        }
+        replace(applied, when);
+        application.appliedOn(when);
+        applications.save(application);
+        transitions.moveFollowUp(application);
+        return view(application);
+    }
+
+    private void replace(HistoryEntry entry, Instant when) {
+        history.delete(entry);
+        history.save(entry.at(when));
+    }
+
+    /** The user's own notes, at any stage. */
+    @Transactional
+    public ApplicationView writeNotes(UUID userId, UUID applicationId, String notes) {
+        Application application = find(userId, applicationId);
+        application.writeNotes(notes);
+        applications.save(application);
+        return view(application);
+    }
+
+    /** When the interview is; null when it is off. */
+    @Transactional
+    public ApplicationView planInterview(UUID userId, UUID applicationId, Instant at) {
+        Application application = find(userId, applicationId);
+        application.planInterview(at);
+        applications.save(application);
+        return view(application);
+    }
+
+    private Application find(UUID userId, UUID applicationId) {
+        return applications.findByIdAndUserId(applicationId, userId)
+                .orElseThrow(() -> Problems.applicationNotFound(applicationId));
     }
 
     @Transactional

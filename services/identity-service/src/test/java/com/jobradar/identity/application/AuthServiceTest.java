@@ -360,6 +360,18 @@ class AuthServiceTest {
         }
 
         @Test
+        void signingOutTheOthersKeepsThisDeviceAndThePassword() {
+            TokenPair otherDevice = auth.login("seif@example.com", PASSWORD, "10.0.0.2");
+
+            TokenPair fresh = auth.signOutOthers(userId);
+
+            assertThatThrownBy(() -> auth.refresh(firstSession.refreshToken())).isInstanceOf(ApiException.class);
+            assertThatThrownBy(() -> auth.refresh(otherDevice.refreshToken())).isInstanceOf(ApiException.class);
+            auth.refresh(fresh.refreshToken());
+            auth.login("seif@example.com", PASSWORD, "10.0.0.1");
+        }
+
+        @Test
         void aWrongCurrentPasswordChangesNothing() {
             assertThatThrownBy(() -> auth.changePassword(userId, "not my password", NEW_PASSWORD))
                     .isInstanceOfSatisfying(ApiException.class,

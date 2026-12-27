@@ -15,6 +15,8 @@ public enum NotificationKind {
     MATCH(EnumSet.of(ChannelKind.NTFY, ChannelKind.TELEGRAM, ChannelKind.WEB_PUSH), true),
     /** Several warm matches collected over a few hours. */
     WARM_BATCH(EnumSet.of(ChannelKind.NTFY, ChannelKind.TELEGRAM, ChannelKind.WEB_PUSH), true),
+    /** A job the user saved closes within two days. */
+    SAVED_CLOSING(EnumSet.of(ChannelKind.NTFY, ChannelKind.TELEGRAM, ChannelKind.WEB_PUSH), true),
     /** The morning summary; one per day, so it does not count towards the push cap. */
     DIGEST(EnumSet.allOf(ChannelKind.class), false),
     /** The copilot (or the user) proposed an application that waits for approval. */

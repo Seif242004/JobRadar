@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -98,6 +99,30 @@ class ApplicationController {
     @Operation(summary = "Record an outcome or a manual application (approval has its own endpoint)")
     ApplicationView changeStatus(CurrentUser user, @PathVariable UUID id, @Valid @RequestBody StatusRequest request) {
         return statuses.change(user.id(), id, request.status(), request.note());
+    }
+
+    @PostMapping("/{id}/undo")
+    @Operation(summary = "Take back the last change the user made; approvals and sent emails cannot be taken back")
+    ApplicationView undo(CurrentUser user, @PathVariable UUID id) {
+        return statuses.undo(user.id(), id);
+    }
+
+    @PutMapping("/{id}/notes")
+    @Operation(summary = "Write the user's own notes, at any stage; blank clears them")
+    ApplicationView notes(CurrentUser user, @PathVariable UUID id, @Valid @RequestBody NotesRequest request) {
+        return statuses.writeNotes(user.id(), id, request.notes());
+    }
+
+    @PutMapping("/{id}/applied-on")
+    @Operation(summary = "Correct the day the user applied on the site; the statistics and the reminder follow")
+    ApplicationView appliedOn(CurrentUser user, @PathVariable UUID id, @Valid @RequestBody AppliedOnRequest request) {
+        return statuses.appliedOn(user.id(), id, request.on());
+    }
+
+    @PutMapping("/{id}/interview")
+    @Operation(summary = "Write down when the interview is; null clears it")
+    ApplicationView interview(CurrentUser user, @PathVariable UUID id, @RequestBody InterviewRequest request) {
+        return statuses.planInterview(user.id(), id, request.at());
     }
 
     @PostMapping("/{id}/skip")

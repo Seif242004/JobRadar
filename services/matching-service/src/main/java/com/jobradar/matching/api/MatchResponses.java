@@ -55,7 +55,8 @@ final class MatchResponses {
 
     record Trust(Double score) {}
 
-    record Stats(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total) {}
+    record Stats(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total, long saved,
+            long hidden) {}
 
     record FeedbackResponse(UUID id, UUID postingId, FeedbackKind kind, Instant createdAt) {}
 
@@ -96,7 +97,8 @@ final class MatchResponses {
     }
 
     static Stats stats(MatchStats stats) {
-        return new Stats(stats.perBand(), stats.perFit(), stats.newHotToday(), stats.total());
+        return new Stats(stats.perBand(), stats.perFit(), stats.newHotToday(), stats.total(), stats.saved(),
+                stats.hidden());
     }
 
     private static String reason(MatchRecord m) {

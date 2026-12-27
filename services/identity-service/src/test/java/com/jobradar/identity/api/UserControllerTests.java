@@ -130,6 +130,17 @@ class UserControllerTests {
     }
 
     @Test
+    void signsOutTheOtherDevicesAndReturnsAFreshSession() throws Exception {
+        given(auth.signOutOthers(ID)).willReturn(new TokenPair("access", "refresh", 900));
+
+        mvc.perform(post("/users/me/sign-out-others").with(user()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh"));
+        mvc.perform(post("/users/me/sign-out-others")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void aWrongCurrentPasswordIs400() throws Exception {
         given(auth.changePassword(ID, "guess", "new passphrase!")).willThrow(IdentityProblems.wrongPassword());
 

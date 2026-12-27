@@ -24,6 +24,7 @@ import com.jobradar.matching.application.MatchScorer;
 import com.jobradar.matching.application.ScoreOptions;
 import com.jobradar.matching.application.port.BulletStore;
 import com.jobradar.matching.application.port.MatchFilters;
+import com.jobradar.matching.application.port.MatchSort;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.UserProfileStore;
@@ -342,6 +343,53 @@ class MatchingFlowIT {
             assertThat(matches.list(sara.userId(), only(false, level), BandWindow.at(now), null, 10)).hasSize(listed - 1);
             matches.clearFeedback(sara.userId(), fits.id());
         }
+        // Hidden: out of every list and count but its own, and the stamp says so, there and back.
+        var open = matches.counts(sara.userId(), BandWindow.at(now), now);
+        matches.setFeedback(sara.userId(), fits.id(), FeedbackKind.HIDDEN);
+        assertThat(matches.stamp(sara.userId())).isNotEqualTo(before);
+        assertThat(matches.list(sara.userId(), only(false, null), BandWindow.at(now), null, 10))
+                .extracting(m -> m.match().postingId()).containsExactly(closing.id());
+        assertThat(matches.list(sara.userId(), sorted(true, MatchSort.BEST), BandWindow.at(now), null, 10))
+                .extracting(m -> m.match().postingId()).containsExactly(fits.id());
+        var hidden = matches.counts(sara.userId(), BandWindow.at(now), now);
+        assertThat(hidden.hidden()).isEqualTo(1);
+        assertThat(hidden.total()).isEqualTo(open.total() - 1);
+        matches.clearFeedback(sara.userId(), fits.id());
+
+        // A search takes every word, wherever it stands in the posting.
+        for (var found : Map.of("spring CAIRO", 2, "acme graduates", 2, "spring berlin", 0, "100%", 0).entrySet()) {
+            var search = new MatchFilters(null, null, null, found.getKey(), List.of(), List.of(), false, List.of(),
+                    List.of(), List.of(), null, null, false, false, false, false, null);
+            assertThat(matches.list(sara.userId(), search, BandWindow.at(now), null, 10)).as(found.getKey())
+                    .hasSize(found.getValue());
+        }
+
+        // Every order, one row a page, gives each row once and in order.
+        for (MatchSort sort : List.of(MatchSort.BEST, MatchSort.NEWEST)) {
+            var all = matches.list(sara.userId(), sorted(false, sort), BandWindow.at(now), null, 10);
+            var paged = new java.util.ArrayList<UUID>();
+            MatchStore.Position after = null;
+            for (var row = matches.list(sara.userId(), sorted(false, sort), BandWindow.at(now), after, 1); !row.isEmpty();
+                    row = matches.list(sara.userId(), sorted(false, sort), BandWindow.at(now), after, 1)) {
+                paged.add(row.getFirst().match().postingId());
+                after = MatchStore.Position.of(row.getFirst(), sort);
+            }
+            assertThat(paged).hasSize(2).containsExactlyElementsOf(all.stream().map(m -> m.match().postingId()).toList());
+        }
+        assertThat(matches.list(sara.userId(), sorted(false, MatchSort.CLOSING), BandWindow.at(now), null, 10))
+                .extracting(m -> m.match().postingId()).as("only what still has a deadline ahead").containsExactly(closing.id());
+        assertThat(matches.list(sara.userId(), sorted(false, MatchSort.CLOSING),
+                BandWindow.at(now.plus(2, ChronoUnit.HOURS)), null, 10)).isEmpty();
+
+        // A saved job that closes soon is given out once, and only when it is saved.
+        assertThat(matches.claimSavedClosing(now, now.plus(2, ChronoUnit.DAYS))).isEmpty();
+        matches.setFeedback(sara.userId(), closing.id(), FeedbackKind.SAVED);
+        assertThat(matches.counts(sara.userId(), BandWindow.at(now), now).saved()).as("with the one abroad").isEqualTo(2);
+        assertThat(matches.claimSavedClosing(now, now.plus(2, ChronoUnit.DAYS))).singleElement()
+                .satisfies(c -> assertThat(c.postingId()).isEqualTo(closing.id()));
+        assertThat(matches.claimSavedClosing(now, now.plus(2, ChronoUnit.DAYS))).isEmpty();
+        matches.clearFeedback(sara.userId(), closing.id());
+
         matches.setFeedback(sara.userId(), fits.id(), FeedbackKind.SAVED);
         assertThat(matches.stamp(sara.userId())).as("a saved match is news to the page").isNotEqualTo(before);
         assertThat(matches.stamp(UUID.randomUUID())).startsWith("0 ");
@@ -362,9 +410,14 @@ class MatchingFlowIT {
         users.delete(omar.userId());
     }
 
+    private static MatchFilters sorted(boolean hidden, MatchSort sort) {
+        return new MatchFilters(null, null, null, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
+                null, null, false, false, false, hidden, sort);
+    }
+
     private static MatchFilters only(boolean saved, FitLevel fit) {
         return new MatchFilters(null, fit, null, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
-                null, null, false, false, saved);
+                null, null, false, false, saved, false, null);
     }
 
     private static PostingSnapshot dated(Instant seen, String location, Instant deadline) {

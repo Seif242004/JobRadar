@@ -9,6 +9,7 @@ import com.jobradar.contracts.events.ApplicationSent;
 import com.jobradar.contracts.events.ApplicationStatusChanged;
 import com.jobradar.contracts.events.CvTailored;
 import com.jobradar.contracts.events.MatchScored;
+import com.jobradar.contracts.events.SavedJobClosing;
 import com.jobradar.contracts.events.UserDeleted;
 import com.jobradar.contracts.events.UserRegistered;
 import com.jobradar.notification.application.ApplicationActivityService;
@@ -66,6 +67,7 @@ public class NotificationEventsListener {
             case UserRegistered e -> users.onRegistered(event.eventId(), e);
             case UserDeleted e -> users.onDeleted(event.eventId(), e);
             case MatchScored e -> matches.onMatchScored(event.eventId(), event.occurredAt(), e);
+            case SavedJobClosing e -> matches.onSavedClosing(event.eventId(), e);
             case CvTailored e -> matches.onCvTailored(event.eventId(), e);
             case ApplicationProposed e -> applications.onProposed(event.eventId(), e);
             case ApplicationApproved e -> applications.onApproved(event.eventId(), e);

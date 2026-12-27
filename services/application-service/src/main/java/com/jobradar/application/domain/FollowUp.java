@@ -55,6 +55,20 @@ public class FollowUp {
         return new FollowUp(application.id(), application.userId(), application.sentAt().plus(after), now);
     }
 
+    /** The next one, after the user followed up and still nobody answered. */
+    public static FollowUp next(Application application, Instant dueAt, Instant now) {
+        return new FollowUp(application.id(), application.userId(), dueAt, now);
+    }
+
+    /** The application went out on another day, so its reminder moves with it. */
+    public void reschedule(Instant due, Instant now) {
+        if (isOpen()) {
+            dueAt = due;
+            status = FollowUpStatus.SCHEDULED;
+            updatedAt = now;
+        }
+    }
+
     /** Its time has come: the user is reminded until they act or an answer makes it moot. */
     public void markDue(Instant now) {
         if (status == FollowUpStatus.SCHEDULED && !now.isBefore(dueAt)) {
@@ -67,6 +81,21 @@ public class FollowUp {
     public void cancel(Instant now) {
         if (isOpen()) {
             status = FollowUpStatus.CANCELLED;
+            updatedAt = now;
+        }
+    }
+
+    /** Still no answer and no time for it now: remind again at {@code until}. */
+    public void snooze(Instant until, Instant now) {
+        dueAt = until;
+        status = FollowUpStatus.SCHEDULED;
+        updatedAt = now;
+    }
+
+    /** The answer that made it moot was a mistake, so the reminder is on again. */
+    public void reopen(Instant now) {
+        if (status == FollowUpStatus.CANCELLED) {
+            status = FollowUpStatus.SCHEDULED;
             updatedAt = now;
         }
     }

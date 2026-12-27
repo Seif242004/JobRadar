@@ -61,6 +61,13 @@ public class UserController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tokens);
     }
 
+    /** Signs out every other device; the response carries a fresh token pair for this one. */
+    @PostMapping("/sign-out-others")
+    public ResponseEntity<TokenResponse> signOutOthers(CurrentUser user) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(TokenResponse.from(auth.signOutOthers(user.id())));
+    }
+
     /** Deletes the account; every service erases the user's data when {@code user.deleted} arrives. */
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -64,6 +64,21 @@ class FollowUpControllerTests {
     }
 
     @Test
+    void putsOneOffForSomeDays() throws Exception {
+        UUID id = UUID.randomUUID();
+        given(followUps.snooze(USER, id, 3)).willReturn(new FollowUpView(id, UUID.randomUUID(), NOW,
+                FollowUpStatus.SCHEDULED));
+
+        mvc.perform(post("/applications/follow-ups/{id}/snooze", id).with(user())
+                        .contentType("application/json").content("{\"days\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SCHEDULED"));
+        mvc.perform(post("/applications/follow-ups/{id}/snooze", id).with(user())
+                        .contentType("application/json").content("{\"days\": 0}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void needsAToken() throws Exception {
         mvc.perform(get("/applications/follow-ups/due")).andExpect(status().isUnauthorized());
     }

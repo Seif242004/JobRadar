@@ -48,6 +48,13 @@ public final class NotificationTexts {
                 postingLink(postingId), postingId, "MATCH:" + postingId);
     }
 
+    /** @param day the last day to apply, in the user's own time zone */
+    public static NotificationDraft savedClosing(UUID postingId, PostingInfo info, LocalDate day) {
+        return new NotificationDraft(NotificationKind.SAVED_CLOSING, "Closing soon: " + headline(info),
+                "You saved this job. The last day to apply is " + DAY.format(day) + ".", postingLink(postingId),
+                postingId, "SAVED_CLOSING:" + postingId);
+    }
+
     /** @param batchKey identifies the run (for example its start time), so a retried run is not a second batch */
     public static NotificationDraft warmBatch(List<BatchItem> items, String batchKey) {
         if (items.isEmpty()) {

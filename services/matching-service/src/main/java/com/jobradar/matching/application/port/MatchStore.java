@@ -9,6 +9,7 @@ import com.jobradar.matching.domain.PostingBrief;
 import com.jobradar.matching.domain.PostingFacets;
 import com.jobradar.matching.domain.PostingSnapshot;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,7 +42,7 @@ public interface MatchStore {
      */
     String stamp(UUID userId);
 
-    /** Counts of eligible, open, not hidden matches per current band, and today's new hot ones. */
+    /** Counts of eligible, open, not hidden matches per current band, today's new hot ones, saved and hidden. */
     Counts counts(UUID userId, BandWindow window, Instant startOfDay);
 
     /** Every match the user can see (eligible, open, not hidden) with the text the rules read. */
@@ -66,6 +67,12 @@ public interface MatchStore {
      * @return how many
      */
     int expire(Instant now);
+
+    /**
+     * Saved, open postings whose deadline falls between now and {@code until}, each given out once ever, so
+     * the user is reminded once.
+     */
+    List<SavedClosing> claimSavedClosing(Instant now, Instant until);
 
     void setFeedback(UUID userId, UUID postingId, FeedbackKind kind);
 
@@ -98,7 +105,27 @@ public interface MatchStore {
             long withSalary, long total) {}
 
     /** Keyset position: the last row of the previous page. */
-    record Position(double rankKey, UUID postingId) {}
+    record Position(double key, UUID postingId) {
 
-    record Counts(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total) {}
+        /** Where a row stands in a list of this order: the number the list is sorted by, highest first. */
+        public static Position of(StoredMatch row, MatchSort sort) {
+            double key = switch (sort) {
+                case BEST -> row.match().rankKey();
+                case NEWEST -> micros(row.posting().reference());
+                case CLOSING -> -micros(row.posting().deadline());
+            };
+            return new Position(key, row.match().postingId());
+        }
+
+        /** Whole microseconds, as the database keeps them: exact in a double until the year 2255. */
+        private static double micros(Instant at) {
+            return ChronoUnit.MICROS.between(Instant.EPOCH, at);
+        }
+    }
+
+    /** A saved posting whose deadline is near. */
+    record SavedClosing(UUID userId, UUID postingId, Instant deadline) {}
+
+    record Counts(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total, long saved,
+            long hidden) {}
 }

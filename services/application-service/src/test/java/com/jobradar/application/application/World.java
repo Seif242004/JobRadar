@@ -64,13 +64,13 @@ final class World {
             settings, clock);
     final ProposalService proposals = new ProposalService(applications, history, cvVersions, postings, profiles,
             applicationEvents, processed, clock);
-    final StatusService statuses = new StatusService(applications, ledger, transitions, ghostPolicy, clock);
+    final StatusService statuses = new StatusService(applications, history, ledger, transitions, ghostPolicy, clock);
     final ManualApplyService manualApply = new ManualApplyService(applications, history, cvVersions, postings, ledger,
             transitions, statuses, clock);
     final ApplicationQueryService queries = new ApplicationQueryService(applications, history, followUps, ledger,
             ghostPolicy, clock);
     final StatsService stats = new StatsService(applications, history, profiles, settings, clock);
-    final FollowUpService followUpService = new FollowUpService(followUps, clock);
+    final FollowUpService followUpService = new FollowUpService(followUps, applications, settings, clock);
     final IdempotencyService idempotency = new IdempotencyService(idempotencyKeys, settings, clock);
     final GmailLinkService gmail = new GmailLinkService(gmailLinks, oauthStates, google, cipher, mailer, settings,
             clock);

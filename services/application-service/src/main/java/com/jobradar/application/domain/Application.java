@@ -52,6 +52,12 @@ public class Application {
     @Column(name = "cover_note")
     private String coverNote;
 
+    /** The user's own notes; nobody else sees them and nothing sends them. */
+    private String notes;
+
+    @Column(name = "interview_at")
+    private Instant interviewAt;
+
     @Column(name = "posting_title")
     private String postingTitle;
 
@@ -136,6 +142,58 @@ public class Application {
         return new HistoryEntry(id, userId, from, to, actor, blankToNull(note), now);
     }
 
+    /**
+     * Takes back the last change, for a card dropped on the wrong stage. {@code last} is the newest history
+     * row, which the caller deletes, and {@code before} the one it returns to.
+     */
+    public void undo(HistoryEntry last, HistoryEntry before) {
+        if (!mayUndo(last)) {
+            throw new IllegalStateException("nothing to take back");
+        }
+        if (last.toStatus() == ApplicationStatus.APPLIED_MANUALLY) {
+            sentAt = null;
+        }
+        status = last.fromStatus();
+        updatedAt = before.occurredAt();
+    }
+
+    /**
+     * Only a change the user made by hand can be taken back: an approval or a sent email cannot, and an
+     * approved email that was withdrawn stays withdrawn, so that taking a step back never sends anything.
+     */
+    public boolean mayUndo(HistoryEntry last) {
+        return last.toStatus() == status && last.actor() == Actor.USER && last.fromStatus() != null
+                && status != ApplicationStatus.APPROVED && status != ApplicationStatus.SENT
+                && !(isEmail() && last.fromStatus() == ApplicationStatus.APPROVED);
+    }
+
+    /**
+     * The user applied on another day than the one they wrote it down. Only for an application sent by hand:
+     * when an email left is not theirs to change.
+     */
+    public void appliedOn(Instant when) {
+        if (!sentByHand()) {
+            throw new IllegalStateException("only an application the user sent themselves has a date to correct");
+        }
+        if (status == ApplicationStatus.APPLIED_MANUALLY) {
+            updatedAt = when;
+        }
+        sentAt = when;
+    }
+
+    public boolean sentByHand() {
+        return sentAt != null && externalMessageId == null && status != ApplicationStatus.SENT;
+    }
+
+    /** Notes and the interview time leave {@code updatedAt} alone: it says how old the stage is. */
+    public void writeNotes(String text) {
+        notes = blankToNull(text);
+    }
+
+    public void planInterview(Instant at) {
+        interviewAt = at;
+    }
+
     /** The email left through the sender; {@code messageId} is the provider's id for it. */
     public HistoryEntry markSent(String messageId, Instant now) {
         HistoryEntry entry = transitionTo(ApplicationStatus.SENT, Actor.SYSTEM, null, now);
@@ -211,6 +269,14 @@ public class Application {
 
     public String coverNote() {
         return coverNote;
+    }
+
+    public String notes() {
+        return notes;
+    }
+
+    public Instant interviewAt() {
+        return interviewAt;
     }
 
     public String postingTitle() {

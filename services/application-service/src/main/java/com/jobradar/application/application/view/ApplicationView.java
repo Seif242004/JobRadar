@@ -17,17 +17,20 @@ import java.util.UUID;
  *                  themselves ("apply assist")
  * @param sendState the send ledger's state for EMAIL applications once a send was attempted
  * @param fitScore  not owned here (matching-service has it); always null, kept for the UI's schema
+ * @param notes       the user's own notes, never sent anywhere
+ * @param interviewAt when the interview is, once the user wrote it down
  */
 public record ApplicationView(UUID id, UUID postingId, UUID cvVersionId, ApplyChannel channel, String target,
         String applyUrl, ApplicationStatus status, String coverNote, Instant createdAt,
         Instant updatedAt, Instant approvedAt, Instant sentAt, String postingTitle, String companyName,
-        String source, Double fitScore, ProposedBy proposedBy, String sendState, String lastSendError) {
+        String source, Double fitScore, ProposedBy proposedBy, String sendState, String lastSendError, String notes,
+        Instant interviewAt) {
 
     public static ApplicationView of(Application a, String sendState) {
         String applyUrl = a.channel() == ApplyChannel.EMAIL ? null : a.target();
         return new ApplicationView(a.id(), a.postingId(), a.cvVersionId(), a.channel(), a.target(), applyUrl,
                 a.status(), a.coverNote(), a.createdAt(), a.updatedAt(), a.approvedAt(), a.sentAt(),
                 a.postingTitle(), a.companyName(), a.postingSource(), null, a.proposedBy(), sendState,
-                a.lastSendError());
+                a.lastSendError(), a.notes(), a.interviewAt());
     }
 }

@@ -192,6 +192,19 @@ public class AuthService {
     }
 
     /**
+     * Signs the account out everywhere and starts a fresh session for the device that asked. The others lose
+     * their session at their next refresh, so within the access token's few minutes.
+     */
+    @Transactional
+    public TokenPair signOutOthers(UUID userId) {
+        AppUser user = users.findById(userId).filter(AppUser::isActive).orElseThrow(IdentityProblems::accountNotFound);
+        Instant now = clock.instant();
+        int revoked = refreshTokens.revokeAllForUser(userId, now);
+        log.info("signed out everywhere else user={} sessionsRevoked={}", userId, revoked);
+        return startSession(user, now);
+    }
+
+    /**
      * Exchanges a refresh token for a new pair (rotation). Presenting a token that was already rotated
      * revokes the whole family and fails with {@code refresh-token-reused}; that revocation must be
      * committed even though the call fails, hence {@code noRollbackFor}.

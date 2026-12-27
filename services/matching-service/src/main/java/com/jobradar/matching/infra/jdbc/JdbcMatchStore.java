@@ -11,6 +11,7 @@ import com.jobradar.contracts.events.FeedbackKind;
 import com.jobradar.matching.application.MatchExplanation;
 import com.jobradar.matching.application.MatchRecord;
 import com.jobradar.matching.application.port.MatchFilters;
+import com.jobradar.matching.application.port.MatchSort;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.domain.BandWindow;
 import com.jobradar.matching.domain.FitLevel;
@@ -25,6 +26,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +63,9 @@ class JdbcMatchStore implements MatchStore {
      * an eligible match, but it was saved to come back to, so the Saved list keeps it until it closes.
      */
     private static final String SAVED = "m.user_id = :user and p.closed_at is null and m.last_feedback = 'SAVED'";
+
+    /** Jobs the user hid that are still open, so one hidden by mistake can be found and put back. */
+    private static final String HIDDEN = "m.user_id = :user and p.closed_at is null and m.last_feedback = 'HIDDEN'";
 
     /**
      * Matches still to be dealt with: a band or a fit level lists and counts these. One the user skipped or
@@ -140,7 +145,7 @@ class JdbcMatchStore implements MatchStore {
 
     @Override
     public List<StoredMatch> list(UUID userId, MatchFilters f, BandWindow window, Position after, int limit) {
-        StringBuilder sql = new StringBuilder(SELECT_LIST).append(" where ").append(f.saved() ? SAVED : VISIBLE);
+        StringBuilder sql = new StringBuilder(SELECT_LIST).append(" where ").append(f.hidden() ? HIDDEN : f.saved() ? SAVED : VISIBLE);
         Map<String, Object> params = new HashMap<>(windowParams(window));
         params.put("user", userId);
         if (f.band() != null) {
@@ -155,14 +160,43 @@ class JdbcMatchStore implements MatchStore {
             params.put("trackId", f.trackId());
         }
         appendFacetFilters(f, sql, params);
+        String key = switch (f.sort()) {
+            case BEST -> "m.rank_key";
+            case NEWEST -> micros(REFERENCE);
+            case CLOSING -> "-" + micros("p.deadline");
+        };
+        if (f.sort() == MatchSort.CLOSING) {
+            sql.append(" and p.deadline >= :now");
+            params.put("now", ts(window.now()));
+        }
         if (after != null) {
-            sql.append(" and (m.rank_key < :rankKey or (m.rank_key = :rankKey and m.posting_id < :postingId))");
-            params.put("rankKey", after.rankKey());
+            sql.append(" and (").append(key).append(", m.posting_id) < (:key, :postingId)");
+            params.put("key", after.key());
             params.put("postingId", after.postingId());
         }
-        sql.append(" order by m.rank_key desc, m.posting_id desc limit :limit");
+        sql.append(" order by ").append(key).append(" desc, m.posting_id desc limit :limit");
         params.put("limit", limit);
         return jdbc.sql(sql.toString()).params(params).query((rs, n) -> map(rs)).list();
+    }
+
+    /** The same whole microseconds as {@link Position#of} works out. */
+    private static String micros(String column) {
+        return "cast(extract(epoch from " + column + ") * 1000000 as double precision)";
+    }
+
+    @Override
+    public List<SavedClosing> claimSavedClosing(Instant now, Instant until) {
+        return jdbc.sql("""
+                update match m set closing_reminder_at = :now from posting_embedding p
+                where p.posting_id = m.posting_id and m.last_feedback = 'SAVED' and m.closing_reminder_at is null
+                  and p.closed_at is null and p.deadline > :now and p.deadline <= :until
+                returning m.user_id, m.posting_id, p.deadline
+                """)
+                .param("now", ts(now))
+                .param("until", ts(until))
+                .query((rs, n) -> new SavedClosing(rs.getObject("user_id", UUID.class),
+                        rs.getObject("posting_id", UUID.class), rs.getTimestamp("deadline").toInstant()))
+                .list();
     }
 
     @Override
@@ -245,8 +279,8 @@ class JdbcMatchStore implements MatchStore {
                        || ' ' || coalesce(extract(epoch from max(p.updated_at))::text, '')
                        || ' ' || coalesce(sum(hashtextextended(m.posting_id::text || coalesce(m.last_feedback, ''), 0)), 0)
                 from match m join posting_embedding p on p.posting_id = m.posting_id
-                where (%s) or (%s)
-                """.formatted(VISIBLE, SAVED))
+                where (%s) or (%s) or (%s)
+                """.formatted(VISIBLE, SAVED, HIDDEN))
                 .param("user", userId)
                 .query(String.class)
                 .single();
@@ -260,11 +294,15 @@ class JdbcMatchStore implements MatchStore {
                        count(*) filter (where %s) as top, count(*) filter (where %s) as good,
                        count(*) filter (where %s) as possible,
                        count(*) filter (where m.scored_band = 'HOT' and m.scored_at >= :startOfDay) as new_hot_today,
-                       count(*) as every
+                       count(*) as every,
+                       (select count(*) from match m join posting_embedding p on p.posting_id = m.posting_id
+                        where %s) as saved,
+                       (select count(*) from match m join posting_embedding p on p.posting_id = m.posting_id
+                        where %s) as hidden
                 from match m join posting_embedding p on p.posting_id = m.posting_id
                 where %s
                 """.formatted(waiting(HOT), waiting(WARM), waiting(BACKLOG), waiting(DEADLINE), waiting(TOP), waiting(GOOD),
-                        waiting(POSSIBLE), VISIBLE))
+                        waiting(POSSIBLE), SAVED, HIDDEN, VISIBLE))
                 .params(windowParams(window))
                 .params(fitParams())
                 .param("user", userId)
@@ -279,7 +317,8 @@ class JdbcMatchStore implements MatchStore {
                     perFit.put(FitLevel.TOP, rs.getLong("top"));
                     perFit.put(FitLevel.GOOD, rs.getLong("good"));
                     perFit.put(FitLevel.POSSIBLE, rs.getLong("possible"));
-                    return new Counts(perBand, perFit, rs.getLong("new_hot_today"), rs.getLong("every"));
+                    return new Counts(perBand, perFit, rs.getLong("new_hot_today"), rs.getLong("every"),
+                            rs.getLong("saved"), rs.getLong("hidden"));
                 })
                 .single();
     }
@@ -306,6 +345,9 @@ class JdbcMatchStore implements MatchStore {
         jdbc.sql("delete from match where user_id = :user").param("user", userId).update();
     }
 
+    /** A search is a few words; more would only be work for the database. */
+    private static final int MAX_WORDS = 8;
+
     /**
      * The facet filters. Values arrive as bind parameters only (never in the SQL text). A row whose
      * facets the backfill has not reached yet is kept rather than hidden, so a fresh deploy shows
@@ -314,8 +356,15 @@ class JdbcMatchStore implements MatchStore {
     static void appendFacetFilters(MatchFilters f, StringBuilder sql, Map<String, Object> params) {
         String pending = "p.facets_version is null or ";
         if (f.text() != null) {
-            sql.append(" and (p.title ilike :text or p.company_name ilike :text)");
-            params.put("text", "%" + likeEscape(f.text()) + "%");
+            // Every word has to appear, wherever it does: "kafka cairo" finds a Kafka job in Cairo.
+            String[] words = f.text().split("\\s+");
+            for (int i = 0; i < Math.min(words.length, MAX_WORDS); i++) {
+                // lower() and like, not ilike: twenty times faster over whole descriptions (182 ms to 10 ms for 259).
+                String word = " like :word" + i;
+                sql.append(" and (lower(concat_ws(' ', p.title, p.company_name, p.location, p.country))").append(word)
+                        .append(" or lower(p.description)").append(word).append(")");
+                params.put("word" + i, "%" + likeEscape(words[i].toLowerCase(Locale.ROOT)) + "%");
+            }
         }
         if (f.company() != null) {
             sql.append(" and p.company_name ilike :company");
