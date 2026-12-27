@@ -23,6 +23,7 @@ import { useVelocityTilt } from '@/lib/motion';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { FilterPanel } from './FilterPanel';
 import { activeCount, PRESETS, presetOn, useMatchFilters, type BandView } from './filters';
+import { wanted } from './hiddenCompanies';
 import { MatchRow } from './MatchRow';
 import { SwipeCard } from './SwipeCard';
 import { useMatchActions } from './useMatchActions';
@@ -109,7 +110,12 @@ export function MatchesPage() {
     () => new Set(versions.data?.items.filter((v) => v.status === 'READY').map((v) => v.postingId)),
     [versions.data],
   );
-  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  const excluded = profile.data?.preferences.excludeKeywords;
+  const items = useMemo(
+    () =>
+      list.data?.pages.flatMap((p) => p.items).filter(wanted(excluded, { skippedToo: view === 'ALL' })) ?? [],
+    [list.data, excluded, view],
+  );
   const filtered = active > 0;
   const tilt = useVelocityTilt<HTMLUListElement>();
   const { refetch: refetchList } = list;

@@ -1,0 +1,96 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { levelOf, type MatchStats, type MatchSummary } from '@/api/matching';
+import { qk } from '@/api/queryKeys';
+
+/** The two shapes a cached list has: one answer (the radar, the CV pickers) or pages (Matches). */
+interface Listed {
+  items?: MatchSummary[];
+  pages?: { items: MatchSummary[] }[];
+}
+
+type Edit = (items: MatchSummary[], page: number) => MatchSummary[];
+
+function edited(data: Listed, edit: Edit): Listed {
+  if (Array.isArray(data.pages))
+    return { ...data, pages: data.pages.map((p, i) => ({ ...p, items: edit(p.items, i) })) };
+  return Array.isArray(data.items) ? { ...data, items: edit(data.items, 0) } : data;
+}
+
+/** Every place that shows matches: the radar, all tabs and filters of Matches, the CV pickers. */
+const lists = (client: QueryClient) =>
+  client
+    .getQueriesData<Listed>({ queryKey: qk.matches.all })
+    .filter(([, data]) => Array.isArray(data?.pages) || Array.isArray(data?.items));
+
+/** Changes a match everywhere it is shown, without waiting for the server. */
+export function editMatches(client: QueryClient, edit: (match: MatchSummary) => MatchSummary) {
+  for (const [key] of lists(client))
+    client.setQueryData<Listed>(key, (data) => data && edited(data, (items) => items.map(edit)));
+}
+
+function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1) {
+  client.setQueryData<MatchStats>(qk.matches.stats, (stats) => {
+    if (!stats) return stats;
+    const next = { ...stats, perBand: { ...stats.perBand }, perFit: stats.perFit && { ...stats.perFit } };
+    for (const m of matches) {
+      const level = levelOf(m);
+      next.total = Math.max(0, next.total + by);
+      next.perBand[m.band] = Math.max(0, (next.perBand[m.band] ?? 0) + by);
+      if (next.perFit) next.perFit[level] = Math.max(0, (next.perFit[level] ?? 0) + by);
+    }
+    return next;
+  });
+}
+
+/**
+ * Takes matches off every list, the radar and the counts at once, and returns how to put them back.
+ * Only these come back, each where it was: other matches hidden in between stay hidden.
+ */
+export function takeOut(client: QueryClient, gone: (match: MatchSummary) => boolean): () => void {
+  // An answer already on its way would bring them back.
+  void client.cancelQueries({ queryKey: qk.matches.all });
+  const taken = lists(client).map(([key, data]) => {
+    const spots: { page: number; at: number; match: MatchSummary }[] = [];
+    edited(data ?? {}, (items, page) => {
+      items.forEach((match, at) => {
+        if (gone(match)) spots.push({ page, at, match });
+      });
+      return items;
+    });
+    client.setQueryData<Listed>(key, (d) => d && edited(d, (items) => items.filter((m) => !gone(m))));
+    return { key, spots };
+  });
+  const matches = [
+    ...new Map(taken.flatMap((t) => t.spots).map((s) => [s.match.postingId, s.match])).values(),
+  ];
+  count(client, matches, -1);
+  return () => {
+    for (const { key, spots } of taken)
+      client.setQueryData<Listed>(
+        key,
+        (d) =>
+          d &&
+          edited(d, (items, page) => {
+            const next = [...items];
+            for (const s of spots)
+              if (s.page === page && !next.some((m) => m.postingId === s.match.postingId))
+                next.splice(Math.min(s.at, next.length), 0, s.match);
+            return next;
+          }),
+      );
+    count(client, matches, 1);
+  };
+}
+
+const waiting = new WeakMap<QueryClient, number>();
+
+/** Asks the server for the lists again once the person has paused, not after each of ten hides. */
+export function refreshSoon(client: QueryClient, afterMs = 1200) {
+  window.clearTimeout(waiting.get(client));
+  waiting.set(
+    client,
+    window.setTimeout(() => {
+      void client.invalidateQueries({ queryKey: qk.matches.all });
+    }, afterMs),
+  );
+}

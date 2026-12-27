@@ -1,101 +1,96 @@
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { matchingApi, type MatchSummary } from '@/api/matching';
-import { qk } from '@/api/queryKeys';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { buzz } from '@/lib/haptics';
 import { messageOf } from '@/lib/http/errors';
-import { useUndoable } from '@/lib/useUndoable';
-
-interface Page {
-  items: MatchSummary[];
-  nextCursor?: string | null | undefined;
-}
-type Lists = InfiniteData<Page, string | null>;
+import { editMatches, refreshSoon, takeOut } from './matchCache';
 
 const t = en.matches;
 
 /**
  * Save and hide straight from a list card, the quick actions every phone job app puts on its cards.
- * Both show at once: saving flips the bookmark, hiding takes the card out with an Undo toast and
- * only tells the server once the undo window has passed.
+ * Both show at once everywhere the job is listed, the radar included, and are sent right away: closing
+ * the app a second later must not bring a hidden job back. Hiding offers an Undo.
  */
 export function useMatchActions() {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const undoable = useUndoable();
-  const listKey = [...qk.matches.all, 'list'];
-
-  /** Every cached match list, edited in place, so all tabs agree without waiting for a refetch. */
-  const editLists = useCallback(
-    (edit: (items: MatchSummary[]) => MatchSummary[]) => {
-      queryClient.setQueriesData<Lists>({ queryKey: listKey }, (data) =>
-        data ? { ...data, pages: data.pages.map((p) => ({ ...p, items: edit(p.items) })) } : data,
-      );
-    },
-    // listKey is rebuilt each render but always the same two strings.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [queryClient],
-  );
-
-  const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: qk.matches.all });
-  }, [queryClient]);
 
   const toggleSave = useCallback(
     (match: MatchSummary) => {
       const saving = match.feedback !== 'SAVED';
       const before = match.feedback ?? null;
+      const mark = (feedback: MatchSummary['feedback']) => {
+        editMatches(queryClient, (m) => (m.postingId === match.postingId ? { ...m, feedback } : m));
+      };
       buzz(saving ? 12 : 6);
-      editLists((items) =>
-        items.map((m) => (m.postingId === match.postingId ? { ...m, feedback: saving ? 'SAVED' : null } : m)),
-      );
+      mark(saving ? 'SAVED' : null);
       const call = saving
         ? matchingApi.feedback(match.postingId, 'SAVED')
         : matchingApi.clearFeedback(match.postingId);
       call
         .then(() => {
           toast.show(saving ? t.savedToast : t.unsavedToast, 'success', { durationMs: 2500 });
-          refresh();
+          refreshSoon(queryClient);
         })
         .catch((error: unknown) => {
-          editLists((items) =>
-            items.map((m) => (m.postingId === match.postingId ? { ...m, feedback: before } : m)),
-          );
+          mark(before);
           toast.show(messageOf(error), 'error');
         });
     },
-    [editLists, refresh, toast],
+    [queryClient, toast],
   );
 
   const hide = useCallback(
-    (match: MatchSummary) => {
-      // Where the card sat in each list, so Undo puts it back in the same spot.
-      const snapshot = queryClient.getQueriesData<Lists>({ queryKey: listKey });
+    (match: Pick<MatchSummary, 'postingId' | 'feedback'>, kind: 'HIDDEN' | 'SKIPPED' = 'HIDDEN') => {
       buzz(10);
-      undoable({
-        message: en.posting.hiddenToast,
-        apply: () => {
-          editLists((items) => items.filter((m) => m.postingId !== match.postingId));
-        },
-        revert: () => {
-          for (const [key, data] of snapshot) queryClient.setQueryData(key, data);
-        },
-        commit: () => {
-          matchingApi
-            .feedback(match.postingId, 'HIDDEN')
-            .then(refresh)
-            .catch((error: unknown) => {
-              for (const [key, data] of snapshot) queryClient.setQueryData(key, data);
-              toast.show(messageOf(error), 'error');
-            });
+      const same = (m: MatchSummary) => m.postingId === match.postingId;
+      const mark = (feedback: MatchSummary['feedback']) => {
+        editMatches(queryClient, (m) => (same(m) ? { ...m, feedback } : m));
+      };
+      // A skipped job stays under All, so it is only marked; a hidden one goes from everywhere.
+      if (kind === 'SKIPPED') mark(kind);
+      const putBack =
+        kind === 'HIDDEN'
+          ? takeOut(queryClient, same)
+          : () => {
+              mark(match.feedback ?? null);
+            };
+      const sent = matchingApi.feedback(match.postingId, kind);
+      sent
+        .then(() => {
+          refreshSoon(queryClient);
+        })
+        .catch((error: unknown) => {
+          putBack();
+          refreshSoon(queryClient);
+          toast.show(messageOf(error), 'error');
+        });
+      toast.show(kind === 'HIDDEN' ? en.posting.hiddenToast : en.posting.skippedToast, 'info', {
+        durationMs: 7000,
+        action: {
+          label: en.app.undo,
+          onClick: () => {
+            putBack();
+            sent
+              .then(() =>
+                match.feedback === 'SAVED'
+                  ? matchingApi.feedback(match.postingId, 'SAVED')
+                  : matchingApi.clearFeedback(match.postingId),
+              )
+              .catch((error: unknown) => {
+                toast.show(messageOf(error), 'error');
+              })
+              .finally(() => {
+                refreshSoon(queryClient);
+              });
+          },
         },
       });
     },
-    // listKey: see editLists.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editLists, queryClient, refresh, toast, undoable],
+    [queryClient, toast],
   );
 
   return { toggleSave, hide };

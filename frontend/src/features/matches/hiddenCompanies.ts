@@ -1,4 +1,4 @@
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type { MatchSummary } from '@/api/matching';
 import { profileApi, type Profile } from '@/api/profile';
@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
+import { refreshSoon, takeOut } from './matchCache';
 
 /** How a company is written among the excluded words; matching turns down all of its jobs. */
 const PREFIX = 'company:';
@@ -25,7 +26,18 @@ export function withCompany(excludeKeywords: string[], name: string) {
   return [...withoutCompany(excludeKeywords, name), `${PREFIX}${name.trim()}`];
 }
 
-type Lists = InfiniteData<{ items: MatchSummary[]; nextCursor?: string | null | undefined }, string | null>;
+/** Whether a match is from one of these companies. */
+export function isFrom(names: string[]) {
+  const keys = new Set(names.map(keyOf));
+  return (m: Pick<MatchSummary, 'companyName'>) => keys.has(keyOf(m.companyName ?? ''));
+}
+
+/** Whether a match is still worth showing: not hidden, not skipped, and not from a hidden company. */
+export function wanted(excludeKeywords: string[] | undefined, { skippedToo = false } = {}) {
+  const fromHidden = isFrom(hiddenCompanies(excludeKeywords ?? []));
+  return (m: MatchSummary) =>
+    m.feedback !== 'HIDDEN' && (skippedToo || m.feedback !== 'SKIPPED') && !fromHidden(m);
+}
 
 /** Hides every job of a company, now and later, with an Undo in the toast. Settings lists them too. */
 export function useHideCompany() {
@@ -48,25 +60,19 @@ export function useHideCompany() {
         toast.show(messageOf(error), 'error');
         return;
       }
-      // The lists on screen follow at once; the server takes the matches off its own a moment later.
-      queryClient.setQueriesData<Lists>({ queryKey: [...qk.matches.all, 'list'] }, (data) =>
-        data
-          ? {
-              ...data,
-              pages: data.pages.map((page) => ({
-                ...page,
-                items: page.items.filter((m) => keyOf(m.companyName ?? '') !== keyOf(name)),
-              })),
-            }
-          : data,
-      );
+      // The lists and the radar follow at once; the server takes the matches off its own a moment later.
+      const putBack = takeOut(queryClient, isFrom([name]));
       toast.show(fmt(en.posting.companyHidden, { company: name }), 'info', {
         durationMs: 7000,
         action: {
           label: en.app.undo,
           onClick: () => {
+            putBack();
             save(withoutCompany)
-              .then(() => queryClient.invalidateQueries({ queryKey: qk.matches.all }))
+              .then(() => {
+                // The server scores the company's jobs again before it lists them.
+                refreshSoon(queryClient, 4000);
+              })
               .catch((error: unknown) => {
                 toast.show(messageOf(error), 'error');
               });
