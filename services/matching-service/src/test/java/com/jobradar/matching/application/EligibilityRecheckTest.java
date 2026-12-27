@@ -26,8 +26,9 @@ class EligibilityRecheckTest {
     private final UserProfileStore users = mock(UserProfileStore.class);
     private final MatchStore matches = mock(MatchStore.class);
     private final MatchScorer scorer = mock(MatchScorer.class);
+    private final ProfileSync profiles = mock(ProfileSync.class);
     private final EligibilityRecheck recheck =
-            new EligibilityRecheck(users, matches, scorer, Clock.fixed(NOW, ZoneOffset.UTC));
+            new EligibilityRecheck(users, matches, scorer, profiles, Clock.fixed(NOW, ZoneOffset.UTC));
     private final UserMatchingProfile user =
             new UserMatchingProfile(UUID.randomUUID(), Fixtures.student(), List.of(), List.of());
 
@@ -44,12 +45,13 @@ class EligibilityRecheckTest {
     void newRulesAreAppliedOncePerUser() {
         var posting = Fixtures.internship(Duration.ofHours(1));
         var stored = new StoredMatch(MatchScorer.ineligible(user.userId(), posting, "x", NOW), posting);
-        when(users.checkedUnderOtherRules(EligibilityFilter.VERSION)).thenReturn(List.of(user));
+        when(users.checkedUnderOlderRules(EligibilityFilter.VERSION)).thenReturn(List.of(user));
         when(matches.visible(user.userId())).thenReturn(List.of(stored));
         when(scorer.recheckEligibility(user, stored)).thenReturn(true);
 
         assertThat(recheck.runNow()).isEqualTo(1);
 
+        verify(profiles).scoreNewlyAccepted(user);
         verify(users).markChecked(user.userId(), EligibilityFilter.VERSION);
     }
 }

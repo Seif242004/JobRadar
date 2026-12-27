@@ -19,8 +19,8 @@ public interface UserProfileStore {
     /** Every active user; new postings are scored against each of them. */
     List<UserMatchingProfile> findAll();
 
-    /** Users whose matches were last checked under another version of the eligibility rules. */
-    List<UserMatchingProfile> checkedUnderOtherRules(int version);
+    /** Users whose matches were last checked under an older version of the eligibility rules, or never. */
+    List<UserMatchingProfile> checkedUnderOlderRules(int version);
 
     void markChecked(UUID userId, int version);
 

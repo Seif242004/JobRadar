@@ -259,9 +259,9 @@ class MatchingFlowIT {
         users.upsert(sara, now);
         users.upsert(omar, now);
         assertThat(users.findAll()).contains(sara, omar);
-        assertThat(users.checkedUnderOtherRules(EligibilityFilter.VERSION)).contains(sara, omar);
+        assertThat(users.checkedUnderOlderRules(EligibilityFilter.VERSION)).contains(sara, omar);
         users.markChecked(omar.userId(), EligibilityFilter.VERSION);
-        assertThat(users.checkedUnderOtherRules(EligibilityFilter.VERSION)).contains(sara).doesNotContain(omar);
+        assertThat(users.checkedUnderOlderRules(EligibilityFilter.VERSION)).contains(sara).doesNotContain(omar);
 
         UUID java = UUID.randomUUID();
         UUID design = UUID.randomUUID();

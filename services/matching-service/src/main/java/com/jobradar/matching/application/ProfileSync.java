@@ -116,6 +116,33 @@ public class ProfileSync {
         // The LLM verdict reads the posting and the bullets only: keep it when the bullets did not change.
         boolean bulletsMayHaveChanged = changed == null || changed.isEmpty()
                 || changed.contains(ProfileSection.BULLETS) || bulletsChanged;
+        int scored = score(user, candidates, previous, new ScoreOptions(!bulletsMayHaveChanged, degraded));
+        // A shorter age limit also reaches matches older than the window just read.
+        matches.expire(now);
+        users.markChecked(userId, EligibilityFilter.VERSION);
+        log.info("Re-scored {} candidates of {} open postings for user {}", scored, open.size(), userId);
+    }
+
+    /**
+     * Scores the open postings the user was never matched with. For after a release that lets more postings
+     * through: nothing about the profile changed, so nothing else would look at them again.
+     *
+     * @return how many were looked at
+     */
+    int scoreNewlyAccepted(UserMatchingProfile user) {
+        Instant now = clock.instant();
+        Map<UUID, Previous> previous = matches.previousByPosting(user.userId());
+        List<UUID> candidates = postings.outlinesOpenSince(now.minus(Duration.ofDays(user.preferences().maxPostingAgeDays())))
+                .stream()
+                .filter(p -> !previous.containsKey(p.id()) && !EligibilityFilter.ruledOut(p, user.preferences(), now))
+                .map(PostingSnapshot::id)
+                .toList();
+        return score(user, candidates, previous, new ScoreOptions(true, List.of()));
+    }
+
+    /** Scores the postings a batch at a time, so only one batch's text is in memory. */
+    private int score(UserMatchingProfile user, List<UUID> candidates, Map<UUID, Previous> previous, ScoreOptions options) {
+        List<String> degraded = new ArrayList<>(options.upstreamDegraded());
         int scored = 0;
         for (int from = 0; from < candidates.size(); from += BATCH_SIZE) {
             List<PostingSnapshot> batch =
@@ -128,12 +155,9 @@ public class ProfileSync {
                     degraded.add("embedding:" + e.reason());
                 }
             }
-            scored += scorer.scoreForUser(user, batch, previous, new ScoreOptions(!bulletsMayHaveChanged, degraded));
+            scored += scorer.scoreForUser(user, batch, previous, new ScoreOptions(options.reuseLlmVerdict(), degraded));
         }
-        // A shorter age limit also reaches matches older than the window just read.
-        matches.expire(now);
-        users.markChecked(userId, EligibilityFilter.VERSION);
-        log.info("Re-scored {} candidates of {} open postings for user {}", scored, open.size(), userId);
+        return scored;
     }
 
     private static boolean onlyExcludesMore(UserMatchingProfile now, UserMatchingProfile before) {

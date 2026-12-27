@@ -28,10 +28,11 @@ import java.util.regex.Pattern;
 public record PostingFacets(String kind, String seniority, String field, boolean forStudents, String salary,
         String country) {
 
-    /** Bump when the rules change, so the backfill re-reads stored postings. 2 added the stored brief, 3 two fields. */
-    public static final int VERSION = 3;
+    /** Bump when the rules change, so the backfill re-reads stored postings. 2 added the stored brief, 3 two fields,
+     * 4 the years asked for and the fields of office, IT and site roles. */
+    public static final int VERSION = 4;
     /** The version that last changed what is read from the text: rows from it on are brought up to date from the title. */
-    public static final int TEXT_VERSION = 2;
+    public static final int TEXT_VERSION = 4;
 
     public static final List<String> KINDS =
             List.of("FULL_TIME", "PART_TIME", "INTERNSHIP", "WORKING_STUDENT", "GRADUATE_PROGRAM", "CONTRACT");
@@ -66,7 +67,11 @@ public record PostingFacets(String kind, String seniority, String field, boolean
     /** Words that settle it: "Embedded Software Engineer" is software, "FinTech Backend Developer" too. */
     private static final Pattern FIRST_A_TECH_ROLE = Pattern.compile(
             "software|developer|programmer|back-?end|front-?end|full[- ]?stack|\\bdata\\b|\\bml\\b|\\bai\\b|machine learning|devops"
-                    + "|cloud|cyber|\\bqa\\b|\\bui\\b|\\bux\\b|embedded|firmware|product (manager|owner|designer)");
+                    + "|cloud|cyber|\\bqa\\b|\\bui\\b|\\bux\\b|embedded|firmware|graphic|product (manager|owner|designer)");
+
+    /** Engineers of buildings and sites, who are not software people. */
+    private static final Pattern BUILDING_SITE = Pattern.compile(
+            "\\b(civil|structural|architectural|site engineer|planning engineer|geotechnical|petroleum|mining|surveyor)\\b");
 
     private static final String CURRENCY = "(?:egp|e£|le|usd|us\\$|\\$|eur|€|gbp|£|aed|sar|qar|kwd|jod|chf|cad|inr|جنيه)";
     private static final String AMOUNT = "\\d{1,3}(?:[,.]\\d{3})*(?:\\.\\d+)?\\s?[kK]?";
@@ -129,7 +134,10 @@ public record PostingFacets(String kind, String seniority, String field, boolean
         if (kind.equals("INTERNSHIP") || kind.equals("WORKING_STUDENT")) {
             return "STUDENT";
         }
-        if (LEAD.matcher(title).find()) {
+        if (TitleRank.beginner(title)) {
+            return ENTRY.matcher(title).find() ? "ENTRY" : "JUNIOR";
+        }
+        if (LEAD.matcher(TitleRank.plain(title)).find()) {
             return "LEAD";
         }
         if (SENIOR.matcher(title).find()) {
@@ -142,6 +150,9 @@ public record PostingFacets(String kind, String seniority, String field, boolean
             return "ENTRY";
         }
         if (JUNIOR.matcher(title).find()) {
+            return "JUNIOR";
+        }
+        if (TitleRank.firstStep(title)) {
             return "JUNIOR";
         }
         String structured = level == null ? "" : level.toUpperCase(Locale.ROOT);
@@ -165,9 +176,9 @@ public record PostingFacets(String kind, String seniority, String field, boolean
                 // Fall through to the text.
             }
         }
-        int years = EligibilityFilter.yearsAsked(text);
+        int years = YearsAsked.least(text);
         if (years == 0) {
-            return ENTRY.matcher(text).find() ? "ENTRY" : "UNKNOWN";
+            return ENTRY.matcher(text).find() || YearsAsked.aYearAtMost(text) ? "ENTRY" : "UNKNOWN";
         }
         if (years <= 1) {
             return "ENTRY";
@@ -195,12 +206,19 @@ public record PostingFacets(String kind, String seniority, String field, boolean
         if (careers.contains(CareerField.MECHATRONICS) && !FIRST_A_TECH_ROLE.matcher(title).find()) {
             return "MECHATRONICS";
         }
+        if (BUILDING_SITE.matcher(title).find()) {
+            return "OTHER";
+        }
         for (Map.Entry<String, Pattern> rule : FIELD_RULES.entrySet()) {
             if (rule.getValue().matcher(title).find()) {
-                return rule.getKey();
+                return switch (rule.getKey()) {
+                    case "OFFICE" -> "BUSINESS";
+                    case "IT" -> "INFRA";
+                    default -> rule.getKey();
+                };
             }
         }
-        return "OTHER";
+        return careers.contains(CareerField.BUSINESS) ? "BUSINESS" : "OTHER";
     }
 
     /** The first pay figure that sits next to a word about pay; null when the posting publishes none. */
@@ -250,13 +268,18 @@ public record PostingFacets(String kind, String seniority, String field, boolean
         rules.put("QA", Pattern.compile("\\bqa\\b|quality (assurance|engineer)|\\btest(er|ing)?\\b|\\bsdet\\b"));
         rules.put("INFRA", Pattern.compile(
                 "devops|\\bsre\\b|site reliability|cloud|platform engineer|infrastructure|network|system administrator|sysadmin"));
-        rules.put("DESIGN", Pattern.compile("design|\\bux\\b|\\bui\\b|user experience"));
+        rules.put("DESIGN", Pattern.compile("design|\\bux\\b|\\bui\\b|user experience|\\b(video|reel|motion graphics?|animator)\\b"));
         rules.put("PRODUCT", Pattern.compile("product (manager|owner|analyst)|program manager|project manager|scrum"));
+        // Before software: "Sales Engineer" and "Procurement Buyer - Engineering" sell and buy.
+        rules.put("BUSINESS", Pattern.compile(
+                "^(?!.*(flutter|developer)).*\\b(sales|procurement|buyer|purchasing|marketing|business development|account manage\\w*)\\b"));
+        rules.put("IT", Pattern.compile("\\bit\\b|help ?desk|service desk|technical support|desktop support"));
         rules.put("SOFTWARE", Pattern.compile(
                 "software|developer|engineer|programmer|backend|back-end|frontend|front-end|full[- ]?stack|mobile"
-                        + "|android|\\bios\\b|flutter|react|java|python|\\.net|node|embedded|firmware|game"));
-        rules.put("BUSINESS", Pattern.compile(
-                "marketing|sales|commercial|account manager|business|operations|procurement|supply chain|logistics|purchasing|brand|strategy|\\bhr\\b|human resources"
+                        + "|android|\\bios\\b|flutter|react|java|python|\\.net|node|embedded|firmware|game"
+                        + "|\\bsap\\b|\\babap\\b|salesforce|dynamics|\\berp\\b|odoo|solutions? architect|enterprise architect"));
+        rules.put("OFFICE", Pattern.compile(
+                "commercial|business|operations|supply chain|logistics|brand|strategy|\\bhr\\b|human resources"
                         + "|recruit|talent|customer|support|consultant"));
         return rules;
     }

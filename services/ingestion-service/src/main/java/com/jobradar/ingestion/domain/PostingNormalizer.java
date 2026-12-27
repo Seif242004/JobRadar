@@ -30,6 +30,11 @@ public final class PostingNormalizer {
     private static final Pattern SENIOR = Pattern.compile("(?iu)\\b(senior|sr\\.?)\\b");
     private static final Pattern LEAD = Pattern.compile(
             "(?iu)\\b(lead|principal|staff|head of|manager|director|architect|vp|chief)\\b");
+    /** Words of rank that say nothing about rank here: a "Staff Accountant" is a beginner, "Head Office" is a place. */
+    private static final Pattern NO_RANK = Pattern.compile(
+            "(?iu)\\bstaff (accountant|auditor|nurse)|\\blead[- ]?gen\\w*|\\bleads? (qualification|research)|\\boffice of the \\w+");
+    /** "intern" as a word: an "Internal Auditor" or an "International Sales Manager" is no intern. */
+    private static final Pattern INTERNSHIP_TYPE = Pattern.compile("\\bintern(s|e|ship|ships)?\\b|trainee|praktik");
     private static final Pattern MID = Pattern.compile("(?iu)\\b(mid[- ]level|mid[- ]senior|intermediate)\\b|\\b(ii|2)$");
 
     private static final Pattern REMOTE = Pattern.compile("(?iu)\\b(remote|work from home|wfh|telecommute|anywhere)\\b|عن بعد|عن بُعد");
@@ -208,7 +213,7 @@ public final class PostingNormalizer {
         if (SENIOR.matcher(text).find()) {
             return Level.SENIOR;
         }
-        if (LEAD.matcher(text).find()) {
+        if (LEAD.matcher(NO_RANK.matcher(text).replaceAll(" ")).find()) {
             return Level.LEAD;
         }
         if (MID.matcher(text).find()) {
@@ -224,7 +229,7 @@ public final class PostingNormalizer {
                 continue;
             }
             String lower = text.toLowerCase(Locale.ROOT);
-            if (lower.contains("intern") || lower.contains("trainee") || lower.contains("praktik")) {
+            if (INTERNSHIP_TYPE.matcher(lower).find()) {
                 return JobType.INTERNSHIP;
             }
             if (lower.matches(".*\\bpart[ _-]?time\\b.*") || lower.contains("werkstudent")) {
