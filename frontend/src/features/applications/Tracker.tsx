@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
+import { Joined } from '@/components/ui/Joined';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
@@ -262,17 +263,53 @@ function Card({ app, onMove, onRetry, retrying, grip }: CardProps & { grip?: Rea
   const applyUrl = app.applyUrl ?? (app.channel !== 'EMAIL' ? app.target : null);
   const sendProblem =
     app.status === 'APPROVED' && (app.sendState === 'FAILED' || app.sendState === 'UNCERTAIN');
+  const age = formatAgeSince(app.updatedAt ?? app.createdAt);
+  // On the phone's list the stage menu sits beside the job, so more of them fit on a screen.
+  const move = moves.length > 0 && (
+    <>
+      <label className="sr-only" htmlFor={`move-${app.id}`}>
+        {fmt(t.moveCard, { title })}
+      </label>
+      <select
+        id={`move-${app.id}`}
+        className={cn(
+          'h-8 rounded-sm border border-line bg-surface px-2 text-sm text-ink-2 pointer-coarse:h-11 pointer-coarse:text-base',
+          !grip && 'w-28 shrink-0',
+        )}
+        value=""
+        onChange={(e) => {
+          if (e.target.value) onMove(app.id, e.target.value as ApplicationStatus);
+        }}
+      >
+        <option value="">{t.moveTo}</option>
+        {moves.map((s) => (
+          <option key={s} value={s}>
+            {s === 'SENT' ? t.confirmSent : t.statuses[s]}
+          </option>
+        ))}
+      </select>
+    </>
+  );
   return (
     <article className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3 text-sm">
-      <div className="flex items-start gap-2">
+      <div className={cn('flex gap-2', grip ? 'items-start' : 'items-center')}>
         {grip}
         <div className="min-w-0 flex-1">
           <Link to={`/postings/${app.postingId}`} className="font-medium text-ink hover:underline">
             {title}
           </Link>
-          <p className="text-ink-2">{app.companyName}</p>
-          <p className="text-ink-3">{formatAgeSince(app.updatedAt ?? app.createdAt)}</p>
+          {grip ? (
+            <>
+              <p className="text-ink-2">{app.companyName}</p>
+              <p className="text-ink-3">{age}</p>
+            </>
+          ) : (
+            <p className="truncate text-ink-2">
+              <Joined parts={[app.companyName, age]} />
+            </p>
+          )}
         </div>
+        {!grip && move}
       </div>
       {app.status === 'APPROVED' && app.sendState && app.sendState !== 'SENT' && (
         <p className={cn('text-sm', sendProblem ? 'text-warm' : 'text-ink-2')}>
@@ -303,28 +340,7 @@ function Card({ app, onMove, onRetry, retrying, grip }: CardProps & { grip?: Rea
           <Icon name="external" size={12} />
         </a>
       )}
-      {moves.length > 0 && (
-        <label className="sr-only" htmlFor={`move-${app.id}`}>
-          {fmt(t.moveCard, { title })}
-        </label>
-      )}
-      {moves.length > 0 && (
-        <select
-          id={`move-${app.id}`}
-          className="h-8 rounded-sm border border-line bg-surface px-2 text-sm text-ink-2 pointer-coarse:h-11 pointer-coarse:text-base"
-          value=""
-          onChange={(e) => {
-            if (e.target.value) onMove(app.id, e.target.value as ApplicationStatus);
-          }}
-        >
-          <option value="">{t.moveTo}</option>
-          {moves.map((s) => (
-            <option key={s} value={s}>
-              {s === 'SENT' ? t.confirmSent : t.statuses[s]}
-            </option>
-          ))}
-        </select>
-      )}
+      {grip && move}
     </article>
   );
 }

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { levelOf, type MatchStats, type MatchSummary } from '@/api/matching';
+import { levelOf, matchingApi, type MatchFilters, type MatchStats, type MatchSummary } from '@/api/matching';
 import { forgetTag } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
 
@@ -85,9 +85,34 @@ export function takeOut(client: QueryClient, gone: (match: MatchSummary) => bool
   };
 }
 
+/**
+ * After a save or a hide went through: every list already shows it, so nothing is asked again. It used to
+ * ask for every page of the open list, the counts and the filters, seven requests for one hidden job with
+ * five pages loaded. Only the Saved list can miss a job, and a job's own page can still show the old mark.
+ */
+export function settled(client: QueryClient, postingId: string) {
+  void client.invalidateQueries({ queryKey: qk.matches.detail(postingId), refetchType: 'none' });
+  void client.invalidateQueries({
+    predicate: ({ queryKey: [root, kind, filters] }) =>
+      root === 'matches' && kind === 'list' && (filters as MatchFilters | undefined)?.saved === true,
+  });
+}
+
+/** A job that was applied to leaves the radar and the fit tabs, on every device; All keeps it, marked. */
+export function markAppliedInLists(client: QueryClient, postingId: string) {
+  editMatches(client, (m) => (m.postingId === postingId ? { ...m, feedback: 'APPLIED' } : m));
+  // The tracker has it either way, so a mark that fails to save is not worth an error.
+  matchingApi
+    .feedback(postingId, 'APPLIED')
+    .then(() => {
+      settled(client, postingId);
+    })
+    .catch(() => undefined);
+}
+
 const waiting = new WeakMap<QueryClient, number>();
 
-/** Asks the server for the lists again once the person has paused, not after each of ten hides. */
+/** Asks the server for the lists again once the person has paused: after a failure, or a change it works out. */
 export function refreshSoon(client: QueryClient, afterMs = 1200) {
   window.clearTimeout(waiting.get(client));
   waiting.set(

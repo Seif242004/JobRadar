@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi, type Posting } from '@/api/ingestion';
@@ -10,7 +10,7 @@ import { AtsComparison } from '@/components/domain/AtsComparison';
 import { FitMark } from '@/components/domain/FitMark';
 import { FitScore } from '@/components/domain/FitScore';
 import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
-import { Button, ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
 import { LiquidMark, OverflowMenu } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -26,7 +26,7 @@ import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
-import { editMatches } from '@/features/matches/matchCache';
+import { editMatches, settled } from '@/features/matches/matchCache';
 import { useMatchActions } from '@/features/matches/useMatchActions';
 import { useHideCompany } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
@@ -39,11 +39,18 @@ import { JobDescription } from './JobDescription';
 import { JobSkills } from './JobSkills';
 import { ScoreBreakdown } from './ScoreBreakdown';
 import { shareJob, shareUrl } from './share';
+import { addDeadline } from './calendar';
+import { neighbours, placeBefore } from './trail';
 
 const t = en.posting;
 
+/** Keyed by the job, so "Next job" starts a fresh page: no dialog or half-asked question carries over. */
 export function PostingPage() {
   const { postingId = '' } = useParams();
+  return <Job key={postingId} postingId={postingId} />;
+}
+
+function Job({ postingId }: { postingId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -91,16 +98,28 @@ export function PostingPage() {
       toast.show(messageOf(error), 'error');
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.matches.all });
+      settled(queryClient, postingId);
     },
   });
+
+  // Back to the page this job was opened from, with its filters and scroll position. In a browser that is
+  // one step back in the history; "Next job" replaces its entry, so it stays one step however many were read.
+  const from = placeBefore();
+  const inHistory = from !== null && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+  const back = from ?? '/matches';
+  const goBack = () => {
+    if (inHistory) void navigate(-1);
+    else void navigate(back, { viewTransition: true });
+  };
+  const around = neighbours(postingId);
+  const turnTo = (id: string) => void navigate(`/postings/${id}`, { replace: true, viewTransition: true });
 
   // Skip and Hide act at once and offer Undo, instead of asking first (Doherty threshold, and
   // Nielsen #3: an undo is a better exit than a confirm). The list refreshes behind the toast.
   const { hide } = useMatchActions();
   const dismiss = (kind: 'SKIPPED' | 'HIDDEN') => {
     hide({ postingId, feedback: match.data?.feedback }, kind);
-    void navigate('/matches', { viewTransition: true });
+    goBack();
   };
 
   // A tailored CV opens as soon as it is ready, so the person sees what an employer would get.
@@ -149,7 +168,9 @@ export function PostingPage() {
   const saved = m?.feedback === 'SAVED';
   const flagged = p ? p.trust.flags.length > 0 || p.trust.lowTrust : false;
 
-  const apply = <ApplyPanel postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />;
+  const apply = (
+    <ApplyPanel inBar={!wide} postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />
+  );
 
   const score = match.isPending ? (
     <Skeleton className="h-48" />
@@ -225,6 +246,16 @@ export function PostingPage() {
             ...(p && shareUrl(p)
               ? [{ id: 'share', label: t.share, icon: 'share' as const, onSelect: () => void share(p) }]
               : []),
+            ...(p?.deadline && Date.parse(p.deadline) > Date.now()
+              ? [
+                  {
+                    id: 'calendar',
+                    label: t.addDeadline,
+                    icon: 'bell' as const,
+                    onSelect: () => addDeadline({ ...p, deadline: p.deadline ?? '' }),
+                  },
+                ]
+              : []),
             { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
@@ -236,7 +267,7 @@ export function PostingPage() {
                     icon: 'eyeOff' as const,
                     onSelect: () => {
                       void hideCompany(p.companyName ?? '');
-                      void navigate('/matches', { viewTransition: true });
+                      goBack();
                     },
                     tone: 'danger' as const,
                   },
@@ -255,10 +286,41 @@ export function PostingPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
-      <Link to="/matches" className="inline-flex w-fit items-center gap-1 text-sm text-ink-2 hover:text-ink">
-        <Icon name="chevronLeft" size={16} />
-        {t.back}
-      </Link>
+      <div className="-my-1.5 flex min-h-11 items-center justify-between gap-3">
+        <Link
+          to={back}
+          onClick={(e) => {
+            if (!inHistory || e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            goBack();
+          }}
+          className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-ink-2 hover:text-ink"
+        >
+          <Icon name="chevronLeft" size={16} />
+          {t.backTo[back.split('?')[0] ?? ''] ?? t.back}
+        </Link>
+        {around && (
+          <div className="flex items-center gap-1">
+            <span className="figure mr-1 text-xs text-ink-3">
+              {fmt(t.jobPosition, { i: around.at, n: around.of })}
+            </span>
+            <IconButton
+              icon="chevronLeft"
+              label={t.prevJob}
+              size="sm"
+              disabled={!around.prev}
+              onClick={() => around.prev && turnTo(around.prev)}
+            />
+            <IconButton
+              icon="chevronRight"
+              label={t.nextJob}
+              size="sm"
+              disabled={!around.next}
+              onClick={() => around.next && turnTo(around.next)}
+            />
+          </div>
+        )}
+      </div>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <article className="flex min-w-0 flex-col gap-8">
@@ -428,39 +490,54 @@ export function PostingPage() {
   );
 }
 
-/** The facts people check first (where, how, what level, how fresh), as a grid that scans on a phone. */
+/**
+ * The facts people check first (where, how, what level, how fresh): a line or two on a phone, so the
+ * description starts higher, and a labelled grid where there is room.
+ */
 function JobFacts({ posting: p }: { posting: Posting }) {
   const f = en.posting.facts;
   const known = (v: string | null | undefined) => (v && v !== 'UNKNOWN' ? v : null);
   const remote = known(p.remotePolicy);
   const level = known(p.level);
   const type = known(p.jobType);
-  const facts: [string, string, string?][] = [];
+  const facts: [string, ReactNode, string?][] = [];
   if (p.location) facts.push([f.location, p.location]);
   if (remote) facts.push([f.workStyle, labelOf(en.remote, remote) ?? remote]);
   if (level) facts.push([f.level, labelOf(en.levels, level) ?? level]);
   if (type) facts.push([f.type, labelOf(en.jobTypes, type) ?? type]);
   const posted = p.postedAt ?? p.firstSeenAt;
   if (posted) facts.push([f.posted, formatAgeSince(posted)]);
-  if (p.deadline) facts.push([f.deadline, formatDate(p.deadline), 'text-deadline']);
+  if (p.deadline) {
+    const date = formatDate(p.deadline);
+    // Without its label, on a phone, a bare date could be anything.
+    facts.push([
+      f.deadline,
+      <Fragment key="deadline">
+        <span className="sm:hidden">{fmt(t.deadline, { date })}</span>
+        <span className="max-sm:hidden">{date}</span>
+      </Fragment>,
+      'text-deadline sm:text-deadline',
+    ]);
+  }
   if (facts.length === 0) return null;
   // The last fact fills the rest of its row, so the grid never ends in an empty grey cell.
-  const lastSpan = cn(
-    facts.length % 2 === 1 && 'col-span-2',
-    ['sm:col-span-1', 'sm:col-span-3', 'sm:col-span-2'][facts.length % 3],
-  );
+  const lastSpan = ['sm:col-span-1', 'sm:col-span-3', 'sm:col-span-2'][facts.length % 3];
   return (
     <dl
       aria-label={f.label}
-      className="handoff mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-line bg-line sm:grid-cols-3"
+      className="handoff mt-1 flex flex-wrap gap-y-0.5 sm:mt-2 sm:grid sm:grid-cols-3 sm:gap-px sm:overflow-hidden sm:rounded-sm sm:border sm:border-line sm:bg-line"
     >
       {facts.map(([label, value, tone], i) => (
         <div
           key={label}
-          className={cn('flex flex-col gap-0.5 bg-surface px-3 py-2', i === facts.length - 1 && lastSpan)}
+          className={cn(
+            'max-sm:not-last:after:mx-1.5 max-sm:not-last:after:text-ink-3 max-sm:not-last:after:content-["·"]',
+            'flex sm:flex-col sm:gap-0.5 sm:bg-surface sm:px-3 sm:py-2',
+            i === facts.length - 1 && lastSpan,
+          )}
         >
-          <dt className="text-xs text-ink-3">{label}</dt>
-          <dd className={cn('text-sm font-medium text-ink', tone)}>{value}</dd>
+          <dt className="text-xs text-ink-3 max-sm:sr-only">{label}</dt>
+          <dd className={cn('text-sm text-ink-2 sm:font-medium sm:text-ink', tone)}>{value}</dd>
         </div>
       ))}
     </dl>

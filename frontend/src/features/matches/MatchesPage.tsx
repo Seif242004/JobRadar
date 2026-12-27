@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { FIT_LEVELS } from '@/api/common';
 import { matchingApi } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
@@ -27,6 +28,7 @@ import { wanted } from './hiddenCompanies';
 import { MatchRow } from './MatchRow';
 import { SwipeCard } from './SwipeCard';
 import { useMatchActions } from './useMatchActions';
+import { rememberJobs } from '@/features/posting/trail';
 import { useProfile } from './useProfile';
 
 const t = en.matches;
@@ -113,10 +115,28 @@ export function MatchesPage() {
   const excluded = profile.data?.preferences.excludeKeywords;
   const items = useMemo(
     () =>
-      list.data?.pages.flatMap((p) => p.items).filter(wanted(excluded, { skippedToo: view === 'ALL' })) ?? [],
+      list.data?.pages.flatMap((p) => p.items).filter(wanted(excluded, { handledToo: view === 'ALL' })) ?? [],
     [list.data, excluded, view],
   );
   const filtered = active > 0;
+  const location = useLocation();
+  const path = location.pathname + location.search;
+  useEffect(() => {
+    rememberJobs(
+      path,
+      items.map((m) => m.postingId),
+    );
+  }, [path, items]);
+  // The button that closes the filters says what they leave, so nobody closes them onto an empty list.
+  const found = list.isPlaceholderData || list.isPending ? null : items.length;
+  const showResults =
+    found === null
+      ? t.showResults
+      : found === 0
+        ? t.noResults
+        : found === 1 && !list.hasNextPage
+          ? t.showResultsOne
+          : fmt(t.showResultsCount, { n: `${found}${list.hasNextPage ? '+' : ''}` });
   const tilt = useVelocityTilt<HTMLUListElement>();
   const { refetch: refetchList } = list;
   const { refetch: refetchStats } = stats;
@@ -246,7 +266,7 @@ export function MatchesPage() {
               title={t.filtersTitle}
               footer={
                 <Button variant="primary" className="w-full" onClick={closeSheet}>
-                  {t.showResults}
+                  {showResults}
                 </Button>
               }
             >

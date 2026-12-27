@@ -7,6 +7,7 @@ import { Logo } from '@/components/domain/Logo';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useShortcuts } from '@/features/help/shortcuts';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { rememberPlace } from '@/features/posting/trail';
 import { useLiveNotifications } from '@/features/notifications/useLiveNotifications';
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
@@ -62,6 +63,10 @@ export function AppShell() {
     staleTime: 12 * 60 * 60_000,
   });
   useLiveNotifications();
+  const path = location.pathname + location.search;
+  useEffect(() => {
+    rememberPlace(path);
+  }, [path]);
   const onboarding = location.pathname.startsWith('/welcome');
   const online = useOnline();
   useShortcuts(!onboarding);
@@ -165,7 +170,12 @@ export function AppShell() {
                 </NavLink>
               )}
               {!onboarding && <NotificationBell />}
-              <AccountMenu email={me.data?.email} demo={MOCK} onSignOut={() => void signOut()} />
+              <AccountMenu
+                name={me.data?.displayName}
+                email={me.data?.email}
+                demo={MOCK}
+                onSignOut={() => void signOut()}
+              />
             </div>
           </header>
           {MOCK && (

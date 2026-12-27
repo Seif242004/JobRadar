@@ -12,10 +12,12 @@ import { useThemeName } from './useThemeName';
  * Escape or a click outside closes it and focus goes back to the button.
  */
 export function AccountMenu({
+  name,
   email,
   demo,
   onSignOut,
 }: {
+  name: string | null | undefined;
   email: string | undefined;
   demo: boolean;
   onSignOut: () => void;
@@ -51,7 +53,8 @@ export function AccountMenu({
     setThemeChoice(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
   };
   const theme = useThemeName();
-  const initial = (email?.trim()[0] ?? '?').toUpperCase();
+  const shown = name?.trim() ? name.trim() : email;
+  const initial = (shown?.[0] ?? '?').toUpperCase();
 
   return (
     <div className="relative">
@@ -81,7 +84,8 @@ export function AccountMenu({
         >
           <div className="px-3 pt-2 pb-3">
             <p className="text-xs text-ink-3">{demo ? t.demoLabel : t.signedInAs}</p>
-            <p className="truncate font-medium text-ink">{email ?? '…'}</p>
+            <p className="truncate font-medium text-ink">{shown ?? '…'}</p>
+            {shown !== email && <p className="truncate text-sm text-ink-3">{email}</p>}
           </div>
           <div className="border-t border-line py-1">
             <Item to="/settings" icon="gear" label={en.nav.settings} onClick={close} />

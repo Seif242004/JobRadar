@@ -5,7 +5,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { buzz } from '@/lib/haptics';
 import { messageOf } from '@/lib/http/errors';
-import { editMatches, refreshSoon, takeOut } from './matchCache';
+import { editMatches, refreshSoon, settled, takeOut } from './matchCache';
 
 const t = en.matches;
 
@@ -33,7 +33,7 @@ export function useMatchActions() {
       call
         .then(() => {
           toast.show(saving ? t.savedToast : t.unsavedToast, 'success', { durationMs: 2500 });
-          refreshSoon(queryClient);
+          settled(queryClient, match.postingId);
         })
         .catch((error: unknown) => {
           mark(before);
@@ -61,7 +61,7 @@ export function useMatchActions() {
       const sent = matchingApi.feedback(match.postingId, kind);
       sent
         .then(() => {
-          refreshSoon(queryClient);
+          settled(queryClient, match.postingId);
         })
         .catch((error: unknown) => {
           putBack();
@@ -80,11 +80,12 @@ export function useMatchActions() {
                   ? matchingApi.feedback(match.postingId, 'SAVED')
                   : matchingApi.clearFeedback(match.postingId),
               )
-              .catch((error: unknown) => {
-                toast.show(messageOf(error), 'error');
+              .then(() => {
+                settled(queryClient, match.postingId);
               })
-              .finally(() => {
+              .catch((error: unknown) => {
                 refreshSoon(queryClient);
+                toast.show(messageOf(error), 'error');
               });
           },
         },

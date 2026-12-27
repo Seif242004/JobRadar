@@ -48,11 +48,14 @@ export function MatchRow({
   cvReady = false,
   onSave,
   onHide,
-  compact = false,
+  compact,
 }: {
   match: MatchSummary;
-  /** A short card for the Radar's lists: title, company, fit and age, without the brief, reason or tags. */
-  compact?: boolean;
+  /**
+   * A short card for the Radar's lists: title, company, fit and the one date its list is about, without
+   * the brief, reason or tags.
+   */
+  compact?: 'age' | 'deadline' | undefined;
   /** A READY tailored CV exists for this posting (from the CV versions list). */
   cvReady?: boolean;
   /** Save or unsave from the card's bookmark. */
@@ -139,16 +142,29 @@ export function MatchRow({
         {!compact && match.brief && (
           <p className="line-clamp-2 text-sm text-ink-2 sm:line-clamp-3">{match.brief}</p>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <div className={cn('flex flex-wrap items-center gap-y-1 text-sm', compact ? 'gap-x-2' : 'gap-x-3')}>
           <FitMark level={levelOf(match)} />
-          {!opened && isNewJob(match.ageMinutes) && (
+          {match.feedback === 'APPLIED' && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink">
+              <Icon name="check" size={14} />
+              {en.matches.applied}
+            </span>
+          )}
+          {compact === 'deadline' && match.deadline && (
+            <span className="text-deadline">
+              {fmt(en.posting.deadline, { date: formatDate(match.deadline) })}
+            </span>
+          )}
+          {compact !== 'deadline' && !opened && isNewJob(match.ageMinutes) && (
             <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-ink">
               {en.newJob}
             </span>
           )}
-          <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
-            {formatAge(match.ageMinutes)}
-          </time>
+          {compact !== 'deadline' && (
+            <time className="figure text-xs text-ink-3" dateTime={`PT${Math.round(match.ageMinutes)}M`}>
+              {formatAge(match.ageMinutes)}
+            </time>
+          )}
           {opened && <span className="text-xs text-ink-3">{en.matches.opened}</span>}
         </div>
         {!compact && match.reason && (
@@ -170,7 +186,7 @@ export function MatchRow({
             ))}
           </ul>
         )}
-        {(cvReady || match.deadline) && (
+        {!compact && (cvReady || match.deadline) && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {match.deadline && (
               <span className="inline-flex items-center gap-1 text-deadline">

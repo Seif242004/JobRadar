@@ -32,11 +32,16 @@ export function isFrom(names: string[]) {
   return (m: Pick<MatchSummary, 'companyName'>) => keys.has(keyOf(m.companyName ?? ''));
 }
 
-/** Whether a match is still worth showing: not hidden, not skipped, and not from a hidden company. */
-export function wanted(excludeKeywords: string[] | undefined, { skippedToo = false } = {}) {
+/**
+ * Whether a match is still worth showing: not hidden, not from a hidden company, and not already dealt
+ * with (skipped or applied to). `handledToo` keeps those last ones, for the All tab.
+ */
+export function wanted(excludeKeywords: string[] | undefined, { handledToo = false } = {}) {
   const fromHidden = isFrom(hiddenCompanies(excludeKeywords ?? []));
   return (m: MatchSummary) =>
-    m.feedback !== 'HIDDEN' && (skippedToo || m.feedback !== 'SKIPPED') && !fromHidden(m);
+    m.feedback !== 'HIDDEN' &&
+    (handledToo || (m.feedback !== 'SKIPPED' && m.feedback !== 'APPLIED')) &&
+    !fromHidden(m);
 }
 
 /** Hides every job of a company, now and later, with an Undo in the toast. Settings lists them too. */
