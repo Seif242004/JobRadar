@@ -735,33 +735,60 @@ function countBy(matches: MockMatch[], key: (m: MockMatch) => string | null | un
   return out;
 }
 
+function matchStats() {
+  const perBand: Partial<Record<MatchBand, number>> = {};
+  const perFit: Partial<Record<FitLevel, number>> = {};
+  let newHotToday = 0;
+  const matches = allMatches();
+  for (const m of matches) {
+    perBand[m.band] = (perBand[m.band] ?? 0) + 1;
+    const level = levelOf(m);
+    perFit[level] = (perFit[level] ?? 0) + 1;
+    if (m.band === 'HOT' && m.ageMinutes < 24 * 60) newHotToday += 1;
+  }
+  return { perBand, perFit, newHotToday, total: matches.length };
+}
+
+function matchList(url: URL) {
+  const items = allMatches()
+    .filter(matchesFilter(url))
+    .sort((a, b) => b.priority - a.priority)
+    .map((m) => Object.fromEntries(SUMMARY_KEYS.map((k) => [k, m[k]])));
+  return page(items, url);
+}
+
+const notificationList = (url: URL) => ({
+  ...page(db.notifications, url, 30),
+  unreadCount: db.notifications.filter((x) => !x.readAt).length,
+});
+
 const matching: HttpHandler[] = [
+  // Everything the radar opens with, in one answer (services/lite Opening.java).
   http.get(
-    api('/matches/stats'),
-    authed(() => {
-      const perBand: Partial<Record<MatchBand, number>> = {};
-      const perFit: Partial<Record<FitLevel, number>> = {};
-      let newHotToday = 0;
-      const matches = allMatches();
-      for (const m of matches) {
-        perBand[m.band] = (perBand[m.band] ?? 0) + 1;
-        const level = levelOf(m);
-        perFit[level] = (perFit[level] ?? 0) + 1;
-        if (m.band === 'HOT' && m.ageMinutes < 24 * 60) newHotToday += 1;
-      }
-      return HttpResponse.json({ perBand, perFit, newHotToday, total: matches.length });
+    api('/opening'),
+    authed(({ request, userId }) => {
+      const url = new URL(request.url);
+      const parts = (url.searchParams.get('parts') ?? '').split(',');
+      const list = new URL(`/matches?limit=100&postedWithinDays=${url.searchParams.get('days')}`, url);
+      const matches = matchList(list);
+      const tag = `t${JSON.stringify([matches.items.length, [...db.feedback]]).length}`;
+      return HttpResponse.json({
+        ...(parts.includes('profile') && { profile: profileFor(userId) }),
+        ...(parts.includes('sources') && { sources: { items: db.sources } }),
+        ...(parts.includes('notifications') && { notifications: notificationList(new URL('/', url)) }),
+        ...(parts.includes('matches') && { matchesTag: tag }),
+        ...(parts.includes('matches') &&
+          url.searchParams.get('seen') !== tag && { matches, stats: matchStats() }),
+      });
     }),
   ),
   http.get(
+    api('/matches/stats'),
+    authed(() => HttpResponse.json(matchStats())),
+  ),
+  http.get(
     api('/matches'),
-    authed(({ request }) => {
-      const url = new URL(request.url);
-      const items = allMatches()
-        .filter(matchesFilter(url))
-        .sort((a, b) => b.priority - a.priority)
-        .map((m) => Object.fromEntries(SUMMARY_KEYS.map((k) => [k, m[k]])));
-      return HttpResponse.json(page(items, url));
-    }),
+    authed(({ request }) => HttpResponse.json(matchList(new URL(request.url)))),
   ),
   http.get(
     api('/matches/facets'),
@@ -1645,13 +1672,7 @@ const notifications: HttpHandler[] = [
   ),
   http.get(
     api('/notifications'),
-    authed(({ request }) => {
-      const url = new URL(request.url);
-      return HttpResponse.json({
-        ...page(db.notifications, url, 30),
-        unreadCount: db.notifications.filter((x) => !x.readAt).length,
-      });
-    }),
+    authed(({ request }) => HttpResponse.json(notificationList(new URL(request.url)))),
   ),
   http.post(
     api('/notifications/read-all'),

@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { levelOf, type MatchStats, type MatchSummary } from '@/api/matching';
+import { forgetTag } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
 
 /** The two shapes a cached list has: one answer (the radar, the CV pickers) or pages (Matches). */
@@ -24,6 +25,7 @@ const lists = (client: QueryClient) =>
 
 /** Changes a match everywhere it is shown, without waiting for the server. */
 export function editMatches(client: QueryClient, edit: (match: MatchSummary) => MatchSummary) {
+  forgetTag(client);
   for (const [key] of lists(client))
     client.setQueryData<Listed>(key, (data) => data && edited(data, (items) => items.map(edit)));
 }
@@ -49,6 +51,7 @@ function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1) {
 export function takeOut(client: QueryClient, gone: (match: MatchSummary) => boolean): () => void {
   // An answer already on its way would bring them back.
   void client.cancelQueries({ queryKey: qk.matches.all });
+  forgetTag(client);
   const taken = lists(client).map(([key, data]) => {
     const spots: { page: number; at: number; match: MatchSummary }[] = [];
     edited(data ?? {}, (items, page) => {

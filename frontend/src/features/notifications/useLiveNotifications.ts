@@ -7,6 +7,8 @@ import { SessionExpiredError } from '@/lib/http/errors';
 import { readSse } from '@/lib/sse';
 import { prependNotification, type NotificationsData } from './useNotifications';
 
+const FIRST_AFTER_MS = 2_500;
+
 /**
  * Keeps one SSE connection to /notifications/stream open while the app is mounted. New
  * notifications go straight into the query cache (so the bell and list update without polling);
@@ -52,7 +54,8 @@ export function useLiveNotifications() {
       timer = window.setTimeout(() => void connect(), delay);
     };
 
-    void connect();
+    // Not while the first screen is still waiting for its own answers from a small server.
+    timer = window.setTimeout(() => void connect(), FIRST_AFTER_MS);
     return () => {
       abort.abort();
       window.clearTimeout(timer);
