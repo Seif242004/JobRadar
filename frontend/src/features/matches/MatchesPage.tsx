@@ -293,6 +293,8 @@ export function MatchesPage() {
         )}
 
         <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${view}`} className="min-w-0">
+          {/* The cards' titles are third-level headings; this is the one between them and the page's. */}
+          <h2 className="sr-only">{view === 'ALL' ? t.allBands : viewName(view)}</h2>
           <ActiveFilters filters={filters} tracks={profile.data?.tracks} set={set} clear={clear} />
           <p className="mb-3 text-sm text-ink-3">{en.fitHints[view]}</p>
           {list.isPending ? (

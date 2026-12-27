@@ -163,7 +163,6 @@ function JobRow({
         {ready && (
           <Button
             size="sm"
-            variant="primary"
             icon="file"
             onClick={() => {
               onView(cv);
@@ -174,7 +173,7 @@ function JobRow({
         )}
         <Button
           size="sm"
-          variant={ready ? 'secondary' : 'primary'}
+          variant={ready ? 'ghost' : 'secondary'}
           icon={ready ? undefined : 'file'}
           progress={progress}
           disabled={pending}

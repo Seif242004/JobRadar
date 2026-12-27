@@ -31,8 +31,10 @@ const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
-  timeZone: 'Africa/Cairo',
 });
+
+/** Where the person is, going by their device: quiet hours and clock times follow it. */
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo';
 
 const DAY_MS = 86_400_000;
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });

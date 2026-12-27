@@ -406,6 +406,8 @@ const profile: HttpHandler[] = [
         const b = p.bullets.find((x) => x.id === id);
         if (b) b.position = i;
       });
+      // The server lists bullets in this order, so the demo's profile must too.
+      p.bullets.sort((x, y) => x.section.localeCompare(y.section) || x.position - y.position);
       return HttpResponse.json(
         p.bullets.filter((b) => ids.includes(b.id)).sort((x, y) => x.position - y.position),
       );

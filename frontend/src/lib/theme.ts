@@ -13,8 +13,13 @@ export function getThemeChoice(): ThemeChoice {
   return v === 'light' || v === 'dark' ? v : 'system';
 }
 
+/** --canvas of each theme (styles/index.css): the browser's own bars take the page's colour. */
+const BAR_COLOR = { light: '#f6f6f7', dark: '#0e0e10' };
+
 export function applyTheme(choice: ThemeChoice = getThemeChoice()) {
-  document.documentElement.dataset.theme = choice === 'system' ? systemTheme() : choice;
+  const theme = choice === 'system' ? systemTheme() : choice;
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme]);
 }
 
 export function setThemeChoice(choice: ThemeChoice) {
