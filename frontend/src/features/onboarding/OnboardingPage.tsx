@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { CAREER_FIELDS, type CareerField } from '@/api/common';
+import type { User } from '@/api/identity';
 import { isActive, profileApi, type CvHeader, type PreferencesInput, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { Field, Input, Select, Textarea, ToggleGroup } from '@/components/ui/Field';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -16,6 +18,7 @@ import { useResume } from '@/features/resume/storage';
 import { headerFromResume } from '@/features/resume/toProfile';
 import { useSaveToBank } from '@/features/resume/useSaveToBank';
 import { chosenFields, starterRoles } from './careerFields';
+import { useFieldWords } from './useFieldWords';
 import { PreferencesForm } from './PreferencesForm';
 import { formToPrefs, prefsToForm } from './prefsForm';
 import { useProfile } from '@/features/matches/useProfile';
@@ -159,6 +162,41 @@ function Option({
   );
 }
 
+/** Asked first, because the hints, the sample CV and the starter roles after it follow the answer. */
+function FieldQuestion({ profile }: { profile: Profile }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const prefs = profile.preferences;
+  // An account that has saved neither starts on the server's default, which is not an answer.
+  const [picked, setPicked] = useDraft<CareerField[]>('onboarding.fields', () =>
+    prefs.roles.length > 0 ? chosenFields(prefs.fields) : [],
+  );
+  const save = useMutation({
+    mutationFn: profileApi.saveFields,
+    onSuccess: (saved) => {
+      queryClient.setQueryData<Profile>(qk.profile, (p) => p && { ...p, preferences: saved });
+      sessionStorage.removeItem('jobradar.draft.onboarding.prefs');
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  return (
+    <div className="grid gap-1.5">
+      <ToggleGroup
+        label={t.fieldQuestion}
+        options={CAREER_FIELDS}
+        value={picked}
+        onChange={(next) => {
+          if (next.length === 0) return; // one field always stays picked
+          setPicked(next);
+          save.mutate(next);
+        }}
+        labelOf={(f) => en.careerFields[f]}
+      />
+      <p className="text-sm text-ink-3">{t.fieldQuestionHint}</p>
+    </div>
+  );
+}
+
 function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -201,6 +239,8 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
         </h2>
         <p className="text-ink-2">{t.cvLede}</p>
       </div>
+
+      {profile.preferences.fields && <FieldQuestion profile={profile} />}
 
       {!resume || replacing ? (
         <StartCv compact profile={profile} onStart={start} />
@@ -292,11 +332,15 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
           />
         </div>
       </details>
-      <DraftList emptyText={t.noDrafts} />
+      <DraftList emptyText={resume ? undefined : t.noDrafts} />
       <StepNav onNext={onNext} />
     </section>
   );
 }
+
+/** Without the empty values, so that they do not hide what another place knows. */
+const given = (header: Partial<CvHeader> | null): Partial<CvHeader> =>
+  Object.fromEntries(Object.entries(header ?? {}).filter(([, v]) => v !== null && v !== ''));
 
 function headerToForm(h: Partial<CvHeader> | null | undefined) {
   return {
@@ -319,11 +363,19 @@ function HeaderStep({
   onBack: () => void;
   onNext: () => void;
 }) {
+  const words = useFieldWords();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [imported] = useDraft<Partial<CvHeader> | null>('onboarding.header', () => null);
+  const me = queryClient.getQueryData<User>(qk.me);
+  // What signing up already asked for is not asked again.
   const [form, setForm] = useDraft('onboarding.headerForm', () =>
-    headerToForm({ ...imported, ...profile.header }),
+    headerToForm({
+      fullName: me?.displayName,
+      email: me?.email,
+      ...given(imported),
+      ...given(profile.header),
+    }),
   );
   const [error, setError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -385,7 +437,7 @@ function HeaderStep({
             onBlur={() => setEmailError(emailProblem(form.email))}
           />
         </Field>
-        <Field label={t.headline} hint={t.headlineHint} className="sm:col-span-2">
+        <Field label={t.headline} hint={words.headlineHint} className="sm:col-span-2">
           <Input {...bind('headline')} />
         </Field>
         <Field label={t.phone}>
@@ -394,7 +446,7 @@ function HeaderStep({
         <Field label={t.location}>
           <Input {...bind('location')} />
         </Field>
-        <Field label={t.links} hint={t.linksHint} className="sm:col-span-2">
+        <Field label={t.links} hint={words.linksHint} className="sm:col-span-2">
           <Textarea rows={3} {...bind('links')} />
         </Field>
         <Field label={t.languages} hint={t.languagesHint} className="sm:col-span-2">
@@ -430,7 +482,7 @@ function emailProblem(email: string): string | null {
 }
 
 const DEFAULT_PREFS: PreferencesInput = {
-  roles: ['Backend Engineer', 'Software Engineer'],
+  roles: [],
   levels: ['INTERN', 'JUNIOR'],
   cities: ['Cairo', 'Alexandria'],
   remote: ['REMOTE', 'HYBRID', 'ONSITE'],
@@ -440,8 +492,6 @@ const DEFAULT_PREFS: PreferencesInput = {
   timezone: deviceZone(),
   dailyApplicationCap: 10,
 };
-
-const STARTER_ROLES = DEFAULT_PREFS.roles.join(', ');
 
 function PreferencesStep({
   profile,
@@ -454,12 +504,14 @@ function PreferencesStep({
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const starters = starterRoles(chosenFields(profile.preferences.fields));
   const [form, setForm] = useDraft('onboarding.prefs', () =>
     prefsToForm(
       profile.preferences.roles.length
         ? profile.preferences
         : {
             ...DEFAULT_PREFS,
+            roles: starters,
             fields: profile.preferences.fields && chosenFields(profile.preferences.fields),
           },
     ),
@@ -484,7 +536,7 @@ function PreferencesStep({
         value={form}
         onChange={setForm}
         // A fresh account still showing the starter values gets the CV's suggestions filled in.
-        autoFillFromCv={!profile.preferences.roles.length && form.rolesText === STARTER_ROLES}
+        autoFillFromCv={!profile.preferences.roles.length && form.rolesText === starters.join(', ')}
       />
       <StepNav
         onBack={onBack}
@@ -588,7 +640,13 @@ function TracksStep({
     onSuccess: async (completed) => {
       if (!completed) return;
       await queryClient.invalidateQueries({ queryKey: qk.profile });
-      ['onboarding.header', 'onboarding.headerForm', 'onboarding.prefs', 'onboarding.tracks'].forEach((k) => {
+      [
+        'onboarding.header',
+        'onboarding.headerForm',
+        'onboarding.fields',
+        'onboarding.prefs',
+        'onboarding.tracks',
+      ].forEach((k) => {
         sessionStorage.removeItem(`jobradar.draft.${k}`);
       });
       onNext();

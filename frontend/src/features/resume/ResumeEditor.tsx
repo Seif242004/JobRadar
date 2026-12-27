@@ -1,3 +1,4 @@
+import { useFieldWords } from '@/features/onboarding/useFieldWords';
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { OverflowMenu } from '@/components/ui/Craft';
@@ -518,16 +519,17 @@ function ExperienceFields({
 }
 
 function ProjectFields({ value, onChange }: { value: Project; onChange: (p: Partial<Project>) => void }) {
+  const words = useFieldWords();
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t.fields.projectName}>
           <Input value={value.name} onChange={(e) => onChange({ name: e.target.value })} />
         </Field>
-        <Field label={t.fields.tech}>
+        <Field label={words.projectTools}>
           <Input
             value={value.tech}
-            placeholder="React, Spring Boot"
+            placeholder={words.toolsExample}
             onChange={(e) => onChange({ tech: e.target.value })}
           />
         </Field>
@@ -557,19 +559,20 @@ function ProjectFields({ value, onChange }: { value: Project; onChange: (p: Part
 }
 
 function SkillFields({ value, onChange }: { value: SkillGroup; onChange: (p: Partial<SkillGroup>) => void }) {
+  const words = useFieldWords();
   return (
     <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
       <Field label={t.fields.skillLabel}>
         <Input
           value={value.label}
-          placeholder="Languages"
+          placeholder={words.skillGroup}
           onChange={(e) => onChange({ label: e.target.value })}
         />
       </Field>
       <Field label={t.fields.skillItems}>
         <Input
           value={value.items}
-          placeholder="Java, Python, SQL"
+          placeholder={words.skillsExample}
           onChange={(e) => onChange({ items: e.target.value })}
         />
       </Field>

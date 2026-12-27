@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyResume, sampleResume } from './model';
+import { emptyResume } from './model';
+import { sampleResume } from './samples';
 import { cvFileName, toRenderRequest } from './renderPdf';
 
 describe('toRenderRequest', () => {

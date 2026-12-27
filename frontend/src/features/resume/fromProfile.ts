@@ -1,3 +1,4 @@
+import { chosenFields } from '@/features/onboarding/careerFields';
 import type { Profile } from '@/api/profile';
 import { emptyResume, newId, type Resume } from './model';
 
@@ -7,7 +8,7 @@ import { emptyResume, newId, type Resume } from './model';
  */
 export function resumeFromProfile(profile: Profile): Resume {
   const h = profile.header;
-  const r = emptyResume();
+  const r = emptyResume(chosenFields(profile.preferences.fields)[0]);
   r.name = h.fullName ?? '';
   r.email = h.email ?? '';
   r.phone = h.phone ?? '';

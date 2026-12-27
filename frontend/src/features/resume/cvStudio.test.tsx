@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { renderRoute, signInDemo } from '@/test/render';
-import { sampleResume } from './model';
+
+import { sampleResume } from './samples';
 import { RESUME_KEY, saveResume } from './storage';
 
 const stored = () => JSON.parse(localStorage.getItem(RESUME_KEY) ?? 'null') as { name: string } | null;

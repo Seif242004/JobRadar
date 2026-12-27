@@ -2,7 +2,6 @@
 export const resume = {
   library: {
     label: 'Your CVs',
-    lede: 'Keep a polished one-page CV per kind of role (AI, Backend, Frontend) and one Main CV with everything. A job gets the one-page CV that fits it best.',
     first: 'My CV',
     main: 'Main',
     mainBadge: 'Reference only',
@@ -11,7 +10,6 @@ export const resume = {
     add: 'Add a CV',
     addTitle: 'Add another CV',
     nameLabel: 'Name',
-    nameHint: 'What it is for, like AI, Backend or Frontend.',
     kindLabel: 'Kind',
     kindPage: 'One-page CV, sent to jobs',
     kindMain: 'Main CV, every detail, only read from',
@@ -89,7 +87,7 @@ export const resume = {
     action: 'Use for matching',
     actionCount: 'Use {n} lines for matching',
     upToDate: 'Matching uses every line',
-    hint: 'Copies your CV lines into the bullet bank, which matching and tailored CVs read from.',
+    hint: 'JobRadar compares jobs with these lines and builds your tailored CVs from them.',
     template: 'Replace the template text with your own before using it for matching.',
     saved: 'Added {n} lines. Your matches update by themselves in a minute, so carry on.',
   },
@@ -172,7 +170,6 @@ export const resume = {
     end: 'End',
     endHint: 'Write Present if you are still there.',
     projectName: 'Project name',
-    tech: 'Built with',
     link: 'Link',
     kind: 'Type',
     summaryHint: 'Two or three sentences on what you do and what you are looking for.',

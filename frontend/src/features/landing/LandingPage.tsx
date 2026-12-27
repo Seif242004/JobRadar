@@ -6,7 +6,8 @@ import { ScopeBackdrop } from '@/features/radar/ScopeBackdrop';
 import { afterglowStyle } from '@/features/radar/scopeMotion';
 import { AnchorButton, Button, ButtonLink } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { DEMO_ACCOUNT, DEMO_URL, MOCK_MODE } from '@/features/auth/demo';
+import { CAREER_FIELDS } from '@/api/common';
+import { DEMO_ACCOUNT, DEMO_URL, MOCK_MODE, demoAs } from '@/features/auth/demo';
 import { en } from '@/i18n/en';
 import { landing as landingText } from '@/i18n/landing';
 import { fmt } from '@/i18n/fmt';
@@ -172,7 +173,23 @@ export function LandingPage() {
                 {t.seeHow}
               </a>
             </div>
-            {(MOCK_MODE || DEMO_URL) && !signedIn && <p className="text-sm text-ink-3">{t.demoNote}</p>}
+            {(MOCK_MODE || DEMO_URL) && !signedIn && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-ink-3">{t.demoNote}</p>
+                <ul aria-label={t.demoAsLabel} className="flex flex-wrap gap-2">
+                  {CAREER_FIELDS.map((field) => (
+                    <li key={field}>
+                      <a
+                        href={demoAs(field)}
+                        className="inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-sm text-ink-2 hover:border-accent hover:text-ink pointer-coarse:min-h-11"
+                      >
+                        {en.account.demoFields[field]}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {DEMO_URL && !signedIn && (
               <p className="text-sm text-ink-2">
                 {t.haveInvite}{' '}

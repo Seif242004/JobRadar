@@ -3,7 +3,7 @@ import { mockConfig } from './config';
 import type { Application } from '@/api/applications';
 import type { Bullet } from '@/api/profile';
 import { db, isHidden, nextId, profileFor } from './db';
-import { PDF_DRAFTS, toMatch } from './seed';
+import { toMatch } from './seed';
 import { sleep, sseFrame } from './util';
 
 /**
@@ -22,7 +22,7 @@ interface Step {
 function topMatches(n: number) {
   return db.postings
     .filter((p) => !isHidden(p.id))
-    .map((p) => toMatch(p, db.feedback))
+    .map((p) => toMatch(p, db.feedback, db.cast))
     .sort((a, b) => b.priority - a.priority)
     .slice(0, n);
 }
@@ -39,13 +39,15 @@ function script(content: string, mode: string, userId: string): Step[] {
         kind: 'tool',
         name: 'draft_bullets',
         args: {
-          items: PDF_DRAFTS.slice(0, 3).map((d) => ({ section: d.section, group: d.group, text: d.text })),
+          items: db.cast.drafts
+            .slice(0, 3)
+            .map((d) => ({ section: d.section, group: d.group, text: d.text })),
         },
         run: () => {
           // draft_bullets saves DRAFT bullets on the profile; the user confirms them in the CV studio.
           const profile = profileFor(userId);
           let position = profile.bullets.reduce((m, b) => Math.max(m, b.position), -1) + 1;
-          const drafts: Bullet[] = PDF_DRAFTS.slice(0, 3).map((d) => ({
+          const drafts: Bullet[] = db.cast.drafts.slice(0, 3).map((d) => ({
             ...d,
             id: nextId('blt'),
             position: position++,

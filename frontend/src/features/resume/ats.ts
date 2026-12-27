@@ -351,7 +351,12 @@ const STOPWORDS = new Set(
 );
 
 const ACTION_VERBS = new Set(
-  `achieved added analyzed architected automated balanced built calculated championed coached collaborated
+  `answered assembled assessed audited budgeted calibrated checked closed collected commissioned compared
+  counted drew earned estimated explained forecasted found hired hosted inspected interviewed invoiced
+  logged machined marketed matched measured met moved onboarded opened operated ordered pitched posted
+  prepared processed procured promoted purchased received reconciled recorded recovered recruited repaired
+  reported reviewed rewired saved scheduled screened served sold sourced started surveyed tracked traced
+  valued verified visited welded wired worked achieved added analyzed architected automated balanced built calculated championed coached collaborated
   completed configured consolidated constructed contributed converted coordinated created cut debugged
   decreased defined delivered deployed designed developed devised diagnosed directed documented doubled
   drove eliminated enabled engineered enhanced established evaluated expanded experimented extended
@@ -490,7 +495,7 @@ export function formatChecks(r: Resume): Check[] {
     id: 'links',
     weight: 1,
     score: hasProfile ? 1 : 0,
-    fixes: hasProfile ? [] : ['Add a LinkedIn or GitHub link so recruiters can check your work.'],
+    fixes: hasProfile ? [] : ['Add a LinkedIn or portfolio link so recruiters can check your work.'],
   });
 
   const sectionsMissing = [

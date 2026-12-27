@@ -1,5 +1,7 @@
 import { setupWorker } from 'msw/browser';
-import { DEMO_USER_ID, db } from './db';
+import { session } from '@/lib/http/session';
+import { settleField } from './chosenField';
+import { DEMO_USER_ID, db, issueTokens } from './db';
 import { handlers } from './handlers';
 
 /**
@@ -15,8 +17,7 @@ async function giveDemoCv() {
   if (profile && !loadResume())
     saveResume({
       ...resumeFromProfile(profile),
-      summary:
-        'Final-year computer engineering student in Cairo with two backend internships. I build Java and Spring Boot services and applied AI projects, and I look for a role where both meet.',
+      summary: db.cast.cvSummary,
     });
 }
 
@@ -28,6 +29,8 @@ export async function startMockWorker() {
     serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
     quiet: true,
   });
+  // A link to one field's demo opens it signed in; the ordinary front door asks first.
+  if (settleField()) session.set(issueTokens(DEMO_USER_ID));
   await giveDemoCv();
   console.info(
     '[jobradar] Mock mode: sign in with any email and a password of 10+ characters. Invite code: RADAR-2027.',

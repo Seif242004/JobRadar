@@ -3,6 +3,7 @@ import { request } from '@/lib/http/client';
 import { ApiError } from '@/lib/http/errors';
 import {
   careerFieldSchema,
+  type CareerField,
   REMOTE_POLICIES,
   jobTypeSchema,
   levelSchema,
@@ -171,11 +172,14 @@ export function flagValues(s: Pick<Suggestion, 'flagDetails'>, kind: FlagKind): 
   const line = s.flagDetails.find((d) => d.startsWith(prefix));
   if (!line) return [];
   if (kind === 'LONGER_THAN_LIMIT') return [line.slice(prefix.length).trim()];
-  return line
-    .slice(prefix.length)
-    .split(',')
-    .map((v) => v.trim())
-    .filter(Boolean);
+  return (
+    line
+      .slice(prefix.length)
+      // The comma in "20,000" belongs to the number.
+      .split(/,(?!\d{3}(?!\d))/)
+      .map((v) => v.trim())
+      .filter(Boolean)
+  );
 }
 
 export const acceptedSchema = z.object({ suggestion: suggestionSchema, bullet: bulletSchema });
@@ -230,6 +234,8 @@ const enc = encodeURIComponent;
 
 export const profileApi = {
   get: (signal?: AbortSignal) => request(P, { schema: profileSchema, signal }),
+  saveFields: (fields: CareerField[]) =>
+    request(`${P}/preferences`, { method: 'PATCH', body: { fields }, schema: preferencesSchema }),
   savePreferences: (prefs: PreferencesInput) =>
     request(`${P}/preferences`, { method: 'PUT', body: prefs, schema: preferencesSchema }),
   /** Only the excluded words change; every other preference stays as it is. */

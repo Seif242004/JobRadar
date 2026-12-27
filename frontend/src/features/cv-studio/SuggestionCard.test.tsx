@@ -2,13 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
-import { SEED_SUGGESTIONS } from '@/mocks/seed';
+import { seedSuggestions } from '@/mocks/seed';
 import { renderWithProviders, signInDemo } from '@/test/render';
 import { SuggestionDiff } from './SuggestionDiff';
 import { SuggestionCard } from './SuggestionCard';
 
-const flagged = SEED_SUGGESTIONS[1]!; // adds "3" and "Kubernetes"
-const plain = SEED_SUGGESTIONS[0]!;
+const flagged = seedSuggestions()[1]!; // adds "3" and "Kubernetes"
+const plain = seedSuggestions()[0]!;
 
 describe('SuggestionDiff', () => {
   it('strikes removed words, highlights added ones and marks flagged terms', () => {

@@ -96,13 +96,37 @@ export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
 
 const PRESENT = /\b(?:present|current|now|ongoing)\b/i;
 const DEGREE_PREFIX =
-  /^(?:b\.?\s?sc\.?|bsc|b\.?\s?eng\.?|beng|b\.?\s?a\.?|m\.?\s?sc\.?|msc|bachelor(?:'s)?(?: of (?:science|engineering|arts))?|master(?:'s)?(?: of (?:science|engineering|arts))?)\s*(?:degree\s*)?(?:in|of|,)?\s*/i;
+  /^(?:b\.?\s?sc\.?|b\.?\s?eng\.?|b\.?\s?a\.?|b\.?\s?com\.?|bba|m\.?\s?sc\.?|mba|(?:bachelor|master)(?:'s)?(?: of (?:science|engineering|arts|commerce|business administration))?)(?![a-z])\s*(?:degree\s*)?(?:in|of|,)?\s*/i;
+/** What a CV adds to the degree's name: "GPA 3.4", "(English Section)", "Very Good". */
+const GRADE = /\bgpa\b|\bgrade\b|\bgood\b|excellent|hono[u]?rs|distinction|\d/i;
+
+/** What someone studied: "Bachelor of Commerce, Accounting (English Section), Very Good" is "Accounting". */
+function studyOf(degree: string): string {
+  return degree
+    .trim()
+    .replace(DEGREE_PREFIX, '')
+    .replace(/\s*\([^)]*\)/g, '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part && !GRADE.test(part))
+    .join(', ');
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** True once the end written on a degree has passed; a year alone counts from its summer. */
+export function hasGraduated(end: string, now = new Date()): boolean {
+  const year = /\b(?:19|20)\d{2}\b/.exec(end)?.[0];
+  if (!year || /expected|present|current/i.test(end)) return false;
+  const month = MONTHS.findIndex((m) => new RegExp(`\\b${m}`, 'i').test(end));
+  return new Date(Number(year), (month < 0 ? 6 : month) + 1, 1) <= now;
+}
 
 /**
- * Who the person is in a few words, from the CV: the job they hold now, else what they study and
- * where. Empty when the CV says neither.
+ * Who the person is in a few words, from the CV: the job they hold now, else what they study or
+ * studied and where. Empty when the CV says neither.
  */
-export function headlineOf(resume: Resume): string {
+export function headlineOf(resume: Resume, now = new Date()): string {
   const current = resume.experience.find((e) => e.role.trim() && PRESENT.test(e.end));
   if (current) {
     return current.company.trim()
@@ -111,9 +135,10 @@ export function headlineOf(resume: Resume): string {
   }
   const school = resume.education.find((e) => e.degree.trim() || e.school.trim());
   if (school) {
-    const field = school.degree.trim().replace(DEGREE_PREFIX, '').trim();
-    const what = field && !/student/i.test(field) ? `${field} student` : field || 'student';
-    return school.school.trim() ? `${what} at ${school.school.trim()}` : what;
+    const field = studyOf(school.degree);
+    const [stage, from] = hasGraduated(school.end, now) ? ['graduate', 'from'] : ['student', 'at'];
+    const what = !field ? stage : /student|graduate/i.test(field) ? field : `${field} ${stage}`;
+    return school.school.trim() ? `${what} ${from} ${school.school.trim()}` : what;
   }
   return '';
 }

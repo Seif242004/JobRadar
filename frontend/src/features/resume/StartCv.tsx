@@ -1,3 +1,4 @@
+import { chosenFields } from '@/features/onboarding/careerFields';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Profile } from '@/api/profile';
 import { Button } from '@/components/ui/Button';
@@ -6,7 +7,8 @@ import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { resume as resumeText } from '@/i18n/resume';
 import { resumeFromProfile } from './fromProfile';
-import { emptyResume, isBlank, sampleResume, type Resume } from './model';
+import { emptyResume, isBlank, type Resume } from './model';
+import { sampleResume } from './samples';
 import { saveOriginal } from './originalFile';
 import { resumeFromPdf } from './readPdf';
 
@@ -28,6 +30,7 @@ export function StartCv({
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
+  const field = chosenFields(profile?.preferences.fields)[0];
   const fromProfile = profile ? resumeFromProfile(profile) : null;
   const profileUsable =
     fromProfile !== null &&
@@ -90,7 +93,7 @@ export function StartCv({
           icon="file"
           title={t.sampleTitle}
           body={t.sampleBody}
-          action={<Button onClick={() => onStart(sampleResume(), 'sample')}>{t.sampleAction}</Button>}
+          action={<Button onClick={() => onStart(sampleResume(field), 'sample')}>{t.sampleAction}</Button>}
         />
         <Choice
           icon="list"
@@ -101,7 +104,7 @@ export function StartCv({
               {profileUsable && (
                 <Button onClick={() => onStart(fromProfile, 'profile')}>{t.profileAction}</Button>
               )}
-              <Button variant="ghost" onClick={() => onStart(emptyResume(), 'blank')}>
+              <Button variant="ghost" onClick={() => onStart(emptyResume(field), 'blank')}>
                 {t.blankAction}
               </Button>
             </div>

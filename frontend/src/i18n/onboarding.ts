@@ -2,7 +2,16 @@
 export const onboarding = {
   title: 'Set up your radar',
   stepLabel: 'Step {n} of {total}',
-  steps: { cv: 'Your CV', header: 'Header', preferences: 'Preferences', tracks: 'Tracks', done: 'Done' },
+  steps: {
+    cv: 'Your CV',
+    header: 'Your details',
+    preferences: 'Preferences',
+    tracks: 'Tracks',
+    done: 'Done',
+  },
+  fieldQuestion: 'What kind of work are you looking for?',
+  fieldQuestionHint:
+    'Pick one or more. Jobs, hints and the sample CV follow it, and you can change it later.',
   cvTitle: 'Add your CV',
   cvLede:
     'Upload your PDF or start from the one-page template. It is kept in this browser, and JobRadar only uses lines you wrote and confirmed.',
@@ -31,7 +40,7 @@ export const onboarding = {
   missingBullets:
     'Confirm at least {need} bullets (you have {have}). Go back to Your CV, or add them in CV studio.',
   missingSteps: {
-    header: 'Add your full name and email in the Header step.',
+    header: 'Add your full name and email under Your details.',
     preferences: 'Add at least one role in the Preferences step.',
     trackOrBaseCv: 'Add a track or a base CV.',
   },
@@ -43,17 +52,15 @@ export const onboarding = {
   discarded: 'Draft discarded.',
   confirmedCount: '{n} confirmed',
   noDrafts: 'No drafts waiting. Upload a CV, or skip ahead and add bullets later in CV studio.',
-  headerTitle: 'Your CV header',
-  headerLede: 'This sits at the top of every CV JobRadar prepares.',
+  headerTitle: 'Your details',
+  headerLede: 'These go at the top of every CV JobRadar prepares.',
   fullName: 'Full name',
   headline: 'Headline',
-  headlineHint: 'One line, e.g. "Computer engineering student, backend and AI".',
   phone: 'Phone',
   location: 'Location',
   links: 'Links',
-  linksHint: 'One per line as Label | URL, e.g. GitHub | https://github.com/you',
   languages: 'Languages',
-  languagesHint: 'Comma separated.',
+  languagesHint: 'Separated by commas, e.g. Arabic, English.',
   prefsTitle: 'What should the radar look for?',
   prefsLede: 'You can change all of this later in Settings.',
   prefsSettingsLede: 'Your matches and alerts follow these choices.',

@@ -1,3 +1,4 @@
+import type { CareerField } from '@/api/common';
 import { z } from 'zod';
 
 /**
@@ -131,7 +132,11 @@ export const emptyProject = (): Project => ({
 });
 export const emptySkillGroup = (): SkillGroup => ({ id: newId('skl'), label: '', items: '' });
 
-export function emptyResume(): Resume {
+/** "Technical Skills" is what an engineer's CV calls them; other fields just say "Skills". */
+const headingsFor = (field: CareerField): Record<string, string> =>
+  field === 'FINANCE' || field === 'BUSINESS' ? { skills: 'Skills' } : {};
+
+export function emptyResume(field: CareerField = 'TECH'): Resume {
   return {
     version: 1,
     name: '',
@@ -145,7 +150,7 @@ export function emptyResume(): Resume {
     projects: [],
     skills: [],
     extra: [],
-    headings: {},
+    headings: headingsFor(field),
     order: [],
     origin: 'editor',
     updatedAt: null,
@@ -164,100 +169,6 @@ export function isBlank(r: Resume): boolean {
     r.projects.length === 0 &&
     r.skills.length === 0
   );
-}
-
-/**
- * A sample in the shape of Jake Gutierrez's one-page resume template (MIT licensed): name and
- * contact line, then Education, Experience, Projects and Technical Skills. The person is made up.
- */
-export function sampleResume(): Resume {
-  return {
-    version: 1,
-    name: 'Nour Hassan',
-    email: 'nour.hassan@example.com',
-    phone: '+20 000 000 0000',
-    location: 'Cairo, Egypt',
-    links: [{ label: 'nour-hassan.example.com', url: 'https://nour-hassan.example.com' }],
-    summary: '',
-    education: [
-      {
-        id: newId('edu'),
-        school: 'German University in Cairo',
-        location: 'Cairo, Egypt',
-        degree: 'Bachelor of Science in Computer Engineering, GPA 1.4 (German scale)',
-        start: 'Sep 2022',
-        end: 'Jul 2027',
-        details: 'Relevant coursework: Data Structures, Operating Systems, Databases, Computer Graphics',
-      },
-    ],
-    experience: [
-      {
-        id: newId('exp'),
-        role: 'Software Engineering Intern',
-        company: 'Nile Logistics',
-        team: '',
-        location: 'Cairo, Egypt',
-        start: 'Jun 2026',
-        end: 'Sep 2026',
-        bullets: [
-          'Built a Spring Boot service that tracks 12,000 daily shipments, replacing a nightly batch job and cutting status delays from 24 hours to 5 minutes',
-          'Designed PostgreSQL indexes for the order search page, bringing p95 latency down from 1.8 s to 220 ms',
-          'Added contract tests with Testcontainers to the CI pipeline, catching 9 breaking API changes before release',
-        ],
-      },
-      {
-        id: newId('exp'),
-        role: 'Teaching Assistant, Computer Programming Lab',
-        company: 'German University in Cairo',
-        team: '',
-        location: 'Cairo, Egypt',
-        start: 'Feb 2025',
-        end: 'Present',
-        bullets: [
-          'Lead weekly Java labs for 60 first-year students and grade assignments with an automated JUnit harness',
-          'Wrote 14 debugging exercises now used across all lab groups',
-        ],
-      },
-    ],
-    projects: [
-      {
-        id: newId('prj'),
-        name: 'Orbit Renderer',
-        tech: 'C++, OpenGL, GLSL',
-        kind: '',
-        start: 'Jan 2026',
-        end: 'Mar 2026',
-        link: '',
-        bullets: [
-          'Wrote a deferred renderer with shadow mapping and SSAO that holds 60 fps with 200 dynamic lights',
-          'Profiled draw calls with RenderDoc and batched static meshes, halving frame time on integrated GPUs',
-        ],
-      },
-      {
-        id: newId('prj'),
-        name: 'Course Helper Bot',
-        tech: 'Python, FastAPI, PostgreSQL, React',
-        kind: '',
-        start: 'Oct 2025',
-        end: 'Dec 2025',
-        link: '',
-        bullets: [
-          'Built a web app that answers questions from 300 pages of lecture notes using retrieval and an LLM',
-          'Used by 450 students in its first exam season, with answers citing the slide they came from',
-        ],
-      },
-    ],
-    skills: [
-      { id: newId('skl'), label: 'Languages', items: 'Java, C++, Python, TypeScript, SQL, Luau' },
-      { id: newId('skl'), label: 'Frameworks', items: 'Spring Boot, React, FastAPI, OpenGL' },
-      { id: newId('skl'), label: 'Developer Tools', items: 'Git, Docker, GitHub Actions, Blender, Maya' },
-    ],
-    extra: [],
-    headings: {},
-    order: [],
-    origin: 'editor',
-    updatedAt: null,
-  };
 }
 
 /** Bullets that have text, so blank rows in the editor never reach the preview or the checker. */

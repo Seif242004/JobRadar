@@ -64,7 +64,10 @@ export const en = {
     signOut: 'Sign out',
     exitDemo: 'Exit demo',
     switchHint: 'To use another account, sign out and sign in again.',
+    demoShort: 'Demo',
     demoTitle: 'You are in the demo.',
+    demoAs: 'Shown for',
+    demoFields: { TECH: 'Tech', FINANCE: 'Finance', BUSINESS: 'Business', MECHATRONICS: 'Mechatronics' },
     demoBody: 'Sample data only; nothing is saved to a real account.',
   },
   time: {

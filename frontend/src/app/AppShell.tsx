@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
+import { CAREER_FIELDS, type CareerField } from '@/api/common';
 import { identityApi, userSchema } from '@/api/identity';
 import { FRESH_MS, fromOpening } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
 import { Logo } from '@/components/domain/Logo';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { demoAs, demoField } from '@/features/auth/demo';
 import { useShortcuts } from '@/features/help/shortcuts';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { rememberPlace } from '@/features/posting/trail';
@@ -201,9 +203,28 @@ export function AppShell() {
               className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6"
             >
               <p className="min-w-0 text-ink-2">
-                <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
+                <span aria-hidden className="font-medium text-ink sm:hidden">
+                  {en.account.demoShort}
+                </span>
+                <span className="sr-only font-medium text-ink sm:not-sr-only">{en.account.demoTitle}</span>{' '}
                 <span className="hidden sm:inline">{en.account.demoBody}</span>
               </p>
+              <label className="ml-auto flex shrink-0 items-center gap-1.5 text-ink-2">
+                <span className="sr-only md:not-sr-only">{en.account.demoAs}</span>
+                <select
+                  value={demoField()}
+                  onChange={(e) => {
+                    window.location.assign(demoAs(e.target.value as CareerField));
+                  }}
+                  className="min-h-10 rounded-sm bg-transparent px-1 font-medium text-ink"
+                >
+                  {CAREER_FIELDS.map((f) => (
+                    <option key={f} value={f}>
+                      {en.account.demoFields[f]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 onClick={() => void signOut()}

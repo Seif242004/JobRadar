@@ -6,18 +6,19 @@ export const landing = {
   tryDemo: 'Try the demo',
   createAccount: 'Create an account',
   openRadar: 'Open my radar',
-  eyebrow: 'For students, graduates and early-career engineers',
+  eyebrow: 'For students, graduates and people early in their career',
   heroTitle: 'Catch new jobs while the ink is still wet.',
   heroLede:
     'JobRadar reads job boards, company careers pages and Google for Jobs about every hour, scores each posting against your CV, and has you applying in the first few days, when your odds are best.',
   seeHow: 'See how it works',
-  demoNote: 'The demo runs in your browser with sample jobs. No sign-up needed.',
+  demoNote: 'The demo runs in your browser with sample jobs. No sign-up needed. See it as someone in:',
+  demoAsLabel: 'Open the demo for a field',
   haveInvite: 'Have an invite code?',
   scopeLabel: 'A radar with three new matches near the centre',
   blips: [
     { title: 'Working student, Backend', place: 'Berlin', score: 92 },
-    { title: 'Software Engineering Intern', place: 'Cairo', score: 88 },
-    { title: 'Graduate Programme', place: 'Dubai', score: 81 },
+    { title: 'Audit Associate', place: 'Cairo', score: 88 },
+    { title: 'Junior Automation Engineer', place: '10th of Ramadan', score: 81 },
   ],
   facts: [
     {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, extractKeywords, formatChecks, mentions, normalize } from './ats';
-import { emptyResume, sampleResume, type Resume } from './model';
+import { emptyResume, type Resume } from './model';
+import { sampleResume } from './samples';
 
 const JOB = `Working Student Backend (Java / Spring Boot) - Berlin
 We are looking for a working student to join our platform team. You will build REST APIs with Java and
