@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -30,6 +31,13 @@ public class ArbeitnowConnector implements SourceConnector {
     public static final String TYPE = "arbeitnow";
     static final int DEFAULT_PAGES = 1;
     static final int MAX_PAGES = 5;
+    /**
+     * The site's own sentence under some descriptions ("Find more English Speaking Jobs in Germany on
+     * Arbeitnow"). It says nothing about the job, and a job whose text gains or loses it from one hour to the
+     * next was read, written and scored again each time: over 1,100 times a day on 2026-12-27.
+     */
+    private static final Pattern PROMOTION =
+            Pattern.compile("\\s*\\bFind\\b[^.\\n]{0,120}\\bon Arbeitnow\\.?\\s*$", Pattern.CASE_INSENSITIVE);
     private static final String BASE = "https://www.arbeitnow.com/api/job-board-api";
 
     private final JsonFetch json;
@@ -93,7 +101,7 @@ public class ArbeitnowConnector implements SourceConnector {
         }
         List<String> types = new ArrayList<>();
         job.path("job_types").forEach(type -> types.add(type.asString()));
-        String description = HtmlText.plain(JsonText.text(job, "description"));
+        String description = withoutPromotion(HtmlText.plain(JsonText.text(job, "description")));
         String text = (types.isEmpty() ? "" : "Employment type: " + String.join(", ", types) + "\n")
                 + (description == null ? "" : description + "\n")
                 + "Source: Arbeitnow, " + url;
@@ -111,6 +119,10 @@ public class ArbeitnowConnector implements SourceConnector {
                 null,
                 created > 0 ? Instant.ofEpochSecond(created) : null,
                 jobTypeHint(types));
+    }
+
+    static String withoutPromotion(String description) {
+        return description == null ? null : PROMOTION.matcher(description).replaceFirst("").strip();
     }
 
     /** Arbeitnow's German labels in the words the normalizer reads. */

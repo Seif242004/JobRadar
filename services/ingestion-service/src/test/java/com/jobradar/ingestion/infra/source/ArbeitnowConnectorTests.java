@@ -69,6 +69,20 @@ class ArbeitnowConnectorTests {
     }
 
     @Test
+    void leavesOutTheSitesOwnSentence() {
+        String job = "You own the strategy.\nHome categories.";
+        for (String sentence : List.of("\nFind more English Speaking Jobs in Germany on Arbeitnow",
+                "\n\nFind Jobs in Germany on Arbeitnow.", " Find more jobs on Arbeitnow\n", "")) {
+            assertThat(ArbeitnowConnector.withoutPromotion(job + sentence)).isEqualTo(job);
+        }
+        assertThat(ArbeitnowConnector.withoutPromotion("Find bugs. Fix them.")).isEqualTo("Find bugs. Fix them.");
+        // The recorded job that carries it (page 1 of the fixture, no keywords set).
+        List<RawPosting> all = new ArbeitnowConnector(Fixtures.jsonFetch(twoPages()))
+                .fetch(Sources.of("arbeitnow:all", "arbeitnow", Map.of()));
+        assertThat(all).extracting(RawPosting::description).noneMatch(d -> d.contains("on Arbeitnow"));
+    }
+
+    @Test
     void readsGermanEmploymentLabels() {
         assertThat(ArbeitnowConnector.jobTypeHint(List.of("Praktikum"))).isEqualTo("Internship");
         assertThat(ArbeitnowConnector.jobTypeHint(List.of("Werkstudent"))).isEqualTo("Part-time");
