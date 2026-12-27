@@ -52,12 +52,14 @@ public class SmartRecruitersConnector extends BoardConnector {
 
     /**
      * {@code country} (ISO code, e.g. {@code eg}) keeps a large employer's board to one country, so
-     * its page and detail budget goes on jobs that can match instead of other continents.
+     * its page and detail budget goes on jobs that can match instead of other continents. A title that names
+     * none of the {@code keywords} is left out here, before its text costs a request.
      */
     @Override
     List<RawPosting> fetchBoard(String token, String companyName, int perMinute, SourceConfig config) {
         String company = GreenhouseConnector.encode(token);
         String country = config.string("country", "").trim().toLowerCase(Locale.ROOT);
+        List<String> keywords = TextFilters.normalised(config.strings("keywords"));
         String filter = country.matches("[a-z]{2}") ? "&country=" + country : "";
         List<RawPosting> postings = new ArrayList<>();
         int details = 0;
@@ -69,7 +71,7 @@ public class SmartRecruitersConnector extends BoardConnector {
             for (JsonNode job : content) {
                 String id = JsonText.text(job, "id");
                 String title = JsonText.text(job, "name");
-                if (id == null || title == null) {
+                if (id == null || title == null || !TextFilters.anyKeyword(title, keywords)) {
                     continue;
                 }
                 String description = null;
@@ -121,7 +123,8 @@ public class SmartRecruitersConnector extends BoardConnector {
 
     private static String location(JsonNode location) {
         String full = JsonText.text(location, "fullLocation");
-        return full != null ? full
+        // "Cairo, , Egypt" when the region is empty.
+        return full != null ? full.replaceAll("(\\s*,)+\\s*", ", ")
                 : HtmlText.join(", ", JsonText.text(location, "city"), JsonText.text(location, "region"),
                         JsonText.text(location, "country"));
     }

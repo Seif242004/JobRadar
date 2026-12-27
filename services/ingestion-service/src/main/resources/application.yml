@@ -1711,16 +1711,6 @@ jobradar:
           companyName: Coface
           country: eg
           keywords: *everyField
-      - key: smartrecruiters:sutherland-egypt
-        type: smartrecruiters
-        schedule: PT12H
-        rate-limit-per-minute: 30
-        config:
-          maxAgeDays: 365
-          boardToken: Sutherland
-          companyName: Sutherland
-          country: eg
-          keywords: software, developer, data, it, technical, account, accounts, financ, hr, human, recruit, talent, analyst, marketing, workforce, graduate, intern, trainee
       - key: workable-board:mozn-ai
         type: workable-board
         schedule: PT12H

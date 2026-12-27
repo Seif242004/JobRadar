@@ -216,6 +216,16 @@ Added on 2026-12-27:
   titles only. `workable:egypt-graduates` searches Workable for *fresh graduate* and *trainee* roles.
 - **Closed by the company:** Robusta, Sylndr and MaxAB answer 404 (`offReason: closed`).
 
+Beginner jobs for the fields other than tech, added on 2026-12-28:
+
+- `workable:egypt-juniors` asks for *junior accountant* and *junior engineer*, which are too far down the general
+  *junior* search to be reached.
+- Himalayas: one source each for finance, business and mechatronics (`queries`, one search per job title), since the
+  newest pages of the feed rarely show those roles.
+- JSearch: beginner searches for the three fields, paid for by asking for student jobs a little less often.
+- **Employers on SmartRecruiters:** Egis, Veolia, Turner & Townsend and Coface. SGS and NielsenIQ now bring in every
+  field, not only tech. A job's text is asked for only once its title fits.
+
 Employers' own career sites, added on 2026-12-27 after `probe_careers.py` looked at 246 employers in Egypt. A big
 employer's site runs on one of a few hiring systems, so each system has one reader and an employer is one more entry
 in `application.yml`:
@@ -282,7 +292,7 @@ in Add a job.
 
 **Student searches.** Two JSearch queries look only for internships and part-time roles
 (`employment_types=INTERN,PARTTIME`): software, data or AI internships in Egypt, and working-student
-software roles in Germany. They run most often of the five JSearch queries (see the budget below).
+software roles in Germany. They run most often of the eight JSearch queries (see the budget below).
 
 ## How often sources refresh
 
@@ -300,7 +310,7 @@ Postings older than a day get few reads, so in production (the Oracle VM sets
 | Employers' own career sites | 12 hours | a search page or sitemap and up to 30 job pages, 10 to 15 a minute for each site |
 | Gmail job alerts | 5 minutes | your own mailbox |
 | Remotive | 6 hours | its terms allow 4 requests a day |
-| JSearch (Google for Jobs) | 8 hours to 4 days | free plan: 200 requests a month, see below |
+| JSearch (Google for Jobs) | 12 hours to 4 days | free plan: 200 requests a month, see below |
 
 Nothing gets throttled at these rates: each source makes one to three requests a run, a per-host
 rate limiter spaces requests, and a source that answers HTTP 429 or a human check is paused (12
@@ -308,23 +318,24 @@ hours for the public boards) instead of retried. Each hourly source also waits a
 of its interval (up to 10%, from its key), so twenty hourly boards spread over the hour instead of
 calling out in the same 30-second tick.
 
-**JSearch budget.** The five JSearch queries share `budgetPerMonth: 190` (`JSEARCH_MONTHLY_BUDGET`)
+**JSearch budget.** The eight JSearch queries share `budgetPerMonth: 190` (`JSEARCH_MONTHLY_BUDGET`)
 in any rolling 30 days; the scheduler skips a run that would go past it, so the free 200 can never
-be exceeded. Their schedules add up to six requests a day, about 180 a month, with student searches
+be exceeded. Their schedules add up to about 170 a month, with beginner jobs
 first:
 
-| Query | Every | Requests a day |
+| Query | Every | Requests in 30 days |
 |---|---|---|
-| Software, data or AI internships, Egypt | 8 hours | 3 |
-| Working student software, Germany | 12 hours | 2 |
-| Software engineer, Egypt | 2 days | 0.5 |
-| Data or ML engineer, Egypt | 4 days | 0.25 |
-| Remote backend, Middle East | 4 days | 0.25 |
-| **Total** | | **6 (about 180 a month)** |
+| Software, data or AI internships, Egypt | 12 hours | 60 |
+| Working student software, Germany | 1 day | 30 |
+| Junior accountant, finance trainee or audit associate, Egypt | 36 hours | 20 |
+| Junior mechanical, electrical or mechatronics engineer, Egypt | 36 hours | 20 |
+| Software engineer, Egypt | 2 days | 15 |
+| Marketing or HR intern, junior buyer, Egypt | 3 days | 10 |
+| Data or ML engineer, Egypt | 4 days | 7.5 |
+| Remote backend, Middle East | 4 days | 7.5 |
+| **Total** | | **170** |
 
-Hourly polling of all five would need 3,600 requests a month, which only a paid plan covers.
-JSearch searches look back a week (`datePosted: week`), so a query every 8 to 12 hours still catches
-each new posting within hours of Google indexing it.
+JSearch searches look back a week (`datePosted: week`), so a query every day or two misses nothing.
 
 ## Keeping the list clean
 
@@ -377,8 +388,8 @@ to get around the sites' own limits.
 ## Getting a free JSearch key (5 minutes, no card)
 
 JSearch returns Google for Jobs results, so one key adds LinkedIn, Indeed, Glassdoor, Bayt and
-company-site postings in Egypt and the Gulf. The free plan allows 200 requests a month; the five
-default searches use about 180 (see *JSearch budget* above). JobRadar calls it through RapidAPI
+company-site postings in Egypt and the Gulf. The free plan allows 200 requests a month; the eight
+default searches use about 170 (see *JSearch budget* above). JobRadar calls it through RapidAPI
 (`X-RapidAPI-Key`). OpenWeb Ninja, who run JSearch, also sell keys on their own portal, but those use
 another header and are not wired in.
 

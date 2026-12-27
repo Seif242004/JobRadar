@@ -65,6 +65,7 @@ class LiveSourcesTests {
                 wiring.mCloudConnector(json, robots),
                 wiring.greenhouseConnector(json), wiring.smartRecruitersConnector(json),
                 wiring.workableBoardConnector(json, clock), wiring.workableSearchConnector(json),
+                wiring.himalayasConnector(json, properties),
                 wiring.amazonJobsConnector(json, robots))) {
             connectors.put(connector.type(), connector);
         }
