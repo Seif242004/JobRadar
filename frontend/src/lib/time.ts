@@ -34,5 +34,24 @@ const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Africa/Cairo',
 });
 
+const DAY_MS = 86_400_000;
+const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+/** Midnight of the day this moment falls on, so two days can be counted apart. */
+const dayOf = (at: number) => Date.parse(dayFmt.format(at));
+
+/** Whole days from today to the day of `iso`: 0 today, 1 tomorrow, negative once it has passed. */
+export const daysUntil = (iso: string, now: number = Date.now()) =>
+  Math.round((dayOf(Date.parse(iso)) - dayOf(now)) / DAY_MS);
+
+/** "Closes tomorrow", "Closes in 5 days", then the date: a near deadline should not need counting. */
+export function formatDeadline(iso: string, now: number = Date.now()): string {
+  const t = en.time;
+  const days = daysUntil(iso, now);
+  if (days < 0) return fmt(t.closedOn, { date: formatDate(iso) });
+  if (days === 0) return t.closesToday;
+  if (days === 1) return t.closesTomorrow;
+  return days <= 14 ? fmt(t.closesInDays, { n: days }) : fmt(t.closesOn, { date: formatDate(iso) });
+}
+
 export const formatDate = (iso: string) => dateFmt.format(new Date(iso));
 export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso));

@@ -106,7 +106,7 @@ export const en = {
     goTo: 'g then {key}',
     privacyTitle: 'Your data',
     privacy:
-      'Your CV and applications stay in your account. You can download or delete everything under Settings, Privacy and data.',
+      'Your CV and applications stay in your account. You can download or delete everything under Settings, Privacy.',
   },
   nav: {
     radar: 'Radar',
@@ -171,6 +171,11 @@ export const en = {
     hoursAgo: '{n} h ago',
     dayAgo: '1 day ago',
     daysAgo: '{n} days ago',
+    closesToday: 'Closes today',
+    closesTomorrow: 'Closes tomorrow',
+    closesInDays: 'Closes in {n} days',
+    closesOn: 'Closes {date}',
+    closedOn: 'Deadline was {date}',
   },
   /** How new a job is (the server's freshness bands); the fit is a separate label. */
   bands: {
@@ -190,6 +195,10 @@ export const en = {
   /** How well a job fits, from the fit score alone, as job sites label it. */
   fitLevels: { TOP: 'Top match', GOOD: 'Good match', POSSIBLE: 'Possible match' },
   fitShort: { TOP: 'Top', GOOD: 'Good', POSSIBLE: 'Possible' },
+  /** The end of each fit tab's name; a phone leaves it to screen readers, so all the tabs fit. */
+  fitTail: ' match',
+  closingShort: 'Closing',
+  closingTail: ' soon',
   fitHints: {
     TOP: 'Your CV covers most of what these jobs ask for.',
     GOOD: 'Your CV covers a good part of what these jobs ask for.',
@@ -404,6 +413,9 @@ export const en = {
     emptyTitle: 'Nothing new right now',
     emptyBody: 'Matches show up here the moment a fresh posting fits what you asked for.',
     emptyAction: 'Review preferences',
+    firstTitle: 'Scoring jobs against your CV',
+    firstBody: 'Your first matches show up here in a few minutes. This page keeps looking by itself.',
+    firstLede: 'Your radar is warming up.',
   },
   matches: {
     title: 'Matches',
@@ -485,6 +497,14 @@ export const en = {
     showResultsOne: 'Show 1 job',
     noResults: 'No jobs with these filters',
     applied: 'Applied',
+    skipped: 'Skipped',
+    putBack: 'Put back',
+    putBackJob: 'Put {title} back in my matches',
+    putBackToast: 'Back in your matches.',
+    activeFilters: 'Filters in use',
+    removeFilter: 'Remove filter: {label}',
+    quoted: '“{q}”',
+    orRemote: '{country} or remote',
   },
   /** Job kinds as matching-service reads them from the posting. */
   kinds: {
@@ -550,7 +570,23 @@ export const en = {
       level: 'Level',
       type: 'Type',
       posted: 'Posted',
-      deadline: 'Apply by',
+      pay: 'Pay',
+      deadline: 'Deadline',
+    },
+    closed: 'This job closed {age}',
+    closedShort: 'Closed {age}',
+    closedBody: 'The company took the posting down, so there is nothing to apply to any more.',
+    similar: 'Find similar jobs',
+    progress: {
+      title: 'Your application',
+      steps: 'What happened so far',
+      change: 'Heard back? Move it on',
+      choose: 'Choose a stage…',
+      followUp: 'Follow-up message',
+    },
+    sameCompany: {
+      title: 'More from {company}',
+      all: 'See every match from {company}',
     },
     skills: {
       title: 'Skills this job asks for',
@@ -1014,8 +1050,7 @@ export const en = {
   applications: {
     title: 'Applications',
     tabs: { queue: 'Review queue', tracker: 'Tracker', followUps: 'Follow-ups', stats: 'Stats' },
-    queueLede:
-      'Nothing is sent until you approve it. Approving an email application sends it from your Gmail right away; for the rest you get the link to apply yourself.',
+    queueLede: 'Nothing goes out until you approve it. Emails then leave from your Gmail.',
     cap: '{used} of {cap} application emails sent today',
     capReached:
       'Daily email cap reached. Emails wait until it resets; applying on a site yourself still works.',
@@ -1095,6 +1130,30 @@ export const en = {
     dragHint:
       'Drag cards between columns, or use the move menu on each card. Sending happens only from the review queue.',
     trackerEmpty: 'No applications yet. Approved and sent applications show up here.',
+    followUpMessage: {
+      action: 'Write the message',
+      title: 'Follow-up message',
+      lede: 'Short and to the point. Change what you like, then send it from your own mail.',
+      subject: 'Subject',
+      body: 'Message',
+      copy: 'Copy',
+      copied: 'Copied. Paste it into your mail or LinkedIn.',
+      copyFailed: 'Could not copy. Select the text and copy it yourself.',
+      open: 'Open in my mail app',
+      subjectText: 'Following up on my {title} application',
+      hi: 'Hi {company} team,',
+      hiAnyone: 'Hi,',
+      applied:
+        'I applied for the {title} position on {date} and would like to know where my application stands.',
+      appliedNoDate: 'I applied for the {title} position and would like to know where my application stands.',
+      offer:
+        'I am still interested in the role. If you need anything else from me, or would like a short call, I can arrange it this week.',
+      bye: 'Best regards,',
+    },
+    search: 'Search your applications',
+    searchNone: 'No application matches “{q}”.',
+    finished: 'Finished',
+    finishedCount: 'Finished ({n})',
     followUpsLede: 'Applications with no answer after a while. A short follow-up often gets a reply.',
     followUpsEmpty: 'No follow-ups due. They appear about a week after an application goes out.',
     followUpDue: 'Sent {n} days ago',
@@ -1112,6 +1171,9 @@ export const en = {
     applicationsLabel: 'Applications',
     approvalsToday: 'Emails sent today',
     bySource: 'By source',
+    source: 'Source',
+    noRateYet: 'Not yet',
+    statsEmpty: 'These fill in once you apply. Open a match and tap Apply to start.',
     sent: 'Sent',
     viaChannel: 'via {channel}',
   },
@@ -1203,6 +1265,8 @@ export const en = {
     bellNone: 'Notifications',
     markAllRead: 'Mark all read',
     markRead: 'Mark read',
+    markOneRead: 'Mark as read: {title}',
+    days: { today: 'Today', yesterday: 'Yesterday', week: 'Earlier this week', older: 'Older' },
     empty: 'No notifications yet. Apply-now alerts and digests appear here.',
     seeAll: 'See all notifications',
     live: 'Live',
@@ -1220,9 +1284,9 @@ export const en = {
     tabs: {
       profile: 'Profile',
       search: 'Job search',
-      notifications: 'Notifications',
-      connections: 'Connected accounts',
-      privacy: 'Privacy and data',
+      notifications: 'Alerts',
+      connections: 'Accounts',
+      privacy: 'Privacy',
     },
     followLede: 'Paste a company careers page and JobRadar checks it every hour for new roles.',
     followingTitle: 'Where JobRadar looks',

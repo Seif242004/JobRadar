@@ -9,21 +9,23 @@ export function JobDescription({ text }: { text: string }) {
       {blocks.map((b, i) => (
         <Fragment key={i}>
           {b.kind === 'heading' ? (
-            <h3 className="pt-2 font-sans text-base font-semibold tracking-normal text-ink">{b.text}</h3>
+            <h3 dir="auto" className="pt-2 font-sans text-base font-semibold tracking-normal text-ink">
+              {b.text}
+            </h3>
           ) : b.kind === 'list' ? (
             <ul className="flex flex-col gap-1.5">
               {b.items.map((item, j) => (
-                <li key={j} className="relative pl-4">
+                <li key={j} dir="auto" className="relative ps-4">
                   <span
                     aria-hidden
-                    className="absolute top-[0.7em] left-0.5 size-1.5 rounded-full bg-ink-3"
+                    className="absolute top-[0.7em] start-0.5 size-1.5 rounded-full bg-ink-3"
                   />
                   {item}
                 </li>
               ))}
             </ul>
           ) : (
-            <p>{b.text}</p>
+            <p dir="auto">{b.text}</p>
           )}
         </Fragment>
       ))}

@@ -9,12 +9,13 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { applicationsApi, nextStatuses, type Application, type ApplicationStatus } from '@/api/applications';
 import { labelOf, type CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
 import { Button } from '@/components/ui/Button';
+import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
@@ -58,7 +59,14 @@ const STAGES: ApplicationStatus[] = [
   'WITHDRAWN',
 ];
 
+/** Over, one way or another: a phone folds these away under the ones still running. */
+const FINISHED: ReadonlySet<ApplicationStatus> = new Set(['GHOSTED', 'REJECTED', 'WITHDRAWN']);
+/** Fewer than this fit on a screen or two; a search box would only take room. */
+const SEARCH_FROM = 8;
+
 export function Tracker() {
+  const [search, setSearch] = useState('');
+  const q = useDeferredValue(search.trim().toLowerCase());
   // Eight columns side by side only make sense with room for a few of them.
   const board = useMediaQuery('(min-width: 48rem)');
   const queryClient = useQueryClient();
@@ -107,9 +115,11 @@ export function Tracker() {
 
   const byStatus = useMemo(() => {
     const map = new Map<ApplicationStatus, Application[]>(COLUMNS.map((c) => [c, []]));
-    for (const a of all.data?.items ?? []) map.get(a.status)?.push(a);
+    for (const a of all.data?.items ?? [])
+      if (!q || `${a.postingTitle ?? ''} ${a.companyName ?? ''}`.toLowerCase().includes(q))
+        map.get(a.status)?.push(a);
     return map;
-  }, [all.data]);
+  }, [all.data, q]);
 
   const onDragEnd = (e: DragEndEvent) => {
     const to = e.over?.id as ApplicationStatus | undefined;
@@ -143,40 +153,74 @@ export function Tracker() {
     retrying: retry.isPending && retry.variables === a.id,
   });
 
-  if (!board)
+  const none = q !== '' && [...byStatus.values()].every((items) => items.length === 0);
+  const find = (
+    <>
+      {tracked.length >= SEARCH_FROM && (
+        <ExpandingSearch
+          alwaysOpen
+          label={t.search}
+          value={search}
+          onCommit={setSearch}
+          className={board ? 'max-w-sm' : undefined}
+        />
+      )}
+      {none && <p className="text-ink-2">{fmt(t.searchNone, { q: search.trim() })}</p>}
+    </>
+  );
+
+  if (!board) {
+    const stage = (status: ApplicationStatus) => {
+      const items = byStatus.get(status) ?? [];
+      if (items.length === 0) return null;
+      return (
+        <section key={status} aria-labelledby={`col-${status}`} data-testid={`column-${status}`}>
+          <h3
+            id={`col-${status}`}
+            className="mb-2 flex items-baseline gap-2 font-sans text-base font-semibold tracking-normal"
+          >
+            {t.statuses[status]}
+            <span className="figure text-xs text-ink-3">{items.length}</span>
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {items.map((a) => (
+              <li key={a.id}>
+                <Card {...cardProps(a)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    };
+    const finished = STAGES.filter((s) => FINISHED.has(s));
+    const over = finished.reduce((n, s) => n + (byStatus.get(s)?.length ?? 0), 0);
+    const running = STAGES.filter((s) => !FINISHED.has(s));
+    const allOver = running.every((s) => !byStatus.get(s)?.length);
     return (
       <div className="flex flex-col gap-6">
-        <p className="text-sm text-ink-3">{t.stageHint}</p>
-        {STAGES.map((status) => {
-          const items = byStatus.get(status) ?? [];
-          if (items.length === 0) return null;
-          return (
-            <section key={status} aria-labelledby={`col-${status}`} data-testid={`column-${status}`}>
-              <h3
-                id={`col-${status}`}
-                className="mb-2 flex items-baseline gap-2 font-sans text-base font-semibold tracking-normal"
-              >
-                {t.statuses[status]}
-                <span className="figure text-xs text-ink-3">{items.length}</span>
-              </h3>
-              <ul className="flex flex-col gap-2">
-                {items.map((a) => (
-                  <li key={a.id}>
-                    <Card {...cardProps(a)} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        {find}
+        {!none && <p className="text-sm text-ink-3">{t.stageHint}</p>}
+        {running.map(stage)}
+        {over > 0 && (
+          // Open while it holds the only results, so a search never ends on a closed drawer.
+          <details key={String(allOver || q !== '')} open={allOver || q !== ''} className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 border-t border-line pt-2 font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+              <Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" />
+              {fmt(t.finishedCount, { n: over })}
+            </summary>
+            <div className="flex flex-col gap-6 pt-3">{finished.map(stage)}</div>
+          </details>
+        )}
       </div>
     );
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      {find}
       <p className="text-sm text-ink-3">{t.dragHint}</p>
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <div className="flex snap-x gap-3 overflow-x-auto pb-4">
+        <div className="relative flex snap-x gap-3 overflow-x-auto pb-4">
           {COLUMNS.map((status) => (
             <Column key={status} status={status} items={byStatus.get(status) ?? []} cardProps={cardProps} />
           ))}
@@ -297,7 +341,11 @@ function Card({ app, onMove, onRetry, retrying, grip }: CardProps & { grip?: Rea
       <div className={cn('flex gap-2', grip ? 'items-start' : 'items-center')}>
         {grip}
         <div className="min-w-0 flex-1">
-          <Link to={`/postings/${app.postingId}`} className="font-medium text-ink hover:underline">
+          <Link
+            to={`/postings/${app.postingId}`}
+            dir="auto"
+            className="block font-medium text-ink hover:underline"
+          >
             {title}
           </Link>
           {grip ? (
