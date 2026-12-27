@@ -77,9 +77,16 @@ function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
   });
 }
 
-/** The server is up but has all the work it can take, so it asks to come back in a few seconds. */
+/**
+ * The server is up but has all the work it can take, so it asks to come back in a few seconds. One that
+ * names minutes (a live stream it has no room for) is for the caller to deal with.
+ */
 function isBusy(res: Response): boolean {
-  return res.status === 503 && res.headers.get('X-JobRadar-Busy') === 'true';
+  return (
+    res.status === 503 &&
+    res.headers.get('X-JobRadar-Busy') === 'true' &&
+    Number(res.headers.get('Retry-After')) <= 60
+  );
 }
 
 /** How long to keep coming back to a busy server; what was seen last time stays on screen meanwhile. */
