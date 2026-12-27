@@ -156,21 +156,22 @@ begin
     end loop;
 
     -- PROBE (removed before the merge)
-    for r in select coalesce(location, '-') as location, coalesce(remote_policy, '-') as policy, count(*) as n
-             from matching.posting_embedding where closed_at is null and country is null group by 1, 2 order by 3 desc limit 250 loop
-        raise notice 'place;%;%;%', r.location, r.policy, r.n;
+    for r in select source, location, count(*) as n from matching.posting_embedding
+             where closed_at is null and country is null and (remote_policy = 'REMOTE' or location ~* 'home.?based') group by 1, 2 having count(*) > 2 order by 3 desc limit 60 loop
+        raise notice 'far;%;%;%', r.source, r.location, r.n;
     end loop;
-    for r in select left(min(title), 80) as title, min(company_name) as company, count(*) as n, count(distinct source) as sources,
-                    string_agg(distinct source, ',') as names, string_agg(distinct left(location, 40), ' / ') as places, count(distinct content_hash) as texts,
-                    count(distinct left(regexp_replace(lower(description), '[^a-z]', '', 'g'), 400)) as starts
-             from matching.posting_embedding where closed_at is null and country = 'Egypt'
-             group by lower(regexp_replace(title, '[^[:alnum:]]+', ' ', 'g')), lower(company_name) having count(*) > 1 order by 3 desc limit 150 loop
-        raise notice 'twice;%;%;%;%;%;%;%;%', r.title, r.company, r.n, r.sources, r.names, r.places, r.texts, r.starts;
+    for r in select p.source, p.country, p.location ~* '^remote$' as justremote, count(*) as n, count(distinct m.user_id) as people, count(f.*) as acted
+             from matching.match m join matching.posting_embedding p using (posting_id) left join matching.feedback f on f.user_id = m.user_id and f.posting_id = m.posting_id
+             where m.eligible group by 1, 2, 3 order by 4 desc limit 60 loop
+        raise notice 'match;%;%;%;%;%;%', r.source, r.country, r.justremote, r.n, r.people, r.acted;
     end loop;
-    for r in select source, count(*) as open, count(*) filter (where country = 'Egypt') as egypt, count(*) filter (where description_length < 300) as thin,
-                    count(*) filter (where embedding is null) as unread, count(*) filter (where posted_at is null) as undated
-             from matching.posting_embedding where closed_at is null group by 1 order by 2 desc loop
-        raise notice 'from;%;%;%;%;%;%', r.source, r.open, r.egypt, r.thin, r.unread, r.undated;
+    for r in select source, count(*) as n, sum(pg_column_size(description)) / 1024 as text_kb, sum(pg_column_size(embedding)) / 1024 as vector_kb
+             from matching.posting_embedding group by 1 order by 3 desc limit 8 loop
+        raise notice 'size;%;%;%;%', r.source, r.n, r.text_kb, r.vector_kb;
+    end loop;
+    for r in select left(title, 90) as title, location, seniority from matching.posting_embedding
+             where closed_at is null and location ~* 'home.?based' and location ~* 'worldwide|emea' and seniority in ('STUDENT', 'ENTRY', 'JUNIOR') order by 1 loop
+        raise notice 'home;%;%;%', r.title, r.location, r.seniority;
     end loop;
 end
 $$;
