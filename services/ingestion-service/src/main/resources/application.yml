@@ -185,7 +185,7 @@ jobradar:
         rate-limit-per-minute: 6
         config:
           locations: Egypt
-          queries: mechanical engineer, electrical engineer, automation engineer
+          queries: mechanical engineer, electrical engineer, automation engineer, maintenance engineer
           keywords: mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability, automation
       - key: workable:uae
         type: workable
@@ -747,13 +747,17 @@ jobradar:
             https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=18,
             https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=24,
             https://jobs.siemens.com/en_US/externaljobs/SearchJobs/software%20Cairo/?folderRecordsPerPage=6&folderOffset=30,
-            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/intern%20Cairo
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/intern%20Cairo,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/engineer%20Cairo/?folderRecordsPerPage=6&folderOffset=0,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/engineer%20Cairo/?folderRecordsPerPage=6&folderOffset=6,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/finance%20Cairo,
+            https://jobs.siemens.com/en_US/externaljobs/SearchJobs/sales%20Cairo
           jobUrlPattern: ^https://jobs\.siemens\.com/en_US/externaljobs/JobDetail/\d+$
           idPattern: /JobDetail/(\d+)$
           idPrefix: 'siemens:'
           companyName: Siemens
           location: Cairo, Egypt
-          titlePattern: (?i)^(?!.*\b(?:senior|sr|staff|lead|leader|head|manager|director|principal|architect|expert)\b).*\b(?:software|sw|developer|engineer|data|devops|qa|ai|ml|cloud|r&d|java|python|c\+\+|ssp|genesis|graduate|student)\b
+          titlePattern: (?i)^(?!.*\b(?:senior|sr|staff|lead|leader|head|manager|director|principal|architect|expert)\b).*\b(?:software|sw|developer|engineer|data|devops|qa|ai|ml|cloud|r&d|java|python|c\+\+|ssp|genesis|graduate|student|finance|financial|accounting|accountant|controlling|commercial|procurement|buyer|logistics|sales|marketing|hr|automation|electrical|mechanical|commissioning)\b
           postedPattern: Posted since:?\s*(\d{1,2}-[A-Za-z]{3}-\d{4})
           maxJobsPerRun: 30
       # Employers' own career sites, added 2026-12-27 after a check of about 245 of them (docs/v2/18-job-sources.md).

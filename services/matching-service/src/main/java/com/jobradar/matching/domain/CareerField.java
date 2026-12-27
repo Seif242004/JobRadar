@@ -20,27 +20,32 @@ public enum CareerField {
                     + "|computer vision|devops|sre|cloud|qa|sqa|sdet|test(er|ing)?|embedded|firmware|game|unity|unreal|web|mobile"
                     + "|it|ict|information (technology|systems?|security)|technology|technical|tech|digital|cyber\\w*|soc"
                     + "|network\\w*|systems? (engineer|admin\\w*|analyst)|security (engineer|analyst|consultant)|database|dba"
-                    + "|sap|erp|crm|odoo|oracle|salesforce|dynamics|rpa|computer|analyst|analytics|bi|product (manager|owner|designer)"
+                    + "|sap|microsoft|erp|crm|odoo|oracle|salesforce|dynamics|rpa|computer|analyst|analytics|bi|product (manager|owner|designer)"
                     + "|project (manager|coordinator)|scrum|agile|ux|ui|graphic|designer|r&d|research)\\b|مبرمج|برمجيات|مطور");
 
     private static final Pattern FINANCE_TITLE = Pattern.compile(
-            "\\b(financ\\w*|fintech|account(ant|ants|ing)|accounts (payable|receivable)|bookkeep\\w*|book keeper|audit\\w*|tax"
-                    + "|taxation|treasury|payroll|fp&a|(financial|general ledger|gl|cost|budget|credit|risk|investment|equity|pricing) "
+            "\\b(financ\\w*|fintech|account(ant|ants|ing)|accounts? (payables?|receivables?|assistant)|bookkeep\\w*|book keeper|audit\\w*|tax"
+                    + "|taxation|treasury|payroll|fp&a|(financial|general ledger|gl|cost|budget|credit|investment|equity|pricing) "
                     + "(analyst|accountant|associate|officer|controller?|specialist|management|intern)|controlling|controllership"
-                    + "|bank(ing|er)|investments?|equity research|corporate finance|actuar\\w*|underwrit\\w*|insurance|aml|kyc"
-                    + "|financial crime|valuation|wealth|portfolio|asset management|fund|collections?|billing|invoic\\w*"
+                    + "|bank(ing|er)|investments?|equity research|corporate finance|actuar\\w*|underwrit\\w*|insurance|aml|kyc|(?<!cyber )risk (analyst|associate|officer|specialist|management)|risk & assurance"
+                    + "|financial crime|valuation|wealth|portfolio (manager|analyst|associate)|(?<!it )asset management|fund|collections?"
+                    + "|billing (accountant|analyst|specialist|officer|clerk)|invoic\\w*"
                     + "|trade finance|brokerage)\\b|محاسب|محاسبة|مالية|مراجع حسابات");
 
     private static final Pattern BUSINESS_TITLE = Pattern.compile(
-            "\\b(business|marketing|sales|commercial|e-?commerce|brand|branding|account (manager|executive|coordinator|management)"
-                    + "|key account|accounts? intern|customer (success|experience|insights?|service|support|care)|client (relations|services|success)"
-                    + "|hr|human (resources|capital)|recruit\\w*|talent acquisition|people (operations|partner|experience)|payroll|procurement"
-                    + "|purchasing|buyer|sourcing|supply chain|logistics|planner|planning|operations|merchandis\\w*|trade marketing"
+            "\\b(business(?! continuity)|marketing|sales|commercial|e-?commerce|brand|branding|account (manager|executive|coordinator|management)"
+                    + "|key accounts?|accounts? intern|vendor|inventory|stock controller|warehouse|area manager|facilities|customer (success|experience|insights?|service|support|care)|client (relations|services|success)"
+                    + "|hr|human (resources|capital)|recruit\\w*|talent acquisition|people (operations|partner|experience)|procurement"
+                    + "|purchasing|buyer|sourcing|supply chain|logistics|planner|merchandis\\w*|trade marketing"
                     + "|market (research|insights?|analyst)|social media|content (creator|marketing|specialist|strategist)|copywriter|seo"
                     + "|media (buyer|planner|buying)|public relations|pr|communications?|events?|partnerships?|strateg(y|ic|ist)"
-                    + "|consult(ant|ing)|management (trainee|consult\\w*|associate)|project (manager|coordinator|management)|pmo"
-                    + "|product (manager|owner|marketing)|administrat\\w*|office (manager|coordinator)|coordinator|growth|category|retail"
+                    + "|management (trainee|consult\\w*|associate)|project (manager|coordinator|management)|pmo"
+                    + "|product (manager|owner|management|marketing)|office (manager|coordinator)|growth|category|retail"
                     + "|visiting (junior )?associate)\\b|تسويق|مبيعات|موارد بشرية|مشتريات");
+
+    /** Words that mean business only where the title is not a technical one: "SAP Consultant", "Cloud Operations". */
+    private static final Pattern BUSINESS_UNLESS_TECH = Pattern.compile(
+            "\\b(consult(ant|ing)|operations?|planning|administrat\\w*|coordinator|support service)\\b");
 
     private static final Pattern MECHATRONICS_TITLE = Pattern.compile(
             "\\b(mechatronics?|mechanical|electro-?mechanical|electrical|electronics?|power (electronics|systems?|engineer)|robot\\w*"
@@ -48,11 +53,11 @@ public enum CareerField {
                     + "|embedded|firmware|hardware|fpga|vlsi|automotive|hvac|mep|maintenance|manufactur\\w*|production"
                     + "|process engineer\\w*|industrial|cnc|cad|solidworks|autocad|commissioning|field service|field engineer|service engineer"
                     + "|plant|biomedical|quality (control|engineer\\w*|inspector)|reliability engineer|calibration|energy|solar|renewable\\w*"
-                    + "|turbine|drives|low current|light current|utilities)\\b|ميكانيك|كهرباء|ميكاترونكس");
+                    + "|turbine|drives|low current|light current|(low|medium|high) voltage|switchgear|utilities)\\b|ميكانيك|كهرباء|ميكاترونكس");
 
     /** "Test automation", "RPA" and "marketing automation" have nothing to do with machines. */
     private static final Pattern OFFICE_AUTOMATION = Pattern.compile(
-            "\\b(test\\w*|qa|sqa|sdet|rpa|devops|cloud|crm|erp|marketing|software|web|it|business process|workflow|ai|data|content|media"
+            "\\b(test\\w*|qa|sqa|sdet|rpa|devops|cloud|crm|erp|sap|oracle|odoo|marketing|finance|pharmacist|software|web|it|business process|workflow|ai|data|content|media"
                     + "|video|game|support) .*(automation|production|maintenance|manufacturing)"
                     + "|automation (test\\w*|qa|anywhere|developer)|automation.*\\b(qa|test\\w*|selenium|crm|rpa)\\b"
                     + "|production support|site reliability");
@@ -60,7 +65,8 @@ public enum CareerField {
     /** Work nobody here is looking for, whatever else its title says. */
     private static final Pattern NEVER = Pattern.compile(
             "\\b(data entry|call cent(er|re)|contact cent(er|re)|tele-?sales|tele-?marketing|cashier|secretary|receptionist|real estate"
-                    + "|property consultant|driver|waiter|barista|chef|cook|teller|promoter|store ?keeper|security guard)\\b"
+                    + "|property consultant|driver|waiter|barista|chef|cook|teller|promoter|store ?keeper|security guard"
+                    + "|teacher|lecturer|pharmacist|nurse|legal|lawyer|paralegal|counsel)\\b"
                     + "|خدمة عملاء|كول سنتر|تيلي ?سيلز");
 
     /** A programme or an internship that names no department takes people from every field. */
@@ -74,13 +80,14 @@ public enum CareerField {
         boolean finance = FINANCE_TITLE.matcher(lowerTitle).find();
         // An "Investment Banking Analyst" is no more a tech role than a "Tax Associate" is.
         String forTech = finance ? lowerTitle.replaceAll("\\b(analyst|research)\\b", " ") : lowerTitle;
-        if (TECH_TITLE.matcher(forTech).find()) {
+        boolean tech = TECH_TITLE.matcher(forTech).find();
+        if (tech) {
             fields.add(TECH);
         }
         if (finance) {
             fields.add(FINANCE);
         }
-        if (BUSINESS_TITLE.matcher(lowerTitle).find()) {
+        if (BUSINESS_TITLE.matcher(lowerTitle).find() || (!tech && !finance && BUSINESS_UNLESS_TECH.matcher(lowerTitle).find())) {
             fields.add(BUSINESS);
         }
         if (MECHATRONICS_TITLE.matcher(lowerTitle).find() && !OFFICE_AUTOMATION.matcher(lowerTitle).find()) {

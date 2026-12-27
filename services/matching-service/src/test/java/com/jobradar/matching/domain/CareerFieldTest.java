@@ -34,7 +34,17 @@ class CareerFieldTest {
             Software Engineering Intern                                     | TECH
             Junior Data Engineer                                            | TECH
             Fullstack Engineer                                              | TECH
-            SAP SD Consultant                                               | TECH BUSINESS
+            SAP SD Consultant                                               | TECH
+            Associate Consultant                                            | BUSINESS
+            HR Operations Work Experience Programme                         | BUSINESS
+            Vendor Manager, Hardlines                                       | BUSINESS
+            Oracle Fusion Financial Consultant                              | FINANCE
+            Cyber Risk Associate                                            | TECH
+            Risk & Assurance - Graduate Program                             | FINANCE
+            Portfolio & Program Management - Agile Practitioner             | TECH
+            IT Asset Management                                             | TECH
+            SAP Plant Maintenance Consultant                                | TECH
+            Application Engineer - Low Voltage Switchgear                   | MECHATRONICS
             Automation Anywhere (RPA) Developer                             | TECH
             QA Automation Engineer                                          | TECH
             Junior Accountant                                               | FINANCE
@@ -67,7 +77,8 @@ class CareerFieldTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"Call Center Agent", "Telesales Representative", "Data Entry Clerk", "Real Estate Sales Consultant", "Receptionist", "Driver"})
+    @CsvSource({"Call Center Agent", "Telesales Representative", "Data Entry Clerk", "Real Estate Sales Consultant", "Receptionist", "Driver", "Production Pharmacist",
+            "Accounting Teacher", "Banking Legal Services Analyst"})
     void someJobsAreShownToNobody(String title) {
         assertThat(shown(title, "TECH", "FINANCE", "BUSINESS", "MECHATRONICS")).isFalse();
     }

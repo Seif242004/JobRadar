@@ -288,3 +288,97 @@ DDD|domain driven design
 Event Sourcing
 CQRS
 OOP|object oriented programming
+
+# Finance and accounting
+!IFRS|international financial reporting standards
+!GAAP|us gaap
+Financial Modeling|financial modelling|financial models
+Financial Analysis
+Financial Reporting
+Financial Statements|financial statement
+Valuation|dcf|discounted cash flow
+Variance Analysis
+General Ledger
+Accounts Payable
+Accounts Receivable
+Journal Entries|journal entry
+Bank Reconciliation|bank reconciliations|account reconciliation|account reconciliations
+Cost Accounting
+Internal Audit|internal auditing
+External Audit|external auditing
+Internal Controls|internal control
+!VAT|value added tax
+Risk Management
+!AML|anti-money laundering|anti money laundering
+!KYC|know your customer
+QuickBooks
+!CFA
+!CMA
+!ACCA
+!CPA
+Pivot Tables|pivot table
+Power Query
+!VBA
+
+# Business, marketing and operations
+Digital Marketing
+!SEO|search engine optimization
+Google Ads
+Google Analytics|ga4
+Meta Ads|facebook ads
+Social Media Marketing|social media management
+Content Creation
+Market Research
+Brand Management
+!CRM|customer relationship management
+HubSpot
+Canva
+Business Development
+Business Analysis
+Stakeholder Management
+Requirements Gathering|requirements elicitation
+Lead Generation
+Talent Acquisition
+Employee Relations
+!HRIS
+Supply Chain Management|supply chain
+Procurement
+Inventory Management
+Demand Planning
+Lean Six Sigma|six sigma
+
+# Mechatronics, automation and electrical
+!PLC|!PLCs|programmable logic controller|programmable logic controllers
+!SCADA
+!HMI
+TIA Portal
+Ladder Logic|ladder diagram
+Modbus
+Profinet
+Profibus
+Industrial Automation
+Control Systems|control system design
+!PID|pid control
+Instrumentation
+SolidWorks|solid works
+AutoCAD|auto cad
+!CATIA
+Autodesk Inventor
+!ANSYS
+!CAD|computer aided design
+!FEA|finite element analysis
+!CNC
+3D Printing
+Simulink
+LabVIEW
+!ROS|ros2|robot operating system
+PCB Design
+Altium|altium designer
+!ETAP
+EPLAN
+Power Electronics
+Preventive Maintenance
+!VFD|variable frequency drive|variable frequency drives
+Hydraulics
+Pneumatics
+!HVAC

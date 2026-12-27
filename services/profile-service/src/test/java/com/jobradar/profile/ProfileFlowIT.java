@@ -95,6 +95,7 @@ class ProfileFlowIT {
                     .andExpect(jsonPath("$.header.fullName").value("Omar Hassan"))
                     .andExpect(jsonPath("$.preferences.maxPostingAgeDays").value(21))
                     .andExpect(jsonPath("$.preferences.timezone").value("Africa/Cairo"))
+                    .andExpect(jsonPath("$.preferences.fields").isEmpty())
                     .andExpect(jsonPath("$.preferences.dailyApplicationCap").value(10));
 
             // The v1 seed imports once; the same file again changes nothing.
@@ -160,7 +161,10 @@ class ProfileFlowIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.completed").value(true));
             mvc.perform(put("/profiles/me/preferences").with(user()).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"roles\": [\"Backend Engineer\"], \"dailyApplicationCap\": 4}"))
+                            .content("{\"roles\": [\"Backend Engineer\"], \"dailyApplicationCap\": 4,"
+                                    + " \"fields\": [\"MECHATRONICS\", \"FINANCE\"]}"))
+                    .andExpect(jsonPath("$.fields[0]").value("FINANCE"))
+                    .andExpect(jsonPath("$.fields[1]").value("MECHATRONICS"))
                     .andExpect(jsonPath("$.dailyApplicationCap").value(4))
                     .andExpect(jsonPath("$.onboardingCompletedAt").isNotEmpty());
 
