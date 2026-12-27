@@ -59,16 +59,28 @@ def workable():
 
 
 def himalayas():
-    for params in ["seniority=Entry-level", "employmentType=Intern", "seniority=Entry-level&q=accountant", "seniority=Entry-level&q=finance", "seniority=Entry-level&q=marketing",
-                   "seniority=Entry-level&q=sales", "q=mechanical", "q=electrical", "q=accountant"]:
+    for params in ["employmentType=Internship", "employmentType=intern", "employment_type=Intern", "type=Intern", "q=intern", "q=internship", "seniority=Internship", "seniority=Entry-level&q=intern",
+                   "employmentType=Part+Time", "q=junior", "q=trainee", "q=supply+chain", "q=recruiter", "q=audit"]:
         status, body = get(f"https://himalayas.app/jobs/api/search?country=Egypt&sort=recent&page=1&{params}")
         if status != 200:
             print(f"HIMALAYAS {params}: HTTP {status}")
             continue
         d = json.loads(body)
-        text, early = tally([j["title"] for j in d.get("jobs", [])])
-        print(f"HIMALAYAS {params}: total {d.get('totalCount')}, page 1: {text} :: {'; '.join(j['title'] for j in d.get('jobs', []))[:300]}")
+        jobs = d.get("jobs", [])
+        text, early = tally([j["title"] for j in jobs])
+        kinds = sorted({str(j.get("employmentType")) for j in jobs})
+        print(f"HIMALAYAS {params}: total {d.get('totalCount')}, types {kinds}, levels {sorted({str(j.get('seniority')) for j in jobs})[:6]}: {text} :: {'; '.join(j['title'] for j in jobs)[:260]}")
         time.sleep(6)
+
+
+def wwr():
+    for cat in ["remote-finance-and-legal-jobs", "remote-sales-and-marketing-jobs", "remote-management-and-finance-jobs", "all-other-remote-jobs", "remote-customer-support-jobs"]:
+        status, body = get(f"https://weworkremotely.com/categories/{cat}.rss")
+        items = re.findall(r"<item>(.*?)</item>", body, re.S)
+        world = [i for i in items if re.search(r"<region>[^<]*(anywhere|world)", i, re.I)]
+        titles = [re.sub(r"<!\[CDATA\[|\]\]>", "", (re.search(r"<title>(.*?)</title>", i, re.S) or [0, ""])[1]) for i in world]
+        print(f"WWR {cat}: HTTP {status}, {len(items)} jobs, {len(world)} open to the world: {tally(titles)[0]} :: {'; '.join(titles)[:260]}")
+        time.sleep(3)
 
 
 def jobicy():
@@ -118,7 +130,7 @@ def smartrecruiters():
 
 def boards():
     lists = {
-        "https://apply.workable.com/api/v1/widget/accounts/{t}": """orascom hassan-allam elsewedy elsewedyelectric elsewedy-electric rowad rowad-modern-engineering dorra concord siac
+        "https://apply.workable.com/api/v1/widget/accounts/{t}": """orascom-construction rowad-1 hassan-allam-holding elsewedy elsewedyelectric elsewedy-electric rowad rowad-modern-engineering dorra concord siac
             redcon redcon-construction samcrete hill-international ecg dar innovo innovo-build gb-auto gbcorp ghabbour mantrac raya-holding raya fresh-electric unionaire olympic-group
             carrier-egypt miraco tiba schneider infinity infinity-power karmsolar karm-solar solarizegypt solarize cairo-solar intro intro-energy taqa taqa-arabia elaraby el-araby kandil
             pico cemex titan juhayna edita obourland beyti lamar domty cairo-poultry wadi hero nahdet-misr magdi-yacoub efg-hermes beltone cicapital prime-holding naeem mubasher thndr
@@ -128,7 +140,7 @@ def boards():
     for url, tokens in lists.items():
         for t in tokens:
             status, body = get(url.format(t=t))
-            time.sleep(1.5)
+            time.sleep(5)
             if status == 429:
                 print("BOARDS refused, stopping")
                 break
@@ -144,7 +156,7 @@ if __name__ == "__main__":
     for host in ["jobs.smartrecruiters.com", "jobs.workable.com", "himalayas.app", "jobicy.com", "weworkremotely.com", "unjobs.org", "reliefweb.int", "www.careers-page.com", "jobs.teamtailor.com"]:
         robots(host, [])
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
-        for f in [pool.submit(x) for x in (workable, himalayas, jobicy, smartrecruiters, boards)]:
+        for f in [pool.submit(x) for x in (himalayas, wwr, boards)]:
             try:
                 f.result()
             except Exception as e:

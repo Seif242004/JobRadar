@@ -49,7 +49,7 @@ jobs:
         run: python3 .github/scripts/check_sources.py ${{ inputs.jsearch && '--jsearch' || '' }}
       - name: Try candidate company boards
         if: inputs.candidates
-        run: python3 .github/scripts/probe_boards.py; python3 .github/scripts/probe_fields.py
+        run: python3 .github/scripts/probe_fields.py
       - name: Look at employers' career sites
         if: inputs.careers
         run: python3 .github/scripts/probe_careers.py | tee "$GITHUB_STEP_SUMMARY"
