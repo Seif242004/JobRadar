@@ -18,6 +18,7 @@ export const onboarding = {
   cvReady: 'Your CV is in',
   cvSummary: '{name}: {jobs} experience entries, {projects} projects.',
   cvUnnamed: 'No name yet',
+  useLines: 'Use these {n} lines and go on',
   cvEdit: 'Edit in CV studio',
   otherWays: 'Other ways to add your lines',
   serverReadFailed:
@@ -37,11 +38,11 @@ export const onboarding = {
   duplicatesSkipped: 'Skipped {n} lines already in your profile.',
   truncated: 'Your CV was long, so only the first part was read. Add the rest in CV studio.',
   incompleteTitle: 'A few things are still missing before the radar can start:',
-  missingBullets:
-    'Confirm at least {need} bullets (you have {have}). Go back to Your CV, or add them in CV studio.',
+  missingBullets: 'Matching needs at least {need} lines from your CV, and you have {have}.',
+  missingGo: 'Go to {step}',
   missingSteps: {
-    header: 'Add your full name and email under Your details.',
-    preferences: 'Add at least one role in the Preferences step.',
+    header: 'Add your full name and email.',
+    preferences: 'Add at least one role.',
     trackOrBaseCv: 'Add a track or a base CV.',
   },
   draftsTitle: 'Confirm your bullets',
@@ -60,6 +61,7 @@ export const onboarding = {
   location: 'Location',
   links: 'Links',
   languages: 'Languages',
+  trackKeywordsHint: 'Separated by commas, e.g. {examples}.',
   languagesHint: 'Separated by commas, e.g. Arabic, English.',
   prefsTitle: 'What should the radar look for?',
   prefsLede: 'You can change all of this later in Settings.',

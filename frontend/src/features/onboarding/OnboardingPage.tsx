@@ -104,7 +104,12 @@ export function OnboardingPage() {
       ) : step === 'preferences' ? (
         <PreferencesStep profile={profile.data} onBack={() => go('header')} onNext={() => go('tracks')} />
       ) : step === 'tracks' ? (
-        <TracksStep profile={profile.data} onBack={() => go('preferences')} onNext={() => go('done')} />
+        <TracksStep
+          profile={profile.data}
+          onGo={go}
+          onBack={() => go('preferences')}
+          onNext={() => go('done')}
+        />
       ) : (
         <DoneStep />
       )}
@@ -206,6 +211,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const [resume, setResume] = useResume();
   const [replacing, setReplacing] = useState(false);
   const bank = useSaveToBank(resume, profile);
+  const unused = resume && !replacing && !bank.blocked ? bank.pending : 0;
 
   const importV1 = useMutation({
     mutationFn: async (file: File) => {
@@ -233,14 +239,13 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
 
   return (
     <section className="flex flex-col gap-6" aria-labelledby="cv-step">
+      {profile.preferences.fields && <FieldQuestion profile={profile} />}
       <div>
         <h2 id="cv-step" className="text-2xl font-semibold">
           {t.cvTitle}
         </h2>
         <p className="text-ink-2">{t.cvLede}</p>
       </div>
-
-      {profile.preferences.fields && <FieldQuestion profile={profile} />}
 
       {!resume || replacing ? (
         <StartCv compact profile={profile} onStart={start} />
@@ -333,7 +338,15 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
         </div>
       </details>
       <DraftList emptyText={resume ? undefined : t.noDrafts} />
-      <StepNav onNext={onNext} />
+      {/* The radar cannot start without these lines, and pressing only Next used to say so three steps later. */}
+      <StepNav
+        nextLabel={unused > 0 ? fmt(t.useLines, { n: unused }) : undefined}
+        busy={bank.save.isPending}
+        onNext={() => {
+          if (unused > 0) bank.save.mutate(undefined, { onSuccess: onNext });
+          else onNext();
+        }}
+      />
     </section>
   );
 }
@@ -398,8 +411,8 @@ function HeaderStep({
           .map(([label, url]) => ({ label, url })),
         languages: splitList(form.languages),
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
+    onSuccess: (header) => {
+      queryClient.setQueryData<Profile>(qk.profile, (p) => p && { ...p, header });
       onNext();
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
@@ -518,8 +531,9 @@ function PreferencesStep({
   );
   const save = useMutation({
     mutationFn: () => profileApi.savePreferences(formToPrefs(form)),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
+    onSuccess: (preferences) => {
+      // The next step starts from these roles, so they must be here before it opens.
+      queryClient.setQueryData<Profile>(qk.profile, (p) => p && { ...p, preferences });
       onNext();
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
@@ -557,15 +571,21 @@ interface TrackForm {
   baseCvId: string; // '' = create one from confirmed bullets
 }
 
+/** Where each thing the server can find missing is filled in. */
+const MISSING_AT: Record<string, Step> = { bullets: 'cv', header: 'header', preferences: 'preferences' };
+
 function TracksStep({
   profile,
+  onGo,
   onBack,
   onNext,
 }: {
   profile: Profile;
+  onGo: (step: Step) => void;
   onBack: () => void;
   onNext: () => void;
 }) {
+  const words = useFieldWords();
   const queryClient = useQueryClient();
   const toast = useToast();
   const examples = starterRoles(chosenFields(profile.preferences.fields).slice(0, 1));
@@ -589,7 +609,7 @@ function TracksStep({
             baseCvId: profile.baseCvs[0]?.id ?? '',
           }));
   const [tracks, setTracks] = useDraft<TrackForm[]>('onboarding.tracks', initial);
-  const [missing, setMissing] = useState<string[]>([]);
+  const [missing, setMissing] = useState<{ text: string; at?: Step }[]>([]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -624,11 +644,13 @@ function TracksStep({
         if (error instanceof ApiError && error.code === 'onboarding-incomplete') {
           const status = await profileApi.onboarding();
           setMissing(
-            status.missing.map((step) =>
-              step === 'bullets'
-                ? fmt(t.missingBullets, { have: status.activeBullets, need: status.requiredBullets })
-                : ((t.missingSteps as Record<string, string>)[step] ?? step),
-            ),
+            status.missing.map((step) => ({
+              text:
+                step === 'bullets'
+                  ? fmt(t.missingBullets, { have: status.activeBullets, need: status.requiredBullets })
+                  : ((t.missingSteps as Record<string, string>)[step] ?? step),
+              at: MISSING_AT[step],
+            })),
           );
           await queryClient.invalidateQueries({ queryKey: qk.profile });
           return false;
@@ -687,7 +709,10 @@ function TracksStep({
               <Field label={t.trackRoles} hint={fmt(t.rolesHint, { examples: examples.join(', ') })}>
                 <Input value={tr.roles} onChange={(e) => update(tr.key, { roles: e.target.value })} />
               </Field>
-              <Field label={t.trackKeywords} hint={onboardingText.languagesHint}>
+              <Field
+                label={t.trackKeywords}
+                hint={fmt(t.trackKeywordsHint, { examples: words.skillsExample })}
+              >
                 <Input value={tr.keywords} onChange={(e) => update(tr.key, { keywords: e.target.value })} />
               </Field>
               {tracks.length > 1 && (
@@ -731,7 +756,18 @@ function TracksStep({
           <p className="font-medium text-ink">{t.incompleteTitle}</p>
           <ul className="mt-2 list-disc pl-5 text-ink-2">
             {missing.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m.text}>
+                {m.text}{' '}
+                {m.at && (
+                  <button
+                    type="button"
+                    className="min-h-6 font-medium text-accent-strong underline underline-offset-2"
+                    onClick={() => onGo(m.at ?? 'cv')}
+                  >
+                    {fmt(t.missingGo, { step: t.steps[m.at] })}
+                  </button>
+                )}
+              </li>
             ))}
           </ul>
         </div>
