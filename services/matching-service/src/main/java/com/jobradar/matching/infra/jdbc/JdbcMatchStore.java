@@ -162,6 +162,14 @@ class JdbcMatchStore implements MatchStore {
                 .list();
     }
 
+    @Override
+    public List<StoredMatch> outlines(UUID userId) {
+        return jdbc.sql(SELECT_LIST + " where " + VISIBLE)
+                .param("user", userId)
+                .query((rs, n) -> map(rs))
+                .list();
+    }
+
     private static final String PREVIOUS = """
             select %s as id, eligible, scored_band, fit_score, llm_fit, llm_reason, last_feedback is not null as rated
             from match where %s = :key and (eligible or last_feedback is not null)

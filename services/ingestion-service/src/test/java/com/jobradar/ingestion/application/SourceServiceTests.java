@@ -45,6 +45,19 @@ class SourceServiceTests {
     }
 
     @Test
+    void theListIsReadAgainAfterAMinuteOrAChangeMadeHere() {
+        var first = service.list();
+        sources.setPaused("remotive:all", true);
+        assertThat(service.list()).isSameAs(first);
+
+        p.clock.advance(Duration.ofMinutes(1));
+        assertThat(service.list().get(1).paused()).isTrue();
+
+        service.setPaused("remotive:all", false);
+        assertThat(service.list().get(1).paused()).isFalse();
+    }
+
+    @Test
     void aDisabledSourceMayBeRunByHand() {
         service.trigger("remotive:all");
         queued.removeFirst().run();

@@ -318,6 +318,9 @@ export const en = {
     jobTypes: 'Job types',
     maxAge: 'Show postings from the last',
     age: { day: 'Day', week: 'Week', twoWeeks: '2 weeks', month: 'Month', days: '{n} days' },
+    hiddenCompanies: 'Hidden companies',
+    hiddenCompaniesHint: 'Remove one and save to see its jobs again.',
+    showCompany: 'Show jobs from {company} again',
     dailyCap: 'Daily application cap',
     dailyCapHint:
       'JobRadar never sends more application emails than this in a day. Applying on a company site yourself is not capped.',
@@ -578,6 +581,8 @@ export const en = {
     savedDone: 'Saved',
     skip: 'Skip',
     hide: 'Hide',
+    hideCompany: 'Hide all jobs from {company}',
+    companyHidden: 'Jobs from {company} are hidden.',
     share: 'Share job',
     linkCopied: 'Link copied. Paste it to a friend.',
     shareFailed: 'Could not copy the link.',

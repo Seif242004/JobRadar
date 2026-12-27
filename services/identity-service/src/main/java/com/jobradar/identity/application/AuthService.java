@@ -149,11 +149,18 @@ public class AuthService {
         loginGuard.recordSuccess(email);
 
         UUID userId = candidate.orElseThrow().id();
+        String checkedHash = candidate.orElseThrow().passwordHash();
+        // Hashed at another cost than today's: this is the one moment the password is here to hash it again.
+        String newHash = passwordEncoder.upgradeEncoding(checkedHash)
+                ? inTurn(() -> passwordEncoder.encode(password)) : null;
         return tx.execute(status -> {
             // Read again: the account may have been deleted while the password was checked.
             AppUser user = users.findById(userId).filter(AppUser::isActive)
                     .orElseThrow(IdentityProblems::invalidCredentials);
             Instant now = clock.instant();
+            if (newHash != null) {
+                user.rehashPassword(checkedHash, newHash);
+            }
             user.recordLogin(now);
             users.save(user);
             return startSession(user, now);

@@ -98,6 +98,9 @@ public final class EligibilityFilter {
     /** Below this many characters a description is a snippet that cannot show the level a role is for. */
     static final int THIN_DESCRIPTION = 600;
 
+    /** An excluded word written {@code company:Acme} hides every job of that company instead. */
+    public static final String HIDDEN_COMPANY = "company:";
+
     /** Level spellings mapped onto the four steps the filter compares. */
     private static final Map<String, String> LEVEL_ALIASES = Map.ofEntries(
             Map.entry("INTERN", "INTERN"), Map.entry("INTERNSHIP", "INTERN"), Map.entry("STUDENT", "INTERN"),
@@ -209,10 +212,9 @@ public final class EligibilityFilter {
         }
 
         // 3b. Roles the user excluded, and roles that match none of the titles the user wants.
-        for (String word : user.excludeKeywords()) {
-            if (containsWord(title, word)) {
-                return Eligibility.rejected("Title has excluded word \"" + word + "\"");
-            }
+        String excluded = excluded(posting, user);
+        if (excluded != null) {
+            return Eligibility.rejected(excluded);
         }
         if (!user.titleKeywords().isEmpty()
                 && user.titleKeywords().stream().noneMatch(word -> containsWord(title, word))) {
@@ -289,6 +291,25 @@ public final class EligibilityFilter {
     /** FULL_TIME becomes "full-time", the spelling of v1's reasons. */
     private static String label(String type) {
         return lower(type).strip().replace('_', '-').replace(' ', '-');
+    }
+
+    /** Why the user's excluded words and hidden companies turn the posting down; null when they do not. */
+    public static String excluded(PostingSnapshot posting, MatchingPreferences user) {
+        String title = lower(posting.title());
+        for (String word : user.excludeKeywords()) {
+            if (word.regionMatches(true, 0, HIDDEN_COMPANY, 0, HIDDEN_COMPANY.length())) {
+                if (companyKey(word.substring(HIDDEN_COMPANY.length())).equals(companyKey(posting.companyName()))) {
+                    return "You hid jobs from " + posting.companyName();
+                }
+            } else if (containsWord(title, word)) {
+                return "Title has excluded word \"" + word + "\"";
+            }
+        }
+        return null;
+    }
+
+    private static String companyKey(String name) {
+        return lower(name).strip().replaceAll("\\s+", " ");
     }
 
     private static boolean matchesAny(String lowerText, List<String> needles) {

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { JOB_TYPES, LEVELS, REMOTE_POLICIES } from '@/api/common';
+import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, Field, Input, ToggleGroup } from '@/components/ui/Field';
+import { hiddenCompanies, withoutCompany } from '@/features/matches/hiddenCompanies';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { CvPreferencesHint } from './CvPreferencesHint';
@@ -19,6 +21,7 @@ export function PreferencesForm({
   /** Put the CV's suggestions straight into the form (a fresh account in onboarding). */
   autoFillFromCv?: boolean;
 }) {
+  const hidden = hiddenCompanies(value.excludeKeywords);
   return (
     <div className="grid gap-5">
       <CvPreferencesHint value={value} onChange={onChange} autoFill={autoFillFromCv} />
@@ -59,6 +62,28 @@ export function PreferencesForm({
         onChange={(maxPostingAgeDays) => onChange({ ...value, maxPostingAgeDays })}
         labelOf={ageLabel}
       />
+      {hidden.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t.hiddenCompanies}</legend>
+          <ul className="flex flex-wrap gap-2">
+            {hidden.map((name) => (
+              <li key={name}>
+                <Button
+                  size="sm"
+                  icon="x"
+                  aria-label={fmt(t.showCompany, { company: name })}
+                  onClick={() =>
+                    onChange({ ...value, excludeKeywords: withoutCompany(value.excludeKeywords, name) })
+                  }
+                >
+                  {name}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-ink-3">{t.hiddenCompaniesHint}</p>
+        </fieldset>
+      )}
       <Field label={t.dailyCap} hint={t.dailyCapHint}>
         <CapInput
           value={value.dailyApplicationCap}

@@ -298,6 +298,14 @@ const profile: HttpHandler[] = [
       return HttpResponse.json(p.preferences);
     }),
   ),
+  http.patch(
+    api(`${P}/preferences`),
+    authed(async ({ request, userId }) => {
+      const p = profileFor(userId);
+      p.preferences = { ...p.preferences, ...((await request.json()) as Partial<PreferencesInput>) };
+      return HttpResponse.json(p.preferences);
+    }),
+  ),
   http.get(
     api(`${P}/preferences/from-cv`),
     authed(({ userId }) => {

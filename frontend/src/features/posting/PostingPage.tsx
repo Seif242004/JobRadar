@@ -26,6 +26,7 @@ import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
+import { useHideCompany } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
 import { useTailor } from '@/features/cv-studio/useTailor';
 import { useCanTailorLocally } from '@/features/resume/library';
@@ -121,6 +122,7 @@ export function PostingPage() {
   const [tailoringHere, setTailoringHere] = useState(false);
   const [emailing, setEmailing] = useState(false);
 
+  const hideCompany = useHideCompany();
   const share = async (job: Posting) => {
     try {
       if ((await shareJob(job)) === 'copied') toast.show(t.linkCopied, 'success');
@@ -236,6 +238,20 @@ export function PostingPage() {
             { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
+            ...(p?.companyName
+              ? [
+                  {
+                    id: 'hide-company',
+                    label: fmt(t.hideCompany, { company: p.companyName }),
+                    icon: 'eyeOff' as const,
+                    onSelect: () => {
+                      void hideCompany(p.companyName ?? '');
+                      void navigate('/matches', { viewTransition: true });
+                    },
+                    tone: 'danger' as const,
+                  },
+                ]
+              : []),
           ]}
         >
           <span className="sr-only">{t.more}</span>

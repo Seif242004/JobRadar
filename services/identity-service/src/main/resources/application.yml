@@ -49,7 +49,10 @@ jobradar:
     refresh-token-ttl: ${JOBRADAR_REFRESH_TOKEN_TTL:30d}
     service-token-ttl: ${JOBRADAR_SERVICE_TOKEN_TTL:10m}
     invite-ttl: 7d
-    password-hash-strength: 12
+    # BCrypt cost: each step up doubles the work, for us and for someone guessing a stolen hash. OWASP's
+    # minimum is 10. At 12 one check took 3.3 s on a tenth of a processor (Render's free plan), and people
+    # signing in together waited in line for it; at 10 it takes 0.85 s. Raise it with the hardware.
+    password-hash-strength: ${JOBRADAR_PASSWORD_HASH_STRENGTH:10}
     keys:
       # No default on purpose; when unset an ephemeral per-boot key is used and a WARN is logged.
       encryption-secret: ${JOBRADAR_KEY_ENCRYPTION_SECRET:}

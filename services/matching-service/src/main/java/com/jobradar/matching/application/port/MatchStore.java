@@ -29,6 +29,9 @@ public interface MatchStore {
      */
     List<StoredMatch> list(UUID userId, MatchFilters filters, BandWindow window, Position after, int limit);
 
+    /** Every visible match with its posting's outline (no description), for filters that do not read the text. */
+    List<StoredMatch> outlines(UUID userId);
+
     /** How many visible matches have each facet value, for the filter chips. */
     FacetCounts facetCounts(UUID userId);
 

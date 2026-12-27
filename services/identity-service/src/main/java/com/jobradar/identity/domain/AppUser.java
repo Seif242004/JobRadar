@@ -97,6 +97,14 @@ public class AppUser {
         this.passwordHash = Objects.requireNonNull(newPasswordHash, "newPasswordHash");
     }
 
+    /** The same password under a hash of the current cost; does nothing if the password has changed since. */
+    public void rehashPassword(String checkedHash, String newPasswordHash) {
+        ensureActive();
+        if (passwordHash.equals(checkedHash)) {
+            this.passwordHash = Objects.requireNonNull(newPasswordHash, "newPasswordHash");
+        }
+    }
+
     public void recordLogin(Instant now) {
         ensureActive();
         this.lastLoginAt = now;

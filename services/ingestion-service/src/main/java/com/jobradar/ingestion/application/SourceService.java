@@ -9,6 +9,7 @@ import com.jobradar.ingestion.domain.SourceRun;
 import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.CursorPage;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
@@ -22,11 +23,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class SourceService {
 
+    private static final Duration LISTING_TTL = Duration.ofMinutes(1);
+
+    private record Listing(List<SourceView> sources, Instant readAt) {}
+
     private final SourceStore sources;
     private final SourceRunStore runs;
     private final ConnectorRegistry connectors;
     private final SourceRunner runner;
     private final Clock clock;
+    private volatile Listing listing;
 
     public SourceService(SourceStore sources, SourceRunStore runs, ConnectorRegistry connectors, SourceRunner runner,
             Clock clock) {
@@ -37,10 +43,28 @@ public class SourceService {
         this.clock = clock;
     }
 
+    /**
+     * Every source with its last run. Each time someone opens the app it asks for this list, the same for
+     * everybody and changed only when a source runs, so it is read from the database at most once a minute.
+     */
     public List<SourceView> list() {
-        Set<String> paused = sources.pausedKeys();
+        Listing kept = listing;
         Instant now = clock.instant();
-        // Every page load asks for this list: one query for all the runs, not one per source.
+        if (kept == null || !now.isBefore(kept.readAt().plus(LISTING_TTL))) {
+            kept = new Listing(read(now), now);
+            listing = kept;
+        }
+        return kept.sources();
+    }
+
+    /** The next {@link #list()} reads again: a source was added, switched or started from here. */
+    void changed() {
+        listing = null;
+    }
+
+    private List<SourceView> read(Instant now) {
+        Set<String> paused = sources.pausedKeys();
+        // One query for all the runs, not one per source.
         Map<String, SourceRun> latest = runs.latestOfAll();
         return sources.findAll().stream()
                 .sorted(Comparator.comparing(SourceDefinition::key))
@@ -67,6 +91,7 @@ public class SourceService {
     public void setPaused(String key, boolean paused) {
         require(key);
         sources.setPaused(key, paused);
+        changed();
     }
 
     public CursorPage<SourceRun> runs(String key, String cursor, Integer requestedLimit) {
@@ -108,8 +133,10 @@ public class SourceService {
             throw ApiException.conflict("source-backing-off", "Source is rate limited",
                     "source " + key + " asked us to wait until " + source.blockedUntil());
         }
-        return runner.start(source).orElseThrow(() -> ApiException.conflict("source-running", "Source already running",
-                "source " + key + " is running now"));
+        UUID runId = runner.start(source).orElseThrow(() -> ApiException.conflict("source-running",
+                "Source already running", "source " + key + " is running now"));
+        changed();
+        return runId;
     }
 
     private SourceDefinition require(String key) {

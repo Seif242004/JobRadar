@@ -24,7 +24,7 @@ public record PreferencesRequest(
         Set<RemotePolicy> remote,
         Set<JobType> jobTypes,
         @Min(1) @Max(365) Integer maxPostingAgeDays,
-        @Size(max = 50) List<@NotBlank @Size(max = 60) String> excludeKeywords,
+        @Size(max = 200) List<@NotBlank @Size(max = 120) String> excludeKeywords,
         @Size(min = 1, max = 64) String timezone,
         @Min(1) @Max(100) Integer dailyApplicationCap) {
 
