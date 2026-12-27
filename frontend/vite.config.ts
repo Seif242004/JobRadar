@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       css: false,
       restoreMocks: true,
+      // A page test takes 1 to 4 s here and longer beside others on a busy machine.
+      testTimeout: 15_000,
       coverage: { include: ['src/**/*.{ts,tsx}'], exclude: ['src/mocks/**', 'src/test/**'] },
     },
   };

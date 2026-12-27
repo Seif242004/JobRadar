@@ -59,6 +59,25 @@ export function SharePage() {
     },
   });
 
+  // Someone adding a job has nearly always just copied it. A page that was copied whole goes in as text.
+  const canPaste = 'clipboard' in navigator && 'readText' in navigator.clipboard;
+  const paste = async () => {
+    setFieldError(null);
+    let copied: string;
+    try {
+      copied = (await navigator.clipboard.readText()).trim();
+    } catch {
+      toast.show(t.pasteBlocked, 'error');
+      return;
+    }
+    const link = /https?:\/\/\S+/.exec(copied)?.[0] ?? '';
+    if (link && copied.length < 600) setUrl(link);
+    else if (copied.length >= 200) {
+      setText(copied);
+      setMode('text');
+    } else setFieldError(t.pasteEmpty);
+  };
+
   // Moving to the text step puts the cursor where the paste goes.
   useEffect(() => {
     if (mode === 'text' && notice) textRef.current?.focus();
@@ -120,6 +139,11 @@ export function SharePage() {
               }}
             />
           </Field>
+          {canPaste && mode === 'link' && !url && (
+            <Button type="button" className="-mt-1 w-fit" onClick={() => void paste()}>
+              {t.paste}
+            </Button>
+          )}
           {mode === 'text' && (
             <>
               <Field label={t.text} hint={t.textHint} error={fieldError ?? undefined}>

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router';
 import { FIT_LEVELS, type FitLevel, labelOf } from '@/api/common';
 import { ingestionApi, sourceListSchema } from '@/api/ingestion';
 import { levelOf, matchesPage, matchingApi, matchStatsSchema, type MatchSummary } from '@/api/matching';
@@ -18,6 +18,7 @@ import { Page, Panel } from '@/components/ui/Page';
 import { PullIndicator } from '@/components/ui/PullIndicator';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { wanted } from '@/features/matches/hiddenCompanies';
+import { rememberJobs } from '@/features/posting/trail';
 import { MatchRow } from '@/features/matches/MatchRow';
 import { useMatchActions } from '@/features/matches/useMatchActions';
 import { useProfile } from '@/features/matches/useProfile';
@@ -145,11 +146,14 @@ export function RadarPage() {
   };
 
   const feed = useMemo(() => {
+    // The best few already have a card under the radar: the picks go on from there instead of repeating them.
+    const onRadar = new Set(topForScope(all).map((m) => m.postingId));
     const picks = all
+      .filter((m) => !onRadar.has(m.postingId))
       .filter((m) => m.ageMinutes <= WEEK_MINUTES && levelOf(m) !== 'POSSIBLE')
       .sort(byFit)
       .slice(0, PICKS_SIZE);
-    const shown = new Set(picks.map((m) => m.postingId));
+    const shown = new Set([...onRadar, ...picks.map((m) => m.postingId)]);
     const fresh = all
       .filter((m) => !shown.has(m.postingId))
       .sort((a, b) => a.ageMinutes - b.ageMinutes)
@@ -161,6 +165,16 @@ export function RadarPage() {
       .slice(0, LIST_SIZE);
     return { picks, fresh, closing };
   }, [all]);
+
+  // "Next job" on a job's page goes on in the order of this page.
+  const location = useLocation();
+  const path = location.pathname + location.search;
+  useEffect(() => {
+    rememberJobs(
+      path,
+      [...ranked, ...feed.picks, ...feed.fresh, ...feed.closing].map((m) => m.postingId),
+    );
+  }, [path, ranked, feed]);
 
   const today = useMemo(() => all.filter((m) => isNewJob(m.ageMinutes)).length, [all]);
   const best = useMemo(() => [...all].sort(byFit)[0] ?? null, [all]);
@@ -353,6 +367,7 @@ export function RadarPage() {
                 hint={t.freshHint}
                 more="/matches?band=ALL&days=1"
                 items={feed.fresh}
+                date="age"
                 actions={actions}
               />
               <ListSection
@@ -361,6 +376,7 @@ export function RadarPage() {
                 hint={t.closingHint}
                 more="/matches?band=DEADLINE"
                 items={feed.closing}
+                date="deadline"
                 actions={actions}
               />
             </>
@@ -641,6 +657,7 @@ function ListSection({
   hint,
   more,
   items,
+  date,
   actions,
 }: {
   id: string;
@@ -648,6 +665,8 @@ function ListSection({
   hint: string;
   more: string;
   items: MatchSummary[];
+  /** The date this list is about. */
+  date: 'age' | 'deadline';
   actions: ReturnType<typeof useMatchActions>;
 }) {
   if (items.length === 0) return null;
@@ -658,7 +677,7 @@ function ListSection({
       <ul className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--edge)]">
         {items.map((m) => (
           <li key={m.postingId} className="border-b border-line last:border-b-0">
-            <MatchRow match={m} onSave={actions.toggleSave} onHide={actions.hide} compact />
+            <MatchRow match={m} onSave={actions.toggleSave} onHide={actions.hide} compact={date} />
           </li>
         ))}
       </ul>

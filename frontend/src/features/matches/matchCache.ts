@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { levelOf, type MatchStats, type MatchSummary } from '@/api/matching';
+import { levelOf, matchingApi, type MatchFilters, type MatchStats, type MatchSummary } from '@/api/matching';
 import { forgetTag } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
+import { knownMatch } from './knownMatch';
 
 /** The two shapes a cached list has: one answer (the radar, the CV pickers) or pages (Matches). */
 interface Listed {
@@ -30,13 +31,14 @@ export function editMatches(client: QueryClient, edit: (match: MatchSummary) => 
     client.setQueryData<Listed>(key, (data) => data && edited(data, (items) => items.map(edit)));
 }
 
-function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1) {
+/** @param total false for jobs that leave the bands and fit levels but stay under All */
+function count(client: QueryClient, matches: MatchSummary[], by: 1 | -1, total = true) {
   client.setQueryData<MatchStats>(qk.matches.stats, (stats) => {
     if (!stats) return stats;
     const next = { ...stats, perBand: { ...stats.perBand }, perFit: stats.perFit && { ...stats.perFit } };
     for (const m of matches) {
       const level = levelOf(m);
-      next.total = Math.max(0, next.total + by);
+      if (total) next.total = Math.max(0, next.total + by);
       next.perBand[m.band] = Math.max(0, (next.perBand[m.band] ?? 0) + by);
       if (next.perFit) next.perFit[level] = Math.max(0, (next.perFit[level] ?? 0) + by);
     }
@@ -85,9 +87,45 @@ export function takeOut(client: QueryClient, gone: (match: MatchSummary) => bool
   };
 }
 
+/**
+ * After a save or a hide went through: every list already shows it, so nothing is asked again. It used to
+ * ask for every page of the open list, the counts and the filters, seven requests for one hidden job with
+ * five pages loaded. Only the Saved list can miss a job, and a job's own page can still show the old mark.
+ */
+export function settled(client: QueryClient, postingId: string) {
+  void client.invalidateQueries({ queryKey: qk.matches.detail(postingId), refetchType: 'none' });
+  void client.invalidateQueries({
+    predicate: ({ queryKey: [root, kind, filters] }) =>
+      root === 'matches' && kind === 'list' && (filters as MatchFilters | undefined)?.saved === true,
+  });
+}
+
+const handled = (m: MatchSummary) => m.feedback === 'SKIPPED' || m.feedback === 'APPLIED';
+
+/** Puts the person's mark on a job everywhere it is listed, and keeps the counts of the tabs in step. */
+export function markMatch(client: QueryClient, postingId: string, feedback: MatchSummary['feedback']) {
+  const before = knownMatch(client, postingId);
+  editMatches(client, (m) => (m.postingId === postingId ? { ...m, feedback } : m));
+  if (!before) return;
+  const after = { ...before, feedback };
+  if (handled(before) !== handled(after)) count(client, [before], handled(after) ? -1 : 1, false);
+}
+
+/** A job that was applied to leaves the radar and the fit tabs, on every device; All keeps it, marked. */
+export function markAppliedInLists(client: QueryClient, postingId: string) {
+  markMatch(client, postingId, 'APPLIED');
+  // The tracker has it either way, so a mark that fails to save is not worth an error.
+  matchingApi
+    .feedback(postingId, 'APPLIED')
+    .then(() => {
+      settled(client, postingId);
+    })
+    .catch(() => undefined);
+}
+
 const waiting = new WeakMap<QueryClient, number>();
 
-/** Asks the server for the lists again once the person has paused, not after each of ten hides. */
+/** Asks the server for the lists again once the person has paused: after a failure, or a change it works out. */
 export function refreshSoon(client: QueryClient, afterMs = 1200) {
   window.clearTimeout(waiting.get(client));
   waiting.set(

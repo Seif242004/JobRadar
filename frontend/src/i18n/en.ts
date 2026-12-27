@@ -152,6 +152,9 @@ export const en = {
     unreachable: 'That page did not answer. Check the link, or paste the description below.',
     jobTitle: 'Job title (optional)',
     company: 'Company (optional)',
+    paste: 'Paste',
+    pasteBlocked: 'This browser did not allow reading what you copied. Hold the box and choose Paste.',
+    pasteEmpty: 'Nothing copied yet. Copy the link of a job first.',
     save: 'Add to my radar',
     saving: 'Adding…',
     saved: 'Added to your radar.',
@@ -478,6 +481,10 @@ export const en = {
     quickFilters: 'Quick filters',
     filtersTitle: 'Filter matches',
     showResults: 'Show matches',
+    showResultsCount: 'Show {n} jobs',
+    showResultsOne: 'Show 1 job',
+    noResults: 'No jobs with these filters',
+    applied: 'Applied',
   },
   /** Job kinds as matching-service reads them from the posting. */
   kinds: {
@@ -509,6 +516,17 @@ export const en = {
   } as Record<string, string>,
   posting: {
     back: 'Back to matches',
+    backTo: {
+      '/': 'Back to the radar',
+      '/applications': 'Back to the tracker',
+      '/cv': 'Back to your CV',
+      '/copilot': 'Back to the copilot',
+      '/notifications': 'Back to notifications',
+    } as Record<string, string>,
+    prevJob: 'Previous job',
+    nextJob: 'Next job',
+    jobPosition: '{i} of {n}',
+    addDeadline: 'Add the deadline to my calendar',
     applyVia: 'Apply via {channel}',
     channels: {
       ATS: 'the company’s application form',
@@ -599,6 +617,7 @@ export const en = {
     trackIt: 'Yes, track it',
     notYet: 'Not yet',
     alreadyApplied: 'I already applied',
+    alreadyAppliedShort: 'Applied',
     trackedToast: 'Logged as applied. The follow-up clock starts now.',
     followUpHint: 'JobRadar reminds you to follow up if there is no reply within a week.',
     openTracker: 'Open in Applications',

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import { agentApi, type AgentMode, type Conversation, type ConversationSummary } from '@/api/agent';
 import { ingestionApi } from '@/api/ingestion';
@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { useDraft } from '@/lib/useDraft';
 import { messageOf } from '@/lib/http/errors';
 import { formatAgeSince } from '@/lib/time';
 import { putBack, useUndoable } from '@/lib/useUndoable';
@@ -54,7 +55,8 @@ export function CopilotPage() {
     [conversation.data],
   );
   const { turns, streaming, send, stop } = useAgentChat(initial);
-  const [draft, setDraft] = useState('');
+  // Kept while looking something up on another page, and through a reload.
+  const [draft, setDraft] = useDraft('copilot', () => '');
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 

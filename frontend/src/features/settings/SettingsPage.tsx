@@ -777,8 +777,9 @@ function ChannelsSection() {
       ) : (
         <ul className="mb-5 flex flex-col divide-y divide-line rounded-md border border-line">
           {channels.data.map((c, i) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
+            <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+              {/* On a phone the address gets the whole width, and the controls the row under it. */}
+              <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                 <p className="font-medium text-ink">{t.channelKinds[c.kind]}</p>
                 <p className="truncate text-sm text-ink-3">{c.target}</p>
                 {!c.enabled && c.disabledReason && (
@@ -796,6 +797,7 @@ function ChannelsSection() {
               <IconButton
                 icon="trash"
                 size="sm"
+                className="max-sm:ml-auto"
                 label={`${en.app.remove}: ${t.channelKinds[c.kind]}`}
                 onClick={() => removeChannel(c, i)}
               />
