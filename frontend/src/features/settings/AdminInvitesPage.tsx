@@ -38,10 +38,14 @@ export function AdminInvitesPage() {
   );
 }
 
-async function copyCode(code: string, toast: ReturnType<typeof useToast>) {
+/** The sign-up page with the code already filled in. */
+const inviteLink = (code: string) =>
+  new URL(`${import.meta.env.BASE_URL}join?invite=${encodeURIComponent(code)}`, window.location.origin).href;
+
+async function copyInvite(code: string, what: 'link' | 'code', toast: ReturnType<typeof useToast>) {
   try {
-    await navigator.clipboard.writeText(code);
-    toast.show(t.inviteCopied, 'success');
+    await navigator.clipboard.writeText(what === 'link' ? inviteLink(code) : code);
+    toast.show(what === 'link' ? t.inviteLinkCopied : t.inviteCopied, 'success');
   } catch {
     toast.show(t.inviteCopyFailed, 'error');
   }
@@ -99,8 +103,8 @@ function CreateInvite() {
           className="mt-5 flex flex-col gap-3 rounded-md border border-line bg-raised p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-ink-2">{fmt(t.inviteCreated, { code: created })}</p>
-          <Button size="sm" onClick={() => void copyCode(created, toast)}>
-            {t.inviteCopy}
+          <Button size="sm" variant="primary" onClick={() => void copyInvite(created, 'link', toast)}>
+            {t.inviteCopyLink}
           </Button>
         </div>
       )}
@@ -146,7 +150,7 @@ function InviteList() {
               <InviteRow
                 key={invite.code}
                 invite={invite}
-                onCopy={() => void copyCode(invite.code, toast)}
+                onCopy={(what) => void copyInvite(invite.code, what, toast)}
                 onRevoke={() => setConfirming(invite)}
               />
             ))}
@@ -182,7 +186,7 @@ function InviteRow({
   onRevoke,
 }: {
   invite: Invite;
-  onCopy: () => void;
+  onCopy: (what: 'link' | 'code') => void;
   onRevoke: () => void;
 }) {
   const pending = invite.status === 'PENDING';
@@ -201,8 +205,11 @@ function InviteRow({
         </p>
       </div>
       {pending && (
-        <div className="flex gap-2">
-          <Button size="sm" onClick={onCopy}>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => onCopy('link')}>
+            {t.inviteCopyLink}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => onCopy('code')}>
             {t.inviteCopy}
           </Button>
           <Button size="sm" variant="ghost" onClick={onRevoke}>

@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
-import { fmt } from '@/i18n/fmt';
+import { fmt, plural } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { daysBetween } from './followUpDays';
 
@@ -76,7 +76,11 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
         )}
         <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
           {f.companyName && <span>{f.companyName}</span>}
-          {days !== null && <span className="text-ink-3">{fmt(t.followUpDue, { days })}</span>}
+          {days !== null && (
+            <span className="text-ink-3">
+              {days === 0 ? t.followUpDueToday : plural(days, t.followUpDueOne, t.followUpDue)}
+            </span>
+          )}
         </p>
         {f.ghostSuggested && <p className="mt-1 text-sm text-ink-3">{t.ghostHint}</p>}
       </div>

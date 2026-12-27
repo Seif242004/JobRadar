@@ -1,12 +1,38 @@
+import { useEffect, useState } from 'react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { Page } from '@/components/ui/Page';
 import { en } from '@/i18n/en';
 import { messageOf } from '@/lib/http/errors';
+import { useOnline } from '@/lib/useOnline';
 
 /** Route-level error boundary: what failed, and a way back. */
 export function RouteError() {
   const error = useRouteError();
+  const online = useOnline();
+  const [wasOffline] = useState(!online);
+  // Nothing to press after a tunnel or a lift: the page loads itself once the connection is back.
+  useEffect(() => {
+    if (wasOffline && online) window.location.reload();
+  }, [wasOffline, online]);
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
+  if (wasOffline)
+    return (
+      <main className="mx-auto flex max-w-lg flex-col items-start gap-4 p-8">
+        <Icon name="wifiOff" size={28} className="text-warm" />
+        <h1 className="text-2xl font-semibold">{en.errors.offlineTitle}</h1>
+        <p className="text-ink-2">{en.errors.offlineBody}</p>
+        <Button
+          variant="primary"
+          onClick={() => {
+            window.location.reload();
+          }}
+        >
+          {en.app.retry}
+        </Button>
+      </main>
+    );
   return (
     <main className="mx-auto flex max-w-lg flex-col items-start gap-4 p-8">
       <h1 className="text-2xl font-semibold">{en.errors.pageTitle}</h1>
@@ -35,12 +61,10 @@ export function RouteError() {
 
 export function NotFound() {
   return (
-    <div className="flex max-w-lg flex-col items-start gap-4 p-8">
-      <h1 className="text-2xl font-semibold">{en.errors.notFoundTitle}</h1>
-      <p className="text-ink-2">{en.errors.notFoundBody}</p>
-      <ButtonLink to="/" variant="primary">
+    <Page title={en.errors.notFoundTitle} lede={en.errors.notFoundBody}>
+      <ButtonLink to="/" variant="primary" className="self-start">
         {en.errors.goHome}
       </ButtonLink>
-    </div>
+    </Page>
   );
 }

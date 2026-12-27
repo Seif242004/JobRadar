@@ -618,6 +618,19 @@
   --duration-slow: 320ms;
 }
 
+/* Messages sit above the phone's bottom bar, and above a page's own bar of buttons (useActionBar). */
+.toast-stack {
+  bottom: calc(
+    var(--bar-h, calc(4rem + env(safe-area-inset-bottom) + var(--vv-lift, 0px))) + var(--action-bar-h, 0px) +
+      0.75rem
+  );
+}
+@media (min-width: 48rem) {
+  .toast-stack {
+    bottom: calc(var(--action-bar-h, 0px) + 1.5rem);
+  }
+}
+
 /* Toggle squash: the thumb stretches while pressed, then springs to its side. */
 .switch-thumb {
   width: 16px;

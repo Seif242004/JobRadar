@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { newId, resumeSchema, type Resume } from './model';
-import { stashOriginal } from './originalFile';
+import { forgetOriginal, stashOriginal } from './originalFile';
 import { loadResume, RESUME_KEY, saveResume } from './storage';
 
 /**
@@ -173,19 +173,58 @@ export function setVersionKind(id: string, kind: CvKind): boolean {
   });
 }
 
-/** Removes a version. Removing the active one switches to the next version first. */
-export async function removeVersion(id: string): Promise<boolean> {
-  let lib = current();
-  if (lib.items.length <= 1) {
+export interface RemovedVersion {
+  /** Puts the version back where it was, with its CV and its file. */
+  undo: () => Promise<void>;
+  /** Lets go of the file too, once there is no way back. */
+  forget: () => Promise<void>;
+}
+
+/** Where the file of an only CV waits while its removal can still be undone. */
+const NOWHERE = 'removed';
+
+/**
+ * Removes a version. Removing the active one switches to the next version first. The CV exists only in
+ * this browser, so the answer carries the way back; null when nothing was removed.
+ */
+export async function removeVersion(id: string): Promise<RemovedVersion | null> {
+  const before = current();
+  const at = before.items.findIndex((i) => i.id === id);
+  const entry = before.items[at];
+  if (!entry) return null;
+  const wasActive = id === before.activeId;
+  const resume = wasActive ? loadResume() : (entry.resume ?? null);
+
+  if (before.items.length <= 1) {
+    await stashOriginal(id, NOWHERE);
     saveResume(null);
-    return write({ ...lib, items: [{ id: lib.activeId, name: '', kind: 'page' }] });
+    if (!write({ ...before, items: [{ id, name: '', kind: 'page' }] })) return null;
+    return {
+      undo: async () => {
+        await stashOriginal(NOWHERE, id);
+        saveResume(resume);
+        write({ ...current(), items: [{ ...entry, resume: undefined }] });
+      },
+      forget: () => forgetOriginal(id),
+    };
   }
-  if (id === lib.activeId) {
-    const other = lib.items.find((i) => i.id !== id);
-    if (!other || !(await switchVersion(other.id))) return false;
-    lib = current();
+
+  if (wasActive) {
+    const other = before.items.find((i) => i.id !== id);
+    if (!other || !(await switchVersion(other.id))) return null;
   }
-  return write({ ...lib, items: lib.items.filter((i) => i.id !== id) });
+  const lib = current();
+  if (!write({ ...lib, items: lib.items.filter((i) => i.id !== id) })) return null;
+  return {
+    undo: async () => {
+      const now = current();
+      const items = [...now.items];
+      items.splice(Math.min(at, items.length), 0, { ...entry, resume });
+      write({ ...now, items });
+      if (wasActive) await switchVersion(id);
+    },
+    forget: () => forgetOriginal(id),
+  };
 }
 
 function subscribe(onChange: () => void) {

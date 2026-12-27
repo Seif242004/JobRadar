@@ -76,3 +76,9 @@ export function bookmarkletHref(shareUrl: string): string {
   const code = `(function(){window.open(decodeURIComponent('${safe}')+'?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title),'_blank','noopener')})()`;
   return `javascript:${code}`;
 }
+
+/** "wuzzuf.net/jobs/p/1" copied without its https:// is still a link; anything else stays as typed. */
+export function withScheme(value: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || !/^[^\s/@]+\.[a-z]{2,}(?:[/?#:]\S*)?$/i.test(value)) return value;
+  return `https://${value}`;
+}

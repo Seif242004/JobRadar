@@ -98,7 +98,7 @@ describe('ReviewQueue', () => {
     renderWithProviders(<ReviewQueue />);
     await screen.findByText('9 of 10 application emails sent today');
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Only 1 more emails can go out today');
+    expect(screen.getByRole('alert')).toHaveTextContent('Only 1 more email can go out today');
     expect(screen.getByRole('button', { name: /^Approve/ })).toBeDisabled();
   });
 
@@ -115,7 +115,7 @@ describe('ReviewQueue', () => {
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Gmail is not connected');
     await user.click(screen.getByRole('button', { name: 'Approve 1' }));
-    await holdToSend(user, await screen.findByRole('button', { name: 'Hold to send 1 emails' }));
+    await holdToSend(user, await screen.findByRole('button', { name: 'Hold to send 1 email' }));
 
     expect(await screen.findByText('0 went through, 1 need a look.')).toBeInTheDocument();
     const results = screen.getByRole('region', { name: 'Last approval' });

@@ -1,14 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
-import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import { agentApi, type AgentMode, type Conversation, type ConversationSummary } from '@/api/agent';
 import { ingestionApi } from '@/api/ingestion';
 import { qk } from '@/api/queryKeys';
 import { Logo } from '@/components/domain/Logo';
 import { Button, IconButton } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { Icon } from '@/components/ui/Icon';
+import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
+import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
@@ -23,6 +34,8 @@ import { useAgentChat } from './useAgentChat';
 
 const t = en.copilot;
 const EMPTY: ChatTurn[] = [];
+const turnAction =
+  'inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 text-sm text-ink-3 hover:bg-raised hover:text-ink pointer-coarse:min-h-11';
 
 export function CopilotPage() {
   const { conversationId } = useParams();
@@ -54,10 +67,17 @@ export function CopilotPage() {
     () => (conversation.data ? turnsFromMessages(conversation.data.messages) : EMPTY),
     [conversation.data],
   );
-  const { turns, streaming, send, stop } = useAgentChat(initial);
+  const { turns, streaming, send, retry, stop } = useAgentChat(initial);
   // Kept while looking something up on another page, and through a reload.
   const [draft, setDraft] = useDraft('copilot', () => '');
-  const bottom = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Follow the answer as it is written, unless the person scrolled up to read something.
+  const following = useRef(true);
+  const [chatsOpen, setChatsOpen] = useState(false);
+  const closeChats = useCallback(() => {
+    setChatsOpen(false);
+  }, []);
+  const profile = useProfile();
   const input = useRef<HTMLTextAreaElement>(null);
 
   // Switching conversations stops any answer still streaming into the old one. Moving from a new
@@ -73,8 +93,9 @@ export function CopilotPage() {
     stop();
   }, [conversationId, stop]);
   useEffect(() => stop, [stop]);
-  useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (box && following.current) box.scrollTop = box.scrollHeight;
   }, [turns]);
 
   const remove = useMutation({
@@ -102,6 +123,7 @@ export function CopilotPage() {
     const content = text.trim();
     if (!content || streaming) return;
     setDraft('');
+    following.current = true;
     let id = conversationId;
     if (!id) {
       try {
@@ -130,7 +152,65 @@ export function CopilotPage() {
     }
   };
 
-  const suggestions = mode === 'CV_BUILDER' ? t.cvBuilderSuggestions : t.suggestions;
+  const track = profile.data?.tracks[0]?.name;
+  const suggestions =
+    mode === 'CV_BUILDER'
+      ? t.cvBuilderSuggestions
+      : [track ? fmt(t.suggestTrack, { track }) : t.suggestToday, ...t.suggestions];
+  const newChat = () => {
+    stop();
+    setChatsOpen(false);
+    void navigate('/copilot');
+  };
+  const chats = (
+    <ul className="flex flex-col gap-0.5">
+      {list.isPending ? (
+        <li className="flex flex-col gap-2 px-2">
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8" />
+        </li>
+      ) : list.isError && !list.data ? (
+        <li>
+          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        </li>
+      ) : list.data.items.length ? (
+        list.data.items.map((c, i) => (
+          <li key={c.id} className="group relative">
+            <NavLink
+              to={`/copilot/${c.id}`}
+              onClick={closeChats}
+              className={({ isActive }) =>
+                cn(
+                  'block rounded-sm py-2 pr-11 pl-3 text-sm',
+                  isActive ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-raised hover:text-ink',
+                )
+              }
+            >
+              <span dir="auto" className="block truncate">
+                {c.title}
+              </span>
+              <span className="block text-xs text-ink-3">
+                {c.mode === 'CV_BUILDER' && <span className="mr-2">{t.cvBuilderMode}</span>}
+                {formatAgeSince(c.updatedAt ?? c.createdAt)}
+              </span>
+            </NavLink>
+            <IconButton
+              icon="trash"
+              size="sm"
+              label={t.deleteChat}
+              className="absolute top-1.5 right-0 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"
+              onClick={() => {
+                setChatsOpen(false);
+                deleteConversation(c, i);
+              }}
+            />
+          </li>
+        ))
+      ) : (
+        <li className="px-3 text-sm text-ink-3">{t.noConversations}</li>
+      )}
+    </ul>
+  );
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-var(--chrome-h,3.5rem)-4.5rem-env(safe-area-inset-bottom)-var(--vv-lift,0px))] w-full max-w-7xl md:h-[calc(100dvh-var(--chrome-h,3.5rem))]">
@@ -139,86 +219,64 @@ export function CopilotPage() {
         className="hidden w-64 shrink-0 flex-col border-r border-line lg:flex"
       >
         <div className="p-3">
-          <Button
-            className="w-full"
-            icon="plus"
-            onClick={() => {
-              stop();
-              void navigate('/copilot');
-            }}
-          >
+          <Button className="w-full" icon="plus" onClick={newChat}>
             {t.newChat}
           </Button>
         </div>
         <h2 className="px-4 pb-2 text-sm font-medium text-ink-3">{t.conversations}</h2>
-        <ul className="flex-1 overflow-y-auto px-2 pb-3">
-          {list.isPending ? (
-            <li className="flex flex-col gap-2 px-2">
-              <Skeleton className="h-8" />
-              <Skeleton className="h-8" />
-            </li>
-          ) : list.data?.items.length ? (
-            list.data.items.map((c, i) => (
-              <li key={c.id} className="group relative">
-                <NavLink
-                  to={`/copilot/${c.id}`}
-                  className={({ isActive }) =>
-                    cn(
-                      'block rounded-sm py-2 pr-9 pl-3 text-sm',
-                      isActive ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-raised hover:text-ink',
-                    )
-                  }
-                >
-                  <span className="block truncate">{c.title}</span>
-                  <span className="block text-xs text-ink-3">
-                    {c.mode === 'CV_BUILDER' && <span className="mr-2">{t.cvBuilderMode}</span>}
-                    {formatAgeSince(c.updatedAt ?? c.createdAt)}
-                  </span>
-                </NavLink>
-                <IconButton
-                  icon="trash"
-                  size="sm"
-                  label={t.deleteChat}
-                  className="absolute top-1.5 right-1 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
-                  onClick={() => deleteConversation(c, i)}
-                />
-              </li>
-            ))
-          ) : (
-            <li className="px-3 text-sm text-ink-3">{t.noConversations}</li>
-          )}
-        </ul>
+        <div className="flex-1 overflow-y-auto px-2 pb-3">{chats}</div>
       </aside>
 
       <section aria-label={t.title} className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3 md:px-6">
-          <h1 className="text-lg font-semibold">{conversation.data?.title ?? t.title}</h1>
-          {mode === 'CV_BUILDER' && <span className="text-sm text-accent-strong">{t.cvBuilderMode}</span>}
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="plus"
-            className="ml-auto lg:hidden"
-            onClick={() => {
-              stop();
-              void navigate('/copilot');
-            }}
-          >
-            {t.newChat}
-          </Button>
+          <h1 dir="auto" className="min-w-0 flex-1 truncate text-lg font-semibold">
+            {conversation.data?.title.trim() ? conversation.data.title : t.title}
+          </h1>
+          {mode === 'CV_BUILDER' && (
+            <span className="shrink-0 text-sm text-accent-strong">{t.cvBuilderMode}</span>
+          )}
+          {/* Earlier chats are beside the page on a computer; a phone opens them from here. */}
+          <div className="-mr-2 flex shrink-0 items-center lg:hidden">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="chat"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setChatsOpen(true);
+              }}
+            >
+              {t.chats}
+            </Button>
+            <Button size="sm" variant="ghost" icon="plus" onClick={newChat}>
+              {t.newChatShort}
+            </Button>
+          </div>
         </div>
+        <Sheet open={chatsOpen} onClose={closeChats} title={t.conversations}>
+          {chats}
+        </Sheet>
 
         {posting.data && (
           <p className="border-b border-line bg-raised px-4 py-2 text-sm text-ink-2 md:px-6">
-            {t.aboutPosting}: <span className="font-medium text-ink">{posting.data.title}</span>,{' '}
-            {posting.data.companyName}
+            {t.aboutPosting}:{' '}
+            <Link
+              to={`/postings/${posting.data.id}`}
+              className="font-medium text-ink underline-offset-2 hover:underline"
+            >
+              {posting.data.title}
+            </Link>
+            {posting.data.companyName && `, ${posting.data.companyName}`}
           </p>
         )}
 
         <div
+          ref={scroller}
+          onScroll={(e) => {
+            const box = e.currentTarget;
+            following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+          }}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:py-6 md:px-6"
-          aria-live="polite"
-          aria-busy={streaming}
         >
           {conversation.isError ? (
             <ErrorState error={conversation.error} onRetry={() => void conversation.refetch()} />
@@ -256,14 +314,27 @@ export function CopilotPage() {
                       {turn.parts[0]?.type === 'text' ? turn.parts[0].text : ''}
                     </p>
                   ) : (
-                    <AssistantTurn turn={turn} />
+                    <AssistantTurn
+                      turn={turn}
+                      onRetry={
+                        conversationId && !streaming && turn === turns.at(-1)
+                          ? () => {
+                              following.current = true;
+                              void retry(conversationId, postingId ? { postingId } : undefined);
+                            }
+                          : undefined
+                      }
+                    />
                   )}
                 </li>
               ))}
             </ol>
           )}
-          <div ref={bottom} />
         </div>
+        {/* A screen reader hears that an answer is on its way and when it is there, not every word of it. */}
+        <p className="sr-only" role="status">
+          {streaming ? t.thinking : turns.at(-1)?.role === 'assistant' ? t.answered : ''}
+        </p>
 
         <form
           className="border-t border-line px-4 py-3 md:px-6"
@@ -311,8 +382,21 @@ export function CopilotPage() {
   );
 }
 
-function AssistantTurn({ turn }: { turn: ChatTurn }) {
+function AssistantTurn({ turn, onRetry }: { turn: ChatTurn; onRetry?: (() => void) | undefined }) {
+  const toast = useToast();
   const lastIndex = turn.parts.length - 1;
+  const text = turn.parts
+    .map((p) => (p.type === 'text' ? p.text : ''))
+    .filter(Boolean)
+    .join('\n\n');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.show(t.copied, 'success', { durationMs: 2500 });
+    } catch {
+      toast.show(t.copyFailed, 'error');
+    }
+  };
   return (
     <div className="flex flex-col gap-3">
       {turn.parts.length === 0 && turn.status === 'streaming' && (
@@ -335,6 +419,22 @@ function AssistantTurn({ turn }: { turn: ChatTurn }) {
         <p role="alert" className="text-sm text-danger">
           {turn.error ?? fmt(t.error, { detail: '' })}
         </p>
+      )}
+      {turn.status !== 'streaming' && (text || (turn.status !== 'done' && onRetry)) && (
+        <div className="-ml-2 flex gap-1">
+          {text && (
+            <button type="button" onClick={() => void copy()} className={turnAction}>
+              <Icon name="copy" size={14} />
+              {t.copy}
+            </button>
+          )}
+          {turn.status !== 'done' && onRetry && (
+            <button type="button" onClick={onRetry} className={turnAction}>
+              <Icon name="retry" size={14} />
+              {en.app.retry}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

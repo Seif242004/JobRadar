@@ -12,6 +12,8 @@ export interface ToastOptions {
   action?: ToastAction;
   /** How long the toast stays, in ms. Defaults: 4.5 s, or 8 s for errors. */
   durationMs?: number;
+  /** Runs once the toast is gone without its action pressed: the point after which nothing can be undone. */
+  onGone?: () => void;
 }
 
 export interface ToastApi {
