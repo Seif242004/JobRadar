@@ -40,7 +40,7 @@ describe('PreferencesForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<Harness />);
     const ages = screen.getByRole('radiogroup', { name: 'Show postings from the last' });
-    expect(screen.getByRole('radio', { name: '21 days' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '3 weeks' })).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('radio', { name: 'Week' }));
     expect(latest.maxPostingAgeDays).toBe(7);
     expect(ages).toBeInTheDocument();

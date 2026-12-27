@@ -359,14 +359,16 @@ const profile: HttpHandler[] = [
   http.get(
     api(`${P}/preferences/from-cv`),
     authed(({ userId }) => {
-      // The demo CV is a student's, so the demo suggests student roles once it has any lines.
       const hasCv = profileFor(userId).bullets.some((b) => b.status !== 'ARCHIVED');
       return HttpResponse.json(
         hasCv
           ? {
               roles: db.cast.tracks.map((t) => t.roles[0]),
+              // As profile-service reads it: a graduate looks for a job, a student for work beside their studies.
               levels: ['INTERN', 'JUNIOR'],
-              jobTypes: ['INTERNSHIP', 'WORKING_STUDENT', 'PART_TIME'],
+              jobTypes: db.cast.graduates.includes('Expected')
+                ? ['INTERNSHIP', 'WORKING_STUDENT', 'PART_TIME']
+                : ['FULL_TIME', 'INTERNSHIP'],
               stage: db.cast.graduates.includes('Expected') ? 'STUDENT' : 'GRADUATE',
               graduationYear: Number.parseInt(db.cast.graduates),
               fields: [db.cast.field],

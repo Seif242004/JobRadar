@@ -157,6 +157,7 @@ function ageLabel(days: number): string {
   if (days === 1) return t.age.day;
   if (days === 7) return t.age.week;
   if (days === 14) return t.age.twoWeeks;
+  if (days === 21) return t.age.threeWeeks;
   if (days === 30) return t.age.month;
   return fmt(t.age.days, { n: days });
 }

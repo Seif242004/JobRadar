@@ -57,12 +57,14 @@ export function resumeFromProfile(profile: Profile): Resume {
   });
   r.projects = byGroup('PROJECT').map(([group, bullets]) => {
     const meta = groupMeta.get(group);
-    const [start, end] = splitDates(meta?.dates ?? '');
+    // "Graduation Project, 2026" is what kind of project it was, then its date.
+    const [, kind = '', dates = ''] = /^(?:(\D{3,40}?),\s*)?(.*)$/.exec(meta?.dates ?? '') ?? [];
+    const [start, end] = splitDates(dates);
     return {
       id: newId('prj'),
       name: group,
       tech: meta?.subtitle ?? '',
-      kind: '',
+      kind,
       start,
       end,
       link: '',
