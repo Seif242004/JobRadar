@@ -56,6 +56,18 @@ class JdbcMatchStore implements MatchStore {
             m.user_id = :user and m.eligible and p.closed_at is null
             and (m.last_feedback is null or m.last_feedback <> 'HIDDEN')""";
 
+    /**
+     * Saved jobs of open postings. One that has passed the user's age limit since it was saved is no longer
+     * an eligible match, but it was saved to come back to, so the Saved list keeps it until it closes.
+     */
+    private static final String SAVED = "m.user_id = :user and p.closed_at is null and m.last_feedback = 'SAVED'";
+
+    /**
+     * Matches still to be dealt with: a band or a fit level lists and counts these. One the user skipped or
+     * applied to is found under every match only, so the numbers go down as someone works through them.
+     */
+    private static final String WAITING = "(m.last_feedback is null or m.last_feedback = 'SAVED')";
+
     private static final String SELECT = """
             select m.user_id, m.posting_id, m.eligible, m.ineligible_reason, m.embedding_fit, m.ranker_score, m.llm_fit,
                    m.llm_reason, m.fit_score, m.features, m.explanation, m.track_id, m.best_bullet_ids::text[] as bullet_ids,
@@ -128,14 +140,14 @@ class JdbcMatchStore implements MatchStore {
 
     @Override
     public List<StoredMatch> list(UUID userId, MatchFilters f, BandWindow window, Position after, int limit) {
-        StringBuilder sql = new StringBuilder(SELECT_LIST).append(" where ").append(VISIBLE);
+        StringBuilder sql = new StringBuilder(SELECT_LIST).append(" where ").append(f.saved() ? SAVED : VISIBLE);
         Map<String, Object> params = new HashMap<>(windowParams(window));
         params.put("user", userId);
         if (f.band() != null) {
-            sql.append(" and ").append(condition(f.band()));
+            sql.append(" and ").append(WAITING).append(" and ").append(condition(f.band()));
         }
         if (f.fit() != null) {
-            sql.append(" and ").append(condition(f.fit()));
+            sql.append(" and ").append(WAITING).append(" and ").append(condition(f.fit()));
             params.putAll(fitParams());
         }
         if (f.trackId() != null) {
@@ -233,8 +245,8 @@ class JdbcMatchStore implements MatchStore {
                        || ' ' || coalesce(extract(epoch from max(p.updated_at))::text, '')
                        || ' ' || coalesce(sum(hashtextextended(m.posting_id::text || coalesce(m.last_feedback, ''), 0)), 0)
                 from match m join posting_embedding p on p.posting_id = m.posting_id
-                where %s
-                """.formatted(VISIBLE))
+                where (%s) or (%s)
+                """.formatted(VISIBLE, SAVED))
                 .param("user", userId)
                 .query(String.class)
                 .single();
@@ -247,10 +259,12 @@ class JdbcMatchStore implements MatchStore {
                        count(*) filter (where %s) as backlog, count(*) filter (where %s) as deadline,
                        count(*) filter (where %s) as top, count(*) filter (where %s) as good,
                        count(*) filter (where %s) as possible,
-                       count(*) filter (where m.scored_band = 'HOT' and m.scored_at >= :startOfDay) as new_hot_today
+                       count(*) filter (where m.scored_band = 'HOT' and m.scored_at >= :startOfDay) as new_hot_today,
+                       count(*) as every
                 from match m join posting_embedding p on p.posting_id = m.posting_id
                 where %s
-                """.formatted(HOT, WARM, BACKLOG, DEADLINE, TOP, GOOD, POSSIBLE, VISIBLE))
+                """.formatted(waiting(HOT), waiting(WARM), waiting(BACKLOG), waiting(DEADLINE), waiting(TOP), waiting(GOOD),
+                        waiting(POSSIBLE), VISIBLE))
                 .params(windowParams(window))
                 .params(fitParams())
                 .param("user", userId)
@@ -265,7 +279,7 @@ class JdbcMatchStore implements MatchStore {
                     perFit.put(FitLevel.TOP, rs.getLong("top"));
                     perFit.put(FitLevel.GOOD, rs.getLong("good"));
                     perFit.put(FitLevel.POSSIBLE, rs.getLong("possible"));
-                    return new Counts(perBand, perFit, rs.getLong("new_hot_today"));
+                    return new Counts(perBand, perFit, rs.getLong("new_hot_today"), rs.getLong("every"));
                 })
                 .single();
     }
@@ -341,9 +355,6 @@ class JdbcMatchStore implements MatchStore {
         if (f.withSalary()) {
             sql.append(" and p.salary_text is not null");
         }
-        if (f.saved()) {
-            sql.append(" and m.last_feedback = 'SAVED'");
-        }
     }
 
     private static String likeEscape(String s) {
@@ -394,6 +405,10 @@ class JdbcMatchStore implements MatchStore {
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                 .forEach(e -> sorted.put(e.getKey(), e.getValue()));
         return sorted;
+    }
+
+    private static String waiting(String condition) {
+        return WAITING + " and " + condition;
     }
 
     static String condition(Band band) {

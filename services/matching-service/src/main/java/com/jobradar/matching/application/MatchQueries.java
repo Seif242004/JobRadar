@@ -101,12 +101,11 @@ public class MatchQueries {
         for (Band band : List.of(Band.HOT, Band.WARM, Band.BACKLOG, Band.DEADLINE)) {
             perBand.put(band, counts.perBand().getOrDefault(band, 0L));
         }
-        long total = perBand.values().stream().mapToLong(Long::longValue).sum();
         Map<FitLevel, Long> perFit = new EnumMap<>(FitLevel.class);
         for (FitLevel level : FitLevel.values()) {
             perFit.put(level, counts.perFit() == null ? 0L : counts.perFit().getOrDefault(level, 0L));
         }
-        return new MatchStats(perBand, perFit, counts.newHotToday(), total);
+        return new MatchStats(perBand, perFit, counts.newHotToday(), counts.total());
     }
 
     static MatchView view(StoredMatch stored, Instant now, List<BulletView> best) {

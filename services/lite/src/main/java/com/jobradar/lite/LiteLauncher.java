@@ -340,6 +340,11 @@ public final class LiteLauncher {
         // start-up marked thousands of events one by one before the next service could start. What a
         // service publishes itself it still delivers straight away.
         a.add("--spring.modulith.events.republish-outstanding-events-on-restart=false");
+        if (settings.mode() == LiteSettings.Mode.REFRESH) {
+            // Comparing the entities with the tables reads the description of every table, 40% of what a
+            // refresh with nothing to do read, every hour. The tests and the website's own start compare them.
+            a.add("--spring.jpa.hibernate.ddl-auto=none");
+        }
         // A delivered event is deleted rather than kept with its payload, so the free database's
         // 500 MB is not slowly filled with history.
         a.add("--spring.modulith.events.completion-mode=delete");

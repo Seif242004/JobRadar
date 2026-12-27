@@ -166,7 +166,7 @@ class MatchQueriesTest {
     void todayStartsAtMidnightInTheUsersTimeZone() {
         when(users.find(userId)).thenReturn(Optional.of(new UserMatchingProfile(userId, Fixtures.student(), List.of(), List.of())));
         when(matches.counts(eq(userId), any(), any())).thenReturn(new MatchStore.Counts(
-                Map.of(Band.HOT, 2L, Band.WARM, 5L, Band.BACKLOG, 1L), Map.of(FitLevel.TOP, 3L), 1));
+                Map.of(Band.HOT, 2L, Band.WARM, 5L, Band.BACKLOG, 1L), Map.of(FitLevel.TOP, 3L), 1, 8));
 
         var stats = at(NOW).stats(userId);
 

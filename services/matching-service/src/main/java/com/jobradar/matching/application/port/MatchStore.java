@@ -100,5 +100,5 @@ public interface MatchStore {
     /** Keyset position: the last row of the previous page. */
     record Position(double rankKey, UUID postingId) {}
 
-    record Counts(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday) {}
+    record Counts(Map<Band, Long> perBand, Map<FitLevel, Long> perFit, long newHotToday, long total) {}
 }
