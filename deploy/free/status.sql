@@ -154,5 +154,23 @@ begin
             end loop;
         end if;
     end loop;
+
+    -- PROBE (removed before the merge)
+    for r in select coalesce(location, '-') as location, coalesce(remote_policy, '-') as policy, count(*) as n
+             from matching.posting_embedding where closed_at is null and country is null group by 1, 2 order by 3 desc limit 250 loop
+        raise notice 'place;%;%;%', r.location, r.policy, r.n;
+    end loop;
+    for r in select left(min(title), 80) as title, min(company_name) as company, count(*) as n, count(distinct source) as sources,
+                    string_agg(distinct source, ',') as names, string_agg(distinct left(location, 40), ' / ') as places, count(distinct content_hash) as texts,
+                    count(distinct left(regexp_replace(lower(description), '[^a-z]', '', 'g'), 400)) as starts
+             from matching.posting_embedding where closed_at is null and country = 'Egypt'
+             group by lower(regexp_replace(title, '[^[:alnum:]]+', ' ', 'g')), lower(company_name) having count(*) > 1 order by 3 desc limit 150 loop
+        raise notice 'twice;%;%;%;%;%;%;%;%', r.title, r.company, r.n, r.sources, r.names, r.places, r.texts, r.starts;
+    end loop;
+    for r in select source, count(*) as open, count(*) filter (where country = 'Egypt') as egypt, count(*) filter (where description_length < 300) as thin,
+                    count(*) filter (where embedding is null) as unread, count(*) filter (where posted_at is null) as undated
+             from matching.posting_embedding where closed_at is null group by 1 order by 2 desc loop
+        raise notice 'from;%;%;%;%;%;%', r.source, r.open, r.egypt, r.thin, r.unread, r.undated;
+    end loop;
 end
 $$;
