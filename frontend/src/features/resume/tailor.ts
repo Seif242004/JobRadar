@@ -1,4 +1,4 @@
-import { extractKeywords, mentions, mentionsAny, normalize } from './ats';
+import { coveredByAnother, extractKeywords, mentions, mentionsAny, normalize } from './ats';
 import type { CvPlan, CvPlanRequest } from '@/api/tailoring';
 import { filled, resumeToText, type Resume, type SkillGroup } from './model';
 
@@ -100,9 +100,10 @@ export function asWritten(term: string, text: string): string {
 export function skillsFor(resume: Resume, job: JobForTailoring): { have: string[]; missing: string[] } {
   const hay = normalize(resumeToText(resume));
   const skills = jobKeywords(job).filter((k) => k.weight >= 2);
+  const terms = skills.map((k) => k.term);
   return {
-    have: skills.filter((k) => mentionsAny(hay, k.term)).map((k) => k.term),
-    missing: skills.filter((k) => !mentionsAny(hay, k.term)).map((k) => k.term),
+    have: terms.filter((k) => mentionsAny(hay, k)),
+    missing: terms.filter((k) => !mentionsAny(hay, k) && !coveredByAnother(job.text, hay, k, terms)),
   };
 }
 

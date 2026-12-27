@@ -38,6 +38,39 @@ describe('keyword extraction', () => {
     expect(terms).not.toContain('c');
   });
 
+  it('knows what finance, business and factory postings ask for', () => {
+    const terms = extractKeywords(
+      'You know SAP, Odoo and Power BI. Payroll, budgeting and e-invoicing. Quality control, root cause analysis and GMP. Salesforce, negotiation.',
+    ).map((k) => k.term);
+    expect(terms).toEqual(
+      expect.arrayContaining([
+        'sap',
+        'odoo',
+        'power bi',
+        'payroll',
+        'budgeting',
+        'e-invoicing',
+        'quality control',
+        'root cause analysis',
+        'gmp',
+        'salesforce',
+        'negotiation',
+      ]),
+    );
+    expect(extractKeywords('Trees need sap and yarn to grow.').map((k) => k.term)).not.toContain('sap');
+  });
+
+  it('does not miss a skill offered beside one the CV has', () => {
+    const r = emptyResume();
+    r.skills = [{ id: 's', label: 'Tools', items: 'SAP FI, Excel' }];
+    const missing = (job: string) => analyze(r, job).keywords.filter((k) => !k.found && k.skill);
+    expect(missing('Experience with an ERP system such as SAP or Oracle.').map((k) => k.term)).toEqual([
+      'erp',
+    ]);
+    expect(missing('Experience with SAP and Oracle.').map((k) => k.term)).toEqual(['oracle']);
+    expect(missing('Tableau/Excel dashboards.')).toEqual([]);
+  });
+
   it('adds words the posting repeats, but not filler', () => {
     const terms = extractKeywords(
       'Telemetry pipelines. You will own telemetry dashboards and telemetry alerts. Team team team.',
