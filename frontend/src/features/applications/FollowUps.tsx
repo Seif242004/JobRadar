@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { applicationsApi, type DueFollowUp } from '@/api/applications';
 import { qk } from '@/api/queryKeys';
@@ -10,6 +11,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt, plural } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
+import { FollowUpDialog } from './FollowUpDialog';
 import { daysBetween } from './followUpDays';
 
 const t = en.applications;
@@ -41,6 +43,7 @@ export function FollowUps() {
 function FollowUpRow({ f }: { f: DueFollowUp }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const [writing, setWriting] = useState(false);
   const drop = () =>
     queryClient.setQueryData<DueFollowUp[]>(qk.applications.followUps, (old) =>
       old?.filter((x) => x.id !== f.id),
@@ -90,10 +93,17 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
             {t.markGhosted}
           </Button>
         )}
+        <Button size="sm" variant="ghost" icon="pen" onClick={() => setWriting(true)}>
+          {t.followUpMessage.action}
+        </Button>
         <Button size="sm" icon="check" loading={done.isPending} onClick={() => done.mutate()}>
           {t.markDone}
         </Button>
       </div>
+      <FollowUpDialog
+        about={writing ? { title: f.postingTitle ?? '', company: f.companyName, sentAt: f.sentAt } : null}
+        onClose={() => setWriting(false)}
+      />
     </li>
   );
 }

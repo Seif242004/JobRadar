@@ -63,7 +63,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {filling && (
         <span aria-hidden className="btn-progress" style={{ ['--p' as string]: String(progress) }} />
       )}
-      {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : icon ? <Icon name={icon} size={16} /> : null}
+      {loading ? (
+        <Spinner size={size === 'sm' ? 14 : 16} />
+      ) : icon ? (
+        <Icon name={icon} size={16} className="shrink-0" />
+      ) : null}
       {filling ? <span className="relative">{children}</span> : children}
     </button>
   );

@@ -1337,6 +1337,22 @@ function applicationStats() {
 }
 
 const approveKeys = new Map<string, BulkApprove>();
+/** The stages an application must have passed to be where it is; the sample data keeps only the last. */
+function historyOf(app: Application) {
+  const steps: { to: string; at: string }[] = [{ to: 'PROPOSED', at: app.createdAt }];
+  const out = app.channel === 'EMAIL' || app.status === 'SENT' ? 'SENT' : 'APPLIED_MANUALLY';
+  if (app.sentAt) steps.push({ to: out, at: app.sentAt });
+  if (!steps.some((s) => s.to === app.status))
+    steps.push({ to: app.status, at: app.updatedAt ?? app.sentAt ?? app.createdAt });
+  return steps.map((s, i) => ({
+    from: steps[i - 1]?.to ?? null,
+    to: s.to,
+    actor: 'USER',
+    note: null,
+    occurredAt: s.at,
+  }));
+}
+
 const appNotFound = () => problem(404, 'not-found', 'Application not found.');
 
 const applications: HttpHandler[] = [
@@ -1517,9 +1533,7 @@ const applications: HttpHandler[] = [
       if (!app) return appNotFound();
       return HttpResponse.json({
         ...app,
-        history: [
-          { from: null, to: 'PROPOSED', actor: app.proposedBy, note: null, occurredAt: app.createdAt },
-        ],
+        history: historyOf(app),
         followUps: db.followUps
           .filter((f) => f.applicationId === app.id)
           .map((f) => ({ id: f.id, applicationId: f.applicationId, dueAt: f.dueAt, status: 'DUE' })),

@@ -22,10 +22,14 @@ export function Stats() {
   const s = stats.data;
   return (
     <div className="flex flex-col gap-6">
+      {s.sent === 0 && <p className="max-w-prose text-ink-2">{t.statsEmpty}</p>}
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
           { label: t.sent, value: String(s.sent) },
-          { label: t.responseRate, value: `${Math.round(s.responseRate * 100)}%` },
+          {
+            label: t.responseRate,
+            value: s.sent === 0 ? t.noRateYet : `${Math.round(s.responseRate * 100)}%`,
+          },
           {
             label: fmt(t.interviews, { days: s.interviewWindowDays }),
             value: String(s.interviewsWithin21Days),
@@ -63,7 +67,7 @@ export function Stats() {
           <table className="w-full text-sm">
             <thead className="text-left text-ink-2">
               <tr>
-                <th className="py-1 font-medium">{en.applications.title}</th>
+                <th className="py-1 font-medium">{t.source}</th>
                 <th className="py-1 text-right font-medium">{t.sent}</th>
                 <th className="py-1 text-right font-medium">{t.responseRate}</th>
               </tr>

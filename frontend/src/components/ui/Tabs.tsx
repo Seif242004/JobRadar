@@ -103,15 +103,21 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
               e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }}
             className={cn(
-              'inline-flex h-11 shrink-0 items-center gap-1.5 px-2 text-sm font-medium transition-colors sm:gap-2 sm:px-3 duration-[var(--duration-fast)]',
+              'inline-flex h-11 shrink-0 items-center justify-center gap-1 px-1 max-sm:grow text-[0.8125rem] font-medium sm:text-sm transition-colors sm:gap-2 sm:px-3 duration-[var(--duration-fast)]',
               selected ? 'text-ink' : 'text-ink-3 hover:text-ink',
               // Before the first measure, the selected tab still shows its underline.
               selected && !glide && 'shadow-[inset_0_-2px_0_var(--accent)]',
             )}
           >
-            {t.mark && <span aria-hidden className="size-2 rounded-full" style={{ background: t.mark }} />}
+            {t.mark && (
+              <span
+                aria-hidden
+                className="size-2 rounded-full max-sm:hidden"
+                style={{ background: t.mark }}
+              />
+            )}
             {t.label}
-            {t.count !== undefined && <span className="figure text-xs text-ink-3">{t.count}</span>}
+            {t.count !== undefined && <span className="text-xs text-ink-3 tabular-nums">{t.count}</span>}
           </button>
         );
       })}

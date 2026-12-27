@@ -4,7 +4,7 @@ import { Page, Panel } from '@/components/ui/Page';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { startTour } from '@/features/tour/tourStore';
-import { GO_TO, SINGLE } from './shortcuts';
+import { GO_TO, ON_JOBS, SINGLE } from './shortcuts';
 
 const t = en.help;
 
@@ -73,6 +73,7 @@ export function HelpPage() {
           {[
             ...GO_TO.map((s) => ({ ...s, keys: fmt(t.goTo, { key: s.key }) })),
             ...SINGLE.map((s) => ({ ...s, keys: s.key })),
+            ...ON_JOBS.map((s) => ({ ...s, keys: s.key })),
           ].map((s) => (
             <li key={s.label} className="flex items-center justify-between gap-3 text-sm">
               <span>{s.label}</span>

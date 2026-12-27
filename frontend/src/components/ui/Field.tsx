@@ -164,7 +164,7 @@ export function ToggleGroup<T extends string>({
                 onChange(on ? value.filter((v) => v !== o) : [...value, o]);
               }}
               className={cn(
-                'h-9 rounded-sm border px-3 text-sm transition-colors duration-[var(--duration-fast)]',
+                'h-9 rounded-sm border px-3 text-sm pointer-coarse:h-11 transition-colors duration-[var(--duration-fast)]',
                 on
                   ? 'border-accent bg-accent-soft text-ink'
                   : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink',
@@ -211,7 +211,7 @@ export function ChoiceGroup<T extends string | number>({
                 onChange(o);
               }}
               className={cn(
-                'h-9 rounded-sm border px-3 text-sm transition-colors duration-[var(--duration-fast)]',
+                'h-9 rounded-sm border px-3 text-sm pointer-coarse:h-11 transition-colors duration-[var(--duration-fast)]',
                 on
                   ? 'border-accent bg-accent-soft text-ink'
                   : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink',

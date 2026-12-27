@@ -94,5 +94,23 @@ export function useMatchActions() {
     [queryClient, toast],
   );
 
-  return { toggleSave, hide };
+  const putBack = useCallback(
+    (match: MatchSummary) => {
+      const before = match.feedback ?? null;
+      markMatch(queryClient, match.postingId, null);
+      matchingApi
+        .clearFeedback(match.postingId)
+        .then(() => {
+          toast.show(t.putBackToast, 'success', { durationMs: 2500 });
+          settled(queryClient, match.postingId);
+        })
+        .catch((error: unknown) => {
+          markMatch(queryClient, match.postingId, before);
+          toast.show(messageOf(error), 'error');
+        });
+    },
+    [queryClient, toast],
+  );
+
+  return { toggleSave, hide, putBack };
 }

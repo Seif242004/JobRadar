@@ -22,11 +22,13 @@ import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useVelocityTilt } from '@/lib/motion';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
+import { ActiveFilters } from './ActiveFilters';
 import { FilterPanel } from './FilterPanel';
 import { activeCount, PRESETS, presetOn, useMatchFilters, type BandView } from './filters';
 import { wanted } from './hiddenCompanies';
 import { MatchRow } from './MatchRow';
 import { SwipeCard } from './SwipeCard';
+import { useListKeys } from './useListKeys';
 import { useMatchActions } from './useMatchActions';
 import { rememberJobs } from '@/features/posting/trail';
 import { useProfile } from './useProfile';
@@ -119,6 +121,7 @@ export function MatchesPage() {
     [list.data, excluded, view],
   );
   const filtered = active > 0;
+  useListKeys();
   const location = useLocation();
   const path = location.pathname + location.search;
   useEffect(() => {
@@ -147,6 +150,7 @@ export function MatchesPage() {
 
   const panel = (
     <FilterPanel
+      inSheet={!wide}
       filters={filters}
       params={params}
       facets={facets.data}
@@ -187,13 +191,23 @@ export function MatchesPage() {
         tabs={[
           ...FIT_LEVELS.map((l) => ({
             id: l,
-            label: en.fitLevels[l],
+            label: (
+              <>
+                {en.fitShort[l]}
+                <span className="whitespace-pre max-sm:sr-only">{en.fitTail}</span>
+              </>
+            ),
             count: stats.data?.perFit?.[l],
             mark: fitColor[l],
           })),
           {
             id: 'DEADLINE',
-            label: en.bands.DEADLINE,
+            label: (
+              <>
+                {en.closingShort}
+                <span className="whitespace-pre max-sm:sr-only">{en.closingTail}</span>
+              </>
+            ),
             count: stats.data?.perBand.DEADLINE,
             mark: bandColor.DEADLINE,
           },
@@ -205,7 +219,10 @@ export function MatchesPage() {
       <PullIndicator pull={pull} />
       <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
         {wide ? (
-          <div>{panel}</div>
+          // The column scrolls on its own beside the list, so the filters are in reach at any depth of it.
+          <div className="scrollbar-none sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto pb-4">
+            {panel}
+          </div>
         ) : (
           <div className="flex flex-col gap-3">
             {/* On phones search gets its own control, and the quick filters ride in a sideways
@@ -276,6 +293,7 @@ export function MatchesPage() {
         )}
 
         <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${view}`} className="min-w-0">
+          <ActiveFilters filters={filters} tracks={profile.data?.tracks} set={set} clear={clear} />
           <p className="mb-3 text-sm text-ink-3">{en.fitHints[view]}</p>
           {list.isPending ? (
             <SkeletonList />
@@ -340,10 +358,11 @@ export function MatchesPage() {
                   </button>
                 </div>
               )}
-              <ul ref={tilt} className="tilt-list flex flex-col gap-3">
+              <ul ref={tilt} data-job-list className="tilt-list flex flex-col gap-3">
                 {items.map((m) => (
                   <li
                     key={m.postingId}
+                    data-job={m.postingId}
                     className="overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--edge)]"
                   >
                     <SwipeCard
@@ -363,6 +382,7 @@ export function MatchesPage() {
                         cvReady={ready.has(m.postingId)}
                         onSave={actions.toggleSave}
                         onHide={actions.hide}
+                        onPutBack={actions.putBack}
                       />
                     </SwipeCard>
                   </li>

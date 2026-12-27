@@ -78,6 +78,7 @@ export function FilterPanel({
   set,
   clear,
   active,
+  inSheet = false,
   className,
 }: {
   filters: MatchFilters;
@@ -87,6 +88,8 @@ export function FilterPanel({
   set: (patch: FilterPatch) => void;
   clear: () => void;
   active: number;
+  /** On a phone the search box and the quick picks sit above the list already. */
+  inSheet?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -108,43 +111,47 @@ export function FilterPanel({
         e.preventDefault();
       }}
     >
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium text-ink">{t.quickPicks}</legend>
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map((p) => {
-            const on = presetOn(params, p.patch);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  const off = Object.fromEntries(Object.keys(p.patch).map((k) => [k, undefined]));
-                  set(on ? off : { ...p.patch, band: 'ALL' });
-                }}
-                className={cn(
-                  'min-h-9 rounded-full border px-3 py-1 text-left text-sm transition-colors duration-[var(--duration-fast)]',
-                  on
-                    ? 'border-accent bg-accent-soft text-ink'
-                    : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink',
-                )}
-              >
-                {t.presets[p.id]}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      {!inSheet && (
+        <>
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1.5 text-sm font-medium text-ink">{t.quickPicks}</legend>
+            <div className="flex flex-wrap gap-2">
+              {PRESETS.map((p) => {
+                const on = presetOn(params, p.patch);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const off = Object.fromEntries(Object.keys(p.patch).map((k) => [k, undefined]));
+                      set(on ? off : { ...p.patch, band: 'ALL' });
+                    }}
+                    className={cn(
+                      'min-h-9 rounded-full border px-3 py-1 pointer-coarse:min-h-11 text-left text-sm transition-colors duration-[var(--duration-fast)]',
+                      on
+                        ? 'border-accent bg-accent-soft text-ink'
+                        : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink',
+                    )}
+                  >
+                    {t.presets[p.id]}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
 
-      <Field label={t.search} hint={t.searchHint}>
-        <DebouncedInput
-          type="search"
-          value={filters.q ?? ''}
-          onCommit={(q) => {
-            set({ q: q.trim() || undefined });
-          }}
-        />
-      </Field>
+          <Field label={t.search} hint={t.searchHint}>
+            <DebouncedInput
+              type="search"
+              value={filters.q ?? ''}
+              onCommit={(q) => {
+                set({ q: q.trim() || undefined });
+              }}
+            />
+          </Field>
+        </>
+      )}
 
       <ToggleGroup
         label={t.kind}
