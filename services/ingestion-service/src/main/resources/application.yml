@@ -96,7 +96,8 @@ jobradar:
         rate-limit-per-minute: 2
         config:
           maxRunsPerDay: 4          # Remotive's terms: at most 4 requests a day
-      # Himalayas: remote jobs open to someone in Egypt. No key needed. The feed covers every profession,
+      # Himalayas: remote jobs open to someone in Egypt. skipWords leaves out piecework for training AI models, which
+      # was 19 of the 21 software titles in the newest pages (2026-12-27). No key needed. The feed covers every profession,
       # so the title must name a software, data or AI role; the internship and entry-level views keep the other
       # fields people can choose too. Three views, because the newest page alone rarely shows those few roles.
       - key: himalayas:egypt
@@ -108,6 +109,7 @@ jobradar:
           sort: recent
           pages: 3
           keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+          skipWords: &piecework expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $
       - key: himalayas:egypt-internships
         type: himalayas
         schedule: PT6H
@@ -128,6 +130,7 @@ jobradar:
           sort: recent
           pages: 4
           keywords: *everyField
+          skipWords: *piecework
       # Workable's search across every employer. A location alone returns all professions in no useful
       # order (5 software roles among the first 40 jobs in Egypt, checked 2026-12-25), so each source asks
       # for the roles wanted: early-career ones most often. Workable refuses the ninth request or so from
@@ -209,6 +212,7 @@ jobradar:
           sort: recent
           pages: 2
           keywords: *financeWords
+          skipWords: expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $, reviewer, senior, sr, head, manager, director, principal, vp, chief, lead
       - key: himalayas:egypt-business
         type: himalayas
         schedule: PT12H
@@ -219,6 +223,7 @@ jobradar:
           sort: recent
           pages: 2
           keywords: *businessWords
+          skipWords: expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $, reviewer, senior, sr, head, manager, director, principal, vp, chief, lead
       - key: himalayas:egypt-mechatronics
         type: himalayas
         schedule: PT12H
@@ -229,6 +234,7 @@ jobradar:
           sort: recent
           pages: 2
           keywords: *mechatronicsWords
+          skipWords: expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $, reviewer, senior, sr, head, manager, director, principal, vp, chief, lead
       - key: workable:uae
         type: workable
         schedule: PT6H

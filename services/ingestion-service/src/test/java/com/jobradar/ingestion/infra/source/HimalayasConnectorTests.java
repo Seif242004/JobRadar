@@ -75,4 +75,17 @@ class HimalayasConnectorTests {
         assertThat(http.requested).hasSize(2);
         assertThat(postings).hasSize(5);
     }
+
+    @Test
+    void leavesOutTitlesWithASkippedWordOrPhrase() {
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp().fixture(URL, "himalayas/search-egypt.json");
+        HimalayasConnector connector = new HimalayasConnector(Fixtures.jsonFetch(http), "");
+
+        List<RawPosting> postings = connector.fetch(Sources.of("himalayas:egypt", "himalayas",
+                Map.of("country", "Egypt", "skipWords", "expert, no such phrase")));
+
+        assertThat(postings).isNotEmpty().noneMatch(p -> p.title().contains("Expert"));
+        assertThat(TextFilters.hasWord("Software Engineer, Physics (AI Task Creation)", List.of("task creation"))).isTrue();
+        assertThat(TextFilters.hasWord("Content Creation Intern", List.of("task creation", "expert"))).isFalse();
+    }
 }
