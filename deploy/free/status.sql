@@ -154,5 +154,14 @@ begin
             end loop;
         end if;
     end loop;
+
+    -- PROBE (removed before the merge): what the titles of the open jobs in Egypt look like, and the years they ask for.
+    for r in select left(title, 90) as title, coalesce(level, '-') as level, coalesce(kind, '-') as kind, coalesce(seniority, '-') as seniority,
+                    coalesce(field, '-') as field, description_length as len,
+                    lower(description) ~ 'fresh(er)?s? graduates?|recent graduates?|new graduates?|graduate (program|role|position|scheme)|entry[- ]level|\yjunior\y|\yinterns?\y|internship|trainee|working student|final[- ]year student|no (prior )?experience (is )?(required|needed)|currently (studying|enrolled)' as early,
+                    (select string_agg(m[1], ' | ') from (select regexp_matches(lower(description), '(.{0,14}\d{1,2}[^.a-z]{0,8}(?:to \d{1,2} |or more |plus )?(?:years?|yrs?).{0,16})', 'g') as m limit 3) x) as years
+             from matching.posting_embedding where closed_at is null and country = 'Egypt' order by field, title loop
+        raise notice 'job;%;%;%;%;%;%;%;%', r.title, r.level, r.kind, r.seniority, r.field, r.len, r.early, translate(r.years, E'\n\r', '  ');
+    end loop;
 end
 $$;
