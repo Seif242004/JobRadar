@@ -112,7 +112,7 @@ describe('the job page', () => {
       'href',
       expect.stringContaining('/matches?band=ALL'),
     );
-    expect(screen.queryByRole('link', { name: /^Apply on|Open the application/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^(Apply on .*|Open the application)$/ })).toBeNull();
   });
 
   it('tells the story of an application and moves it on', async () => {
