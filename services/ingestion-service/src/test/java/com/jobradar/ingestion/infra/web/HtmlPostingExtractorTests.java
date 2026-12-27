@@ -26,7 +26,7 @@ class HtmlPostingExtractorTests {
         assertThat(job.description()).contains("Build Java services with Spring Boot.", "PostgreSQL", "Docker")
                 .doesNotContain("Cookie", "<p>");
         assertThat(job.companyName()).isEqualTo("Instabug");
-        assertThat(job.location()).isEqualTo("Cairo, EG");
+        assertThat(job.location()).isEqualTo("Cairo, Egypt");
         assertThat(job.postedAt()).isEqualTo(Instant.parse("2026-11-01T00:00:00Z"));
         assertThat(job.deadline()).isEqualTo(Instant.parse("2026-11-30T22:00:00Z"));
         assertThat(job.employmentType()).isEqualTo("INTERN");

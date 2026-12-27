@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -71,7 +72,8 @@ public class RobotsCache {
     private Entry fetch(String origin, String host, Instant now) {
         try {
             limiter.acquire(host, perMinute);
-            FetchResponse response = http.get(URI.create(origin + "/robots.txt"));
+            FetchResponse response = http.get(URI.create(origin + "/robots.txt"),
+                    Map.of("Accept", "text/plain, */*;q=0.1")); // Workday answers a request for HTML with an empty page
             if (response.isSuccess()) {
                 return new Entry(response.body(), true, now.plus(ttl));
             }

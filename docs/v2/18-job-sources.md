@@ -199,6 +199,29 @@ Added on 2026-12-27:
   titles only. `workable:egypt-graduates` searches Workable for *fresh graduate* and *trainee* roles.
 - **Closed by the company:** Robusta, Sylndr and MaxAB answer 404 (`offReason: closed`).
 
+Employers' own career sites, added on 2026-12-27 after `probe_careers.py` looked at 246 employers in Egypt. A big
+employer's site runs on one of a few hiring systems, so each system has one reader and an employer is one more entry
+in `application.yml`:
+
+| Hiring system | Read with | Employers |
+| --- | --- | --- |
+| Workday | `careers`: sitemap, then job pages | PwC (Cairo technology centre and its campus programme), Pfizer |
+| SAP SuccessFactors | `successfactors`: sitemap or search page, then job pages | VOIS, Capgemini, EY, Atos, Aramex, CMA CGM, Standard Chartered, Boehringer Ingelheim, JTI, Juhayna |
+| Avature | `avature`: search page, then job pages | Siemens, Deloitte |
+| Phenom | `careers` with `country`: the search page carries the jobs of the first page | Mastercard, Cisco, HPE, BCG, GE HealthCare, ABB, P&G, DHL, GSK, Philip Morris, Thales, Baker Hughes, Roche, MSD, Mars |
+| Oracle Recruiting | `oracle`: the site's own search and job details | Oracle, Honeywell, Emerson, Nokia, Dell, Expleo |
+| Radancy | `careers`: search page, then job pages | L'Oréal, Unilever, Sanofi, AstraZeneca, Halliburton, Synopsys |
+| M-Cloud | `mcloud`: the site's own search, one request | DXC |
+| SmartRecruiters, Workable, Greenhouse | their public feeds | SAP, NielsenIQ, SGS, Mozn, Lucidya, CEQUENS, Jumia |
+| Their own | `careers`: sitemap or list, then job pages | Ericsson, Luxoft, Delivery Hero (talabat), J&J, Link Development, Blink22, eSpace, Nagwa |
+
+They share three settings. `titleWords` keeps the titles of a field and an early-career word, `skipWords` leaves out
+senior ones before their page is read, and `maxJobsPerRun` caps a run; with `rotate: true` a longer list is read a part
+at a time. Jobs published more than a year ago are not stored (`maxAgeDays`): no one can choose to see them. Each is read twice a day. A `429` stops the run and keeps what it gave.
+
+`LiveSourcesTests` runs the real readers on the real sites, and no build runs it: start the **Sources** workflow with a
+pattern of source keys, such as `careers:|oracle:`, after adding an employer.
+
 `probe_boards.py` in `.github/scripts` is that check of company boards; the Sources workflow runs it when asked.
 
 Looked at and left out:
@@ -208,13 +231,18 @@ Looked at and left out:
 | We Work Remotely | Its API terms forbid saving or storing its data, and JobRadar keeps postings. |
 | Working Nomads | Its JSON feed publishes no terms of use, so there is nothing to stay within. |
 | Forasna | Wuzzuf's sister site for non-office jobs; it refuses cloud servers the same way and adds no software roles. |
-| Workday boards (Valeo, PwC, Dell, Vodafone, HPE and 25 more) | Workday answers a GitHub runner with HTTP 429 even for `robots.txt`. |
+| Valeo, Intel, Cadence, Analog Devices, Red Hat, Broadcom, LSEG, Rockwell, KONE, Samsung | The job list that their Workday sites publish names none in Egypt; for most it stops at 100 jobs. |
+| NXP, Marvell, Accenture | Their Workday sites answered with an error or asked to wait (2026-12-27). |
 | The Muse | Its terms forbid bots and copying, though it lists Siemens and IBM jobs in Cairo. |
 | 4dayweek.io, workingstudentjobs.de | Their API terms rule out filling another job board. |
 | RemoteJobs.org | It marks jobs "Anywhere in the World" that are open to one country only. |
 | Jobgether | Its API returns no job text, so nothing can be matched. |
-| EY, Atos, Oracle Egypt | EY's and Oracle's jobs in Egypt are senior or ERP consulting, Atos had one (2026-12-26). |
-| Microsoft Careers | Its `robots.txt` disallows the search address. |
+| Microsoft, Nvidia, Qualcomm, Infineon, HP, Bayer, Coca-Cola HBC | Their `robots.txt` disallows the job search. |
+| IBM | Its career site answers with a check for people. |
+| Apple | Its career site lists no jobs in Egypt (2026-12-27). |
+| Novartis, Nestlé, TCS, Infosys, Kyndryl, IQVIA, Alshaya | Their sites refuse a cloud server (HTTP 403). |
+| KPMG, Orange, CIB, Banque Misr, NBE, Orascom, Elsewedy and most Egyptian employers' own sites | No list of open jobs that can be read without signing in. |
+| Teleperformance, Concentrix, Foundever, TTEC, Sutherland, Accor | Call-centre and hotel jobs. |
 | The Muse | Its public API answers 404. |
 | Simplify's internship lists on GitHub | 36,000 rows and 25 MB a read, made for students in the US. |
 | Supabase, Alan, ClickHouse, Metabase and other remote employers' boards | Their remote roles are for Europe or senior, none for a junior in Egypt. |
@@ -252,7 +280,7 @@ Postings older than a day get few reads, so in production (the Oracle VM sets
 | Workable Egypt, early career | 3 hours | six requests a run; Workable refuses more than about eight |
 | Workable Egypt tech and UAE, Himalayas internships and entry level | 6 hours | few new jobs a day |
 | Amazon Egypt | 12 hours | one request |
-| VOIS, Capgemini | 12 hours | a sitemap and up to 25 or 30 job pages, 15 a minute |
+| Employers' own career sites | 12 hours | a search page or sitemap and up to 30 job pages, 10 to 15 a minute for each site |
 | Gmail job alerts | 5 minutes | your own mailbox |
 | Remotive | 6 hours | its terms allow 4 requests a day |
 | JSearch (Google for Jobs) | 8 hours to 4 days | free plan: 200 requests a month, see below |

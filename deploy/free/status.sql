@@ -38,6 +38,16 @@ begin
         select count(*), count(*) filter (where first_seen_at > now() - interval '3 hours')
           into n, recent from matching.posting_embedding;
         raise notice 'status matching postings: % (% first seen in the last 3 hours)', n, recent;
+        -- What the open jobs in Egypt are about, and how many of them name finance or accounting.
+        for r in select coalesce(field, 'not read yet') as field, count(*) as jobs from matching.posting_embedding
+                  where closed_at is null and country = 'Egypt' group by 1 order by 2 desc loop
+            raise notice 'status open jobs in Egypt, %: %', r.field, r.jobs;
+        end loop;
+        select count(*), count(*) filter (where title ~* '\m(intern|internship|trainee|junior|graduate|graduates|fresh|entry)')
+          into n, recent from matching.posting_embedding
+         where closed_at is null and country = 'Egypt'
+           and title ~* '\m(financ|account(ant|ants|ing)|audit|treasury|tax|bookkeep|payroll|invest|credit|banking|budget)';
+        raise notice 'status open finance jobs in Egypt: % (% early career)', n, recent;
     end if;
     if to_regclass('matching.user_matching_profile') is not null then
         select count(*) into n from matching.user_matching_profile;
@@ -73,6 +83,22 @@ begin
                  group by source_key having sum(updated) > 0 order by sum(updated) desc limit 15 loop
             raise notice 'status source %: % runs in 24 hours, % listed, % new, % changed',
                 r.source_key, r.runs, r.listed, r.added, r.changed;
+        end loop;
+    end if;
+
+    -- Sources first read in the last 3 days: whether they bring jobs. A followed company is not named.
+    if to_regclass('ingestion.source_run') is not null then
+        for r in select case when s.config ? 'trackedBy' then 'a followed company' else s.key end as source, x.runs, x.listed, x.added,
+                        round(x.seconds) as seconds,
+                        (select count(*) from ingestion.posting p where p.source_key = s.key and p.closed_at is null) as open
+                 from ingestion.source s
+                 join (select source_key, count(*) as runs, max(fetched) as listed, sum(created) as added,
+                              max(extract(epoch from finished_at - started_at)) as seconds, min(started_at) as first_run
+                       from ingestion.source_run group by source_key) x on x.source_key = s.key
+                 where x.first_run > now() - interval '3 days'
+                 order by open desc, 1 loop
+            raise notice 'status new source %: % runs, longest % seconds, % listed, % new, % open now',
+                r.source, r.runs, r.seconds, r.listed, r.added, r.open;
         end loop;
     end if;
 

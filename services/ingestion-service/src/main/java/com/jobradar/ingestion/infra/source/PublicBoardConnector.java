@@ -39,8 +39,8 @@ import org.jsoup.parser.Parser;
 
 /**
  * Reads a public job board the way a search engine does: its public listing pages or job sitemap,
- * then each job page's own schema.org {@code JobPosting} data. Used for Wuzzuf, Bayt and the career sites
- * that employers run on SAP SuccessFactors or Avature.
+ * then each job page's own schema.org {@code JobPosting} data. Used for Wuzzuf, Bayt and employers' own career
+ * sites, whatever hiring system they run on (SAP SuccessFactors, Avature, Workday, Phenom, Radancy, ...).
  *
  * <p>The rules it keeps, whatever the configuration says:
  * <ul>
@@ -62,6 +62,14 @@ import org.jsoup.parser.Parser;
  * says what the page does not: {@code titlePattern} (regex the text of a job's link must match, which then is
  * the title), {@code location} (what the listing was searched for) and {@code postedPattern} (regex whose
  * group 1 is the page's own posting date, like {@code 11-Dec-2026}).
+ *
+ * <p>For employers who hire for everything, everywhere: {@code titleWords} (a word of the job's title or address
+ * must start with one of these; three letters or fewer must be the whole word), {@code skipWords} (a job whose title or address has one
+ * of these whole words is not read, like {@code senior}), {@code country} (for a Phenom search page, which lists
+ * the country of each job), {@code titleCut} (regex removed from a page's title, like the site's own name), {@code companyFixed: true} (a site
+ * that names itself instead of the employer: {@code companyName} always wins) and
+ * {@code closedPattern} (regex that only the page of a closed job matches). {@code rotate: true} reads a
+ * different part of a list longer than {@code maxJobsPerRun} on each run, so that all of it is read in turn.
  */
 public class PublicBoardConnector implements SourceConnector {
 
@@ -74,6 +82,7 @@ public class PublicBoardConnector implements SourceConnector {
             "cf-challenge", "challenge-platform", "g-recaptcha", "h-captcha", "hcaptcha.com",
             "verify you are human", "are you a robot", "unusual traffic", "access denied", "just a moment...");
 
+    private static final Pattern SEPARATORS = Pattern.compile("[/_\\-]+");
     private static final DateTimeFormatter PAGE_DATE = DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH);
 
     private record Cached(RawPosting posting, Instant at) {}
@@ -108,6 +117,8 @@ public class PublicBoardConnector implements SourceConnector {
         Pattern jobUrl = Pattern.compile(config.require("jobUrlPattern"));
         Pattern idPattern = config.string("idPattern") == null ? null : Pattern.compile(config.string("idPattern"));
         List<String> keywords = config.strings("keywords").stream().map(k -> k.toLowerCase(Locale.ROOT)).toList();
+        List<String> titleWords = TextFilters.normalised(config.strings("titleWords"));
+        List<String> skipWords = TextFilters.normalised(config.strings("skipWords"));
         int max = Math.max(1, config.integer("maxJobsPerRun", DEFAULT_MAX_JOBS));
         int perMinute = source.rateLimitPerMinute();
 
@@ -118,16 +129,17 @@ public class PublicBoardConnector implements SourceConnector {
         List<String> failures = new ArrayList<>();
         for (String listing : config.strings("listingUrls")) {
             try {
-                fromListing(URI.create(listing), jobUrl, perMinute).forEach(jobUrls::putIfAbsent);
+                fromListing(URI.create(listing), jobUrl, config.string("country"), perMinute)
+                        .forEach(jobUrls::putIfAbsent);
             } catch (SourceRateLimitedException e) {
                 throw e;
             } catch (SourceFetchException e) {
                 failures.add(e.getMessage());
             }
         }
-        if (config.string("sitemapUrl") != null) {
+        for (String sitemap : config.strings("sitemapUrl")) {
             try {
-                fromSitemap(URI.create(config.string("sitemapUrl")), jobUrl,
+                fromSitemap(URI.create(sitemap), jobUrl,
                         Pattern.compile(config.string("sitemapInclude", "job")), perMinute)
                         .forEach(url -> jobUrls.putIfAbsent(url, ""));
             } catch (SourceRateLimitedException e) {
@@ -139,32 +151,83 @@ public class PublicBoardConnector implements SourceConnector {
         if (jobUrls.isEmpty() && !failures.isEmpty()) {
             throw new SourceFetchException(String.join("; ", failures));
         }
-        List<RawPosting> postings = new ArrayList<>();
+        List<Map.Entry<String, String>> wanted = new ArrayList<>();
         for (Map.Entry<String, String> link : jobUrls.entrySet()) {
-            String url = link.getKey();
+            String said = (link.getKey() + " " + link.getValue()).toLowerCase(Locale.ROOT);
+            if ((keywords.isEmpty() || keywords.stream().anyMatch(said::contains))
+                    && TextFilters.anyKeyword(asWords(link.getKey()) + " " + link.getValue(), titleWords)
+                    && !TextFilters.hasWord(said, skipWords)
+                    && (titlePattern == null || titlePattern.matcher(link.getValue()).find())) {
+                wanted.add(link);
+            }
+        }
+        if ("true".equalsIgnoreCase(config.string("rotate"))) {
+            wanted = thisRunsPart(wanted, max, source.schedule());
+        }
+        List<RawPosting> postings = new ArrayList<>();
+        String unread = null;
+        for (Map.Entry<String, String> link : wanted) {
             if (postings.size() >= max) {
                 break;
             }
-            if (!keywords.isEmpty() && keywords.stream().noneMatch(url.toLowerCase(Locale.ROOT)::contains)) {
-                continue;
+            try {
+                readJob(URI.create(link.getKey()), titlePattern == null ? null : link.getValue(), idPattern, config,
+                        perMinute).ifPresent(postings::add);
+            } catch (SourceRateLimitedException e) {
+                if (postings.isEmpty()) {
+                    throw e;
+                }
+                break; // the site wants no more for now: keep what it gave, and ask again on the next run
+            } catch (SourceFetchException e) {
+                unread = e.getMessage(); // one broken or removed job page does not fail the run
             }
-            if (titlePattern != null && !titlePattern.matcher(link.getValue()).find()) {
-                continue;
-            }
-            readJob(URI.create(url), titlePattern == null ? null : link.getValue(), idPattern, config, perMinute)
-                    .ifPresent(postings::add);
+        }
+        if (postings.isEmpty() && unread != null) {
+            throw new SourceFetchException("no job page could be read; the last one: " + unread);
         }
         evictOld();
         return postings;
+    }
+
+    /** An address read as words: ".../job/Cairo/Data-Engineer_12" becomes "job Cairo Data Engineer 12". */
+    private static String asWords(String url) {
+        return SEPARATORS.matcher(URI.create(url).getPath()).replaceAll(" ");
+    }
+
+    /**
+     * The part of a long list that is this run's turn. Runs come from a fresh process each hour, so the clock
+     * decides: with a run every 12 hours and 60 jobs read 20 at a time, each job comes round every 36 hours.
+     */
+    private <T> List<T> thisRunsPart(List<T> all, int max, String schedule) {
+        int parts = (all.size() + max - 1) / max;
+        if (parts < 2) {
+            return all;
+        }
+        long turn = clock.instant().getEpochSecond() / Math.max(3600, period(schedule).toSeconds());
+        int from = (int) Math.floorMod(turn, (long) parts) * max;
+        return all.subList(from, Math.min(all.size(), from + max));
+    }
+
+    /** The schedule's period; a cron expression counts as a day. */
+    private static Duration period(String schedule) {
+        try {
+            return Duration.parse(schedule);
+        } catch (DateTimeParseException | NullPointerException e) {
+            return Duration.ofDays(1);
+        }
     }
 
     /**
      * Job links on a listing page and their text, in page order (boards list newest first). A card often
      * links the same job twice, once on its title and once on a "Read more": the longer text is the title.
      */
-    Map<String, String> fromListing(URI listing, Pattern jobUrl, int perMinute) {
-        Document page = Jsoup.parse(get(listing, perMinute).body(), listing.toString());
-        Map<String, String> found = new LinkedHashMap<>();
+    Map<String, String> fromListing(URI listing, Pattern jobUrl, String country, int perMinute) {
+        String body = get(listing, perMinute).body();
+        Map<String, String> found = PhenomListing.jobs(listing, body, country);
+        if (!found.isEmpty()) {
+            return found;
+        }
+        Document page = Jsoup.parse(body, listing.toString());
         for (Element link : page.select("a[href]")) {
             String href = stripFragment(link.absUrl("href"));
             if (jobUrl.matcher(href).find()) {
@@ -212,30 +275,35 @@ public class PublicBoardConnector implements SourceConnector {
         if (!robots.allows(url)) {
             return Optional.empty();
         }
-        FetchResponse page;
-        try {
-            page = get(url, perMinute);
-        } catch (SourceRateLimitedException e) {
-            throw e;
-        } catch (SourceFetchException e) {
-            return Optional.empty(); // one broken or removed job page does not fail the run
+        FetchResponse page = get(url, perMinute);
+        String closed = config.string("closedPattern");
+        if (closed != null && Pattern.compile(closed).matcher(page.body()).find()) {
+            return Optional.empty();
         }
+        String titleCut = config.string("titleCut");
         Optional<RawPosting> posting = HtmlPostingExtractor.extract(page.body()).map(job -> new RawPosting(
                 type,
                 config.string("idPrefix", "") + externalId(url.toString(), idPattern),
                 // A page without job data names the site, not the employer.
-                listedTitle == null && job.companyName() != null ? job.companyName() : config.string("companyName"),
-                listedTitle != null ? listedTitle : job.title(),
+                listedTitle == null && job.companyName() != null
+                        && !"true".equalsIgnoreCase(config.string("companyFixed")) ? job.companyName() : config.string("companyName"),
+                listedTitle != null ? listedTitle : titleCut == null ? job.title() : job.title().replaceAll(titleCut, "").strip(),
                 job.location() != null ? job.location() : config.string("location"),
                 job.remotePolicy(),
                 job.description(),
                 ApplyChannel.WEB,
                 url.toString(),
                 job.deadline(),
-                job.postedAt() != null ? job.postedAt() : postedAt(job.description(), config.string("postedPattern")),
+                job.postedAt() != null ? notInFuture(job.postedAt())
+                        : postedAt(job.description(), config.string("postedPattern")),
                 job.employmentType()));
         posting.ifPresent(p -> pages.put(url.toString(), new Cached(p, clock.instant())));
         return posting;
+    }
+
+    /** One site writes day and month the wrong way round; a date still to come is no posting date. */
+    private Instant notInFuture(Instant posted) {
+        return posted.isAfter(clock.instant().plus(Duration.ofDays(1))) ? null : posted;
     }
 
     private static Instant postedAt(String text, String pattern) {

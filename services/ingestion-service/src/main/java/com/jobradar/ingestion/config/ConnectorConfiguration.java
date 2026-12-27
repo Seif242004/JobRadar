@@ -20,6 +20,8 @@ import com.jobradar.ingestion.infra.source.HimalayasConnector;
 import com.jobradar.ingestion.infra.source.JobicyConnector;
 import com.jobradar.ingestion.infra.source.JSearchConnector;
 import com.jobradar.ingestion.infra.source.LeverConnector;
+import com.jobradar.ingestion.infra.source.MCloudConnector;
+import com.jobradar.ingestion.infra.source.OracleRecruitingConnector;
 import com.jobradar.ingestion.infra.source.PublicBoardConnector;
 import com.jobradar.ingestion.infra.source.RemoteOkConnector;
 import com.jobradar.ingestion.infra.source.RemotiveConnector;
@@ -182,6 +184,25 @@ class ConnectorConfiguration {
     PublicBoardConnector avatureConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
             RobotsCache robots, Clock clock) {
         return new PublicBoardConnector("avature", http, limiter, robots, clock);
+    }
+
+    /** Employers' own career sites on any other system (Workday, Phenom, Radancy, ...), within each robots.txt. */
+    @Bean
+    PublicBoardConnector careersConnector(@Qualifier("pageHttp") HttpFetcher http, HostRateLimiter limiter,
+            RobotsCache robots, Clock clock) {
+        return new PublicBoardConnector("careers", http, limiter, robots, clock);
+    }
+
+    /** Employers' career sites on Oracle Recruiting, within each site's robots.txt. */
+    @Bean
+    OracleRecruitingConnector oracleRecruitingConnector(JsonFetch json, RobotsCache robots) {
+        return new OracleRecruitingConnector(json, robots);
+    }
+
+    /** Employers' career sites on M-Cloud (DXC), within its robots.txt. */
+    @Bean
+    MCloudConnector mCloudConnector(JsonFetch json, RobotsCache robots) {
+        return new MCloudConnector(json, robots);
     }
 
     @Bean
