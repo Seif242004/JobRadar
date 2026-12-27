@@ -8,13 +8,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: A few single requests, one after another
+      - name: What a source changes between two answers
         run: |
-          B=https://jobradar-lite-latest.onrender.com
-          F='%{http_code} total %{time_total}s connect %{time_appconnect}s first byte %{time_starttransfer}s %{size_download} B\n'
-          for i in $(seq 1 40); do c=$(curl -s -o /dev/null -w '%{http_code}' -m 60 $B/actuator/health); echo "try $i: $c"; [ "$c" = 200 ] && break; sleep 10; done
-          echo "--- health on one connection"; curl -s -o /dev/null -o /dev/null -o /dev/null -o /dev/null -o /dev/null -o /dev/null -w "$F" $B/actuator/health $B/actuator/health $B/actuator/health $B/actuator/health $B/actuator/health $B/actuator/health
-          echo "--- refused without a token"; curl -s -o /dev/null -o /dev/null -o /dev/null -o /dev/null -o /dev/null -w "$F" $B/api/sources $B/api/sources $B/api/sources $B/api/sources $B/api/sources
-          echo "--- one password check, for an address nobody has"
-          for i in 1 2 3; do curl -s -o /dev/null -w "$F" -H 'content-type: application/json' -d '{"email":"nobody-here@example.com","password":"not-a-real-password-1"}' $B/api/auth/login; sleep 3; done
-          echo "--- website"; for i in 1 2 3; do curl -s -o /dev/null -w "$F" --compressed https://seif242004.github.io/JobRadar/; done
+          cat > d.py <<'P'
+          import json, urllib.request as u, time, difflib, collections
+          def get(p):
+              r = u.Request(f'https://www.arbeitnow.com/api/job-board-api?page={p}', headers={'user-agent': 'JobRadar/2 (job search tool)'})
+              return {j['slug']: j for j in json.load(u.urlopen(r, timeout=30))['data']}
+          runs = []
+          for i in range(4):
+              runs.append(get(1)); time.sleep([5, 60, 240, 0][i])
+          for a, b, n in ((0, 1, '5 s'), (1, 2, '60 s'), (2, 3, '4 min')):
+              A, B = runs[a], runs[b]; both = A.keys() & B.keys(); c = collections.Counter(); ex = {}
+              for s in both:
+                  for k in A[s]:
+                      if A[s][k] != B[s].get(k): c[k] += 1; ex.setdefault(k, []).append(s)
+              print('PROBE', n, 'jobs', len(A), len(B), 'both', len(both), dict(c))
+              for k, l in ex.items():
+                  for s in l[:3]:
+                      x, y = str(A[s][k]), str(B[s][k])
+                      m = [(x[max(0, i1-40):i2+40], y[max(0, j1-40):j2+40]) for t, i1, i2, j1, j2 in difflib.SequenceMatcher(None, x, y, autojunk=False).get_opcodes() if t != 'equal'] if len(x) < 6000 else [(x[-200:], y[-200:])]
+                      print('PROBE  ', k, m[:2])
+          P
+          python3 d.py
