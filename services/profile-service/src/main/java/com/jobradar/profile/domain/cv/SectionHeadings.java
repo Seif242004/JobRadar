@@ -20,34 +20,48 @@ public final class SectionHeadings {
     static {
         section(BulletSection.EXPERIENCE, "experience", "experiences", "work experience", "professional experience",
                 "employment", "employment history", "work history", "career history", "internships",
-                "internship experience", "relevant experience", "work and internships",
+                "internship experience", "relevant experience", "work and internships", "career experience",
+                "practical experience", "internship", "internships and training", "internships and trainings",
+                "training and internships", "summer training", "summer internships", "practical training",
+                "professional training", "field training", "industrial training", "work experience and internships",
+                "work experience and training", "professional background",
                 "experience professionnelle", "experiences professionnelles", "berufserfahrung", "erfahrung",
                 "experiencia", "experiencia laboral", "experiencia profesional", "الخبرات", "الخبرة",
                 "الخبرة العملية", "الخبرات العملية");
         section(BulletSection.PROJECT, "projects", "project", "personal projects", "academic projects",
                 "selected projects", "key projects", "side projects", "technical projects", "university projects",
-                "projects and research", "projets", "projets personnels", "projekte", "proyectos", "المشاريع",
+                "projects and research", "graduation project", "graduation projects", "course projects",
+                "engineering projects", "projets", "projets personnels", "projekte", "proyectos", "المشاريع",
                 "مشاريع");
         section(BulletSection.EDUCATION, "education", "academic background", "education and training",
-                "academics", "qualifications", "formation", "education et formation", "ausbildung", "bildung",
+                "academics", "qualifications", "academic qualifications", "academic history", "academic education",
+                "educational background", "educational qualifications", "education and qualifications", "formation", "education et formation", "ausbildung", "bildung",
                 "educacion", "formacion", "التعليم", "المؤهلات", "المؤهلات العلمية");
         section(BulletSection.SKILL, "skills", "technical skills", "core skills", "key skills", "skills and tools",
                 "technologies", "tech stack", "tools", "tools and technologies", "competencies",
-                "core competencies", "skills and technologies", "skills and interests", "competences",
+                "core competencies", "skills and competencies", "skills and abilities", "computer skills",
+                "software skills", "it skills", "soft skills", "personal skills", "professional skills",
+                "interpersonal skills", "technical expertise", "areas of expertise", "tools and software",
+                "skills and technologies", "skills and interests", "competences",
                 "competences techniques", "kenntnisse", "fahigkeiten", "habilidades", "conocimientos",
                 "المهارات", "مهارات", "المهارات التقنية");
         section(BulletSection.AWARD, "awards", "honors", "honours", "awards and honors", "honors and awards",
                 "achievements", "accomplishments", "certifications", "certificates", "licenses and certifications",
-                "certifications and awards", "awards and achievements", "prix", "distinctions", "auszeichnungen",
+                "certifications and awards", "courses and certifications", "courses and certificates",
+                "certifications and courses", "certificates and courses", "professional certifications",
+                "professional certificates", "awards and achievements", "prix", "distinctions", "auszeichnungen",
                 "premios", "الجوائز", "الشهادات", "الإنجازات");
         section(BulletSection.OTHER, "volunteering", "volunteer experience", "volunteer work", "leadership",
                 "leadership and activities", "activities", "extracurricular activities", "extracurriculars",
-                "publications", "courses", "relevant coursework", "coursework", "training", "research",
+                "extra curricular activities", "student activities", "volunteering activities", "publications", "courses",
+                "relevant coursework", "coursework", "training", "trainings", "training courses", "courses and training",
+                "training and courses", "workshops", "research",
                 "benevolat", "activites", "actividades", "الأنشطة", "التطوع");
         put(new HeadingKind.Languages(), "languages", "language skills", "language", "langues", "sprachen",
                 "idiomas", "اللغات");
         put(new HeadingKind.Skip(), "summary", "profile", "professional summary", "about", "about me", "objective",
-                "career objective", "interests", "hobbies", "references", "personal information", "contact",
+                "career objective", "career summary", "executive summary", "personal profile", "personal statement",
+                "personal data", "personal details", "interests", "hobbies", "references", "personal information", "contact",
                 "contact information", "contact details", "resume", "curriculum vitae", "profil", "perfil",
                 "zusammenfassung", "resumen", "الملخص", "نبذة", "الهوايات");
     }
