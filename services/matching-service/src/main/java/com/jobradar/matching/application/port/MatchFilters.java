@@ -13,7 +13,8 @@ import java.util.UUID;
  * @param band         one band, decided with the band window; null for all
  * @param fit          one fit level (top, good or possible match), decided by the fit score; null for all
  * @param trackId      one of the user's tracks; null for all
- * @param text         words that must appear in the title or company, case ignored; null for none
+ * @param text         words that must all appear in the title, company, place or description, case ignored; null
+ *                     for none
  * @param countries    country names as {@code PostingFacets.country} writes them, such as "Egypt"
  * @param remote       remote policies: REMOTE, HYBRID, ONSITE
  * @param includeRemoteAnywhere with {@code countries}, also keep remote postings that name no country

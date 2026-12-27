@@ -13,6 +13,9 @@ import com.jobradar.contracts.events.ApplicationStatus;
 import com.jobradar.contracts.events.ApplicationStatusChanged;
 import com.jobradar.starter.web.ApiException;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -149,6 +152,42 @@ class StatusServiceTest {
         world.clock.advance(Duration.ofDays(3));
         world.maintenance.run();
         assertThat(world.queries.dueFollowUps(USER)).singleElement().satisfies(d -> assertThat(d.id()).isEqualTo(followUp));
+    }
+
+    @Test
+    void anApplicationWrittenDownLaterTakesItsRealDay() {
+        UUID posting = world.webPosting("Data Engineer");
+        UUID id = world.manualApply.recordApplied(USER, posting, null).application().id();
+        Instant now = world.clock.instant();
+        LocalDate day = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(10);
+
+        ApplicationView view = world.statuses.appliedOn(USER, id, day);
+
+        assertThat(view.sentAt()).isEqualTo(day.atTime(12, 0).toInstant(ZoneOffset.UTC));
+        assertThat(view.updatedAt()).isEqualTo(view.sentAt());
+        assertThat(world.queries.get(USER, id).history()).extracting(h -> h.to())
+                .containsExactly(ApplicationStatus.PROPOSED, ApplicationStatus.APPLIED_MANUALLY);
+        assertThat(world.queries.dueFollowUps(USER)).as("ten days without an answer").hasSize(1);
+
+        world.statuses.change(USER, id, ApplicationStatus.REPLIED, null);
+        assertThatThrownBy(() -> world.statuses.appliedOn(USER, id, day.plusDays(20))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> world.statuses.appliedOn(USER, sent(), day))
+                .satisfies(e -> assertThat(((ApiException) e).type().toString()).endsWith("no-date-to-correct"));
+    }
+
+    @Test
+    void followingUpSetsTheNextReminderUntilSomeoneAnswers() {
+        UUID id = sent();
+        for (int round = 1; round <= FollowUpService.MAX_ROUNDS; round++) {
+            world.clock.advance(Duration.ofDays(7));
+            world.maintenance.run();
+            assertThat(world.queries.dueFollowUps(USER)).as("round " + round).hasSize(1);
+            world.followUpService.complete(USER, world.queries.dueFollowUps(USER).getFirst().id());
+        }
+        world.clock.advance(Duration.ofDays(30));
+        world.maintenance.run();
+        assertThat(world.queries.dueFollowUps(USER)).as("then it is left alone").isEmpty();
+        assertThat(world.applications.rows.get(id).status()).isEqualTo(ApplicationStatus.SENT);
     }
 
     @Test

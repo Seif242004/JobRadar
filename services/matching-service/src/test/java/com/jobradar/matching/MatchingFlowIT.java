@@ -356,6 +356,14 @@ class MatchingFlowIT {
         assertThat(hidden.total()).isEqualTo(open.total() - 1);
         matches.clearFeedback(sara.userId(), fits.id());
 
+        // A search takes every word, wherever it stands in the posting.
+        for (var found : Map.of("spring CAIRO", 2, "acme graduates", 2, "spring berlin", 0, "100%", 0).entrySet()) {
+            var search = new MatchFilters(null, null, null, found.getKey(), List.of(), List.of(), false, List.of(),
+                    List.of(), List.of(), null, null, false, false, false, false, null);
+            assertThat(matches.list(sara.userId(), search, BandWindow.at(now), null, 10)).as(found.getKey())
+                    .hasSize(found.getValue());
+        }
+
         // Every order, one row a page, gives each row once and in order.
         for (MatchSort sort : List.of(MatchSort.BEST, MatchSort.NEWEST)) {
             var all = matches.list(sara.userId(), sorted(false, sort), BandWindow.at(now), null, 10);

@@ -70,7 +70,7 @@ final class World {
     final ApplicationQueryService queries = new ApplicationQueryService(applications, history, followUps, ledger,
             ghostPolicy, clock);
     final StatsService stats = new StatsService(applications, history, profiles, settings, clock);
-    final FollowUpService followUpService = new FollowUpService(followUps, clock);
+    final FollowUpService followUpService = new FollowUpService(followUps, applications, settings, clock);
     final IdempotencyService idempotency = new IdempotencyService(idempotencyKeys, settings, clock);
     final GmailLinkService gmail = new GmailLinkService(gmailLinks, oauthStates, google, cipher, mailer, settings,
             clock);

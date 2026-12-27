@@ -167,6 +167,24 @@ public class Application {
                 && !(isEmail() && last.fromStatus() == ApplicationStatus.APPROVED);
     }
 
+    /**
+     * The user applied on another day than the one they wrote it down. Only for an application sent by hand:
+     * when an email left is not theirs to change.
+     */
+    public void appliedOn(Instant when) {
+        if (!sentByHand()) {
+            throw new IllegalStateException("only an application the user sent themselves has a date to correct");
+        }
+        if (status == ApplicationStatus.APPLIED_MANUALLY) {
+            updatedAt = when;
+        }
+        sentAt = when;
+    }
+
+    public boolean sentByHand() {
+        return sentAt != null && externalMessageId == null && status != ApplicationStatus.SENT;
+    }
+
     /** Notes and the interview time leave {@code updatedAt} alone: it says how old the stage is. */
     public void writeNotes(String text) {
         notes = blankToNull(text);

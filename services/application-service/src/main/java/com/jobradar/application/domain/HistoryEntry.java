@@ -60,6 +60,11 @@ public class HistoryEntry {
         this.occurredAt = occurredAt;
     }
 
+    /** The same step at another time, for an application written down later than it happened. */
+    public HistoryEntry at(Instant when) {
+        return new HistoryEntry(applicationId, userId, fromStatus, toStatus, actor, note, when);
+    }
+
     public UUID id() {
         return id;
     }

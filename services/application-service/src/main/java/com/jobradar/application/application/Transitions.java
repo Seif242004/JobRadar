@@ -55,6 +55,18 @@ public class Transitions {
         record(application, from, application.markSent(messageId, clock.instant()));
     }
 
+    /** The open reminder follows the day the application went out. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void moveFollowUp(Application application) {
+        Instant now = clock.instant();
+        followUps.findByApplicationIdAndStatusIn(application.id(), EnumSet.of(FollowUpStatus.SCHEDULED, FollowUpStatus.DUE))
+                .forEach(f -> {
+                    f.reschedule(application.sentAt().plus(settings.followUpAfter()), now);
+                    f.markDue(now);
+                    followUps.save(f);
+                });
+    }
+
     /**
      * Takes back the last change: its history row goes, so the statistics never count it, and a follow-up it
      * had cancelled is on again.

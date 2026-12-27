@@ -13,6 +13,9 @@ import com.jobradar.application.domain.IllegalTransitionException;
 import com.jobradar.contracts.events.ApplicationStatus;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -113,6 +116,47 @@ public class StatusService {
         }
         transitions.undo(application, last, entries.getLast());
         return view(application);
+    }
+
+    /** Corrects the day the user applied, with the steps before it, the statistics and the reminder. */
+    @Transactional
+    public ApplicationView appliedOn(UUID userId, UUID applicationId, LocalDate day) {
+        Application application = find(userId, applicationId);
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
+        // A day ahead of UTC is still today for someone east of it.
+        if (day.isAfter(today.plusDays(1)) || day.isBefore(today.minusYears(1))) {
+            throw Problems.badAppliedDate();
+        }
+        List<HistoryEntry> entries = history.findByApplicationIdOrderByOccurredAtAsc(applicationId);
+        HistoryEntry applied = entries.stream().filter(e -> e.toStatus() == ApplicationStatus.APPLIED_MANUALLY)
+                .reduce((a, b) -> b).orElseThrow(Problems::noDateToCorrect);
+        if (!application.sentByHand()) {
+            throw Problems.noDateToCorrect();
+        }
+        Instant noon = day.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC);
+        Instant when = noon.isAfter(now) ? now : noon;
+        // What came after stays after: an answer cannot be older than the application it answers.
+        for (HistoryEntry later : entries.subList(entries.indexOf(applied) + 1, entries.size())) {
+            if (!later.occurredAt().isAfter(when)) {
+                throw Problems.badAppliedDate();
+            }
+        }
+        for (HistoryEntry earlier : entries.subList(0, entries.indexOf(applied))) {
+            if (!earlier.occurredAt().isBefore(when)) {
+                replace(earlier, when.minusSeconds(1));
+            }
+        }
+        replace(applied, when);
+        application.appliedOn(when);
+        applications.save(application);
+        transitions.moveFollowUp(application);
+        return view(application);
+    }
+
+    private void replace(HistoryEntry entry, Instant when) {
+        history.delete(entry);
+        history.save(entry.at(when));
     }
 
     /** The user's own notes, at any stage. */

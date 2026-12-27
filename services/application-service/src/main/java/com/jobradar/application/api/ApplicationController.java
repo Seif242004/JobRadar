@@ -113,6 +113,12 @@ class ApplicationController {
         return statuses.writeNotes(user.id(), id, request.notes());
     }
 
+    @PutMapping("/{id}/applied-on")
+    @Operation(summary = "Correct the day the user applied on the site; the statistics and the reminder follow")
+    ApplicationView appliedOn(CurrentUser user, @PathVariable UUID id, @Valid @RequestBody AppliedOnRequest request) {
+        return statuses.appliedOn(user.id(), id, request.on());
+    }
+
     @PutMapping("/{id}/interview")
     @Operation(summary = "Write down when the interview is; null clears it")
     ApplicationView interview(CurrentUser user, @PathVariable UUID id, @RequestBody InterviewRequest request) {

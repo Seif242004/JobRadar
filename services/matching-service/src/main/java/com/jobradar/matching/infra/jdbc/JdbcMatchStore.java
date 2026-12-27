@@ -344,6 +344,9 @@ class JdbcMatchStore implements MatchStore {
         jdbc.sql("delete from match where user_id = :user").param("user", userId).update();
     }
 
+    /** A search is a few words; more would only be work for the database. */
+    private static final int MAX_WORDS = 8;
+
     /**
      * The facet filters. Values arrive as bind parameters only (never in the SQL text). A row whose
      * facets the backfill has not reached yet is kept rather than hidden, so a fresh deploy shows
@@ -352,8 +355,13 @@ class JdbcMatchStore implements MatchStore {
     static void appendFacetFilters(MatchFilters f, StringBuilder sql, Map<String, Object> params) {
         String pending = "p.facets_version is null or ";
         if (f.text() != null) {
-            sql.append(" and (p.title ilike :text or p.company_name ilike :text)");
-            params.put("text", "%" + likeEscape(f.text()) + "%");
+            // Every word has to appear, wherever it does: "kafka cairo" finds a Kafka job in Cairo.
+            String[] words = f.text().split("\\s+");
+            for (int i = 0; i < Math.min(words.length, MAX_WORDS); i++) {
+                sql.append(" and concat_ws(' ', p.title, p.company_name, p.location, p.country, p.description) ilike :word")
+                        .append(i);
+                params.put("word" + i, "%" + likeEscape(words[i]) + "%");
+            }
         }
         if (f.company() != null) {
             sql.append(" and p.company_name ilike :company");
