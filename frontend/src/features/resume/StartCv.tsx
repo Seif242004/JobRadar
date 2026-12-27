@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { resumeFromProfile } from './fromProfile';
 import { emptyResume, isBlank, sampleResume, type Resume } from './model';
 import { saveOriginal } from './originalFile';
 import { resumeFromPdf } from './readPdf';
 
-const t = en.resume;
+const t = resumeText;
 
 /** The ways to start a CV: your PDF, the template, your profile, or a blank page. */
 export function StartCv({

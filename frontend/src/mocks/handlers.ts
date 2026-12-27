@@ -171,6 +171,10 @@ const identity: HttpHandler[] = [
       return HttpResponse.json(issueTokens(userId));
     }),
   ),
+  http.post(
+    api('/users/me/sign-out-others'),
+    authed(({ userId }) => HttpResponse.json(issueTokens(userId))),
+  ),
   http.delete(
     api('/users/me'),
     authed(({ userId }) => {
@@ -686,6 +690,12 @@ const SUMMARY_KEYS = [
 
 type MockMatch = ReturnType<typeof allMatches>[number];
 
+/** Everything a search looks through. */
+const textOf = (m: MockMatch) => {
+  const p = db.postings.find((x) => x.id === m.postingId);
+  return `${m.title} ${m.companyName ?? ''} ${m.location ?? ''} ${p?.description ?? ''}`.toLowerCase();
+};
+
 /** The same filters GET /matches applies on the server, read from the query string. */
 function matchesFilter(url: URL): (m: MockMatch) => boolean {
   const sp = url.searchParams;
@@ -713,7 +723,7 @@ function matchesFilter(url: URL): (m: MockMatch) => boolean {
     (!band || m.band === band) &&
     (!fit || levelOf(m) === fit) &&
     (!trackId || m.trackId === trackId) &&
-    (!q || `${m.title} ${m.companyName ?? ''}`.toLowerCase().includes(q)) &&
+    q.split(/\s+/).every((word) => textOf(m).includes(word)) &&
     (!company || (m.companyName ?? '').toLowerCase().includes(company)) &&
     (!countries.length ||
       countries.includes((m.country ?? '').toLowerCase()) ||
@@ -748,13 +758,34 @@ function matchStats() {
     perFit[level] = (perFit[level] ?? 0) + 1;
     if (m.band === 'HOT' && m.ageMinutes < 24 * 60) newHotToday += 1;
   }
-  return { perBand, perFit, newHotToday, total: matches.length };
+  const marked = (kind: string) => db.postings.filter((p) => db.feedback.get(p.id) === kind).length;
+  return {
+    perBand,
+    perFit,
+    newHotToday,
+    total: matches.length,
+    saved: marked('SAVED'),
+    hidden: marked('HIDDEN'),
+  };
 }
 
 function matchList(url: URL) {
-  const items = allMatches()
+  const all =
+    url.searchParams.get('hidden') === 'true'
+      ? db.postings.filter((p) => db.feedback.get(p.id) === 'HIDDEN').map((p) => toMatch(p, db.feedback))
+      : allMatches();
+  const sort = url.searchParams.get('sort');
+  const closes = (m: MockMatch) => (m.deadline ? Date.parse(m.deadline) : 0);
+  const items = all
     .filter(matchesFilter(url))
-    .sort((a, b) => b.priority - a.priority)
+    .filter((m) => sort !== 'CLOSING' || closes(m) >= Date.now())
+    .sort((a, b) =>
+      sort === 'NEWEST'
+        ? a.ageMinutes - b.ageMinutes
+        : sort === 'CLOSING'
+          ? closes(a) - closes(b)
+          : b.priority - a.priority,
+    )
     .map((m) => Object.fromEntries(SUMMARY_KEYS.map((k) => [k, m[k]])));
   return page(items, url);
 }
@@ -1355,6 +1386,9 @@ function historyOf(app: Application) {
   }));
 }
 
+/** What each application was before its last move, for Undo. */
+const lastMove = new Map<string, Pick<Application, 'status' | 'updatedAt'>>();
+
 const appNotFound = () => problem(404, 'not-found', 'Application not found.');
 
 const applications: HttpHandler[] = [
@@ -1389,6 +1423,21 @@ const applications: HttpHandler[] = [
       if (!f) return problem(404, 'not-found', 'Follow-up not found.');
       db.followUps = db.followUps.filter((x) => x.id !== params.id);
       return HttpResponse.json({ id: f.id, applicationId: f.applicationId, dueAt: f.dueAt, status: 'DONE' });
+    }),
+  ),
+  http.post(
+    api('/applications/follow-ups/:id/snooze'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const f = db.followUps.find((x) => x.id === params.id);
+      if (!f) return problem(404, 'not-found', 'Follow-up not found.');
+      const days = Number((await readJson(request)).days);
+      f.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
+      return HttpResponse.json({
+        id: f.id,
+        applicationId: f.applicationId,
+        dueAt: f.dueAt,
+        status: 'SCHEDULED',
+      });
     }),
   ),
   http.get(
@@ -1584,6 +1633,49 @@ const applications: HttpHandler[] = [
     }),
   ),
   http.post(
+    api('/applications/:id/undo'),
+    authed<{ id: string }>(({ params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      const before = lastMove.get(app.id);
+      if (!before) return problem(409, 'nothing-to-undo', 'There is no change to take back.');
+      lastMove.delete(app.id);
+      Object.assign(app, before);
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.put(
+    api('/applications/:id/notes'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      app.notes = str((await readJson(request)).notes).trim() || null;
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.put(
+    api('/applications/:id/applied-on'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      const on = str((await readJson(request)).on);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || Date.parse(on) > Date.now())
+        return problem(400, 'invalid-date', 'Pick a day in the last year, today included.');
+      app.sentAt = new Date(Math.min(Date.parse(`${on}T12:00:00Z`), Date.now())).toISOString();
+      app.updatedAt = app.sentAt;
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.put(
+    api('/applications/:id/interview'),
+    authed<{ id: string }>(async ({ request, params }) => {
+      const app = db.applications.find((a) => a.id === params.id);
+      if (!app) return appNotFound();
+      app.interviewAt = str((await readJson(request)).at) || null;
+      return HttpResponse.json(app);
+    }),
+  ),
+  http.post(
     api('/applications/:id/status'),
     authed<{ id: string }>(async ({ request, params }) => {
       const to = str((await readJson(request)).status) as ApplicationStatus;
@@ -1598,6 +1690,7 @@ const applications: HttpHandler[] = [
       if (!TRANSITIONS[app.status]?.includes(to)) {
         return problem(409, 'invalid-transition', `It cannot move from ${app.status} to ${to}.`);
       }
+      lastMove.set(app.id, { status: app.status, updatedAt: app.updatedAt });
       app.status = to;
       if (to === 'SENT') app.sendState = 'SENT';
       app.updatedAt = now();

@@ -4,10 +4,10 @@ import { qk } from '@/api/queryKeys';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Page } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { en } from '@/i18n/en';
+import { settings as settingsText } from '@/i18n/settings';
 import { SourceStatusSection } from './SettingsPage';
 
-const t = en.settings;
+const t = settingsText;
 
 /** Operator view: every source's health and pause switch. Hidden from people who are not admins. */
 export function AdminSourcesPage() {

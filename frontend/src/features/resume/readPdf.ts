@@ -1,4 +1,4 @@
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import type { Resume } from './model';
 import { parseResumeText } from './parse';
 
@@ -12,6 +12,6 @@ export async function resumeFromPdf(file: File): Promise<Resume> {
       .join('')
       .trim().length < 40
   )
-    throw new Error(en.resume.readEmpty);
+    throw new Error(resumeText.readEmpty);
   return parseResumeText(lines);
 }

@@ -8,13 +8,14 @@ import { AnchorButton, Button, ButtonLink } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { DEMO_ACCOUNT, DEMO_URL, MOCK_MODE } from '@/features/auth/demo';
 import { en } from '@/i18n/en';
+import { landing as landingText } from '@/i18n/landing';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { useMagnetic } from '@/lib/motion';
 import { session } from '@/lib/http/session';
 import { usePrefersReducedMotion } from '@/lib/useMediaQuery';
 
-const t = en.landing;
+const t = landingText;
 const REPO = 'https://github.com/Seif242004/JobRadar';
 
 /**

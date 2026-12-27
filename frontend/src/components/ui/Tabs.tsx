@@ -116,7 +116,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, idPrefix,
                 style={{ background: t.mark }}
               />
             )}
-            {t.label}
+            <span>{t.label}</span>
             {t.count !== undefined && <span className="text-xs text-ink-3 tabular-nums">{t.count}</span>}
           </button>
         );

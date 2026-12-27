@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -22,7 +23,7 @@ import { StartCv } from './StartCv';
 import { useResume } from './storage';
 import { useSaveToBank } from './useSaveToBank';
 
-const t = en.resume;
+const t = resumeText;
 
 /** CV studio's main tab: the row of CV versions, then the active one as a form next to its page. */
 export function MyCvTab(props: { profile?: Profile | undefined; onCheck: () => void }) {

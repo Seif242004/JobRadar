@@ -8,13 +8,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Field, Select, Textarea } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { analyze, type Check } from './ats';
 import { useResume } from './storage';
 
-const t = en.resume.ats;
+const t = resumeText.ats;
 
 const band = (score: number) => (score >= 80 ? 'strong' : score >= 60 ? 'fair' : 'weak');
 const bandTone = { strong: 'text-success', fair: 'text-warm', weak: 'text-hot' } as const;

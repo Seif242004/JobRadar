@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { linkBoxes } from './pdfText';
 import type { OriginalFile } from './originalFile';
 
-const t = en.resume.original;
+const t = resumeText.original;
 
 interface PageView {
   width: number;

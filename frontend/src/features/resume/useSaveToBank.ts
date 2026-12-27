@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { profileApi, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { useToast } from '@/components/ui/toastContext';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import type { Resume } from './model';
@@ -21,7 +21,7 @@ export function useSaveToBank(resume: Resume | null, profile: Profile | undefine
     mutationFn: () => profileApi.addBullets(pending),
     onSuccess: (n) => {
       void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
-      toast.show(fmt(en.resume.bank.saved, { n }), 'success');
+      toast.show(fmt(resumeText.bank.saved, { n }), 'success');
     },
     onError: (e) => {
       void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });

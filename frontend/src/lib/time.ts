@@ -55,5 +55,24 @@ export function formatDeadline(iso: string, now: number = Date.now()): string {
   return days <= 14 ? fmt(t.closesInDays, { n: days }) : fmt(t.closesOn, { date: formatDate(iso) });
 }
 
+const clockFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const weekdayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** An appointment in the person's own time: "today at 15:00", "tomorrow at 15:00", "Tue, 5 Jan at 15:00". */
+export function formatWhen(iso: string, now: number = Date.now()): string {
+  const at = new Date(iso);
+  const time = clockFmt.format(at);
+  const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY_MS);
+  if (days === 0) return fmt(en.time.todayAt, { time });
+  if (days === 1) return fmt(en.time.tomorrowAt, { time });
+  return fmt(en.time.dayAt, { day: weekdayFmt.format(at), time });
+}
+
 export const formatDate = (iso: string) => dateFmt.format(new Date(iso));
 export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso));
+
+/** What a date-and-time box takes: the person's own clock, no zone. */
+export function localInput(iso: string): string {
+  const at = new Date(iso);
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/Button';
-import { en } from '@/i18n/en';
+import { tour as tourText } from '@/i18n/tour';
 import { fmt } from '@/i18n/fmt';
 import { endTour, useTourOpen } from './tourStore';
 
-const t = en.tour;
+const t = tourText;
 const PAD = 6;
 const CARD_W = 320;
 const GAP = 12;

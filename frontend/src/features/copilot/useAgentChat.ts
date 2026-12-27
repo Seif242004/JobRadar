@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentApi, streamEventSchemas } from '@/api/agent';
 import { qk } from '@/api/queryKeys';
-import { en } from '@/i18n/en';
+import { copilot as copilotText } from '@/i18n/copilot';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import { readSse } from '@/lib/sse';
@@ -86,9 +86,9 @@ export function useAgentChat(initial: ChatTurn[]) {
             // The run ended early: say why, so a half answer is not mistaken for a full one.
             const note =
               status === 'MAX_STEPS'
-                ? en.copilot.maxSteps
+                ? copilotText.maxSteps
                 : status === 'BUDGET_EXCEEDED'
-                  ? en.copilot.budgetExceeded
+                  ? copilotText.budgetExceeded
                   : undefined;
             updateLast((t) => ({ ...t, status: 'done', ...(note ? { note } : {}) }));
           } else if (event.event === 'error') {
@@ -99,7 +99,7 @@ export function useAgentChat(initial: ChatTurn[]) {
             updateLast((t) => ({
               ...t,
               status: 'error',
-              error: noModel ? en.copilot.noModel : fmt(en.copilot.error, { detail }),
+              error: noModel ? copilotText.noModel : fmt(copilotText.error, { detail }),
             }));
           }
         }
@@ -112,7 +112,7 @@ export function useAgentChat(initial: ChatTurn[]) {
           updateLast((t) => ({
             ...t,
             status: 'error',
-            error: fmt(en.copilot.error, { detail: messageOf(error) }),
+            error: fmt(copilotText.error, { detail: messageOf(error) }),
           }));
       } finally {
         setStreaming(false);

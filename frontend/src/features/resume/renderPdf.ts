@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { tailoringApi, type CvRenderRequest, type CvRenderSection } from '@/api/tailoring';
-import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { companyWithTeam, dateRange, filled, sectionOrder, type Resume } from './model';
 
-const t = en.resume.preview;
+const t = resumeText.preview;
 
 /** The server's limits on /cv-render, so a long CV is trimmed here and never refused there. */
 const LIMIT = {

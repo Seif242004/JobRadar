@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { FIT_LEVELS } from '@/api/common';
-import { matchingApi } from '@/api/matching';
+import { MATCH_SORTS, matchingApi, type MatchSort } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi } from '@/api/tailoring';
 import { bandColor, fitColor } from '@/components/domain/bands';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { Select } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page } from '@/components/ui/Page';
 import { PullIndicator } from '@/components/ui/PullIndicator';
@@ -27,6 +28,7 @@ import { FilterPanel } from './FilterPanel';
 import { activeCount, PRESETS, presetOn, useMatchFilters, type BandView } from './filters';
 import { wanted } from './hiddenCompanies';
 import { MatchRow } from './MatchRow';
+import { SavedFilterChips } from './SavedFilterChips';
 import { SwipeCard } from './SwipeCard';
 import { useListKeys } from './useListKeys';
 import { useMatchActions } from './useMatchActions';
@@ -38,6 +40,7 @@ const t = en.matches;
 function viewName(view: BandView): string {
   if (view === 'ALL') return '';
   if (view === 'SAVED') return t.savedTab;
+  if (view === 'HIDDEN') return t.hidden;
   return view === 'DEADLINE' ? en.bands.DEADLINE : en.fitLevels[view];
 }
 
@@ -66,7 +69,7 @@ function useSwipeTip(): [boolean, (show: boolean) => void] {
 }
 
 export function MatchesPage() {
-  const { filters, params, set, clear, view, bandChosen } = useMatchFilters();
+  const { filters, params, set, setSort, clear, view, bandChosen } = useMatchFilters();
   const profile = useProfile();
   const stats = useQuery({ queryKey: qk.matches.stats, queryFn: ({ signal }) => matchingApi.stats(signal) });
   const facets = useQuery({
@@ -117,10 +120,17 @@ export function MatchesPage() {
   const excluded = profile.data?.preferences.excludeKeywords;
   const items = useMemo(
     () =>
-      list.data?.pages.flatMap((p) => p.items).filter(wanted(excluded, { handledToo: view === 'ALL' })) ?? [],
+      list.data?.pages
+        .flatMap((p) => p.items)
+        .filter(wanted(excluded, { handledToo: view === 'ALL', hiddenOnly: view === 'HIDDEN' })) ?? [],
     [list.data, excluded, view],
   );
   const filtered = active > 0;
+  const tab = view === 'HIDDEN' ? 'ALL' : view;
+  // A server that counts saved jobs can also sort and list the hidden ones.
+  const sortable = stats.data?.saved !== undefined;
+  const sort = filters.sort ?? 'BEST';
+  const hidden = stats.data?.hidden ?? 0;
   useListKeys();
   const location = useLocation();
   const path = location.pathname + location.search;
@@ -151,6 +161,7 @@ export function MatchesPage() {
   const panel = (
     <FilterPanel
       inSheet={!wide}
+      searchesAll={sortable}
       filters={filters}
       params={params}
       facets={facets.data}
@@ -184,7 +195,8 @@ export function MatchesPage() {
       <Tabs
         idPrefix="bands"
         label={t.title}
-        value={view}
+        // The hidden jobs are a side room of All, not a tab of their own.
+        value={tab}
         onChange={(band: BandView) => {
           set({ band });
         }}
@@ -194,7 +206,7 @@ export function MatchesPage() {
             label: (
               <>
                 {en.fitShort[l]}
-                <span className="whitespace-pre max-sm:sr-only">{en.fitTail}</span>
+                <span className="whitespace-pre max-xl:sr-only">{en.fitTail}</span>
               </>
             ),
             count: stats.data?.perFit?.[l],
@@ -205,13 +217,13 @@ export function MatchesPage() {
             label: (
               <>
                 {en.closingShort}
-                <span className="whitespace-pre max-sm:sr-only">{en.closingTail}</span>
+                <span className="whitespace-pre max-xl:sr-only">{en.closingTail}</span>
               </>
             ),
             count: stats.data?.perBand.DEADLINE,
             mark: bandColor.DEADLINE,
           },
-          { id: 'SAVED', label: t.savedTab },
+          { id: 'SAVED', label: t.savedTab, count: stats.data?.saved },
           { id: 'ALL', label: t.allBands, count: stats.data?.total },
         ]}
       />
@@ -230,6 +242,7 @@ export function MatchesPage() {
             <ExpandingSearch
               alwaysOpen
               label={t.search}
+              placeholder={sortable ? t.searchAllShort : t.searchShort}
               value={filters.q ?? ''}
               onCommit={(q) => {
                 set({ q: q.trim() || undefined });
@@ -255,6 +268,7 @@ export function MatchesPage() {
                 <Icon name="filter" size={16} />
                 {active ? fmt(t.showFiltersCount, { n: active }) : t.showFilters}
               </button>
+              <SavedFilterChips params={params} set={set} className="min-h-10" />
               {PRESETS.map((p) => {
                 const on = presetOn(params, p.patch);
                 return (
@@ -292,11 +306,43 @@ export function MatchesPage() {
           </div>
         )}
 
-        <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${view}`} className="min-w-0">
+        <div id="bands-panel" role="tabpanel" aria-labelledby={`bands-tab-${tab}`} className="min-w-0">
           {/* The cards' titles are third-level headings; this is the one between them and the page's. */}
           <h2 className="sr-only">{view === 'ALL' ? t.allBands : viewName(view)}</h2>
-          <ActiveFilters filters={filters} tracks={profile.data?.tracks} set={set} clear={clear} />
-          <p className="mb-3 text-sm text-ink-3">{en.fitHints[view]}</p>
+          <ActiveFilters
+            params={params}
+            filters={filters}
+            tracks={profile.data?.tracks}
+            set={set}
+            clear={clear}
+          />
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="min-w-0 text-sm text-ink-3">{en.fitHints[view]}</p>
+            {view === 'HIDDEN' ? (
+              <Button size="sm" variant="ghost" className="shrink-0" onClick={() => set({ band: 'ALL' })}>
+                {t.hiddenBack}
+              </Button>
+            ) : (
+              sortable && (
+                <div className="w-40 shrink-0">
+                  <Select
+                    aria-label={t.sortBy}
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value as MatchSort);
+                    }}
+                    className="h-9 pointer-coarse:h-11"
+                  >
+                    {MATCH_SORTS.map((s) => (
+                      <option key={s} value={s}>
+                        {t.sorts[s]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )
+            )}
+          </div>
           {list.isPending ? (
             <SkeletonList />
           ) : list.isError && !list.data ? (
@@ -321,7 +367,15 @@ export function MatchesPage() {
             ) : (
               <EmptyState
                 icon="list"
-                body={filtered ? t.emptyFiltered : fmt(t.emptyBand, { band: viewName(view).toLowerCase() })}
+                body={
+                  filtered
+                    ? t.emptyFiltered
+                    : view === 'HIDDEN'
+                      ? t.emptyHidden
+                      : sort === 'CLOSING'
+                        ? t.emptyClosing
+                        : fmt(t.emptyBand, { band: viewName(view).toLowerCase() })
+                }
                 action={
                   filtered ? (
                     <div className="flex flex-wrap justify-center gap-2">
@@ -369,13 +423,14 @@ export function MatchesPage() {
                   >
                     <SwipeCard
                       saveLabel={m.feedback === 'SAVED' ? t.swipeUnsave : t.swipeSave}
-                      hideLabel={t.swipeHide}
+                      hideLabel={m.feedback === 'HIDDEN' ? t.putBack : t.swipeHide}
                       onSave={() => {
                         actions.toggleSave(m);
                         setSwipeTip(false);
                       }}
                       onHide={() => {
-                        actions.hide(m);
+                        if (m.feedback === 'HIDDEN') actions.putBack(m);
+                        else actions.hide(m);
                         setSwipeTip(false);
                       }}
                     >
@@ -405,6 +460,11 @@ export function MatchesPage() {
                 )}
               </div>
             </div>
+          )}
+          {view === 'ALL' && hidden > 0 && (
+            <Button size="sm" variant="ghost" icon="eyeOff" onClick={() => set({ band: 'HIDDEN' })}>
+              {fmt(t.hiddenLink, { n: hidden })}
+            </Button>
           )}
         </div>
       </div>

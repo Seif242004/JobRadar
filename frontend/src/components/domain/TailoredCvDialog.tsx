@@ -4,12 +4,12 @@ import { tailoringApi, type CvVersion } from '@/api/tailoring';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 import { PdfPages } from '@/features/resume/OriginalPdf';
-import { en } from '@/i18n/en';
+import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { PdfButton } from './PdfButton';
 import { pdfName } from './pdfName';
 
-const t = en.cv.view;
+const t = cvText.view;
 
 /**
  * A tailored CV, shown as the page an employer gets: drawn from the stored PDF, with what it covers
@@ -27,7 +27,7 @@ export function TailoredCvDialog({ cv, onClose }: { cv: CvVersion | null; onClos
     enabled: Boolean(cv && ready),
     staleTime: Infinity,
   });
-  const title = cv?.postingTitle ?? en.cv.openPosting;
+  const title = cv?.postingTitle ?? cvText.openPosting;
   return (
     <Dialog
       open={cv !== null}
@@ -71,7 +71,7 @@ export function TailoredCvDialog({ cv, onClose }: { cv: CvVersion | null; onClos
           )}
 
           {cv.status === 'FAILED' ? (
-            <p className="text-sm text-danger">{cv.error ?? en.cv.failed}</p>
+            <p className="text-sm text-danger">{cv.error ?? cvText.failed}</p>
           ) : !ready || pdf.isPending ? (
             <p className="text-sm text-ink-3" role="status">
               {t.drawing}
