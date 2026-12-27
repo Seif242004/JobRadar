@@ -12,34 +12,24 @@ export interface UndoableChange {
   apply: () => void;
   /** Put things back as they were. Runs on Undo. */
   revert: () => void;
-  /** Send the change to the server. Runs once the undo window has passed. */
+  /** Send the change to the server. Runs once the message with Undo has gone. */
   commit: () => void;
 }
 
 /**
  * Removing things is undoable rather than confirmed (Nielsen #3, user control and freedom): the item
- * disappears at once, a toast offers Undo, and the request only goes out when the window closes.
- * Closing the tab inside the window keeps the item, which is the safe way round.
+ * disappears at once, a toast offers Undo, and the request only goes out when that toast goes. Closing
+ * the tab before then keeps the item, which is the safe way round.
  */
 export function useUndoable() {
   const toast = useToast();
   return useCallback(
     ({ message, apply, revert, commit }: UndoableChange) => {
       apply();
-      let undone = false;
-      const timer = window.setTimeout(() => {
-        if (!undone) commit();
-      }, UNDO_WINDOW_MS);
       toast.show(message, 'info', {
         durationMs: UNDO_WINDOW_MS,
-        action: {
-          label: en.app.undo,
-          onClick: () => {
-            undone = true;
-            window.clearTimeout(timer);
-            revert();
-          },
-        },
+        action: { label: en.app.undo, onClick: revert },
+        onGone: commit,
       });
     },
     [toast],

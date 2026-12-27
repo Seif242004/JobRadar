@@ -229,7 +229,7 @@ describe('match filters', () => {
     expect(
       await screen.findByText('Nothing fits all of these filters. Loosen one and look again.'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Search every band' }));
+    await user.click(screen.getByRole('button', { name: 'Search all matches' }));
     await waitFor(() => {
       expect(router.state.location.search).toContain('band=ALL');
     });

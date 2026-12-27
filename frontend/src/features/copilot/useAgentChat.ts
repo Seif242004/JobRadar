@@ -19,6 +19,10 @@ export function useAgentChat(initial: ChatTurn[]) {
   const controller = useRef<AbortController | null>(null);
   // Set synchronously when a send starts, so a conversation (re)load mid-stream cannot wipe it.
   const busy = useRef(false);
+  const turnsRef = useRef(turns);
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
 
   useEffect(() => {
     if (!busy.current) setTurns(initial);
@@ -120,9 +124,21 @@ export function useAgentChat(initial: ChatTurn[]) {
     [queryClient],
   );
 
+  /** Asks the last question again in place of the answer that failed or was stopped. */
+  const retry = useCallback(
+    async (conversationId: string, context?: { postingId?: string }) => {
+      const at = turnsRef.current.findLastIndex((t) => t.role === 'user');
+      const asked = turnsRef.current[at]?.parts[0];
+      if (asked?.type !== 'text') return;
+      setTurns((ts) => ts.slice(0, at));
+      await send(conversationId, asked.text, context);
+    },
+    [send],
+  );
+
   const stop = useCallback(() => {
     controller.current?.abort();
   }, []);
 
-  return { turns, streaming, send, stop };
+  return { turns, streaming, send, retry, stop };
 }

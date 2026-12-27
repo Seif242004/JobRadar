@@ -103,6 +103,11 @@ export async function stashOriginal(fromId: string, toId: string): Promise<void>
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+/** Deletes the file kept for a version that is gone. */
+export async function forgetOriginal(id: string): Promise<void> {
+  await run('readwrite', (s) => s.delete(`${KEY}:${id}`));
+}
+
 /** The kept file of any version: the active one's sits under the plain key. */
 export async function loadOriginalOf(id: string, active: boolean): Promise<OriginalFile | null> {
   const value = await run<unknown>('readonly', (s) => s.get(active ? KEY : `${KEY}:${id}`));

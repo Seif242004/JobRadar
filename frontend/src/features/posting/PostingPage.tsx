@@ -24,6 +24,7 @@ import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
+import { useActionBar } from '@/lib/useActionBar';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
 import { editMatches, settled } from '@/features/matches/matchCache';
@@ -130,6 +131,15 @@ function Job({ postingId }: { postingId: string }) {
   const tailorLocally = useCanTailorLocally();
   const [tailoringHere, setTailoringHere] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const bar = useActionBar<HTMLDivElement>(!wide);
+  // This page has no Page frame, so it names the tab, the history entry and the app switcher itself.
+  const shownJob = posting.data ?? knownMatch(queryClient, postingId);
+  const tabName = shownJob
+    ? [shownJob.title, shownJob.companyName].filter(Boolean).join(', ')
+    : en.nav.matches;
+  useEffect(() => {
+    document.title = `${tabName} · ${en.app.titleSuffix}`;
+  }, [tabName]);
 
   const hideCompany = useHideCompany();
   const share = async (job: Posting) => {
@@ -482,7 +492,10 @@ function Job({ postingId }: { postingId: string }) {
 
       {/* Fitts's law on phones: the apply action stays under the thumb, above the bottom bar. */}
       {!wide && (
-        <div className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8">
+        <div
+          ref={bar}
+          className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8"
+        >
           {apply}
         </div>
       )}

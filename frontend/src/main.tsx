@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@/styles/index.css';
 import { App } from '@/app/App';
+import { reloadOnNewRelease } from '@/app/newRelease';
 import { applyTheme, watchSystemTheme } from '@/lib/theme';
 import { scopeStorage } from '@/lib/storageScope';
 import { followPushClicks } from '@/lib/webPush';
@@ -12,6 +13,7 @@ if (import.meta.env.VITE_DEMO_SITE === 'true') scopeStorage('jobradar.demo:');
 applyTheme();
 watchSystemTheme();
 followPushClicks();
+reloadOnNewRelease();
 
 async function start() {
   // GitHub Pages answers a deep link into the demo (/JobRadar/demo/matches) with the real site's 404

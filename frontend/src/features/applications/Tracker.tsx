@@ -30,8 +30,8 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 
 const t = en.applications;
 /**
- * Board columns, in lifecycle order. WITHDRAWN is reachable from the move menu only. Cards move
- * only along the server's state machine: approving and sending happen in the review queue.
+ * Board columns, in lifecycle order. Cards move only along the server's state machine: approving and
+ * sending happen in the review queue.
  */
 const COLUMNS: ApplicationStatus[] = [
   'APPROVED',
@@ -42,6 +42,7 @@ const COLUMNS: ApplicationStatus[] = [
   'OFFER',
   'REJECTED',
   'GHOSTED',
+  'WITHDRAWN',
 ];
 
 /** On a phone the stages stack, the ones that need the person first. */
@@ -54,6 +55,7 @@ const STAGES: ApplicationStatus[] = [
   'APPLIED_MANUALLY',
   'GHOSTED',
   'REJECTED',
+  'WITHDRAWN',
 ];
 
 export function Tracker() {
@@ -63,7 +65,7 @@ export function Tracker() {
   const toast = useToast();
   const all = useQuery({
     queryKey: qk.applications.list(),
-    queryFn: ({ signal }) => applicationsApi.list({}, signal),
+    queryFn: ({ signal }) => applicationsApi.listAll(signal),
   });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),

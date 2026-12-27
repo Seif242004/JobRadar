@@ -14,10 +14,11 @@ import { Icon } from '@/components/ui/Icon';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
-import { fmt } from '@/i18n/fmt';
+import { fmt, plural } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { messageOf } from '@/lib/http/errors';
 import { formatAgeSince } from '@/lib/time';
+import { putBack, useUndoable } from '@/lib/useUndoable';
 import { problemCode, useBulkApprove } from './useBulkApprove';
 
 const t = en.applications;
@@ -152,7 +153,7 @@ export function ReviewQueue() {
           </div>
           {overCap && (
             <p role="alert" className="border-b border-line px-4 py-2 text-sm text-warm">
-              {fmt(t.overCap, { n: remaining })}
+              {plural(remaining, t.overCapOne, t.overCap)}
             </p>
           )}
           {gmailMissing && (
@@ -187,14 +188,14 @@ export function ReviewQueue() {
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
-        title={fmt(t.confirmSendTitle, { n: emails.length })}
+        title={plural(emails.length, t.confirmSendTitleOne, t.confirmSendTitle)}
         footer={
           <>
             <Button onClick={() => setConfirming(false)}>{en.app.cancel}</Button>
             {/* Hold to confirm: these emails leave from the user's Gmail, so a stray tap must not send them. */}
             <HoldButton
               icon="send"
-              label={fmt(t.confirmSend, { n: emails.length })}
+              label={plural(emails.length, t.confirmSendOne, t.confirmSend)}
               holdingLabel={t.holdToSend}
               onConfirm={run}
             />
@@ -212,7 +213,7 @@ export function ReviewQueue() {
         </ul>
         {chosen.length > emails.length && (
           <p className="mt-3 text-sm text-ink-2">
-            {fmt(t.confirmSendOthers, { n: chosen.length - emails.length })}
+            {plural(chosen.length - emails.length, t.confirmSendOthersOne, t.confirmSendOthers)}
           </p>
         )}
       </Dialog>
@@ -233,19 +234,31 @@ function QueueRow({
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(a.coverNote ?? '');
-  const dropFromQueue = () =>
+  const undoable = useUndoable();
+  const editQueue = (fn: (items: Application[]) => Application[]) =>
     queryClient.setQueryData<CursorPage<Application>>(qk.applications.list('PROPOSED'), (old) =>
-      old ? { ...old, items: old.items.filter((x) => x.id !== a.id) } : old,
+      old ? { ...old, items: fn(old.items) } : old,
     );
-  const skip = useMutation({
-    mutationFn: () => applicationsApi.skip(a.id),
-    onSuccess: () => {
-      dropFromQueue();
-      void queryClient.invalidateQueries({ queryKey: qk.applications.all });
-      toast.show(t.skipped, 'success');
-    },
-    onError: (e) => toast.show(messageOf(e), 'error'),
-  });
+  // The row leaves at once, and only reaches the server once Undo has gone. Not a mutation of this row,
+  // which is no longer on the page by then.
+  const skip = () => {
+    const at = queryClient
+      .getQueryData<CursorPage<Application>>(qk.applications.list('PROPOSED'))
+      ?.items.findIndex((x) => x.id === a.id);
+    undoable({
+      message: t.skipped,
+      apply: () => editQueue((items) => items.filter((x) => x.id !== a.id)),
+      revert: () => editQueue((items) => putBack(items, a, at ?? 0)),
+      commit: () => {
+        applicationsApi
+          .skip(a.id)
+          .catch((e: unknown) => {
+            toast.show(messageOf(e), 'error');
+          })
+          .finally(() => void queryClient.invalidateQueries({ queryKey: qk.applications.all }));
+      },
+    });
+  };
   const saveNote = useMutation({
     mutationFn: () => applicationsApi.updateCoverNote(a.id, note.trim()),
     onSuccess: (updated) => {
@@ -326,13 +339,7 @@ function QueueRow({
           <Button size="sm" variant="ghost" icon="pen" onClick={() => setEditing(true)}>
             {a.coverNote ? t.editNote : t.addNote}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="skip"
-            loading={skip.isPending}
-            onClick={() => skip.mutate()}
-          >
+          <Button size="sm" variant="ghost" icon="skip" onClick={skip}>
             {t.skip}
           </Button>
         </div>

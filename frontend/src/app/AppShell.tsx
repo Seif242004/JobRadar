@@ -12,6 +12,7 @@ import { useLiveNotifications } from '@/features/notifications/useLiveNotificati
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { useHideOnScroll } from '@/lib/useHideOnScroll';
+import { clearDrafts } from '@/lib/useDraft';
 import { useOnline } from '@/lib/useOnline';
 import { useViewportLift } from '@/lib/useViewportLift';
 import { GuidedTour } from '@/features/tour/GuidedTour';
@@ -100,7 +101,7 @@ export function AppShell() {
     await navigate('/start');
     // The next person to sign in on this device starts empty.
     queryClient.clear();
-    sessionStorage.removeItem('jobradar.draft.copilot');
+    clearDrafts();
   };
 
   return (

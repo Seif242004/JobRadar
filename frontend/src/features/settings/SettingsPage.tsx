@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { applicationsApi } from '@/api/applications';
 import { labelOf } from '@/api/common';
 import { identityApi } from '@/api/identity';
@@ -22,19 +22,22 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Input, PasswordInput, Select, Switch } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
+import { SaveBar } from '@/components/ui/SaveBar';
+import { applicationsCsv, collectMyData, saveFile } from './exportData';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toastContext';
 import { useProfile } from '@/features/matches/useProfile';
 import { emailsIn, formatSchedule, plainSourceName, sourceName } from '@/features/settings/sources';
+import { withScheme } from '@/features/share/sharedLink';
 import { PreferencesForm } from '@/features/onboarding/PreferencesForm';
 import { formToPrefs, prefsToForm, type PreferencesFormValue } from '@/features/onboarding/prefsForm';
 import { en } from '@/i18n/en';
-import { cn } from '@/lib/cn';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
+import { clearDrafts } from '@/lib/useDraft';
 import { putBack, useUndoable } from '@/lib/useUndoable';
 import { pushBlocker, subscribeToPush } from '@/lib/webPush';
 
@@ -65,6 +68,21 @@ function Section({
 type SettingsTab = 'profile' | 'search' | 'notifications' | 'connections' | 'privacy';
 const TABS: SettingsTab[] = ['profile', 'search', 'notifications', 'connections', 'privacy'];
 
+/** The tab each section is on, so a link such as /settings#gmail opens the section it names. */
+const TAB_OF_SECTION: Record<string, SettingsTab> = {
+  account: 'profile',
+  password: 'profile',
+  appearance: 'profile',
+  preferences: 'search',
+  sources: 'search',
+  channels: 'notifications',
+  alerts: 'notifications',
+  gmail: 'connections',
+  usage: 'privacy',
+  export: 'privacy',
+  danger: 'privacy',
+};
+
 /**
  * Settings a person needs, one group at a time: profile, what to look for, how to be told,
  * connected accounts, and privacy. Operator controls (source health, pause switches) live on
@@ -73,7 +91,14 @@ const TABS: SettingsTab[] = ['profile', 'search', 'notifications', 'connections'
 export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
-  const tab: SettingsTab = TABS.includes(raw as SettingsTab) ? (raw as SettingsTab) : 'profile';
+  const section = useLocation().hash.slice(1);
+  // Google's answer to "Connect Gmail" comes back as ?gmail=..., and its message belongs to that section.
+  const linked = TAB_OF_SECTION[section] ?? (params.has('gmail') ? 'connections' : undefined);
+  const tab: SettingsTab = TABS.includes(raw as SettingsTab) ? (raw as SettingsTab) : (linked ?? 'profile');
+  useEffect(() => {
+    if (!section || !TAB_OF_SECTION[section]) return;
+    document.getElementById(section)?.scrollIntoView({ block: 'start' });
+  }, [section, tab]);
   const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
   const isAdmin = me.data?.roles.includes('ADMIN') ?? false;
   return (
@@ -116,6 +141,7 @@ export function SettingsPage() {
         {tab === 'privacy' && (
           <>
             <UsageSection isAdmin={isAdmin} />
+            <ExportSection />
             <DeleteSection />
           </>
         )}
@@ -296,7 +322,7 @@ function TrackCompanyForm() {
   // A page with no readable board may still list where to send a CV; the server names them.
   const [emails, setEmails] = useState<string[]>([]);
   const track = useMutation({
-    mutationFn: () => ingestionApi.track(url.trim(), company.trim() || undefined),
+    mutationFn: () => ingestionApi.track(withScheme(url.trim()), company.trim() || undefined),
     onSuccess: (source) => {
       const name = sourceName(source.key, source.companyName);
       const isNew = !(queryClient.getQueryData<Source[]>(qk.sources) ?? []).some((s) => s.key === source.key);
@@ -321,7 +347,7 @@ function TrackCompanyForm() {
         e.preventDefault();
         setError(null);
         setEmails([]);
-        if (!/^https?:\/\/\S+\.\S+/i.test(url.trim())) {
+        if (!/^https?:\/\/\S+\.\S+/i.test(withScheme(url.trim()))) {
           setError(en.share.badLink);
           return;
         }
@@ -335,8 +361,10 @@ function TrackCompanyForm() {
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <Field label={t.trackUrl} error={error ?? undefined}>
           <Input
-            type="url"
+            type="text"
             inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
             placeholder="https://"
             value={url}
             onChange={(e) => {
@@ -598,25 +626,7 @@ function PreferencesSection() {
           }}
         >
           <PreferencesForm value={current} onChange={setForm} />
-          {/* Unsaved changes keep Save in reach at the bottom of the screen, above the phone's tab bar. */}
-          <div
-            className={cn(
-              form &&
-                'bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:mx-0 md:px-0',
-            )}
-          >
-            <Button type="submit" variant="primary" disabled={!form} loading={save.isPending}>
-              {en.app.save}
-            </Button>
-            {form && (
-              <>
-                <Button variant="ghost" onClick={() => setForm(null)}>
-                  {t.discard}
-                </Button>
-                <span className="text-sm text-ink-3">{t.unsaved}</span>
-              </>
-            )}
-          </div>
+          <SaveBar dirty={form !== null} saving={save.isPending} onDiscard={() => setForm(null)} />
         </form>
       )}
     </Section>
@@ -641,6 +651,7 @@ function GmailSection() {
       setCallbackError(labelOf(t.gmailErrors, reason ?? 'exchange-failed'));
     }
     const next = new URLSearchParams(params);
+    next.set('tab', 'connections');
     next.delete('gmail');
     next.delete('reason');
     setParams(next, { replace: true, preventScrollReset: true });
@@ -1109,11 +1120,7 @@ function AlertsSection() {
               ))}
             </fieldset>
           )}
-          <div>
-            <Button type="submit" variant="primary" disabled={!edit} loading={save.isPending}>
-              {en.app.save}
-            </Button>
-          </div>
+          <SaveBar dirty={edit !== null} saving={save.isPending} onDiscard={() => setEdit(null)} />
         </form>
       )}
     </Section>
@@ -1251,6 +1258,40 @@ function AppearanceSection() {
   );
 }
 
+/** A copy to keep: everything as one file, or the applications as a table for a spreadsheet. */
+function ExportSection() {
+  const toast = useToast();
+  const day = new Date().toISOString().slice(0, 10);
+  const everything = useMutation({
+    mutationFn: async () => {
+      const data = await collectMyData();
+      saveFile(`jobradar-my-data-${day}.json`, JSON.stringify(data, null, 2), 'application/json');
+    },
+    onSuccess: () => toast.show(t.exported, 'success'),
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  const table = useMutation({
+    mutationFn: async () => {
+      const { items } = await applicationsApi.listAll();
+      saveFile(`jobradar-applications-${day}.csv`, applicationsCsv(items), 'text/csv');
+    },
+    onSuccess: () => toast.show(t.exported, 'success'),
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  return (
+    <Section id="export" title={t.sections.export} lede={t.exportLede}>
+      <div className="flex flex-wrap gap-2">
+        <Button icon="download" loading={everything.isPending} onClick={() => everything.mutate()}>
+          {t.exportAll}
+        </Button>
+        <Button icon="download" loading={table.isPending} onClick={() => table.mutate()}>
+          {t.exportApplications}
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
 function DeleteSection() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1260,6 +1301,7 @@ function DeleteSection() {
     mutationFn: () => identityApi.deleteMe(),
     onSuccess: () => {
       queryClient.clear();
+      clearDrafts();
       void navigate('/sign-in', { replace: true });
     },
     onError: (e) => toast.show(messageOf(e), 'error'),

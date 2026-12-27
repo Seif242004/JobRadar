@@ -23,6 +23,10 @@ export function isTyping(target: EventTarget | null): boolean {
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
+/** A letter pressed in front of a dialog must not leave the page behind it. */
+export const dialogOpen = () =>
+  document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') !== null;
+
 /** Keyboard shortcuts for frequent users (Nielsen #7, flexibility and efficiency of use). */
 export function useShortcuts(enabled: boolean) {
   const navigate = useNavigate();
@@ -30,7 +34,7 @@ export function useShortcuts(enabled: boolean) {
     if (!enabled) return;
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || dialogOpen()) return;
       if (pendingG && Date.now() - pendingG < 1200) {
         pendingG = 0;
         const hit = GO_TO.find((s) => s.key === e.key.toLowerCase());

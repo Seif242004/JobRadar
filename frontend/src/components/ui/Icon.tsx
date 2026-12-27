@@ -36,6 +36,8 @@ const paths = {
   skip: 'M6 5l8 7-8 7zM18 5v14',
   pen: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  retry: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
   info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5M12 8h.01',
   filter: 'M4 6h16M7 12h10M10 18h4',
   share: 'M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9h14v-9h-2',

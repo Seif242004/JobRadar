@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { newIdempotencyKey, request } from '@/lib/http/client';
-import { cursorPage, qs } from './common';
+import { cursorPage, qs, type CursorPage } from './common';
 
 /** application-service via /api/applications/**. */
 export const APPLICATION_STATUSES = [
@@ -178,6 +178,19 @@ export const applicationsApi = {
       `/applications${qs({ status: params.status, limit: params.limit ?? 100, cursor: params.cursor })}`,
       { schema: applicationsPage, signal },
     ),
+  /** Every application, page by page: the tracker and the export must not stop at the first hundred. */
+  listAll: async (signal?: AbortSignal) => {
+    const items: Application[] = [];
+    let cursor: string | null = null;
+    // Twenty pages is two thousand applications; the limit only guards against a cursor that never ends.
+    for (let page = 0; page < 20; page++) {
+      const next: CursorPage<Application> = await applicationsApi.list({ cursor }, signal);
+      items.push(...next.items);
+      cursor = next.nextCursor ?? null;
+      if (!cursor) break;
+    }
+    return { items, nextCursor: null };
+  },
   /** The caller's application for one posting, or null when it is not tracked yet. */
   forPosting: async (postingId: string, signal?: AbortSignal) =>
     (await request(`/applications${qs({ postingId })}`, { schema: applicationsPage, signal })).items[0] ??

@@ -41,10 +41,10 @@ describe('CV studio: My CV', () => {
     await user.click(screen.getByRole('button', { name: 'Add and upload' }));
 
     expect(await screen.findByRole('button', { name: 'Start from the template' })).toBeInTheDocument();
-    const library = screen.getByRole('tablist', { name: 'Your CVs' });
-    expect(within(library).getByRole('tab', { name: /Backend/ })).toHaveAttribute('aria-selected', 'true');
+    const library = screen.getByRole('group', { name: 'Your CVs' });
+    expect(within(library).getByRole('button', { name: /^Backend/ })).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(within(library).getByRole('tab', { name: /My CV/ }));
+    await user.click(within(library).getByRole('button', { name: /My CV/ }));
     expect(
       await screen.findByRole('button', { name: 'Edit Software Engineering Intern' }),
     ).toBeInTheDocument();

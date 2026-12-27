@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
@@ -130,6 +132,16 @@ export function NotificationBell() {
               </li>
             ))}
           </ul>
+        ) : notifications.isPending ? (
+          <div className="flex flex-col gap-3 p-4">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+          </div>
+        ) : !first ? (
+          <div className="p-4">
+            <ErrorState error={notifications.error} onRetry={() => void notifications.refetch()} />
+          </div>
         ) : (
           <p className="px-4 py-6 text-sm text-ink-2">{t.empty}</p>
         )}

@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
-import { bookmarkletHref, isWebLink, readShared, unreadableSite } from './sharedLink';
+import { bookmarkletHref, isWebLink, readShared, unreadableSite, withScheme } from './sharedLink';
 
 const t = en.share;
 
@@ -86,7 +86,7 @@ export function SharePage() {
   const submit = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFieldError(null);
-    const link = url.trim();
+    const link = withScheme(url.trim());
     if (mode === 'link') {
       if (!isWebLink(link)) {
         setFieldError(link ? t.badLink : t.needSomething);
@@ -127,23 +127,15 @@ export function SharePage() {
             hint={t.linkHint}
             error={mode === 'link' ? (fieldError ?? undefined) : undefined}
           >
-            <Input
-              type="url"
-              inputMode="url"
-              autoComplete="url"
+            <PasteInput
               value={url}
-              placeholder="https://"
-              onChange={(e) => {
-                setUrl(e.target.value);
+              onPaste={canPaste && mode === 'link' && !url ? () => void paste() : undefined}
+              onChange={(value) => {
+                setUrl(value);
                 setFieldError(null);
               }}
             />
           </Field>
-          {canPaste && mode === 'link' && !url && (
-            <Button type="button" className="-mt-1 w-fit" onClick={() => void paste()}>
-              {t.paste}
-            </Button>
-          )}
           {mode === 'text' && (
             <>
               <Field label={t.text} hint={t.textHint} error={fieldError ?? undefined}>
@@ -191,6 +183,47 @@ export function SharePage() {
       </Panel>
       <Bookmarklet />
     </Page>
+  );
+}
+
+/** The link box with Paste inside it, where the thumb already is. */
+function PasteInput({
+  value,
+  onChange,
+  onPaste,
+  ...rest
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onPaste: (() => void) | undefined;
+  id?: string;
+}) {
+  return (
+    <div className="relative">
+      <Input
+        type="text"
+        inputMode="url"
+        autoComplete="url"
+        autoCapitalize="none"
+        spellCheck={false}
+        placeholder="https://"
+        value={value}
+        className={onPaste && 'pr-20'}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        {...rest}
+      />
+      {onPaste && (
+        <button
+          type="button"
+          onClick={onPaste}
+          className="absolute inset-y-1 right-1 rounded-xs px-3 text-sm font-medium text-accent-strong hover:bg-raised"
+        >
+          {t.paste}
+        </button>
+      )}
+    </div>
   );
 }
 
