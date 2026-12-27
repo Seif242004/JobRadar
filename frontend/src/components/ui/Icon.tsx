@@ -38,6 +38,7 @@ const paths = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5M12 8h.01',
   filter: 'M4 6h16M7 12h10M10 18h4',
+  share: 'M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9h14v-9h-2',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   help: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01',
   wifiOff:

@@ -199,7 +199,7 @@ export function RadarPage() {
             const next = new URLSearchParams(params);
             if (id) next.set('track', id);
             else next.delete('track');
-            setParams(next, { replace: true });
+            setParams(next, { replace: true, preventScrollReset: true });
             setPicked(null);
           }}
         />
@@ -313,7 +313,7 @@ export function RadarPage() {
             aria-labelledby="picks-title"
           >
             <SectionHead id="picks-title" title={t.picksTitle} hint={t.picksHint} more="/matches?band=TOP" />
-            <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:px-0">
+            <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:px-0">
               {feed.picks.map((m) => (
                 <li key={m.postingId} className="w-[16.5rem] shrink-0 snap-start">
                   <PickCard match={m} onSave={() => actions.toggleSave(m)} />

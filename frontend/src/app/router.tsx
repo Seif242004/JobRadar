@@ -3,7 +3,9 @@ import type { ComponentType } from 'react';
 import {
   createBrowserRouter,
   createMemoryRouter,
+  Outlet,
   redirect,
+  ScrollRestoration,
   type LoaderFunctionArgs,
   type RouteObject,
 } from 'react-router';
@@ -107,6 +109,13 @@ export function preloadScreens() {
 export function routes(queryClient: QueryClient): RouteObject[] {
   return [
     {
+      // A page opens at its top, and Back returns to where the list was left.
+      element: (
+        <>
+          <ScrollRestoration />
+          <Outlet />
+        </>
+      ),
       errorElement: <RouteError />,
       HydrateFallback: BootScreen,
       children: [

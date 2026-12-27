@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { applicationsApi, nextStatuses, type Application, type ApplicationStatus } from '@/api/applications';
 import { labelOf, type CursorPage } from '@/api/common';
@@ -25,6 +25,7 @@ import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { messageOf } from '@/lib/http/errors';
 import { formatAgeSince } from '@/lib/time';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 
 const t = en.applications;
 /**
@@ -42,7 +43,21 @@ const COLUMNS: ApplicationStatus[] = [
   'GHOSTED',
 ];
 
+/** On a phone the stages stack, the ones that need the person first. */
+const STAGES: ApplicationStatus[] = [
+  'OFFER',
+  'INTERVIEW',
+  'REPLIED',
+  'APPROVED',
+  'SENT',
+  'APPLIED_MANUALLY',
+  'GHOSTED',
+  'REJECTED',
+];
+
 export function Tracker() {
+  // Eight columns side by side only make sense with room for a few of them.
+  const board = useMediaQuery('(min-width: 48rem)');
   const queryClient = useQueryClient();
   const toast = useToast();
   const all = useQuery({
@@ -118,20 +133,49 @@ export function Tracker() {
   const tracked = all.data.items.filter((a) => a.status !== 'PROPOSED');
   if (tracked.length === 0) return <EmptyState icon="briefcase" body={t.trackerEmpty} />;
 
+  const cardProps = (a: Application): CardProps => ({
+    app: a,
+    onMove: (id, s) => move.mutate({ id, status: s }),
+    onRetry: (id) => retry.mutate(id),
+    retrying: retry.isPending && retry.variables === a.id,
+  });
+
+  if (!board)
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="text-sm text-ink-3">{t.stageHint}</p>
+        {STAGES.map((status) => {
+          const items = byStatus.get(status) ?? [];
+          if (items.length === 0) return null;
+          return (
+            <section key={status} aria-labelledby={`col-${status}`} data-testid={`column-${status}`}>
+              <h3
+                id={`col-${status}`}
+                className="mb-2 flex items-baseline gap-2 font-sans text-base font-semibold tracking-normal"
+              >
+                {t.statuses[status]}
+                <span className="figure text-xs text-ink-3">{items.length}</span>
+              </h3>
+              <ul className="flex flex-col gap-2">
+                {items.map((a) => (
+                  <li key={a.id}>
+                    <Card {...cardProps(a)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    );
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
       <p className="text-sm text-ink-3">{t.dragHint}</p>
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:px-0">
+        <div className="flex snap-x gap-3 overflow-x-auto pb-4">
           {COLUMNS.map((status) => (
-            <Column
-              key={status}
-              status={status}
-              items={byStatus.get(status) ?? []}
-              onMove={(id, s) => move.mutate({ id, status: s })}
-              onRetry={(id) => retry.mutate(id)}
-              retrying={retry.isPending ? retry.variables : undefined}
-            />
+            <Column key={status} status={status} items={byStatus.get(status) ?? []} cardProps={cardProps} />
           ))}
         </div>
       </DndContext>
@@ -142,15 +186,11 @@ export function Tracker() {
 function Column({
   status,
   items,
-  onMove,
-  onRetry,
-  retrying,
+  cardProps,
 }: {
   status: ApplicationStatus;
   items: Application[];
-  onMove: (id: string, s: ApplicationStatus) => void;
-  onRetry: (id: string) => void;
-  retrying: string | undefined;
+  cardProps: (a: Application) => CardProps;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
@@ -173,7 +213,7 @@ function Column({
       <ul className="flex min-h-24 flex-col gap-2">
         {items.map((a) => (
           <li key={a.id}>
-            <Card app={a} onMove={onMove} onRetry={onRetry} retrying={retrying === a.id} />
+            <DraggableCard {...cardProps(a)} />
           </li>
         ))}
       </ul>
@@ -181,42 +221,51 @@ function Column({
   );
 }
 
-function Card({
-  app,
-  onMove,
-  onRetry,
-  retrying,
-}: {
+interface CardProps {
   app: Application;
   onMove: (id: string, s: ApplicationStatus) => void;
   onRetry: (id: string) => void;
   retrying: boolean;
-}) {
+}
+
+/** A board card: the same card with a grip to drag it by. */
+function DraggableCard(props: CardProps) {
+  const { app } = props;
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: app.id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
+      className={cn('rounded-md', isDragging && 'relative z-10 shadow-[var(--shadow-overlay)]')}
+    >
+      <Card
+        {...props}
+        grip={
+          <button
+            type="button"
+            className="-ml-1 mt-0.5 cursor-grab touch-none rounded-xs text-ink-3 hover:text-ink active:cursor-grabbing"
+            aria-label={fmt(t.moveCard, { title: app.postingTitle ?? app.postingId })}
+            {...listeners}
+            {...attributes}
+          >
+            <Icon name="grip" size={16} />
+          </button>
+        }
+      />
+    </div>
+  );
+}
+
+function Card({ app, onMove, onRetry, retrying, grip }: CardProps & { grip?: ReactNode }) {
   const title = app.postingTitle ?? app.postingId;
   const moves = nextStatuses(app);
   const applyUrl = app.applyUrl ?? (app.channel !== 'EMAIL' ? app.target : null);
   const sendProblem =
     app.status === 'APPROVED' && (app.sendState === 'FAILED' || app.sendState === 'UNCERTAIN');
   return (
-    <article
-      ref={setNodeRef}
-      style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
-      className={cn(
-        'flex flex-col gap-2 rounded-md border border-line bg-surface p-3 text-sm',
-        isDragging && 'relative z-10 shadow-[var(--shadow-overlay)]',
-      )}
-    >
+    <article className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3 text-sm">
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          className="-ml-1 mt-0.5 cursor-grab touch-none rounded-xs text-ink-3 hover:text-ink active:cursor-grabbing"
-          aria-label={fmt(t.moveCard, { title })}
-          {...listeners}
-          {...attributes}
-        >
-          <Icon name="grip" size={16} />
-        </button>
+        {grip}
         <div className="min-w-0 flex-1">
           <Link to={`/postings/${app.postingId}`} className="font-medium text-ink hover:underline">
             {title}
@@ -262,7 +311,7 @@ function Card({
       {moves.length > 0 && (
         <select
           id={`move-${app.id}`}
-          className="h-8 rounded-sm border border-line bg-surface px-2 text-sm text-ink-2"
+          className="h-8 rounded-sm border border-line bg-surface px-2 text-sm text-ink-2 pointer-coarse:h-11 pointer-coarse:text-base"
           value=""
           onChange={(e) => {
             if (e.target.value) onMove(app.id, e.target.value as ApplicationStatus);

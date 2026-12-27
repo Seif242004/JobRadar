@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi, type Posting } from '@/api/ingestion';
@@ -26,6 +26,7 @@ import { useWorkProgress } from '@/lib/motion';
 import { formatAgeSince, formatDate } from '@/lib/time';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
+import { markOpened } from '@/features/matches/opened';
 import { useTailor } from '@/features/cv-studio/useTailor';
 import { useCanTailorLocally } from '@/features/resume/library';
 import { TailorDialog } from '@/features/resume/TailorDialog';
@@ -34,6 +35,7 @@ import { ApplyPanel } from './ApplyPanel';
 import { JobDescription } from './JobDescription';
 import { JobSkills } from './JobSkills';
 import { ScoreBreakdown } from './ScoreBreakdown';
+import { shareJob, shareUrl } from './share';
 
 const t = en.posting;
 
@@ -58,6 +60,10 @@ export function PostingPage() {
     queryFn: ({ signal }) => tailoringApi.list({ postingId }, signal),
     refetchInterval: (q) => (q.state.data?.items.some((v) => v.status === 'PENDING') ? 3000 : false),
   });
+  const loaded = posting.isSuccess;
+  useEffect(() => {
+    if (loaded) markOpened(postingId);
+  }, [loaded, postingId]);
   const latestCv = versions.data?.items.find((v) => v.status === 'READY');
 
   const feedback = useMutation({
@@ -115,6 +121,14 @@ export function PostingPage() {
   const [tailoringHere, setTailoringHere] = useState(false);
   const [emailing, setEmailing] = useState(false);
 
+  const share = async (job: Posting) => {
+    try {
+      if ((await shareJob(job)) === 'copied') toast.show(t.linkCopied, 'success');
+    } catch {
+      toast.show(t.shareFailed, 'error');
+    }
+  };
+
   if (posting.isError) {
     const gone = posting.error instanceof ApiError && posting.error.status === 404;
     return (
@@ -144,6 +158,39 @@ export function PostingPage() {
   const flagged = p ? p.trust.flags.length > 0 || p.trust.lowTrust : false;
 
   const apply = <ApplyPanel postingId={postingId} posting={p} cvVersionId={latestCv?.id ?? null} />;
+
+  const score = match.isPending ? (
+    <Skeleton className="h-48" />
+  ) : m ? (
+    <div className="handoff">
+      <ScoreBreakdown
+        match={m}
+        keywords={
+          latestCv ? { matched: latestCv.matchedKeywords, missing: latestCv.missingKeywords } : undefined
+        }
+      />
+    </div>
+  ) : null;
+
+  const skills = job && <JobSkills job={job} />;
+
+  const description = (
+    <section aria-labelledby="desc" className="flex flex-col gap-2">
+      <h2 id="desc" className="text-xl font-semibold">
+        {t.description}
+      </h2>
+      {p ? (
+        <div className="handoff">
+          <JobDescription text={p.description ?? ''} />
+        </div>
+      ) : (
+        <>
+          {known?.brief && <p className="text-ink-2">{known.brief}</p>}
+          <Skeleton className="h-40" />
+        </>
+      )}
+    </section>
+  );
 
   // One primary action (apply), two quick ones beside it, the rest folded into More (Hick's law).
   const actions = (
@@ -183,6 +230,9 @@ export function PostingPage() {
               icon: 'chat',
               onSelect: () => void navigate(`/copilot?postingId=${encodeURIComponent(postingId)}`),
             },
+            ...(p && shareUrl(p)
+              ? [{ id: 'share', label: t.share, icon: 'share' as const, onSelect: () => void share(p) }]
+              : []),
             { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
@@ -251,38 +301,12 @@ export function PostingPage() {
             </p>
           )}
 
-          {match.isPending ? (
-            <Skeleton className="h-48" />
-          ) : m ? (
-            <div className="handoff">
-              <ScoreBreakdown
-                match={m}
-                keywords={
-                  latestCv
-                    ? { matched: latestCv.matchedKeywords, missing: latestCv.missingKeywords }
-                    : undefined
-                }
-              />
-            </div>
-          ) : null}
-
-          {job && <JobSkills job={job} />}
-
-          <section aria-labelledby="desc" className="flex flex-col gap-2">
-            <h2 id="desc" className="text-xl font-semibold">
-              {t.description}
-            </h2>
-            {p ? (
-              <div className="handoff">
-                <JobDescription text={p.description ?? ''} />
-              </div>
-            ) : (
-              <>
-                {known?.brief && <p className="text-ink-2">{known.brief}</p>}
-                <Skeleton className="h-40" />
-              </>
-            )}
-          </section>
+          {/* On a phone the job itself comes first; what the score is made of follows it. */}
+          {wide && score}
+          {wide && skills}
+          {description}
+          {!wide && skills}
+          {!wide && score}
         </article>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">

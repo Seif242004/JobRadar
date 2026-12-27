@@ -108,6 +108,7 @@ export function CopilotPage() {
         createdRef.current = id;
         queryClient.setQueryData<Conversation>(qk.agent.detail(id), { ...created, messages: [] });
         void navigate(`/copilot/${id}${postingId ? `?postingId=${encodeURIComponent(postingId)}` : ''}`, {
+          preventScrollReset: true,
           replace: true,
         });
       } catch (error) {

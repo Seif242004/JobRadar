@@ -81,7 +81,9 @@ export function SettingsPage() {
       <Tabs
         tabs={TABS.map((id) => ({ id, label: t.tabs[id] }))}
         value={tab}
-        onChange={(id) => setParams(id === 'profile' ? {} : { tab: id }, { replace: true })}
+        onChange={(id) =>
+          setParams(id === 'profile' ? {} : { tab: id }, { replace: true, preventScrollReset: true })
+        }
         label={t.title}
         idPrefix="settings"
       />
@@ -641,7 +643,7 @@ function GmailSection() {
     const next = new URLSearchParams(params);
     next.delete('gmail');
     next.delete('reason');
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   }, [outcome, reason, params, setParams, toast, queryClient]);
 
   const connect = useMutation({
