@@ -43,7 +43,6 @@ const NAV: NavItem[] = [
     to: '/applications',
     tour: 'applications',
     label: en.nav.applications,
-    short: en.nav.short.applications,
     icon: 'briefcase',
     mobile: true,
   },

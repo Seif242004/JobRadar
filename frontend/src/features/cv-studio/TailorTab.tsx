@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { AtsTab } from '@/features/resume/AtsTab';
+import { cn } from '@/lib/cn';
 import { en } from '@/i18n/en';
 import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
@@ -150,7 +151,13 @@ function JobRow({
     ready && cv.atsScore != null ? fmt(t.ats, { n: Math.round(cv.atsScore) }) : null,
   ].filter(Boolean);
   return (
-    <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+    <li
+      className={cn(
+        'flex p-4 sm:flex-row sm:items-center sm:gap-4',
+        // One button fits beside the title on a phone; two do not.
+        ready || failed ? 'flex-col gap-3' : 'items-center gap-4',
+      )}
+    >
       <div className="min-w-0 flex-1">
         <Link to={`/postings/${postingId}`} className="font-medium break-words text-ink hover:underline">
           {title}

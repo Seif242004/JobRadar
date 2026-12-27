@@ -118,7 +118,7 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false, sim
             </a>
           )}
           <ButtonLink to="/applications?tab=tracker" icon="briefcase" aria-label={t.openTracker}>
-            {en.nav.short.applications}
+            {en.nav.applications}
           </ButtonLink>
         </div>
       );

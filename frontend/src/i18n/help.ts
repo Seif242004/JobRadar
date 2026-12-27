@@ -63,7 +63,8 @@ export const help = {
     },
   ],
   shortcutsTitle: 'Keyboard shortcuts',
-  shortcutsLede: 'Press ? anywhere to come back here, or g, then a letter, to jump to a page. Shortcuts pause while you type in a field.',
+  shortcutsLede:
+    'Press ? anywhere to come back here, or g, then a letter, to jump to a page. Shortcuts pause while you type in a field.',
   goTo: 'g then {key}',
   privacyTitle: 'Your data',
   privacy:

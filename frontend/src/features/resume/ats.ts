@@ -485,7 +485,7 @@ export function formatChecks(r: Resume): Check[] {
     id: 'contact',
     weight: 3,
     score: 1 - contactMissing.length / 4,
-    fixes: contactMissing.length ? [`Add ${contactMissing.join(', ')} to the header.`] : [],
+    fixes: contactMissing.length ? [`Add ${contactMissing.join(', ')} under Contact.`] : [],
   });
 
   const hasProfile = r.links.some((l) =>
@@ -594,11 +594,14 @@ export function formatChecks(r: Resume): Check[] {
         .map((d) => DATE_STYLES.find(([, re]) => re.test(d))?.[0] ?? 'other'),
     );
   // Schools often give years only while jobs give months, which is fine: each must be consistent.
-  const workStyles = styleSet([...r.experience, ...r.projects]);
+  // So may projects: "Graduation Project, 2026" beside "Jul 2025 – Oct 2025" is how most CVs are written.
+  const workStyles = styleSet(r.experience);
+  const projectStyles = styleSet(r.projects);
   const schoolStyles = styleSet(r.education);
   const styles = new Set([...workStyles, ...[...schoolStyles].map((x) => (x === 'other' ? x : ''))]);
   styles.delete('');
-  if (schoolStyles.size > 1) styles.add('mixed school dates');
+  for (const own of [schoolStyles, projectStyles]) if (own.size > 1) styles.add('mixed dates');
+  if (projectStyles.has('other')) styles.add('other');
   // A project with its kind written ("Academic Project") needs no dates.
   const datedEntries = [...r.experience, ...r.projects.filter((p) => !p.kind.trim()), ...r.education];
   const undated = datedEntries.filter((e) => !e.start.trim() && !e.end.trim()).length;

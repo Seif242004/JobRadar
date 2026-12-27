@@ -104,13 +104,13 @@ export function AtsTab({
         {picked && posting.isSuccess && !posting.data.description && (
           <p className="text-sm text-warm">{t.noDescription}</p>
         )}
-        <Field label={t.job} hint={t.jobHint}>
-          <Textarea rows={12} value={job} onChange={(e) => setJob(e.target.value)} className="min-h-48" />
+        <Field label={matches.data?.items.length ? t.jobOr : t.job} hint={t.jobHint}>
+          <Textarea rows={7} value={job} onChange={(e) => setJob(e.target.value)} />
         </Field>
       </div>
 
       <div className="flex flex-col gap-4" aria-live="polite">
-        <Panel className="grid grid-cols-3 divide-x divide-line">
+        <Panel className={cn('grid divide-x divide-line', report.keywordScore !== null && 'grid-cols-3')}>
           <Score
             label={report.keywordScore === null ? t.scoreFormatOnly : t.score}
             value={report.score}
@@ -118,8 +118,13 @@ export function AtsTab({
             tone={bandTone[scoreBand]}
             big
           />
-          <Score label={t.keywords} value={report.keywordScore} />
-          <Score label={t.format} value={report.formatScore} />
+          {/* Without a job the score is the format's own, so showing its parts would say it twice. */}
+          {report.keywordScore !== null && (
+            <>
+              <Score label={t.keywords} value={report.keywordScore} />
+              <Score label={t.format} value={report.formatScore} />
+            </>
+          )}
         </Panel>
 
         <Panel className="p-4 md:p-5">

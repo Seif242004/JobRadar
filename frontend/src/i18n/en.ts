@@ -44,8 +44,8 @@ export const en = {
     applications: 'Applications',
     cv: 'CV studio',
     copilot: 'Copilot',
-    /** The phone's bottom bar fits five labels of about eight letters. */
-    short: { applications: 'Tracker', cv: 'CV' },
+    /** The phone's bottom bar fits five labels of about twelve letters. */
+    short: { cv: 'CV' },
     notifications: 'Notifications',
     settings: 'Settings',
     admin: 'Admin',
@@ -195,7 +195,7 @@ export const en = {
     zones: { today: 'Today', week: 'This week', earlier: 'Earlier' },
     centre: 'matches',
     centreOne: 'match',
-    howToRead: 'Closer to the middle is newer. Tap a point or swipe the cards.',
+    howToRead: 'Closer to the middle is newer. Pick a point, or go through the cards.',
     legendLabel: 'What the colours mean',
     cardsLabel: 'Jobs on the radar',
     moreOffScope: '+{n} more in Matches',
@@ -350,7 +350,7 @@ export const en = {
   fields: {
     SOFTWARE: 'Software',
     DATA_AI: 'Data and AI',
-    INFRA: 'Cloud and DevOps',
+    INFRA: 'IT, cloud and DevOps',
     SECURITY: 'Security',
     QA: 'Testing',
     DESIGN: 'Design',

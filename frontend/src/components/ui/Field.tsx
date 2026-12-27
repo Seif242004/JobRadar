@@ -53,8 +53,17 @@ export const PasswordInput = forwardRef<
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  function Textarea({ className, ...rest }, ref) {
-    return <textarea ref={ref} className={cn(control, 'min-h-20 py-2 leading-6', className)} {...rest} />;
+  function Textarea({ className, rows, style, ...rest }, ref) {
+    // Grows with what is typed, so nothing is written or read through a slot; `rows` is where it starts.
+    return (
+      <textarea
+        ref={ref}
+        rows={rows}
+        className={cn(control, 'field-sizing-content max-h-[65svh] min-h-20 py-2 leading-6', className)}
+        style={{ minHeight: rows && rows > 2 ? `${rows * 1.5 + 1.125}rem` : undefined, ...style }}
+        {...rest}
+      />
+    );
   },
 );
 
