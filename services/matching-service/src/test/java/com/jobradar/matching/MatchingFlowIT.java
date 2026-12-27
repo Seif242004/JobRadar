@@ -23,10 +23,13 @@ import com.jobradar.contracts.events.UserDeleted;
 import com.jobradar.matching.application.MatchScorer;
 import com.jobradar.matching.application.ScoreOptions;
 import com.jobradar.matching.application.port.BulletStore;
+import com.jobradar.matching.application.port.MatchFilters;
 import com.jobradar.matching.application.port.MatchStore;
 import com.jobradar.matching.application.port.PostingStore;
 import com.jobradar.matching.application.port.UserProfileStore;
+import com.jobradar.matching.domain.BandWindow;
 import com.jobradar.matching.domain.EligibilityFilter;
+import com.jobradar.matching.domain.FitLevel;
 import com.jobradar.matching.domain.MatchingPreferences;
 import com.jobradar.matching.domain.NearBullet;
 import com.jobradar.matching.domain.PostingSnapshot;
@@ -327,6 +330,18 @@ class MatchingFlowIT {
         // Past the deadline the match goes; past the age limit too, unless the user acted on it.
         String before = matches.stamp(sara.userId());
         assertThat(matches.stamp(sara.userId())).isEqualTo(before);
+        // Skipped or applied to: out of the fit levels and their counts, still under every match.
+        FitLevel level = FitLevel.of(matches.find(sara.userId(), fits.id()).orElseThrow().match().fitScore());
+        for (FeedbackKind done : List.of(FeedbackKind.SKIPPED, FeedbackKind.APPLIED)) {
+            var untouched = matches.counts(sara.userId(), BandWindow.at(now), now);
+            int listed = matches.list(sara.userId(), only(false, level), BandWindow.at(now), null, 10).size();
+            matches.setFeedback(sara.userId(), fits.id(), done);
+            var counts = matches.counts(sara.userId(), BandWindow.at(now), now);
+            assertThat(counts.perFit().get(level)).isEqualTo(untouched.perFit().get(level) - 1);
+            assertThat(counts.total()).isEqualTo(untouched.total());
+            assertThat(matches.list(sara.userId(), only(false, level), BandWindow.at(now), null, 10)).hasSize(listed - 1);
+            matches.clearFeedback(sara.userId(), fits.id());
+        }
         matches.setFeedback(sara.userId(), fits.id(), FeedbackKind.SAVED);
         assertThat(matches.stamp(sara.userId())).as("a saved match is news to the page").isNotEqualTo(before);
         assertThat(matches.stamp(UUID.randomUUID())).startsWith("0 ");
@@ -339,8 +354,17 @@ class MatchingFlowIT {
             assertThat(m.match().ineligibleReason()).isEqualTo("Older than 7 days");
             assertThat(m.match().lastFeedback()).isEqualTo("SAVED");
         });
+        assertThat(matches.list(sara.userId(), only(true, null), BandWindow.at(now), null, 10))
+                .as("a saved job stays under Saved after its age limit")
+                .extracting(m -> m.match().postingId()).contains(fits.id());
+        assertThat(matches.list(sara.userId(), only(false, null), BandWindow.at(now), null, 10)).isEmpty();
         users.delete(sara.userId());
         users.delete(omar.userId());
+    }
+
+    private static MatchFilters only(boolean saved, FitLevel fit) {
+        return new MatchFilters(null, fit, null, null, List.of(), List.of(), false, List.of(), List.of(), List.of(),
+                null, null, false, false, saved);
     }
 
     private static PostingSnapshot dated(Instant seen, String location, Instant deadline) {
