@@ -118,7 +118,7 @@ public class SourceRunner {
     }
 
     /**
-     * A big employer's site keeps a job open for a year or two, and nobody's list shows one that old: with
+     * A big employer's site keeps a job open for a year or two, and nobody can ask for one older than a year: with
      * {@code maxAgeDays} in a source's config, a job published longer ago is not stored. An undated one is kept.
      */
     private List<RawPosting> recent(List<RawPosting> postings, int maxAgeDays) {

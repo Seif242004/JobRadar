@@ -217,7 +217,7 @@ in `application.yml`:
 
 They share three settings. `titleWords` keeps the titles of a field and an early-career word, `skipWords` leaves out
 senior ones before their page is read, and `maxJobsPerRun` caps a run; with `rotate: true` a longer list is read a part
-at a time. Jobs published more than 90 days ago are not stored (`maxAgeDays`): no list shows them. Each is read twice a day. A `429` stops the run and keeps what it gave.
+at a time. Jobs published more than a year ago are not stored (`maxAgeDays`): no one can choose to see them. Each is read twice a day. A `429` stops the run and keeps what it gave.
 
 `LiveSourcesTests` runs the real readers on the real sites, and no build runs it: start the **Sources** workflow with a
 pattern of source keys, such as `careers:|oracle:`, after adding an employer.
