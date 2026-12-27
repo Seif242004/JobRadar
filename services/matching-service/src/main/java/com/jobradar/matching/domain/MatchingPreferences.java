@@ -1,7 +1,9 @@
 package com.jobradar.matching.domain;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -17,6 +19,7 @@ import java.util.Set;
  * @param titleKeywords      when not empty, the title must contain one of these
  * @param maxYearsExperience most years a posting may ask for while entry-level only
  * @param timezone           IANA zone, used for "today" in the stats
+ * @param fields             TECH, FINANCE, BUSINESS, MECHATRONICS; empty means TECH, as before fields existed
  */
 public record MatchingPreferences(
         List<String> roles,
@@ -28,7 +31,8 @@ public record MatchingPreferences(
         List<String> excludeKeywords,
         List<String> titleKeywords,
         int maxYearsExperience,
-        String timezone) {
+        String timezone,
+        List<String> fields) {
 
     /** v1's default age limit: postings older than a week are hidden. */
     public static final int DEFAULT_MAX_AGE_DAYS = 7;
@@ -50,6 +54,22 @@ public record MatchingPreferences(
         titleKeywords = copy(titleKeywords);
         maxYearsExperience = maxYearsExperience <= 0 ? DEFAULT_MAX_YEARS : maxYearsExperience;
         timezone = timezone == null || timezone.isBlank() ? "UTC" : timezone;
+        fields = copy(fields).stream().map(MatchingPreferences::upper).toList();
+    }
+
+    /** Preferences that name no field: tech. */
+    public MatchingPreferences(List<String> roles, List<String> levels, List<String> cities, List<String> remote,
+            List<String> jobTypes, int maxPostingAgeDays, List<String> excludeKeywords, List<String> titleKeywords,
+            int maxYearsExperience, String timezone) {
+        this(roles, levels, cities, remote, jobTypes, maxPostingAgeDays, excludeKeywords, titleKeywords,
+                maxYearsExperience, timezone, List.of());
+    }
+
+    /** The fields the user looks in; never empty. A name this version does not know is left out. */
+    public Set<CareerField> careerFields() {
+        EnumSet<CareerField> known = EnumSet.noneOf(CareerField.class);
+        fields.stream().map(CareerField::parse).filter(Objects::nonNull).forEach(known::add);
+        return known.isEmpty() ? EnumSet.of(CareerField.TECH) : known;
     }
 
     /** Preferences that accept anything (used before a profile has been read). */
@@ -80,7 +100,7 @@ public record MatchingPreferences(
     public boolean onlyExcludesMoreThan(MatchingPreferences before) {
         return excludeKeywords.containsAll(before.excludeKeywords)
                 && new MatchingPreferences(roles, levels, cities, remote, jobTypes, maxPostingAgeDays,
-                        before.excludeKeywords, titleKeywords, maxYearsExperience, timezone).equals(before);
+                        before.excludeKeywords, titleKeywords, maxYearsExperience, timezone, fields).equals(before);
     }
 
     private static List<String> copy(List<String> values) {

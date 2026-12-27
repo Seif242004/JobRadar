@@ -8,12 +8,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Hard filters, ported from v1: trust, deadline, age, Egypt or remote-from-Egypt, level, excluded words,
- * job type. They are deterministic keyword rules on purpose: cheap, explainable, and run before any
+ * the user's fields, job type. They are deterministic keyword rules on purpose: cheap, explainable, and run before any
  * embedding, ranker or LLM call. Whether the role itself suits the user is the fit score's job.
  *
  * <p>v2 adds the structured fields ingestion now provides (remote policy, level, job type, trust); the
@@ -111,7 +112,7 @@ public final class EligibilityFilter {
             Map.entry("DIRECTOR", "LEAD"), Map.entry("EXECUTIVE", "LEAD"));
 
     /** Bump when a rule changes, so matches already on users' lists are checked again (EligibilityRecheck). */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     private EligibilityFilter() {}
 
@@ -221,9 +222,13 @@ public final class EligibilityFilter {
             return Eligibility.rejected("Title matches none of your target roles");
         }
 
-        if (NEVER_TECH_TITLE.matcher(title).find()
-                || (NON_TECH_TITLE.matcher(title).find() && !STRONG_TECH_TITLE.matcher(title).find())) {
-            return Eligibility.rejected("Not a software or tech role");
+        // 3c. The role must be in a field the user looks in.
+        Set<CareerField> wantedFields = user.careerFields();
+        boolean inField = (wantedFields.contains(CareerField.TECH) && isTech(title))
+                || (!wantedFields.equals(Set.of(CareerField.TECH)) && CareerField.suits(title, wantedFields));
+        if (!inField) {
+            return Eligibility.rejected(wantedFields.equals(Set.of(CareerField.TECH)) ? "Not a software or tech role"
+                    : "Not in the fields you chose");
         }
 
         // 4. Job type must be one the user wants.
@@ -236,6 +241,21 @@ public final class EligibilityFilter {
         }
 
         return Eligibility.accepted(where + ", " + jobType + (levelUnknown ? " (level not stated)" : ""));
+    }
+
+    /**
+     * Whether a title is a tech role: it names no other profession, or names one beside a clearly technical word.
+     * A title that names nothing at all is kept.
+     */
+    private static boolean isTech(String title) {
+        if (NEVER_TECH_TITLE.matcher(title).find()) {
+            return false;
+        }
+        if (STRONG_TECH_TITLE.matcher(title).find()) {
+            return true;
+        }
+        Set<CareerField> fields = CareerField.of(title);
+        return !NON_TECH_TITLE.matcher(title).find() && (fields.isEmpty() || fields.contains(CareerField.TECH));
     }
 
     /**

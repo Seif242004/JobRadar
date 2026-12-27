@@ -20,7 +20,7 @@ import java.util.UUID;
  * @param includeRemoteAnywhere with {@code countries}, also keep remote postings that name no country
  * @param kinds        FULL_TIME, PART_TIME, INTERNSHIP, WORKING_STUDENT, GRADUATE_PROGRAM, CONTRACT
  * @param seniorities  STUDENT, ENTRY, JUNIOR, MID, SENIOR, LEAD, UNKNOWN
- * @param fields       SOFTWARE, DATA_AI, INFRA, SECURITY, QA, DESIGN, PRODUCT, BUSINESS, OTHER
+ * @param fields       SOFTWARE, DATA_AI, INFRA, SECURITY, QA, DESIGN, PRODUCT, FINANCE, MECHATRONICS, BUSINESS, OTHER
  * @param company      part of the company name, case ignored; null for any
  * @param postedSince  only postings dated on or after this instant; null for any age
  * @param forStudents  only postings open to students

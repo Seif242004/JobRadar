@@ -3,6 +3,7 @@ package com.jobradar.profile.domain;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,7 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Works out search preferences from what a CV says: the roles its skills point to, and the levels and
+ * Works out search preferences from what a CV says: the field of its degree and skills, the roles those point to, and the levels and
  * kinds of job that fit whether the person is still studying or has graduated.
  *
  * <p>Rules only, no model call, so the same CV always gives the same answer and it costs nothing. The
@@ -30,16 +31,18 @@ public final class CvPreferenceInference {
      * @param jobTypes       kinds of job that fit the stage; empty when the stage is unknown
      * @param stage          what the education section says
      * @param graduationYear the year studies end or ended, when the CV gives one
-     * @param evidence       the skills behind each role, for the page to show why
+     * @param evidence       the skills behind each role, for the page to show why; none for a role the degree points to
+     * @param fields         the field the CV belongs to; empty when it names neither a known degree nor skills
      */
     public record Result(List<String> roles, Set<Level> levels, Set<JobType> jobTypes, Stage stage,
-            Integer graduationYear, Map<String, List<String>> evidence) {
+            Integer graduationYear, Map<String, List<String>> evidence, Set<CareerField> fields) {
 
         public Result {
             roles = List.copyOf(roles);
             levels = levels.isEmpty() ? Set.of() : Set.copyOf(levels);
             jobTypes = jobTypes.isEmpty() ? Set.of() : Set.copyOf(jobTypes);
             evidence = Map.copyOf(evidence);
+            fields = fields.isEmpty() ? Set.of() : Set.copyOf(fields);
         }
 
         public boolean isEmpty() {
@@ -50,7 +53,12 @@ public final class CvPreferenceInference {
     static final int MAX_ROLES = 3;
 
     /** A role and the skills that point to it; a role needs at least {@code minimum} of them. */
-    private record RoleRule(String role, int minimum, List<String> skills) {}
+    private record RoleRule(CareerField field, String role, int minimum, List<String> skills) {
+
+        RoleRule(String role, int minimum, List<String> skills) {
+            this(CareerField.TECH, role, minimum, skills);
+        }
+    }
 
     // Order matters on a tie: the earlier rule wins.
     private static final List<RoleRule> RULES = List.of(
@@ -74,7 +82,56 @@ public final class CvPreferenceInference {
             new RoleRule("Embedded Systems Engineer", 2, List.of("arduino", "embedded", "microcontroller",
                     "rtos", "fpga", "verilog", "vhdl", "raspberry pi", "mips", "assembly")),
             new RoleRule("Graphics Engineer", 2, List.of("opengl", "glsl", "vulkan", "directx", "shader", "shaders",
-                    "unity", "unreal", "blender", "maya", "3d graphics")));
+                    "unity", "unreal", "blender", "maya", "3d graphics")),
+            new RoleRule(CareerField.FINANCE, "Accountant", 2, List.of("accounting", "bookkeeping", "journal entries",
+                    "general ledger", "accounts payable", "accounts receivable", "reconciliation", "reconciliations",
+                    "bank reconciliation", "ifrs", "gaap", "quickbooks", "trial balance", "financial statements", "vat",
+                    "cost accounting", "e-invoicing")),
+            new RoleRule(CareerField.FINANCE, "Financial Analyst", 2, List.of("financial modeling", "financial modelling",
+                    "financial analysis", "valuation", "dcf", "forecasting", "budgeting", "corporate finance",
+                    "financial statements", "variance analysis", "ratio analysis", "bloomberg", "cfa", "equity research",
+                    "investment")),
+            new RoleRule(CareerField.FINANCE, "Auditor", 2, List.of("audit", "auditing", "internal audit",
+                    "external audit", "internal controls", "risk assessment", "compliance", "taxation", "tax")),
+            new RoleRule(CareerField.BUSINESS, "Marketing Specialist", 2, List.of("marketing", "digital marketing", "seo",
+                    "social media", "content creation", "google analytics", "google ads", "meta ads", "branding",
+                    "campaigns", "copywriting", "market research", "hubspot", "canva")),
+            new RoleRule(CareerField.BUSINESS, "Business Analyst", 2, List.of("business analysis", "requirements gathering",
+                    "stakeholder management", "process mapping", "bpmn", "market research", "kpis", "business development",
+                    "swot", "feasibility study", "business plan")),
+            new RoleRule(CareerField.BUSINESS, "HR Specialist", 2, List.of("recruitment", "human resources", "hr",
+                    "onboarding", "talent acquisition", "employee relations", "hris", "payroll", "screening")),
+            new RoleRule(CareerField.BUSINESS, "Supply Chain Specialist", 2, List.of("supply chain", "procurement",
+                    "logistics", "inventory management", "demand planning", "operations management", "lean", "six sigma",
+                    "warehouse management")),
+            new RoleRule(CareerField.BUSINESS, "Sales Executive", 2, List.of("sales", "negotiation", "cold calling",
+                    "lead generation", "account management", "b2b", "crm")),
+            new RoleRule(CareerField.MECHATRONICS, "Automation Engineer", 2, List.of("plc", "scada", "hmi", "tia portal",
+                    "industrial automation", "ladder logic", "modbus", "profinet", "instrumentation", "automation studio")),
+            new RoleRule(CareerField.MECHATRONICS, "Mechatronics Engineer", 2, List.of("mechatronics", "robotics", "ros",
+                    "arduino", "control systems", "sensors", "actuators", "matlab", "simulink", "kinematics", "pid")),
+            new RoleRule(CareerField.MECHATRONICS, "Mechanical Design Engineer", 2, List.of("solidworks", "autocad",
+                    "catia", "inventor", "ansys", "fea", "cad", "3d printing", "cnc", "manufacturing", "thermodynamics")),
+            new RoleRule(CareerField.MECHATRONICS, "Electrical Engineer", 2, List.of("etap", "power systems",
+                    "circuit design", "altium", "pcb", "pcb design", "proteus", "eplan", "motor control",
+                    "power electronics")));
+
+    /** What a degree says about the field, which counts as much as {@link #DEGREE_WEIGHT} skills. */
+    private static final Map<CareerField, Pattern> DEGREES = new EnumMap<>(Map.of(
+            CareerField.TECH, Pattern.compile("computer|software|informatics|information (technology|systems)|artificial intelligence"
+                    + "|data science|cyber|digital media|media engineering"),
+            CareerField.FINANCE, Pattern.compile("financ|accounting|accountancy|banking|\\beconomics\\b|commerce"),
+            CareerField.BUSINESS, Pattern.compile("business|marketing|management|human resources|supply chain|commerce|mass communication"),
+            CareerField.MECHATRONICS, Pattern.compile("mechatronic|mechanical|electrical|automation|robotic|production engineering"
+                    + "|industrial engineering|power engineering|materials engineering|electronics|manufacturing")));
+    private static final int DEGREE_WEIGHT = 3;
+
+    /** What to look for when the degree names the field and the CV lists no skills of a role in it. */
+    private static final Map<CareerField, List<String>> DEGREE_ROLES = Map.of(
+            CareerField.TECH, List.of(),
+            CareerField.FINANCE, List.of("Financial Analyst", "Accountant"),
+            CareerField.BUSINESS, List.of("Business Analyst", "Marketing Specialist"),
+            CareerField.MECHATRONICS, List.of("Mechatronics Engineer", "Automation Engineer"));
 
     private static final String BACKEND = "Backend Developer";
     private static final String JAVA_BACKEND = "Java Backend Developer";
@@ -97,7 +154,7 @@ public final class CvPreferenceInference {
     public static Result infer(Collection<String> texts, Collection<String> education, LocalDate today) {
         // Skills come from the skill lists and work, not from education: "Spring 2024" is a semester.
         String corpus = normalise(String.join(" \n ", texts));
-        Map<String, List<String>> evidence = new LinkedHashMap<>();
+        Map<String, List<String>> all = new LinkedHashMap<>();
         for (RoleRule rule : RULES) {
             List<String> found = new ArrayList<>();
             for (String skill : rule.skills()) {
@@ -106,12 +163,19 @@ public final class CvPreferenceInference {
                 }
             }
             if (found.size() >= rule.minimum()) {
-                evidence.put(rule.role(), found);
+                all.put(rule.role(), found);
             }
         }
-        List<String> roles = rank(evidence);
-
         String school = normalise(String.join(" \n ", education));
+        CareerField field = field(all, school);
+        Map<String, List<String>> evidence = new LinkedHashMap<>(all);
+        // An accountant who knows SQL is suggested accounting work, not data work.
+        RULES.stream().filter(rule -> rule.field() != field).map(RoleRule::role).forEach(evidence::remove);
+        List<String> roles = rank(evidence);
+        if (roles.isEmpty() && field != null) {
+            roles = DEGREE_ROLES.get(field);
+        }
+
         Integer graduationYear = graduationYear(school);
         Stage stage = stage(school, graduationYear, today);
         Set<Level> levels = EnumSet.noneOf(Level.class);
@@ -149,7 +213,23 @@ public final class CvPreferenceInference {
         for (String role : roles) {
             shown.put(role, evidence.getOrDefault(role, mergedStackEvidence(evidence)));
         }
-        return new Result(roles, levels, jobTypes, stage, graduationYear, shown);
+        return new Result(roles, levels, jobTypes, stage, graduationYear, shown, field == null ? Set.of() : Set.of(field));
+    }
+
+    /** The field with the strongest role and degree behind it, the earlier one on a tie; null when nothing points to one. */
+    private static CareerField field(Map<String, List<String>> evidence, String education) {
+        CareerField best = null;
+        int bestScore = 0;
+        for (CareerField field : CareerField.values()) {
+            int score = RULES.stream().filter(rule -> rule.field() == field)
+                    .mapToInt(rule -> evidence.getOrDefault(rule.role(), List.of()).size()).max().orElse(0)
+                    + (DEGREES.get(field).matcher(education).find() ? DEGREE_WEIGHT : 0);
+            if (score > bestScore) {
+                best = field;
+                bestScore = score;
+            }
+        }
+        return best;
     }
 
     /** Roles by how many skills point to them; a frontend plus a backend role become one full-stack role. */

@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * The editable search preferences as one value. Empty lists mean "no restriction" (matching does not
- * filter on that dimension), which is why a freshly registered user still gets matches.
+ * filter on that dimension), which is why a freshly registered user still gets matches; no {@code fields} means tech.
  */
 public record PreferenceValues(
         List<String> roles,
@@ -20,7 +20,8 @@ public record PreferenceValues(
         int maxPostingAgeDays,
         List<String> excludeKeywords,
         String timezone,
-        int dailyApplicationCap) {
+        int dailyApplicationCap,
+        Set<CareerField> fields) {
 
     public static final int DEFAULT_MAX_POSTING_AGE_DAYS = 21;
     public static final String DEFAULT_TIMEZONE = "Africa/Cairo";
@@ -35,6 +36,7 @@ public record PreferenceValues(
             throw new IllegalArgumentException("UNKNOWN is not a remote preference");
         }
         jobTypes = jobTypes == null ? Set.of() : Set.copyOf(jobTypes);
+        fields = fields == null ? Set.of() : Set.copyOf(fields);
         excludeKeywords = Texts.cleanList(excludeKeywords);
         if (maxPostingAgeDays < 1 || maxPostingAgeDays > 365) {
             throw new IllegalArgumentException("maxPostingAgeDays must be between 1 and 365");
@@ -52,6 +54,6 @@ public record PreferenceValues(
 
     public static PreferenceValues defaults() {
         return new PreferenceValues(List.of(), Set.of(), List.of(), Set.of(), Set.of(),
-                DEFAULT_MAX_POSTING_AGE_DAYS, List.of(), DEFAULT_TIMEZONE, DEFAULT_DAILY_APPLICATION_CAP);
+                DEFAULT_MAX_POSTING_AGE_DAYS, List.of(), DEFAULT_TIMEZONE, DEFAULT_DAILY_APPLICATION_CAP, Set.of());
     }
 }

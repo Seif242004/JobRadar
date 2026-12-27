@@ -7,6 +7,7 @@ import com.jobradar.profile.application.port.PreferencesRepository;
 import com.jobradar.profile.domain.Bullet;
 import com.jobradar.profile.domain.BulletSection;
 import com.jobradar.profile.domain.BulletStatus;
+import com.jobradar.profile.domain.CareerField;
 import com.jobradar.profile.domain.CvPreferenceInference;
 import com.jobradar.profile.domain.Education;
 import com.jobradar.profile.domain.HeaderValues;
@@ -17,6 +18,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -96,9 +98,16 @@ public class CvPreferencesService {
             jobTypes = s.jobTypes();
             filled.add("jobTypes");
         }
+        var fields = v.fields();
+        // Only on a fresh account: someone who already looks for tech jobs is not moved to another field by a CV.
+        if (fields.isEmpty() && prefs.onboardingCompletedAt() == null && !s.fields().isEmpty()
+                && !s.fields().equals(Set.of(CareerField.TECH))) {
+            fields = s.fields();
+            filled.add("fields");
+        }
         if (!filled.isEmpty()) {
             prefs.apply(new PreferenceValues(roles, levels, v.cities(), v.remote(), jobTypes, v.maxPostingAgeDays(),
-                    v.excludeKeywords(), v.timezone(), v.dailyApplicationCap()), clock.instant());
+                    v.excludeKeywords(), v.timezone(), v.dailyApplicationCap(), fields), clock.instant());
             changes.record(userId, ProfileSection.PREFERENCES);
         }
         return new Filled(filled, s);

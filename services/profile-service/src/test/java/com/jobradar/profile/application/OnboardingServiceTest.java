@@ -49,7 +49,7 @@ class OnboardingServiceTest {
         PreferenceValues d = PreferenceValues.defaults();
         preferences = Preferences.create(userId, new PreferenceValues(List.of("Backend Engineer"), d.levels(),
                 d.cities(), d.remote(), d.jobTypes(), d.maxPostingAgeDays(), d.excludeKeywords(), d.timezone(),
-                d.dailyApplicationCap()), NOW);
+                d.dailyApplicationCap(), d.fields()), NOW);
         when(preferencesRepository.findById(userId)).thenReturn(Optional.of(preferences));
         when(tracks.countByUserId(userId)).thenReturn(1L);
     }

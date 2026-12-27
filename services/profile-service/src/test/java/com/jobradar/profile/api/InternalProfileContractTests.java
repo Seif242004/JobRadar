@@ -19,6 +19,7 @@ import com.jobradar.profile.application.view.PreferencesView;
 import com.jobradar.profile.application.view.ProfileView;
 import com.jobradar.profile.application.view.TrackView;
 import com.jobradar.profile.application.view.WatchlistView;
+import com.jobradar.profile.domain.CareerField;
 import com.jobradar.profile.domain.BulletSection;
 import com.jobradar.profile.domain.BulletSource;
 import com.jobradar.profile.domain.BulletStatus;
@@ -85,7 +86,7 @@ class InternalProfileContractTests {
         var preferences = new PreferencesView(List.of("Backend Engineer"), List.of(Level.INTERN, Level.JUNIOR),
                 List.of("Cairo"), List.of(RemotePolicy.REMOTE, RemotePolicy.HYBRID),
                 List.of(JobType.FULL_TIME, JobType.INTERNSHIP), 21, List.of("senior"), "Africa/Cairo", 10,
-                Instant.parse("2026-12-01T12:00:00Z"));
+                Instant.parse("2026-12-01T12:00:00Z"), List.of(CareerField.TECH, CareerField.FINANCE));
         var bullet = new BulletView(BULLET, BulletSection.EXPERIENCE, "Acme - Backend Intern",
                 "Built 15+ REST services with Spring Boot.", List.of("spring-boot"), List.of("Spring Boot"),
                 List.of("15+"), 3, 0, BulletStatus.ACTIVE, BulletSource.MANUAL, NOW);

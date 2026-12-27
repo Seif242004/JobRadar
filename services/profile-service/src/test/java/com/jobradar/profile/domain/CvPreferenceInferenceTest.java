@@ -103,4 +103,65 @@ class CvPreferenceInferenceTest {
                 "Flutter Dart", "Arduino embedded", "OpenGL GLSL"), List.of(), DEC_2026);
         assertThat(r.roles()).hasSize(3);
     }
+
+    /** Invented CVs, one for each field, with the wording such CVs use. */
+    @Test
+    void aFinanceCvIsReadAsFinance() {
+        var r = CvPreferenceInference.infer(
+                List.of("Prepared journal entries and bank reconciliation for 3 clients under IFRS",
+                        "Built a DCF valuation of a listed company", "Excel, SQL, Power BI, QuickBooks, financial modeling"),
+                List.of("Cairo University", "BSc Accounting and Finance", "2022 - 2026"), DEC_2026);
+
+        assertThat(r.fields()).containsExactly(CareerField.FINANCE);
+        assertThat(r.roles()).containsExactly("Accountant", "Financial Analyst");
+        assertThat(r.jobTypes()).containsExactly(JobType.FULL_TIME);
+    }
+
+    @Test
+    void aBusinessCvIsReadAsBusiness() {
+        var r = CvPreferenceInference.infer(
+                List.of("Ran social media campaigns for a student club, 12k followers", "SEO, Google Ads, Canva, Excel",
+                        "Market research with 200 respondents"),
+                List.of("BSc Business Administration, Marketing major", "Expected 2027"), DEC_2026);
+
+        assertThat(r.fields()).containsExactly(CareerField.BUSINESS);
+        assertThat(r.roles()).containsExactly("Marketing Specialist");
+    }
+
+    @Test
+    void aMechatronicsCvIsReadAsMechatronicsThoughItNamesPython() {
+        var r = CvPreferenceInference.infer(
+                List.of("Programmed a Siemens PLC with TIA Portal and an HMI for a bottling line",
+                        "SolidWorks, AutoCAD, MATLAB, Simulink, Arduino, Python, C++"),
+                List.of("German University in Cairo", "BSc Mechatronics Engineering", "2022 - 2027"), DEC_2026);
+
+        assertThat(r.fields()).containsExactly(CareerField.MECHATRONICS);
+        assertThat(r.roles()).containsExactlyInAnyOrder("Automation Engineer", "Mechatronics Engineer",
+                "Mechanical Design Engineer");
+    }
+
+    @Test
+    void aDegreeAloneSuggestsTheRolesOfItsField() {
+        var r = CvPreferenceInference.infer(List.of("Microsoft Office"), List.of("Faculty of Commerce, Accounting, 2021 - 2025"),
+                DEC_2026);
+
+        assertThat(r.fields()).containsExactly(CareerField.FINANCE);
+        assertThat(r.roles()).containsExactly("Financial Analyst", "Accountant");
+    }
+
+    @Test
+    void aSoftwareCvStaysTechWhateverItsProjectsWereAbout() {
+        var r = CvPreferenceInference.infer(
+                List.of("Java, Spring Boot, Kafka, PostgreSQL", "Built an inventory management and sales forecasting service",
+                        "Arduino, sensors"),
+                List.of("BSc Computer Engineering", "2022 - 2027"), DEC_2026);
+
+        assertThat(r.fields()).containsExactly(CareerField.TECH);
+        assertThat(r.roles()).first().isEqualTo("Java Backend Developer");
+    }
+
+    @Test
+    void aCvThatNamesNothingHasNoField() {
+        assertThat(CvPreferenceInference.infer(List.of("Hard worker"), List.of(), DEC_2026).fields()).isEmpty();
+    }
 }

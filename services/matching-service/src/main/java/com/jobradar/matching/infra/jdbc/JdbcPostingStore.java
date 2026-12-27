@@ -34,7 +34,7 @@ class JdbcPostingStore implements PostingStore {
 
     /** The columns for lists and details: the description only where the brief is not stored yet. */
     static final String LIST_COLUMNS = COLUMNS.replace("p.description,",
-            "case when p.facets_version >= " + PostingFacets.VERSION + " then null else p.description end as description,")
+            "case when p.facets_version >= " + PostingFacets.TEXT_VERSION + " then null else p.description end as description,")
             + ", p.brief";
 
     /** The columns the first pass of the filters reads. */
@@ -272,10 +272,11 @@ class JdbcPostingStore implements PostingStore {
     /** The stored facets, or freshly read ones for a row the backfill has not reached yet. */
     static PostingFacets facets(ResultSet rs, PostingSnapshot posting) throws SQLException {
         int version = rs.getInt("facets_version");
-        if (rs.wasNull() || version < PostingFacets.VERSION) {
+        if (rs.wasNull() || version < PostingFacets.TEXT_VERSION) {
             return PostingFacets.of(posting);
         }
-        return new PostingFacets(rs.getString("kind"), rs.getString("seniority"), rs.getString("field"),
+        String field = version < PostingFacets.VERSION ? PostingFacets.fieldOf(posting.title()) : rs.getString("field");
+        return new PostingFacets(rs.getString("kind"), rs.getString("seniority"), field,
                 rs.getBoolean("for_students"), rs.getString("salary_text"), rs.getString("country"));
     }
 
@@ -285,14 +286,43 @@ class JdbcPostingStore implements PostingStore {
         return stored != null ? stored : PostingBrief.of(posting.description());
     }
 
+    /** Rows whose text was already read need only their title: the text of 6,000 postings is 25 MB. */
+    private int backfillFields(int batch) {
+        List<Map.Entry<UUID, String>> todo = jdbc.sql("""
+                select posting_id, title from posting_embedding
+                where facets_version >= :text and facets_version < :version order by posting_id limit :limit
+                """)
+                .param("text", PostingFacets.TEXT_VERSION)
+                .param("version", PostingFacets.VERSION)
+                .param("limit", batch)
+                .query((rs, n) -> Map.entry(rs.getObject("posting_id", UUID.class), rs.getString("title")))
+                .list();
+        if (!todo.isEmpty()) {
+            jdbc.sql("""
+                    update posting_embedding p set field = v.field, facets_version = :version
+                    from unnest(cast(:ids as uuid[]), cast(:fields as text[])) as v (id, field)
+                    where p.posting_id = v.id
+                    """)
+                    .param("version", PostingFacets.VERSION)
+                    .param("ids", todo.stream().map(e -> e.getKey().toString()).toArray(String[]::new))
+                    .param("fields", todo.stream().map(e -> PostingFacets.fieldOf(e.getValue())).toArray(String[]::new))
+                    .update();
+        }
+        return todo.size();
+    }
+
     @Override
     public int backfillFacets(int batch) {
+        int fields = backfillFields(batch);
+        if (fields > 0) {
+            return fields;
+        }
         List<PostingSnapshot> todo = jdbc.sql("select " + COLUMNS + """
                  from posting_embedding p
                 where p.facets_version is null or p.facets_version < :version
                 order by p.posting_id limit :limit
                 """)
-                .param("version", PostingFacets.VERSION)
+                .param("version", PostingFacets.TEXT_VERSION)
                 .param("limit", batch)
                 .query((rs, n) -> map(rs))
                 .list();
