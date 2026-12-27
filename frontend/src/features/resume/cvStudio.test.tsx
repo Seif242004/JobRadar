@@ -46,7 +46,7 @@ describe('CV studio: My CV', () => {
 
     await user.click(within(library).getByRole('button', { name: /My CV/ }));
     expect(
-      await screen.findByRole('button', { name: 'Edit Software Engineering Intern' }),
+      await screen.findByRole('button', { name: /^Edit Software Engineering Intern/ }),
     ).toBeInTheDocument();
     expect(stored()?.name).toBe(sampleResume().name);
   });
@@ -56,16 +56,17 @@ describe('CV studio: My CV', () => {
     saveResume(sampleResume());
     const user = userEvent.setup();
     renderRoute('/cv?tab=resume');
-    await user.click(await screen.findByRole('button', { name: 'Edit Software Engineering Intern' }));
+    await user.click(await screen.findByRole('button', { name: /^Edit Software Engineering Intern/ }));
     expect(screen.getByLabelText('Bullet 1')).toHaveValue(sampleResume().experience[0]!.bullets[0]);
 
-    const row = screen.getByRole('button', { name: 'Edit Software Engineering Intern' }).closest('li')!;
+    const row = screen.getByRole('button', { name: /^Edit Software Engineering Intern/ }).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: /^More for/ }));
     await user.click(within(row).getByRole('button', { name: 'Remove' }));
     expect(
-      screen.queryByRole('button', { name: 'Edit Software Engineering Intern' }),
+      screen.queryByRole('button', { name: /^Edit Software Engineering Intern/ }),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByRole('button', { name: 'Edit Software Engineering Intern' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Edit Software Engineering Intern/ })).toBeInTheDocument();
   });
 
   it('checks the CV against a pasted job and lists missing keywords', async () => {

@@ -22,6 +22,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
+import { deviceZone } from '@/lib/time';
 import { splitList, useDraft } from '@/lib/useDraft';
 
 const t = en.onboarding;
@@ -43,8 +44,21 @@ export function OnboardingPage() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 md:px-8">
       <div className="flex flex-col gap-4">
         <h1 className="text-3xl font-semibold">{t.title}</h1>
+        {/* On a phone five numbered names took three rows; one line and a bar say the same. */}
+        <div className="flex flex-col gap-2 sm:hidden">
+          <p className="text-sm text-ink-2">
+            {fmt(t.stepLabel, { n: index + 1, total: STEPS.length })}
+            <span aria-hidden> · </span>
+            <span className="font-semibold text-ink">{t.steps[step]}</span>
+          </p>
+          <div aria-hidden className="grid grid-cols-5 gap-1">
+            {STEPS.map((s, i) => (
+              <span key={s} className={cn('h-1 rounded-full', i <= index ? 'bg-accent' : 'bg-line-strong')} />
+            ))}
+          </div>
+        </div>
         <ol
-          className="flex flex-wrap gap-x-6 gap-y-2"
+          className="flex flex-wrap gap-x-6 gap-y-2 max-sm:hidden"
           aria-label={fmt(t.stepLabel, { n: index + 1, total: STEPS.length })}
         >
           {STEPS.map((s, i) => (
@@ -392,7 +406,12 @@ function HeaderStep({
           const mailError = emailProblem(form.email);
           setError(nameError);
           setEmailError(mailError);
-          if (nameError || mailError) return;
+          if (nameError || mailError) {
+            requestAnimationFrame(() => {
+              document.querySelector<HTMLElement>('main [aria-invalid="true"]')?.focus();
+            });
+            return;
+          }
           save.mutate();
         }}
       />
@@ -415,7 +434,7 @@ const DEFAULT_PREFS: PreferencesInput = {
   jobTypes: ['FULL_TIME', 'INTERNSHIP', 'WORKING_STUDENT'],
   maxPostingAgeDays: 21,
   excludeKeywords: ['senior', 'lead'],
-  timezone: 'Africa/Cairo',
+  timezone: deviceZone(),
   dailyApplicationCap: 10,
 };
 

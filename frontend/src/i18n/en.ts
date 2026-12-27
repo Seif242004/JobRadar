@@ -740,6 +740,7 @@ export const en = {
     unarchive: 'Restore',
     archived: 'Archived',
     showArchived: 'Show archived',
+    changeBullet: 'More for this bullet',
     moveUp: 'Move up',
     moveDown: 'Move down',
     draftsWaiting: '{n} drafts to confirm',
@@ -948,7 +949,8 @@ export const en = {
     removeLink: 'Remove link',
     moveUp: 'Move up',
     moveDown: 'Move down',
-    expand: 'Edit {name}',
+    edit: 'Edit',
+    moreFor: 'More for {name}',
     untitled: {
       education: 'New school',
       experience: 'New experience',
@@ -1290,6 +1292,7 @@ export const en = {
     },
     followLede: 'Paste a company careers page and JobRadar checks it every hour for new roles.',
     followingTitle: 'Where JobRadar looks',
+    followingCount: 'Where JobRadar looks ({n} places)',
     plainStatus: {
       on: 'First check soon',
       checked: 'Checked {ago}',

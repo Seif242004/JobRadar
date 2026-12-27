@@ -36,7 +36,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { ApiError, messageOf } from '@/lib/http/errors';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
-import { formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
+import { deviceZone, formatAgeSince, formatDate, formatDateTime } from '@/lib/time';
 import { clearDrafts } from '@/lib/useDraft';
 import { putBack, useUndoable } from '@/lib/useUndoable';
 import { pushBlocker, subscribeToPush } from '@/lib/webPush';
@@ -177,34 +177,40 @@ function FollowCompaniesSection() {
   return (
     <Section id="sources" title={t.sections.follow} lede={t.followLede}>
       <TrackCompanyForm />
-      <h3 className="mt-6 mb-2 text-base font-semibold">{t.followingTitle}</h3>
-      {sources.isPending ? (
-        <Skeleton className="h-24" />
-      ) : sources.isError ? (
-        <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
-      ) : list.length === 0 ? (
-        <EmptyState body={t.sourcesEmpty} />
-      ) : (
-        <ul className="grid gap-x-6 sm:grid-cols-2">
-          {list.map((s) => (
-            <li
-              key={s.key}
-              className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm"
-            >
-              <span className="min-w-0 truncate">{plainSourceName(s.key, s.companyName)}</span>
-              <span className="shrink-0 text-ink-3">
-                {s.paused || s.health === 'PAUSED'
-                  ? t.plainStatus.paused
-                  : s.health === 'NEEDS_SETUP' || !s.configured
-                    ? t.plainStatus.setup
-                    : s.lastRunAt
-                      ? fmt(t.plainStatus.checked, { ago: formatAgeSince(s.lastRunAt) })
-                      : t.plainStatus.on}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Dozens of names nobody edits: one line says how many, a tap lists them. */}
+      <details className="group mt-6">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+          <Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" />
+          {list.length > 0 ? fmt(t.followingCount, { n: list.length }) : t.followingTitle}
+        </summary>
+        {sources.isPending ? (
+          <Skeleton className="h-24" />
+        ) : sources.isError ? (
+          <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />
+        ) : list.length === 0 ? (
+          <EmptyState body={t.sourcesEmpty} />
+        ) : (
+          <ul className="grid gap-x-6 sm:grid-cols-2">
+            {list.map((s) => (
+              <li
+                key={s.key}
+                className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm"
+              >
+                <span className="min-w-0 truncate">{plainSourceName(s.key, s.companyName)}</span>
+                <span className="shrink-0 text-ink-3">
+                  {s.paused || s.health === 'PAUSED'
+                    ? t.plainStatus.paused
+                    : s.health === 'NEEDS_SETUP' || !s.configured
+                      ? t.plainStatus.setup
+                      : s.lastRunAt
+                        ? fmt(t.plainStatus.checked, { ago: formatAgeSince(s.lastRunAt) })
+                        : t.plainStatus.on}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
     </Section>
   );
 }
@@ -690,9 +696,9 @@ function GmailSection() {
       ) : !gmail.data.configured ? (
         <p className="text-ink-2">{t.gmailNotConfigured}</p>
       ) : gmail.data.linked ? (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <p className="break-words text-ink">
+            <p className="text-ink wrap-anywhere">
               {fmt(t.gmailSendingAs, { sender: gmail.data.sender ?? t.gmailYourAccount })}
             </p>
             {gmail.data.linkedAt && (
@@ -701,12 +707,17 @@ function GmailSection() {
               </p>
             )}
           </div>
-          <Button variant="secondary" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+          <Button
+            variant="secondary"
+            className="self-start sm:self-auto"
+            loading={disconnect.isPending}
+            onClick={() => disconnect.mutate()}
+          >
             {t.gmailDisconnect}
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 text-ink-2">{t.gmailNotLinked}</p>
           <Button
             variant="primary"
@@ -729,8 +740,12 @@ function ChannelsSection() {
     queryKey: qk.channels,
     queryFn: ({ signal }) => notificationsApi.channels(signal),
   });
-  const [kind, setKind] = useState<(typeof TYPED_CHANNEL_KINDS)[number]>('NTFY');
-  const [target, setTarget] = useState('');
+  const [kind, setKind] = useState<(typeof TYPED_CHANNEL_KINDS)[number]>('EMAIL');
+  const [typed, setTarget] = useState<string | null>(null);
+  const me = useQuery({ queryKey: qk.me, queryFn: ({ signal }) => identityApi.me(signal) });
+  // Email is what nearly everyone adds first, and to the address they signed up with.
+  const ownEmail = channels.data?.some((c) => c.kind === 'EMAIL') ? '' : (me.data?.email ?? '');
+  const target = typed ?? (kind === 'EMAIL' ? ownEmail : '');
 
   const update = useMutation({
     mutationFn: (c: Channel) => notificationsApi.updateChannel(c),
@@ -751,7 +766,7 @@ function ChannelsSection() {
     mutationFn: () => notificationsApi.addChannel({ kind, target: target.trim(), enabled: true }),
     onSuccess: (c) => {
       queryClient.setQueryData<Channel[]>(qk.channels, (old) => [...(old ?? []), c]);
-      setTarget('');
+      setTarget(null);
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
   });
@@ -829,7 +844,10 @@ function ChannelsSection() {
           <Field label={t.addChannel}>
             <Select
               value={kind}
-              onChange={(e) => setKind(e.target.value as (typeof TYPED_CHANNEL_KINDS)[number])}
+              onChange={(e) => {
+                setKind(e.target.value as (typeof TYPED_CHANNEL_KINDS)[number]);
+                setTarget(null);
+              }}
             >
               {TYPED_CHANNEL_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -1030,7 +1048,11 @@ function AlertsSection() {
               checked={Boolean(value.quietHours)}
               label={t.quietOn}
               onChange={(on) =>
-                setEdit({ ...value, quietHours: on ? { start: '22:00', end: '07:00' } : null })
+                setEdit({
+                  ...value,
+                  quietHours: on ? { start: '22:00', end: '07:00' } : null,
+                  timezone: deviceZone(),
+                })
               }
             />
             <span className="text-ink">{t.quietOn}</span>

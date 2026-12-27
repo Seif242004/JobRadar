@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   SECTIONS,
   isActive,
@@ -12,11 +12,13 @@ import {
 } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
+import { OverflowMenu } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
+import { byRole } from './byRole';
 import { messageOf } from '@/lib/http/errors';
 import { DraftList } from './DraftList';
 
@@ -90,11 +92,11 @@ export function BulletsTab({ profile }: { profile: Profile }) {
     onSettled: () => optimism.settle(),
   });
 
-  const move = (section: Section, index: number, delta: -1 | 1) => {
+  /** Up and down stay inside one role: the order of its bullets on the CV. */
+  const move = (section: Section, among: Bullet[], index: number, delta: -1 | 1) => {
     const ids = profile.bullets.filter((b) => b.section === section && !isDraft(b)).map((b) => b.id);
-    const visible = bySection.get(section) ?? [];
-    const from = ids.indexOf(visible[index]?.id ?? '');
-    const to = ids.indexOf(visible[index + delta]?.id ?? '');
+    const from = ids.indexOf(among[index]?.id ?? '');
+    const to = ids.indexOf(among[index + delta]?.id ?? '');
     if (from < 0 || to < 0) return;
     const a = ids[from];
     const b = ids[to];
@@ -105,6 +107,10 @@ export function BulletsTab({ profile }: { profile: Profile }) {
   };
 
   const total = profile.bullets.filter(isActive).length;
+  const roles = useMemo(
+    () => [...new Set(profile.bullets.flatMap((b) => (b.group?.trim() ? [b.group.trim()] : [])))],
+    [profile.bullets],
+  );
 
   return (
     <div className="flex flex-col gap-8">
@@ -136,6 +142,7 @@ export function BulletsTab({ profile }: { profile: Profile }) {
 
       {adding && (
         <NewBulletForm
+          roles={roles}
           onDone={() => {
             setAdding(false);
           }}
@@ -153,22 +160,36 @@ export function BulletsTab({ profile }: { profile: Profile }) {
               {t.sections[section]}{' '}
               <span className="text-base font-normal text-ink-3 figure">{bullets.length}</span>
             </h2>
-            <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
-              {bullets.map((b, i) => (
-                <BulletRow
-                  key={b.id}
-                  bullet={b}
-                  first={i === 0}
-                  last={i === bullets.length - 1}
-                  onMove={(delta) => {
-                    move(section, i, delta);
-                  }}
-                  onArchive={() => {
-                    archive.mutate(b);
-                  }}
-                />
+            <div className="flex flex-col divide-y divide-line-strong rounded-lg border border-line bg-surface">
+              {byRole(bullets).map(({ role, items }) => (
+                <div key={role}>
+                  {role && (
+                    <h3
+                      dir="auto"
+                      className="px-4 pt-3 font-sans text-sm font-semibold tracking-normal text-ink-2"
+                    >
+                      {role}
+                    </h3>
+                  )}
+                  <ul className="flex flex-col divide-y divide-line">
+                    {items.map((b, i) => (
+                      <BulletRow
+                        key={b.id}
+                        bullet={b}
+                        first={i === 0}
+                        last={i === items.length - 1}
+                        onMove={(delta) => {
+                          move(section, items, i, delta);
+                        }}
+                        onArchive={() => {
+                          archive.mutate(b);
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </section>
         );
       })}
@@ -221,7 +242,6 @@ function BulletRow({
   return (
     <li className={cn('flex items-start gap-3 px-4 py-3', isArchived(bullet) && 'opacity-60')}>
       <div className="min-w-0 flex-1">
-        {bullet.group && <p className="text-sm text-ink-3">{bullet.group}</p>}
         {editing ? (
           <form
             className="mt-1 flex flex-col gap-2"
@@ -279,37 +299,45 @@ function BulletRow({
       </div>
       {!editing && (
         <div className="flex shrink-0 items-center">
-          <IconButton icon="arrowUp" size="sm" label={t.moveUp} disabled={first} onClick={() => onMove(-1)} />
-          <IconButton
-            icon="arrowDown"
-            size="sm"
-            label={t.moveDown}
-            disabled={last}
-            onClick={() => onMove(1)}
-          />
           {!isArchived(bullet) && (
             <IconButton
               icon="pen"
-              size="sm"
               label={en.app.edit}
               onClick={() => {
                 setEditing(true);
               }}
             />
           )}
-          <IconButton
-            icon="archive"
-            size="sm"
-            label={isArchived(bullet) ? t.unarchive : t.archive}
-            onClick={onArchive}
-          />
+          <OverflowMenu
+            quiet
+            label={t.changeBullet}
+            items={[
+              ...(first
+                ? []
+                : [{ id: 'up', label: t.moveUp, icon: 'arrowUp' as const, onSelect: () => onMove(-1) }]),
+              ...(last
+                ? []
+                : [{ id: 'down', label: t.moveDown, icon: 'arrowDown' as const, onSelect: () => onMove(1) }]),
+              {
+                id: 'archive',
+                label: isArchived(bullet) ? t.unarchive : t.archive,
+                icon: 'archive',
+                onSelect: onArchive,
+              },
+            ]}
+          >
+            <span aria-hidden className="text-lg leading-none">
+              ⋯
+            </span>
+          </OverflowMenu>
         </div>
       )}
     </li>
   );
 }
 
-function NewBulletForm({ onDone }: { onDone: () => void }) {
+function NewBulletForm({ roles, onDone }: { roles: string[]; onDone: () => void }) {
+  const listId = useId();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [section, setSection] = useState<Section>('EXPERIENCE');
@@ -350,12 +378,18 @@ function NewBulletForm({ onDone }: { onDone: () => void }) {
       </Field>
       <Field label={t.group}>
         <Input
+          list={listId}
           value={group}
           onChange={(e) => {
             setGroup(e.target.value);
           }}
         />
       </Field>
+      <datalist id={listId}>
+        {roles.map((r) => (
+          <option key={r} value={r} />
+        ))}
+      </datalist>
       <Field label={t.text} className="sm:col-span-2">
         <Textarea
           rows={3}

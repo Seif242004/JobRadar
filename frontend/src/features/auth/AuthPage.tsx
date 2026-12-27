@@ -12,6 +12,9 @@ const t = en.auth;
 const MOCK = import.meta.env.VITE_API_MOCK === 'true';
 const DEMO = DEMO_ACCOUNT;
 
+/** A phone must not capitalise or correct an address or a code. */
+const EMAIL_KEYS = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
+
 type Errors = Partial<Record<'email' | 'password' | 'displayName' | 'inviteCode', string>>;
 
 function validate(values: Record<string, string>, fields: (keyof Errors)[]): Errors {
@@ -23,6 +26,14 @@ function validate(values: Record<string, string>, fields: (keyof Errors)[]): Err
     else if (f === 'password' && v.length < 10) errors[f] = t.shortPassword;
   }
   return errors;
+}
+
+/** Puts the cursor in the first field that needs another look, with what is wrong read out with it. */
+function focusFirstWrong(form: HTMLFormElement) {
+  // After the errors have rendered, so the field already points at its message.
+  requestAnimationFrame(() => {
+    form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  });
 }
 
 /** Only allow same-app redirects after sign-in. */
@@ -89,7 +100,10 @@ export function SignInPage() {
     e.preventDefault();
     const found = validate(values, ['email', 'password']);
     setErrors(found);
-    if (Object.values(found).some(Boolean)) return;
+    if (Object.values(found).some(Boolean)) {
+      focusFirstWrong(e.currentTarget);
+      return;
+    }
     await signIn(values.email.trim(), values.password);
   };
 
@@ -110,7 +124,9 @@ export function SignInPage() {
         <Field label={t.email} error={errors.email}>
           <Input
             type="email"
-            autoComplete="email"
+            autoComplete="username"
+            {...EMAIL_KEYS}
+            enterKeyHint="next"
             value={values.email}
             onBlur={() => {
               onBlur('email');
@@ -124,6 +140,7 @@ export function SignInPage() {
         <Field label={t.password} error={errors.password}>
           <PasswordInput
             autoComplete="current-password"
+            enterKeyHint="go"
             value={values.password}
             onBlur={() => {
               onBlur('password');
@@ -182,7 +199,10 @@ export function CreateAccountPage() {
     e.preventDefault();
     const found = validate(values, fields);
     setErrors(found);
-    if (Object.values(found).some(Boolean)) return;
+    if (Object.values(found).some(Boolean)) {
+      focusFirstWrong(e.currentTarget);
+      return;
+    }
     setBusy(true);
     setFormError(null);
     try {
@@ -215,10 +235,17 @@ export function CreateAccountPage() {
   ) => (
     <Field label={props.label} hint={props.hint} error={errors[field]}>
       {props.type === 'password' ? (
-        <PasswordInput autoComplete={props.autoComplete} value={values[field]} {...handlers(field)} />
+        <PasswordInput
+          enterKeyHint="go"
+          autoComplete={props.autoComplete}
+          value={values[field]}
+          {...handlers(field)}
+        />
       ) : (
         <Input
           type={props.type ?? 'text'}
+          {...(props.type === 'email' || field === 'inviteCode' ? EMAIL_KEYS : {})}
+          enterKeyHint="next"
           autoComplete={props.autoComplete}
           value={values[field]}
           {...handlers(field)}

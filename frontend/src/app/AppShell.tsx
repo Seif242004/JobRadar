@@ -19,6 +19,7 @@ import { GuidedTour } from '@/features/tour/GuidedTour';
 import { useFirstRunTour } from '@/features/tour/tourStore';
 import { AccountMenu } from './AccountMenu';
 import { ErrorBoundary } from './ErrorBoundary';
+import { PageAnnouncer } from './PageAnnouncer';
 
 interface NavItem {
   to: string;
@@ -181,7 +182,11 @@ export function AppShell() {
             </div>
           </header>
           {MOCK && (
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6">
+            <div
+              role="region"
+              aria-label={en.account.demoTitle}
+              className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-1 text-sm md:px-6"
+            >
               <p className="min-w-0 text-ink-2">
                 <span className="font-medium text-ink">{en.account.demoTitle}</span>{' '}
                 <span className="hidden sm:inline">{en.account.demoBody}</span>
@@ -277,6 +282,7 @@ export function AppShell() {
           </ul>
         </nav>
       )}
+      <PageAnnouncer />
       {!onboarding && <GuidedTour />}
     </div>
   );

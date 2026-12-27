@@ -922,3 +922,38 @@ dialog[open]::backdrop {
 .bar-follow {
   transition: bottom var(--duration-base) var(--ease-out);
 }
+
+/* Windows high contrast and other forced colours: the browser drops our backgrounds, so what is only a
+   fill (the chosen tab, a meter, a switch, a dot) gets a system colour or an edge of its own. */
+@media (forced-colors: active) {
+  .tab-glide,
+  .pill-glide {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .pill-glide ~ button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  button[aria-pressed='true'],
+  [role='radio'][aria-checked='true'],
+  a[aria-current='page'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  [role='meter'] > span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .switch[aria-checked='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .switch-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .switch[aria-checked='true'] .switch-thumb {
+    background: HighlightText;
+  }
+}

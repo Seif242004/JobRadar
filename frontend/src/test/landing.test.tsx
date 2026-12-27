@@ -21,7 +21,7 @@ describe('landing page', () => {
     expect(screen.queryByText(/Open the demo/)).not.toBeInTheDocument();
 
     // Each part has its own entry; a guest goes through sign-in and comes back to it.
-    await user.click(screen.getByRole('button', { name: 'Open Matches' }));
+    await user.click(screen.getByRole('button', { name: /Open Matches$/ }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/sign-in');
     });
