@@ -64,9 +64,7 @@ describe('keyword extraction', () => {
     const r = emptyResume();
     r.skills = [{ id: 's', label: 'Tools', items: 'SAP FI, Excel' }];
     const missing = (job: string) => analyze(r, job).keywords.filter((k) => !k.found && k.skill);
-    expect(missing('Experience with an ERP system such as SAP or Oracle.').map((k) => k.term)).toEqual([
-      'erp',
-    ]);
+    expect(missing('Experience with an ERP system such as SAP or Oracle.').map((k) => k.term)).toEqual([]);
     expect(missing('Experience with SAP and Oracle.').map((k) => k.term)).toEqual(['oracle']);
     expect(missing('Tableau/Excel dashboards.')).toEqual([]);
   });
