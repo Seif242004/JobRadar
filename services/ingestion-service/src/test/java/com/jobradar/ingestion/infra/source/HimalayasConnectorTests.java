@@ -60,4 +60,19 @@ class HimalayasConnectorTests {
 
         assertThat(postings).isNotEmpty().allSatisfy(p -> assertThat(p.title()).startsWith("STEM"));
     }
+
+    @Test
+    void asksForEachRoleAndKeepsAJobFoundTwiceOnce() {
+        String page = "https://himalayas.app/jobs/api/search?country=Egypt&q=%s&page=1";
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp()
+                .fixture(page.formatted("accountant"), "himalayas/search-egypt.json")
+                .fixture(page.formatted("financial+analyst"), "himalayas/search-egypt.json");
+        HimalayasConnector connector = new HimalayasConnector(Fixtures.jsonFetch(http), "");
+
+        List<RawPosting> postings = connector.fetch(Sources.of("himalayas:egypt-finance", "himalayas",
+                Map.of("country", "Egypt", "queries", "accountant, financial analyst", "pages", 2)));
+
+        assertThat(http.requested).hasSize(2);
+        assertThat(postings).hasSize(5);
+    }
 }
