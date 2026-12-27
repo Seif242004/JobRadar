@@ -65,7 +65,7 @@ jobs:
           LIVE_SOURCES: ${{ inputs.readers }}
         run: |
           python3 .github/scripts/look_careers.py || true
-          ./mvnw -s .github/maven/settings.xml -B -ntp -q -pl services/ingestion-service -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest=LiveSourcesTests
+          ./mvnw -s .github/maven/settings.xml -B -ntp -q -pl services/ingestion-service -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest=LiveSourcesTests,LookTests; cut -c1-9000 services/ingestion-service/target/look.txt
           tee -a "$GITHUB_STEP_SUMMARY" < services/ingestion-service/target/live-sources.md
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.careers && !inputs.readers && !cancelled() }}
