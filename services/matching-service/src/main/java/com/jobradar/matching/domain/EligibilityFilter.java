@@ -27,9 +27,12 @@ public final class EligibilityFilter {
     /** Egypt and its main employment hubs, in English and Arabic. */
     private static final Pattern EGYPT = Pattern.compile(
             "egypt|cairo|giza|alexandria|maadi|heliopolis|nasr city|zamalek|sheikh zayed|sheikh zaid|shaikh zayed|smart village"
-                    + "|6th of october|october city|new capital|mansoura|مصر|القاهرة|الجيزة|الإسكندرية|الاسكندرية");
+                    + "|6th of october|october city|new capital|mansoura"
+                    // Where the factories and the governorates' offices are; some boards leave out the country.
+                    + "|\\b(port said|suez|ismailia|tanta|zagazig|damietta|damanhour|beheira|shar[qk]ia|gharb[iy]+a|qal[iy]?ub\\w*|benha|banha|obour|10th of ramadan|sadat city|sokhna"
+                    + "|kafr el sheikh|m[eo]n[uo]ufia|monufia|fayoum|beni suef|minya|assiut|asyut|sohag|qena|luxor|aswan|hurghada|el gouna|sharm el sheikh|matrouh|dokki|mohandess?in)\\b|مصر|القاهرة|الجيزة|الإسكندرية|الاسكندرية");
 
-    private static final Pattern REMOTE = Pattern.compile("remote|work from home|wfh|anywhere|worldwide|عن بعد|عن بُعد");
+    private static final Pattern REMOTE = Pattern.compile("remote|work from home|home[- ]based|wfh|anywhere|worldwide|عن بعد|عن بُعد");
 
     /** Regions a remote role may name that still include Egypt. */
     private static final Pattern REMOTE_INCLUDES_EGYPT =
@@ -108,7 +111,7 @@ public final class EligibilityFilter {
             Map.entry("DIRECTOR", "LEAD"), Map.entry("EXECUTIVE", "LEAD"));
 
     /** Bump when a rule changes, so matches already on users' lists are checked again (EligibilityRecheck). */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     private EligibilityFilter() {}
 

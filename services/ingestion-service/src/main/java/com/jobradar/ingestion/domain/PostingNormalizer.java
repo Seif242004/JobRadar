@@ -37,7 +37,7 @@ public final class PostingNormalizer {
     private static final Pattern INTERNSHIP_TYPE = Pattern.compile("\\bintern(s|e|ship|ships)?\\b|trainee|praktik");
     private static final Pattern MID = Pattern.compile("(?iu)\\b(mid[- ]level|mid[- ]senior|intermediate)\\b|\\b(ii|2)$");
 
-    private static final Pattern REMOTE = Pattern.compile("(?iu)\\b(remote|work from home|wfh|telecommute|anywhere)\\b|عن بعد|عن بُعد");
+    private static final Pattern REMOTE = Pattern.compile("(?iu)\\b(remote|work from home|home[- ]based|wfh|telecommute|anywhere)\\b|عن بعد|عن بُعد");
     private static final Pattern HYBRID = Pattern.compile("(?iu)\\bhybrid\\b|هجين");
     private static final Pattern ONSITE = Pattern.compile("(?iu)\\b(on[- ]?site|in[- ]office)\\b");
 

@@ -360,4 +360,19 @@ class EligibilityFilterTest {
             assertThat(EligibilityFilter.check(tenDaysOld, STUDENT, NOW).reason()).isEqualTo("Older than 7 days");
         }
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Home based - Worldwide", "Home based - EMEA", "Home Based - Americas; Home based - EMEA",
+            "Port Said", "Benha, Al Qalyubiyah", "Gharbyia", "10th of Ramadan City"})
+    void homeBasedJobsAndEgyptianCitiesWithoutTheCountryAreWithinReach(String location) {
+        assertThat(EligibilityFilter.check(posting("Backend Intern", location, null, null), Fixtures.student(), NOW)
+                .eligible()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Home Based - Americas", "Home Based - APAC", "Homeoffice", "Suezmax Terminal, Rotterdam"})
+    void homeBasedJobsElsewhereAreNot(String location) {
+        assertThat(EligibilityFilter.check(posting("Backend Intern", location, null, null), Fixtures.student(), NOW)
+                .eligible()).isFalse();
+    }
 }

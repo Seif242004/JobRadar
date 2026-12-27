@@ -287,7 +287,10 @@ public record PostingFacets(String kind, String seniority, String field, boolean
     private static Map<String, String> countries() {
         Map<String, String> map = new LinkedHashMap<>();
         for (String name : List.of("egypt", "cairo", "giza", "alexandria", "new cairo", "sheikh zayed", "october",
-                "smart village", "mansoura", "maadi", "heliopolis", "nasr city", "القاهرة", "مصر", "الجيزة", "الإسكندرية")) {
+                "smart village", "port said", "suez", "ismailia", "tanta", "zagazig", "damietta", "damanhour", "obour",
+                "10th of ramadan", "sadat city", "sokhna", "benha", "gharbia", "gharbyia", "al qalyubiyah", "beni suef", "minya",
+                "assiut", "asyut", "sohag", "luxor", "aswan", "hurghada", "el gouna", "sharm el sheikh", "dokki",
+                "mansoura", "maadi", "heliopolis", "nasr city", "القاهرة", "مصر", "الجيزة", "الإسكندرية")) {
             map.put(name, "Egypt");
         }
         for (String name : List.of("saudi arabia", "saudi", "ksa", "riyadh", "jeddah", "dammam", "khobar", "الرياض", "السعودية")) {

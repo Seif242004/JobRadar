@@ -156,22 +156,10 @@ begin
     end loop;
 
     -- PROBE (removed before the merge)
-    for r in select source, location, count(*) as n from matching.posting_embedding
-             where closed_at is null and country is null and (remote_policy = 'REMOTE' or location ~* 'home.?based') group by 1, 2 having count(*) > 2 order by 3 desc limit 60 loop
-        raise notice 'far;%;%;%', r.source, r.location, r.n;
-    end loop;
-    for r in select p.source, p.country, p.location ~* '^remote$' as justremote, count(*) as n, count(distinct m.user_id) as people, count(f.*) as acted
-             from matching.match m join matching.posting_embedding p using (posting_id) left join matching.feedback f on f.user_id = m.user_id and f.posting_id = m.posting_id
-             where m.eligible group by 1, 2, 3 order by 4 desc limit 60 loop
-        raise notice 'match;%;%;%;%;%;%', r.source, r.country, r.justremote, r.n, r.people, r.acted;
-    end loop;
-    for r in select source, count(*) as n, sum(pg_column_size(description)) / 1024 as text_kb, sum(pg_column_size(embedding)) / 1024 as vector_kb
-             from matching.posting_embedding group by 1 order by 3 desc limit 8 loop
-        raise notice 'size;%;%;%;%', r.source, r.n, r.text_kb, r.vector_kb;
-    end loop;
-    for r in select left(title, 90) as title, location, seniority from matching.posting_embedding
-             where closed_at is null and location ~* 'home.?based' and location ~* 'worldwide|emea' and seniority in ('STUDENT', 'ENTRY', 'JUNIOR') order by 1 loop
-        raise notice 'home;%;%;%', r.title, r.location, r.seniority;
+    for r in select left(title, 80) as title, location, lower(description) ~ '\ywir\y.*\yund\y' as german,
+                    lower(description) ~ 'worldwide|anywhere in the world|emea|work from anywhere' as wide, lower(description) ~ 'germany|deutschland' as names
+             from matching.posting_embedding where closed_at is null and source = 'arbeitnow' and remote_policy = 'REMOTE' and country is null order by 3, 1 limit 120 loop
+        raise notice 'an;%;%;%;%;%', r.title, r.location, r.german, r.wide, r.names;
     end loop;
 end
 $$;

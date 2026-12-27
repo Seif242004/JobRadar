@@ -97,6 +97,7 @@ class PostingNormalizerTests {
     void remotePolicyTrustsTheSourceFirstThenTheText() {
         assertThat(PostingNormalizer.remotePolicy(RemotePolicy.ONSITE, "Remote Engineer", null)).isEqualTo(RemotePolicy.ONSITE);
         assertThat(PostingNormalizer.remotePolicy(null, "Engineer", "Remote, Egypt")).isEqualTo(RemotePolicy.REMOTE);
+        assertThat(PostingNormalizer.remotePolicy(null, "Graduate Engineer", "Home based - Worldwide")).isEqualTo(RemotePolicy.REMOTE);
         assertThat(PostingNormalizer.remotePolicy(null, "Engineer (Hybrid)", "Cairo")).isEqualTo(RemotePolicy.HYBRID);
         assertThat(PostingNormalizer.remotePolicy(null, "مهندس", "عن بعد")).isEqualTo(RemotePolicy.REMOTE);
         assertThat(PostingNormalizer.remotePolicy(null, "Engineer", "Cairo")).isEqualTo(RemotePolicy.UNKNOWN);

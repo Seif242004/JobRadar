@@ -194,7 +194,12 @@ public final class CvPreferenceInference {
             }
             case GRADUATE -> {
                 int years = graduationYear == null ? 0 : today.getYear() - graduationYear;
-                if (years <= 2) {
+                if (years <= 1) {
+                    // Trainee and internship programmes in Egypt take new graduates, and many first jobs start as one.
+                    levels.add(Level.INTERN);
+                    levels.add(Level.JUNIOR);
+                    jobTypes.add(JobType.INTERNSHIP);
+                } else if (years <= 2) {
                     levels.add(Level.JUNIOR);
                 } else if (years <= 5) {
                     levels.add(Level.JUNIOR);
