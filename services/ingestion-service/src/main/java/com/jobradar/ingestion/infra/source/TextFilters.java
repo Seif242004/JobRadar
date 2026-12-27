@@ -1,5 +1,6 @@
 package com.jobradar.ingestion.infra.source;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -9,6 +10,8 @@ import java.util.regex.Pattern;
  * list far more than software work and far more places than a user in Egypt can take.
  */
 final class TextFilters {
+
+    private static final Pattern NOT_A_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     private TextFilters() {}
 
@@ -44,6 +47,15 @@ final class TextFilters {
         }
         String lower = region.toLowerCase(Locale.ROOT);
         return places.stream().anyMatch(p -> keywordPattern(p).matcher(lower).find());
+    }
+
+    /** Whether {@code text}, read as words ("Senior-Java-Developer" is three), has one of {@code words}. */
+    static boolean hasWord(String text, List<String> words) {
+        if (words.isEmpty() || text == null) {
+            return false;
+        }
+        List<String> found = Arrays.asList(NOT_A_WORD.split(text.toLowerCase(Locale.ROOT)));
+        return words.stream().anyMatch(found::contains);
     }
 
     private static Pattern keywordPattern(String keyword) {

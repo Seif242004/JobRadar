@@ -11,6 +11,10 @@ on:
         description: Also try candidate company boards
         type: boolean
         default: false
+      readers:
+        description: "Run the real readers on the sources whose key matches this pattern, for example careers:|oracle:"
+        type: string
+        default: ''
       careers:
         description: Only look at employers' career sites (robots.txt and sitemaps)
         type: boolean
@@ -39,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Check every source
-        if: ${{ !inputs.careers }}
+        if: ${{ !inputs.careers && !inputs.readers }}
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
         run: python3 .github/scripts/check_sources.py ${{ inputs.jsearch && '--jsearch' || '' }}
@@ -48,9 +52,23 @@ jobs:
         run: python3 .github/scripts/probe_boards.py
       - name: Look at employers' career sites
         if: inputs.careers
-        run: python3 .github/scripts/look_careers.py | tee "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/scripts/probe_careers.py | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v5
+        if: inputs.readers
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Run the readers on the real sites
+        if: inputs.readers
+        env:
+          LIVE_SOURCES: ${{ inputs.readers }}
+        run: |
+          python3 .github/scripts/look_careers.py || true
+          ./mvnw -s .github/maven/settings.xml -B -ntp -q -pl services/ingestion-service -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest=LiveSourcesTests
+          tee -a "$GITHUB_STEP_SUMMARY" < services/ingestion-service/target/live-sources.md
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.careers && !cancelled() }}
+        if: ${{ !inputs.careers && !inputs.readers && !cancelled() }}
         with:
           name: source-check
           path: source-check.json

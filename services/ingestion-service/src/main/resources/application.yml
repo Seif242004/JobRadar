@@ -728,6 +728,800 @@ jobradar:
           titlePattern: (?i)^(?!.*\b(?:senior|sr|staff|lead|leader|head|manager|director|principal|architect|expert)\b).*\b(?:software|sw|developer|engineer|data|devops|qa|ai|ml|cloud|r&d|java|python|c\+\+|ssp|genesis|graduate|student)\b
           postedPattern: Posted since:?\s*(\d{1,2}-[A-Za-z]{3}-\d{4})
           maxJobsPerRun: 30
+      # Employers' own career sites, added 2026-12-27 after a check of about 245 of them (docs/v2/18-job-sources.md).
+      # Each is read under the same rules as the public boards: robots.txt first, a few pages a minute, twice a day,
+      # and a pause on any refusal. titleWords and skipWords pick the jobs from the list, so that only the pages of
+      # jobs that can fit are opened. A new employer on one of these systems is one more entry.
+      # PwC's technology centre in Cairo (ETIC): 515 jobs in Cairo on 2026-12-27, about 90 of them tech roles below senior level.
+      # Workday turns GitHub's addresses away often (HTTP 429); each run keeps what it could read and the next goes on.
+      - key: careers:pwc-etic
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          sitemapUrl: https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers/siteMap.xml
+          jobUrlPattern: /job/Cairo[^/]*/
+          idPattern: _(\w+?)(?:-\d+)?$
+          idPrefix: 'pwc:'
+          companyName: PwC
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 20
+          rotate: true
+          titleWords: &careerWords software, developer, engineer, devops, data, ai, ml, machine learning, cloud, security, cyber, java, python, react, angular, .net, php, frontend, backend, full stack, web, mobile, android, ios, qa, test, tester, testing, it, technology, technical, network, system, sap, bi, power bi, automation, analytics, digital, intern, interns, internship, trainee, student, working student, graduate program, fresh graduate
+          skipWords: &aboveJunior senior, sr, staff, lead, leader, head, manager, director, principal, architect, expert, sme, vp, chief, president, partner, supervisor
+      # PwC's graduate programmes and internships, on a site of their own.
+      - key: careers:pwc-etic-campus
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          sitemapUrl: https://pwc.wd3.myworkdayjobs.com/Global_Campus_Careers/siteMap.xml
+          jobUrlPattern: /job/Cairo[^/]*/
+          idPattern: _(\w+?)(?:-\d+)?$
+          idPrefix: 'pwc:'
+          companyName: PwC
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 20
+          rotate: true
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # EY, whose AI hub in Cairo hires engineers.
+      - key: successfactors:ey
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.ey.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'ey:'
+          companyName: EY
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:atos
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.atos.net/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'atos:'
+          companyName: Atos
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:aramex
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.aramex.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'aramex:'
+          companyName: Aramex
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:cma-cgm
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.cmacgm-group.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'cma-cgm:'
+          companyName: CMA CGM
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:standard-chartered
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.standardchartered.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'standard-chartered:'
+          companyName: Standard Chartered
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:boehringer
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.boehringer-ingelheim.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'boehringer:'
+          companyName: Boehringer Ingelheim
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:jti
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.jti.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'jti:'
+          companyName: JTI
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: successfactors:juhayna
+        type: successfactors
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.juhayna.com/sitemap.xml
+          jobUrlPattern: (?i)/job/(?:[^/]*-)?(?:Cairo|Giza|Egypt)(?:-[^/]*)?/\d+/?$
+          idPattern: /(\d+)/?$
+          idPrefix: 'juhayna:'
+          companyName: Juhayna
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Deloitte Middle East, six jobs to a page; the titles end with the country.
+      - key: avature:deloitte
+        type: avature
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=0,
+            https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=6,
+            https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=12,
+            https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=18,
+            https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=24,
+            https://middleeastjobs.deloitte.com/careersME/SearchJobs/Egypt/?pipelineRecordsPerPage=6&pipelineOffset=30
+          jobUrlPattern: /careersME/PipelineDetail/[^/?]+/\d+$
+          idPattern: /(\d+)$
+          idPrefix: 'deloitte:'
+          companyName: Deloitte
+          location: "Cairo, Egypt"
+          titlePattern: (?i)\b(?:egypt|cairo)\b
+          maxJobsPerRun: 20
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Career sites on Phenom: the search page carries its jobs, ten to a page.
+      - key: careers:mastercard
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.mastercard.com/us/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'mastercard:'
+          companyName: Mastercard
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:cisco
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.cisco.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'cisco:'
+          companyName: Cisco
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:hpe
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.hpe.com/us/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'hpe:'
+          companyName: HPE
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:bcg
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.bcg.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'bcg:'
+          companyName: BCG
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:ge-healthcare
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.gehealthcare.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'ge-healthcare:'
+          companyName: GE HealthCare
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:abb
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.abb/global/en/search-results?keywords=Egypt,
+            https://careers.abb/global/en/search-results?keywords=Egypt&from=10
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'abb:'
+          companyName: ABB
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:pg
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://www.pgcareers.com/mea/en/search-results?keywords=Egypt,
+            https://www.pgcareers.com/mea/en/search-results?keywords=Egypt&from=10
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'pg:'
+          companyName: Procter & Gamble
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:dhl
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.dhl.com/global/en/search-results?keywords=Egypt,
+            https://careers.dhl.com/global/en/search-results?keywords=Egypt&from=10
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'dhl:'
+          companyName: DHL
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:gsk
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://jobs.gsk.com/gb/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'gsk:'
+          companyName: GSK
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:philip-morris
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://join.pmicareers.com/gb/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'philip-morris:'
+          companyName: Philip Morris International
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:thales
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.thalesgroup.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'thales:'
+          companyName: Thales
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:baker-hughes
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.bakerhughes.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'baker-hughes:'
+          companyName: Baker Hughes
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:roche
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.roche.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'roche:'
+          companyName: Roche
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:msd
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://jobs.msd.com/gb/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'msd:'
+          companyName: MSD
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:merck
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.merckgroup.com/global/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'merck:'
+          companyName: Merck Group
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:mars
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://careers.mars.com/mea/en/search-results?keywords=Egypt
+          country: Egypt
+          jobUrlPattern: /job/[^/]+$
+          idPattern: /job/([^/]+)$
+          idPrefix: 'mars:'
+          companyName: Mars
+          location: Egypt
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Career sites on Oracle Recruiting, read through the search their own page uses.
+      - key: oracle:oracle
+        type: oracle
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          host: eeho.fa.us2.oraclecloud.com
+          site: CX_45001
+          companyName: Oracle
+          keywords: *careerWords
+          skipWords: *aboveJunior
+      - key: oracle:honeywell
+        type: oracle
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          host: ibqbjb.fa.ocs.oraclecloud.com
+          site: CX_1
+          companyName: Honeywell
+          keywords: *careerWords
+          skipWords: *aboveJunior
+      - key: oracle:emerson
+        type: oracle
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          host: hdjq.fa.us2.oraclecloud.com
+          site: CX_1
+          companyName: Emerson
+          keywords: *careerWords
+          skipWords: *aboveJunior
+      - key: oracle:nokia
+        type: oracle
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          host: fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com
+          site: CX_1
+          companyName: Nokia
+          keywords: *careerWords
+          skipWords: *aboveJunior
+      - key: oracle:dell
+        type: oracle
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          host: enterpriseplatform.dell.com
+          site: careers
+          companyName: Dell Technologies
+          keywords: *careerWords
+          skipWords: *aboveJunior
+      - key: oracle:expleo
+        type: oracle
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          host: iacfgs.fa.ocs.oraclecloud.com
+          site: Expleo
+          companyName: Expleo
+          keywords: *careerWords
+          skipWords: *aboveJunior
+      # Career sites on Radancy: the city is part of each job's address in the sitemap.
+      - key: careers:loreal
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.loreal.com/sitemap.xml
+          jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          idPattern: /(\d+)$
+          idPrefix: 'loreal:'
+          companyName: L'Oréal
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:unilever
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.unilever.com/sitemap.xml
+          jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          idPattern: /(\d+)$
+          idPrefix: 'unilever:'
+          companyName: Unilever
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:sanofi
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.sanofi.com/sitemap.xml
+          jobUrlPattern: /en/job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          idPattern: /(\d+)$
+          idPrefix: 'sanofi:'
+          companyName: Sanofi
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:astrazeneca
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.astrazeneca.com/sitemap.xml
+          jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          idPattern: /(\d+)$
+          idPrefix: 'astrazeneca:'
+          companyName: AstraZeneca
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:halliburton
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.halliburton.com/sitemap.xml
+          jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          idPattern: /(\d+)$
+          idPrefix: 'halliburton:'
+          companyName: Halliburton
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:synopsys
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.synopsys.com/sitemap.xml
+          jobUrlPattern: /job/(?:new-)?(?:cairo|giza|egypt|6th-of-october-city)[^/]*/
+          idPattern: /(\d+)$
+          idPrefix: 'synopsys:'
+          companyName: Synopsys
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Ericsson's support and network teams in Cairo and Smart Village.
+      - key: careers:ericsson
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://jobs.ericsson.com/careers/sitemap_index.xml?domain=ericsson.com
+          sitemapInclude: sitemap
+          jobUrlPattern: (?i)/careers/job/\d+-[^?]*egypt
+          idPattern: /job/(\d+)-
+          idPrefix: 'ericsson:'
+          companyName: Ericsson
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Luxoft, DXC's software company; many of its teams in Cairo build car software.
+      - key: careers:luxoft
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://career.luxoft.com/jobs?country=Egypt&perPage=60
+          jobUrlPattern: ^https://career\.luxoft\.com/jobs/[a-z0-9-]+-\d+$
+          idPattern: -(\d+)$
+          idPrefix: 'luxoft:'
+          companyName: DXC Luxoft
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 20
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # talabat's jobs in Egypt are on the site of its owner.
+      - key: careers:delivery-hero
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.deliveryhero.com/sitemap.xml
+          sitemapInclude: sitemap
+          jobUrlPattern: (?i)/job/.+-in-.*egypt-jid-\d+$
+          idPattern: -jid-(\d+)$
+          idPrefix: 'delivery-hero:'
+          companyName: talabat (Delivery Hero)
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      - key: careers:jnj
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://www.careers.jnj.com/sitemap.xml
+          jobUrlPattern: /en/jobs/r-\d+/[^/]*egypt/$
+          idPattern: /jobs/r-(\d+)/
+          idPrefix: 'jnj:'
+          companyName: Johnson & Johnson
+          maxJobsPerRun: 10
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Link Development keeps the pages of closed jobs, headed "Now Closed!"; those are left out.
+      - key: careers:link-development
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://linkdevelopment.com/sitemap_index.xml
+          sitemapInclude: (?i)opportunit|career|job
+          jobUrlPattern: /careers/opportunities/[a-z0-9-]*egypt[a-z0-9-]*/$
+          idPattern: /opportunities/([a-z0-9-]+)/$
+          idPrefix: 'link:'
+          companyName: Link Development
+          location: "Cairo, Egypt"
+          titleCut: (?i)\s*[-–]?\s*egypt\s*\|.*$|\s*\|\s*Link Development$
+          closedPattern: (?i)closed-positions-page-header|Now Closed
+          maxJobsPerRun: 25
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # A software company in Alexandria.
+      - key: careers:blink22
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          listingUrls: >-
+            https://www.blink22.com/careers/
+          jobUrlPattern: ^https://www\.blink22\.com/careers/[a-z0-9-]+/?$
+          idPattern: /careers/([a-z0-9-]+)/?$
+          idPrefix: 'blink22:'
+          companyName: Blink22
+          location: "Alexandria, Egypt"
+          titlePattern: \w
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # A software company in Alexandria.
+      - key: careers:espace
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://espace-for-software-development.talentlyft.com/sitemap.xml
+          jobUrlPattern: /jobs/[a-z0-9-]+-\w+$
+          idPattern: -(\w+)$
+          idPrefix: 'espace:'
+          companyName: eSpace
+          location: "Alexandria, Egypt"
+          maxJobsPerRun: 15
+          titleWords: *careerWords
+          skipWords: *aboveJunior
+      # Nagwa's addresses are only numbers, so all of its few job pages are read.
+      - key: careers:nagwa
+        type: careers
+        enabled: ${JOBRADAR_PUBLIC_BOARDS:true}
+        schedule: PT12H
+        rate-limit-per-minute: 15
+        config:
+          sitemapUrl: https://careers.nagwa.com/sitemap_index.xml
+          sitemapInclude: .
+          jobUrlPattern: /en/\d+/$
+          idPattern: /(\d+)/$
+          idPrefix: 'nagwa:'
+          companyName: Nagwa
+          location: "Cairo, Egypt"
+          maxJobsPerRun: 15
+      # Added 2026-12-27 with the career sites above.
+      - key: smartrecruiters:sap-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          boardToken: SAPITBusinessSysteme
+          companyName: SAP
+          country: eg
+          keywords: *techWords
+      - key: smartrecruiters:nielseniq-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          boardToken: NielsenIQ
+          companyName: NielsenIQ
+          country: eg
+          keywords: *techWords
+      - key: smartrecruiters:sgs-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          boardToken: SGS
+          companyName: SGS
+          country: eg
+          keywords: *techWords
+      - key: workable-board:mozn-ai
+        type: workable-board
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: mozn-ai
+          companyName: Mozn
+          keywords: *techWords
+      - key: workable-board:lucidya
+        type: workable-board
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: lucidya
+          companyName: Lucidya
+          keywords: *techWords
+      - key: workable-board:cequens
+        type: workable-board
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          boardToken: cequens
+          companyName: CEQUENS
+          keywords: *techWords
+      - key: greenhouse:jumia
+        type: greenhouse
+        schedule: PT12H
+        config:
+          boardToken: jumia
+          companyName: Jumia
+          keywords: *techWords
       # Google for Jobs (LinkedIn, Indeed, Bayt and company sites) through JSearch; needs JSEARCH_API_KEY.
       # The free plan allows 200 requests a month, so these five share a budget of 190 in any 30 days
       # and run on schedules that add up to 6 a day (about 180 a month), student searches most often:

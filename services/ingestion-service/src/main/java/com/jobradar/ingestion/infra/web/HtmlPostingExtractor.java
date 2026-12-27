@@ -28,10 +28,16 @@ public final class HtmlPostingExtractor {
 
     /** What a page says about the job; any field but the title may be null. */
     public record Extracted(String title, String companyName, String location, RemotePolicy remotePolicy,
-            String description, Instant postedAt, Instant deadline, String employmentType) {}
+            String description, Instant postedAt, Instant deadline, String employmentType) {
+
+        Extracted describedBy(String text) {
+            return new Extracted(title, companyName, location, remotePolicy, text, postedAt, deadline, employmentType);
+        }
+    }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int MAX_TITLE = 200;
+    private static final Pattern COUNTRY = Pattern.compile("[A-Z]{2}");
     private static final Pattern COUNTRY_CODE = Pattern.compile(", [A-Z]{2}$");
     private static final DateTimeFormatter JAVA_DATE =
             DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH);
@@ -45,7 +51,9 @@ public final class HtmlPostingExtractor {
         Document doc = Jsoup.parse(html);
         Optional<Extracted> structured = fromJsonLd(doc);
         if (structured.isPresent()) {
-            return structured;
+            // Some sites publish the title and the place this way, and the text only on the page.
+            return structured.get().description() != null ? structured
+                    : structured.map(job -> job.describedBy(visibleText(doc)));
         }
         return fromMicrodata(doc).or(() -> fromPage(doc));
     }
@@ -170,6 +178,9 @@ public final class HtmlPostingExtractor {
             }
             JsonNode country = address.path("addressCountry");
             String countryName = country.isObject() ? JsonText.text(country, "name") : JsonText.text(address, "addressCountry");
+            if (countryName != null && COUNTRY.matcher(countryName).matches()) {
+                countryName = Locale.of("", countryName).getDisplayCountry(Locale.ENGLISH);
+            }
             String joined = HtmlText.join(", ", JsonText.text(address, "addressLocality"),
                     JsonText.text(address, "addressRegion"), countryName);
             if (joined != null && !places.contains(joined)) {
@@ -191,12 +202,16 @@ public final class HtmlPostingExtractor {
         if (title == null) {
             return Optional.empty();
         }
+        String company = meta(doc, "og:site_name");
+        return Optional.of(new Extracted(clean(title), company, null, null, visibleText(doc), null, null, null));
+    }
+
+    /** The page's main text; takes scripts, menus and forms out of {@code doc}, so it comes last. */
+    private static String visibleText(Document doc) {
         doc.select("script, style, noscript, nav, header, footer, form, svg, iframe, template").remove();
         Element main = doc.selectFirst("main, article, [role=main]");
         Element body = main != null ? main : doc.body();
-        String description = body == null ? null : HtmlText.plain(body.html());
-        return Optional.of(new Extracted(clean(title), meta(doc, "og:site_name"), null, null, description, null, null,
-                null));
+        return body == null ? null : HtmlText.plain(body.html());
     }
 
     private static String meta(Document doc, String property) {
