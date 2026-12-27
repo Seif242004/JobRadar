@@ -38,6 +38,16 @@ begin
         select count(*), count(*) filter (where first_seen_at > now() - interval '3 hours')
           into n, recent from matching.posting_embedding;
         raise notice 'status matching postings: % (% first seen in the last 3 hours)', n, recent;
+        -- What the open jobs in Egypt are about, and how many of them name finance or accounting.
+        for r in select coalesce(field, 'not read yet') as field, count(*) as jobs from matching.posting_embedding
+                  where closed_at is null and country = 'Egypt' group by 1 order by 2 desc loop
+            raise notice 'status open jobs in Egypt, %: %', r.field, r.jobs;
+        end loop;
+        select count(*), count(*) filter (where title ~* '\m(intern|internship|trainee|junior|graduate|graduates|fresh|entry)')
+          into n, recent from matching.posting_embedding
+         where closed_at is null and country = 'Egypt'
+           and title ~* '\m(financ|account(ant|ants|ing)|audit|treasury|tax|bookkeep|payroll|invest|credit|banking|budget)';
+        raise notice 'status open finance jobs in Egypt: % (% early career)', n, recent;
     end if;
     if to_regclass('matching.user_matching_profile') is not null then
         select count(*) into n from matching.user_matching_profile;
