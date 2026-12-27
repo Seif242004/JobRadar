@@ -54,6 +54,9 @@ class LiteLauncherArgumentsTest {
         for (LiteLauncher.Service service : LiteLauncher.SERVICES) {
             assertThat(argsFor(service.name(), refresh)).contains("--spring.datasource.hikari.minimum-idle=1");
             assertThat(argsFor(service.name(), ENV)).contains("--spring.datasource.hikari.minimum-idle=0");
+            // The website's start still compares the entities with the tables; the hourly job need not.
+            assertThat(argsFor(service.name(), refresh)).contains("--spring.jpa.hibernate.ddl-auto=none");
+            assertThat(argsFor(service.name(), ENV)).noneMatch(a -> a.contains("ddl-auto"));
         }
         assertThat(argsFor("ingestion", refresh)).contains("--jobradar.ingestion.scheduling.tick=PT2M");
     }
