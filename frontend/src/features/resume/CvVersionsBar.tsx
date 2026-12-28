@@ -125,7 +125,7 @@ export function CvVersionsBar() {
       {active?.kind === 'main' ? (
         <p className="text-sm text-ink-3">{t.mainNote}</p>
       ) : (
-        versions.length === 1 && <p className="text-sm text-ink-3">{words.cvLede}</p>
+        versions.length === 1 && <p className="text-sm text-ink-3 max-md:hidden">{words.cvLede}</p>
       )}
       {dialog && (
         <VersionDialog

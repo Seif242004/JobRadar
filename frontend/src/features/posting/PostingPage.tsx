@@ -22,7 +22,6 @@ import { resume as resumeText } from '@/i18n/resume';
 import { cv as cvText } from '@/i18n/cv';
 import { coverLetter as letterText } from '@/i18n/coverLetter';
 import { formFill as formText } from '@/i18n/formFill';
-import { interview as interviewText } from '@/i18n/interview';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
@@ -279,16 +278,98 @@ function Job({ postingId }: { postingId: string }) {
     </section>
   );
 
-  // One primary action (apply), two quick ones beside it, the rest folded into More (Hick's law).
+  const save = (
+    <Button
+      aria-pressed={saved}
+      aria-label={saved ? t.unsave : t.save}
+      title={saved ? t.unsave : t.save}
+      onClick={() => {
+        feedback.mutate({ kind: saved ? null : 'SAVED' });
+      }}
+    >
+      <LiquidMark on={saved} />
+    </Button>
+  );
+  const more = (
+    <OverflowMenu
+      label={t.more}
+      items={[
+        {
+          id: 'copilot',
+          label: t.askCopilot,
+          icon: 'chat',
+          onSelect: () => void navigate(`/copilot?postingId=${encodeURIComponent(postingId)}`),
+        },
+        ...(p && shareUrl(p)
+          ? [{ id: 'share', label: t.share, icon: 'share' as const, onSelect: () => void share(p) }]
+          : []),
+        ...(p?.deadline && Date.parse(p.deadline) > Date.now()
+          ? [
+              {
+                id: 'calendar',
+                label: t.addDeadline,
+                icon: 'bell' as const,
+                onSelect: () => addDeadline({ ...p, deadline: p.deadline ?? '' }),
+              },
+            ]
+          : []),
+        { id: 'form', label: formText.menu, icon: 'list', onSelect: () => setFilling(true) },
+        { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
+        { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
+        ...(language
+          ? [
+              {
+                id: 'hide-language',
+                label: fmt(t.hideWord, { word: language }),
+                icon: 'eyeOff' as const,
+                onSelect: () => {
+                  void hideAll('word', language);
+                  goBack();
+                },
+                tone: 'danger' as const,
+              },
+            ]
+          : []),
+        ...(p?.companyName
+          ? [
+              {
+                id: 'hide-company',
+                label: fmt(t.hideCompany, { company: p.companyName }),
+                icon: 'eyeOff' as const,
+                onSelect: () => {
+                  void hideAll('company', p.companyName ?? '');
+                  goBack();
+                },
+                tone: 'danger' as const,
+              },
+            ]
+          : []),
+      ]}
+    >
+      <span className="sr-only">{t.more}</span>
+      <span aria-hidden className="text-lg leading-none">
+        ⋯
+      </span>
+    </OverflowMenu>
+  );
+
+  // Apply is the one primary action; beside the score sit Save and what is seldom needed.
   const actions = (
     <Panel className="flex flex-col gap-4 p-5">
       <div className="flex items-center gap-4">
         <FitScore fit={m?.fitScore ?? known?.fitScore} loading={match.isPending && !known} size="lg" />
-        {channelLabel && <p className="text-sm text-ink-2">{fmt(t.applyVia, { channel: channelLabel })}</p>}
+        <p className="min-w-0 flex-1 text-sm text-ink-2">
+          {channelLabel && fmt(t.applyVia, { channel: channelLabel })}
+        </p>
+        <div className="flex shrink-0 gap-2">
+          {save}
+          {more}
+        </div>
       </div>
       <h2 className="sr-only">{t.actions}</h2>
       {wide && apply}
-      <div className="grid grid-cols-[1fr_auto_auto] gap-2 border-t border-line pt-4">
+      {/* What gets an application out of the door, each a tap away instead of deep in a menu. */}
+      <div className="grid grid-cols-2 gap-2 border-t border-line pt-4">
         <Button
           icon="file"
           progress={tailorProgress}
@@ -297,80 +378,15 @@ function Job({ postingId }: { postingId: string }) {
         >
           {tailor.isPending ? t.tailoring : t.tailor}
         </Button>
-        <Button
-          aria-pressed={saved}
-          aria-label={saved ? t.unsave : t.save}
-          title={saved ? t.unsave : t.save}
-          onClick={() => {
-            feedback.mutate({ kind: saved ? null : 'SAVED' });
-          }}
-        >
-          <LiquidMark on={saved} />
-          <span className="max-sm:sr-only">{saved ? t.savedDone : t.save}</span>
+        <Button icon="pen" onClick={() => setLettering(true)}>
+          {letterText.title}
         </Button>
-        <OverflowMenu
-          label={t.more}
-          items={[
-            {
-              id: 'copilot',
-              label: t.askCopilot,
-              icon: 'chat',
-              onSelect: () => void navigate(`/copilot?postingId=${encodeURIComponent(postingId)}`),
-            },
-            ...(p && shareUrl(p)
-              ? [{ id: 'share', label: t.share, icon: 'share' as const, onSelect: () => void share(p) }]
-              : []),
-            ...(p?.deadline && Date.parse(p.deadline) > Date.now()
-              ? [
-                  {
-                    id: 'calendar',
-                    label: t.addDeadline,
-                    icon: 'bell' as const,
-                    onSelect: () => addDeadline({ ...p, deadline: p.deadline ?? '' }),
-                  },
-                ]
-              : []),
-            { id: 'practise', label: interviewText.menu, icon: 'clock', onSelect: () => practise(true) },
-            { id: 'cover-letter', label: letterText.menu, icon: 'pen', onSelect: () => setLettering(true) },
-            { id: 'form', label: formText.menu, icon: 'list', onSelect: () => setFilling(true) },
-            { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
-            { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
-            { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
-            ...(language
-              ? [
-                  {
-                    id: 'hide-language',
-                    label: fmt(t.hideWord, { word: language }),
-                    icon: 'eyeOff' as const,
-                    onSelect: () => {
-                      void hideAll('word', language);
-                      goBack();
-                    },
-                    tone: 'danger' as const,
-                  },
-                ]
-              : []),
-            ...(p?.companyName
-              ? [
-                  {
-                    id: 'hide-company',
-                    label: fmt(t.hideCompany, { company: p.companyName }),
-                    icon: 'eyeOff' as const,
-                    onSelect: () => {
-                      void hideAll('company', p.companyName ?? '');
-                      goBack();
-                    },
-                    tone: 'danger' as const,
-                  },
-                ]
-              : []),
-          ]}
-        >
-          <span className="sr-only">{t.more}</span>
-          <span aria-hidden className="text-lg leading-none">
-            ⋯
-          </span>
-        </OverflowMenu>
+        <Button icon="mail" onClick={() => setEmailing(true)}>
+          {t.coldEmailShort}
+        </Button>
+        <Button icon="chat" onClick={() => practise(true)}>
+          {t.practiseShort}
+        </Button>
       </div>
     </Panel>
   );

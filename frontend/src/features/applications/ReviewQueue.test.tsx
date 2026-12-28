@@ -76,7 +76,7 @@ describe('ReviewQueue', () => {
       await screen.findByRole('checkbox', { name: `${site.postingTitle ?? ''}, ${site.companyName ?? ''}` }),
     );
     await user.click(screen.getByRole('button', { name: 'Approve selected' }));
-    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved: /)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
   });
@@ -91,7 +91,7 @@ describe('ReviewQueue', () => {
         name: `Approve ${site.postingTitle ?? ''}, ${site.companyName ?? ''}`,
       }),
     );
-    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved: /)).toBeInTheDocument();
     expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
   });
 
@@ -119,7 +119,7 @@ describe('ReviewQueue', () => {
     renderWithProviders(<ReviewQueue />);
     const name = `Approve ${site.postingTitle ?? ''}, ${site.companyName ?? ''}`;
     await user.click(await screen.findByRole('button', { name }));
-    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved: /)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull());
   });
 
@@ -183,6 +183,23 @@ describe('ReviewQueue', () => {
       '/settings#gmail',
     );
     expect(db.applications.find((a) => a.id === email.id)?.status).toBe('PROPOSED');
+  });
+
+  it('attaches a CV from the row of an email that has none, and then lets it be approved', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const email = proposed().find((a) => a.channel === 'EMAIL')!;
+    email.cvVersionId = null;
+    renderWithProviders(<ReviewQueue />);
+    const row = (await screen.findByRole('link', { name: email.postingTitle! })).closest('li')!;
+    expect(within(row).queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'Attach a CV' }));
+
+    // The CV opens, so nobody sends one they have not seen.
+    expect(await screen.findByRole('dialog', {}, { timeout: 10_000 })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(row).getByRole('button', { name: /^Approve/, hidden: true })).toBeEnabled(),
+    );
   });
 });
 

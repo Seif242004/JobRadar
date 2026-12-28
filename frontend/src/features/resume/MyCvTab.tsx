@@ -107,14 +107,9 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
     ...(wide ? [] : ([['page', c.tabs.page]] as [View, string][])),
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <CvVersionsBar />
-      {reads && drawn.page && (
-        <Suspense fallback={null}>
-          <SystemReadsDialog resume={resume} bytes={drawn.page.bytes} onClose={() => setReads(false)} />
-        </Suspense>
-      )}
+  // On a phone the score comes first, and what can be done with the whole CV follows it.
+  const tools = (
+    <>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" icon="search" onClick={onCheck}>
           {t.checkAts}
@@ -142,6 +137,18 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
         </span>
       </div>
       {profile && bank.blocked && <p className="text-sm text-ink-3">{t.bank.template}</p>}
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <CvVersionsBar />
+      {reads && drawn.page && (
+        <Suspense fallback={null}>
+          <SystemReadsDialog resume={resume} bytes={drawn.page.bytes} onClose={() => setReads(false)} />
+        </Suspense>
+      )}
+      {wide && tools}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
@@ -178,6 +185,7 @@ export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; o
           </div>
         )}
       </div>
+      {!wide && tools}
     </div>
   );
 }
@@ -391,7 +399,7 @@ function Segmented<V extends string>({
             onClick={() => onChange(v)}
             className={cn(
               'h-9 flex-1 rounded-xs text-sm font-medium transition-colors duration-[var(--duration-fast)] pointer-coarse:h-11',
-              value === v ? 'bg-raised text-ink' : 'text-ink-2 hover:text-ink',
+              value === v ? 'bg-line-strong text-ink' : 'text-ink-2 hover:text-ink',
             )}
           >
             {text}

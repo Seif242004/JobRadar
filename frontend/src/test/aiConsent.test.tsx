@@ -18,7 +18,7 @@ describe('asking before the AI reads a CV', () => {
     renderRoute('/matches');
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'May the AI read your CV?' })).toBeInTheDocument();
-    expect(screen.getByText(/go to an AI model run by NVIDIA/)).toBeInTheDocument();
+    expect(screen.getByText(/would go to an AI model run by NVIDIA/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Yes, let it read my CV' }));
 

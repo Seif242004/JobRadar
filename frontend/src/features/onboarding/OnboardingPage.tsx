@@ -212,7 +212,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const [, setHeaderDraft] = useDraft<Partial<CvHeader> | null>('onboarding.header', () => null);
   const [resume, setResume] = useResume();
   const [replacing, setReplacing] = useState(false);
-  const bank = useSaveToBank(resume, profile);
+  const bank = useSaveToBank(resume, profile, { quiet: true });
   const score = useMemo(() => (resume ? review(resume).score : 0), [resume]);
   const unused = resume && !replacing && !bank.blocked ? bank.pending : 0;
 

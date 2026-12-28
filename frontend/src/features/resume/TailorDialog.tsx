@@ -252,7 +252,7 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
                 onClick={() => setView(v)}
                 className={cn(
                   'h-9 rounded-xs text-sm font-medium transition-colors duration-[var(--duration-fast)]',
-                  view === v ? 'bg-raised text-ink' : 'text-ink-2 hover:text-ink',
+                  view === v ? 'bg-line-strong text-ink' : 'text-ink-2 hover:text-ink',
                 )}
               >
                 {t.view[v]}

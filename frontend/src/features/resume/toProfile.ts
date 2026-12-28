@@ -48,6 +48,7 @@ export function hasTemplateText(r: Resume): boolean {
 export function headerFromResume(r: Resume): Partial<CvHeader> {
   return {
     fullName: r.name || null,
+    headline: r.headline.trim() || null,
     email: r.email || null,
     phone: r.phone || null,
     location: r.location || null,

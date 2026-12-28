@@ -174,10 +174,10 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false, sim
 
   if (email) {
     return (
-      <div className={cn('flex gap-2', proposed || !inBar ? 'flex-col' : 'items-center *:first:flex-1')}>
+      <div className={cn('flex gap-2', inBar ? 'items-center *:first:flex-1' : 'flex-col')}>
         {proposed ? (
           <>
-            <p className="text-sm text-ink-2">{t.inQueue}</p>
+            {!inBar && <p className="text-sm text-ink-2">{t.inQueue}</p>}
             <ButtonLink to="/applications" variant="primary" icon="mail">
               {t.reviewEmail}
             </ButtonLink>
@@ -187,19 +187,15 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false, sim
             {t.draftEmail}
           </Button>
         )}
-        <AlreadyApplied
-          short={inBar && !proposed}
-          pending={markApplied.isPending}
-          onClick={() => markApplied.mutate()}
-        />
+        <AlreadyApplied short={inBar} pending={markApplied.isPending} onClick={() => markApplied.mutate()} />
       </div>
     );
   }
 
-  const oneRow = inBar && !proposed && !asking && url !== null;
+  const oneRow = inBar && !asking && url !== null;
   return (
     <div className={cn('flex gap-2', oneRow ? 'items-center' : 'flex-col')}>
-      {proposed && <p className="text-sm text-ink-2">{t.inQueue}</p>}
+      {proposed && !inBar && <p className="text-sm text-ink-2">{t.inQueue}</p>}
       {url ? (
         // Magnetic on mouse: the main action leans toward the cursor as it nears.
         <span

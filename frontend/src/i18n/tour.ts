@@ -12,7 +12,7 @@ export const tour = {
     {
       target: '',
       title: 'Welcome to JobRadar',
-      body: 'This takes about a minute and shows where everything is. You can leave at any time with Escape.',
+      body: 'This takes about a minute and shows where everything is. You can skip it at any time.',
     },
     {
       target: 'radar',
