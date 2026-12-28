@@ -99,6 +99,8 @@ jobradar:
       # Himalayas: remote jobs open to someone in Egypt. No key needed. The feed covers every profession,
       # so the title must name a software, data or AI role; the internship and entry-level views keep the other
       # fields people can choose too. Three views, because the newest page alone rarely shows those few roles.
+      # skipWords leaves out piecework for training AI models, which was 16 of the 21 software titles in the
+      # newest three pages (2026-12-27); six pages get past it.
       - key: himalayas:egypt
         type: himalayas
         schedule: PT2H
@@ -106,8 +108,9 @@ jobradar:
         config:
           country: Egypt
           sort: recent
-          pages: 3
+          pages: 6
           keywords: software, developer, backend, frontend, back-end, front-end, full stack, full-stack, fullstack, devops, java, python, react, machine learning, ml, ai engineer, ai developer, ai researcher, ai intern, data engineer, data scientist, data analyst, cloud, qa, mobile engineer, android, ios, programmer
+          skipWords: &piecework expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $
       - key: himalayas:egypt-internships
         type: himalayas
         schedule: PT6H
@@ -128,6 +131,7 @@ jobradar:
           sort: recent
           pages: 4
           keywords: *everyField
+          skipWords: *piecework
       # Workable's search across every employer. A location alone returns all professions in no useful
       # order (5 software roles among the first 40 jobs in Egypt, checked 2026-12-25), so each source asks
       # for the roles wanted: early-career ones most often. Workable refuses the ninth request or so from
@@ -169,7 +173,7 @@ jobradar:
           locations: Egypt
           queries: accountant, finance
           pages: 2
-          keywords: account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance
+          keywords: &financeWords account, accounts, financ, fintech, audit, tax, treasury, payroll, banking, credit, investment, actuarial, compliance, aml, kyc, risk, controlling, billing, valuation, insurance
       - key: workable:egypt-business
         type: workable
         schedule: PT12H
@@ -178,7 +182,7 @@ jobradar:
           locations: Egypt
           queries: marketing, business
           pages: 2
-          keywords: marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events
+          keywords: &businessWords marketing, sales, commercial, business, brand, hr, human, recruit, talent, procurement, purchasing, buyer, supply chain, logistics, operations, strategy, communications, consult, customer success, customer experience, e-commerce, ecommerce, merchandis, category, social media, product, project, coordinator, planner, planning, events
       - key: workable:egypt-mechatronics
         type: workable
         schedule: PT12H
@@ -186,7 +190,52 @@ jobradar:
         config:
           locations: Egypt
           queries: mechanical engineer, electrical engineer, automation engineer, maintenance engineer
-          keywords: mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability, automation
+          keywords: &mechatronicsWords mechatronic, mechanical, electrical, electromechanical, electronics, manufacturing, maintenance, production, process, control, controls, plc, scada, robot, instrumentation, commissioning, field service, industrial, hvac, plant, quality, energy, automotive, hardware, reliability, automation
+      # Titles like "junior accountant" are far down the list of the searches above (87 junior jobs, 42 of them
+      # accountants, checked 2026-12-27), so the two fields with the fewest beginner jobs ask for them by name.
+      - key: workable:egypt-juniors
+        type: workable
+        schedule: PT12H
+        rate-limit-per-minute: 6
+        config:
+          locations: Egypt
+          queries: junior accountant, junior engineer
+          pages: 2
+          keywords: *everyField
+      # Remote jobs of the other fields at every level; the feed's newest pages rarely show them.
+      - key: himalayas:egypt-finance
+        type: himalayas
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          country: Egypt
+          queries: accountant, financial analyst, audit
+          sort: recent
+          pages: 2
+          keywords: *financeWords
+          skipWords: expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $, reviewer, senior, sr, head, manager, director, principal, vp, chief, lead
+      - key: himalayas:egypt-business
+        type: himalayas
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          country: Egypt
+          queries: marketing, recruiter, supply chain
+          sort: recent
+          pages: 2
+          keywords: *businessWords
+          skipWords: expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $, reviewer, senior, sr, head, manager, director, principal, vp, chief, lead
+      - key: himalayas:egypt-mechatronics
+        type: himalayas
+        schedule: PT12H
+        rate-limit-per-minute: 10
+        config:
+          country: Egypt
+          queries: mechanical engineer, electrical engineer, automation engineer
+          sort: recent
+          pages: 2
+          keywords: *mechatronicsWords
+          skipWords: expert, trainer, evaluator, transcription, task creation, freelance audio, upto $, up to $, reviewer, senior, sr, head, manager, director, principal, vp, chief, lead
       - key: workable:uae
         type: workable
         schedule: PT6H
@@ -1618,7 +1667,7 @@ jobradar:
           boardToken: NielsenIQ
           companyName: NielsenIQ
           country: eg
-          keywords: *techWords
+          keywords: *everyField
       - key: smartrecruiters:sgs-egypt
         type: smartrecruiters
         schedule: PT12H
@@ -1628,7 +1677,47 @@ jobradar:
           boardToken: SGS
           companyName: SGS
           country: eg
-          keywords: *techWords
+          keywords: *everyField
+      - key: smartrecruiters:egis-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          maxAgeDays: 365
+          boardToken: EgisGroup
+          companyName: Egis
+          country: eg
+          keywords: *everyField
+      - key: smartrecruiters:veolia-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          maxAgeDays: 365
+          boardToken: Veolia
+          companyName: Veolia
+          country: eg
+          keywords: *everyField
+      - key: smartrecruiters:turner-townsend-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          maxAgeDays: 365
+          boardToken: TurnerTownsend
+          companyName: Turner & Townsend
+          country: eg
+          keywords: *everyField
+      - key: smartrecruiters:coface-egypt
+        type: smartrecruiters
+        schedule: PT12H
+        rate-limit-per-minute: 30
+        config:
+          maxAgeDays: 365
+          boardToken: Coface
+          companyName: Coface
+          country: eg
+          keywords: *everyField
       - key: workable-board:mozn-ai
         type: workable-board
         schedule: PT12H
@@ -1700,10 +1789,10 @@ jobradar:
           query: remote backend developer Middle East
           country: ae
           datePosted: week
-      # Student searches: internships and working-student (part-time) roles, the most frequent of the five.
+      # Student searches: internships and working-student (part-time) roles, the most frequent ones.
       - key: jsearch:egypt-internships
         type: jsearch
-        schedule: PT8H
+        schedule: PT12H
         rate-limit-per-minute: 10
         config:
           budgetGroup: jsearch
@@ -1714,7 +1803,7 @@ jobradar:
           employmentTypes: INTERN, PARTTIME
       - key: jsearch:working-student-de
         type: jsearch
-        schedule: PT12H
+        schedule: P1D
         rate-limit-per-minute: 10
         config:
           budgetGroup: jsearch
@@ -1723,6 +1812,37 @@ jobradar:
           country: de
           datePosted: week
           employmentTypes: INTERN, PARTTIME
+      # Beginner jobs of the other fields. With these, the eight searches make about 170 requests in 30 days.
+      - key: jsearch:egypt-finance
+        type: jsearch
+        schedule: PT36H
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: junior accountant OR finance trainee OR audit associate in Egypt
+          country: eg
+          datePosted: week
+      - key: jsearch:egypt-mechatronics
+        type: jsearch
+        schedule: PT36H
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: junior mechanical engineer OR electrical engineer OR mechatronics engineer in Egypt
+          country: eg
+          datePosted: week
+      - key: jsearch:egypt-business
+        type: jsearch
+        schedule: P3D
+        rate-limit-per-minute: 10
+        config:
+          budgetGroup: jsearch
+          budgetPerMonth: ${JSEARCH_MONTHLY_BUDGET:190}
+          query: marketing intern OR HR intern OR junior buyer in Egypt
+          country: eg
+          datePosted: week
       - key: gmail:alerts
         type: gmail
         schedule: PT5M

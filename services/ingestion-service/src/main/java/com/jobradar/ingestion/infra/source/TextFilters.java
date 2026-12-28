@@ -49,13 +49,17 @@ final class TextFilters {
         return places.stream().anyMatch(p -> keywordPattern(p).matcher(lower).find());
     }
 
-    /** Whether {@code text}, read as words ("Senior-Java-Developer" is three), has one of {@code words}. */
+    /**
+     * Whether {@code text}, read as words ("Senior-Java-Developer" is three), has one of {@code words}.
+     * An entry of several words ("task creation") is looked for as it stands.
+     */
     static boolean hasWord(String text, List<String> words) {
         if (words.isEmpty() || text == null) {
             return false;
         }
-        List<String> found = Arrays.asList(NOT_A_WORD.split(text.toLowerCase(Locale.ROOT)));
-        return words.stream().anyMatch(found::contains);
+        String lower = text.toLowerCase(Locale.ROOT);
+        List<String> found = Arrays.asList(NOT_A_WORD.split(lower));
+        return words.stream().anyMatch(word -> word.contains(" ") ? lower.contains(word) : found.contains(word));
     }
 
     private static Pattern keywordPattern(String keyword) {
