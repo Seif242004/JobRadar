@@ -428,6 +428,10 @@ export async function applyAround({ tokens, jobs }: Seeded) {
   await applied(5, ['REJECTED']);
   for (const i of [0, 2, 6, 7]) {
     const job = jobs.at(i);
-    if (job) await as('POST', '/applications', { postingId: job.id });
+    // The server may have proposed a strong match on its own by now, which is as good.
+    if (job)
+      await as('POST', '/applications', { postingId: job.id }).catch((e: unknown) => {
+        if (!String(e).includes('answered 409')) throw e;
+      });
   }
 }
