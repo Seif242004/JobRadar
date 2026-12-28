@@ -520,6 +520,7 @@ export const en = {
     inQueue: 'Waiting in your review queue.',
     draftEmail: 'Draft the email',
     reviewEmail: 'Review the email',
+    fitCaption: 'Your fit, out of 100',
     approvedNowApply: 'Approved. Apply on the site to finish.',
     statusApproved: 'Approved, sending from your Gmail',
     statusSent: 'Sent {age}',

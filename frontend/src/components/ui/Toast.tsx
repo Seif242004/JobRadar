@@ -126,7 +126,7 @@ function ToastCard({
       {t.action && (
         <button
           type="button"
-          className="rounded-sm px-2 py-1 text-sm font-semibold text-accent-strong hover:bg-raised pointer-coarse:min-h-11"
+          className="shrink-0 rounded-sm px-2 py-1 text-sm font-semibold whitespace-nowrap text-accent-strong hover:bg-raised pointer-coarse:min-h-11"
           onClick={() => {
             pressed.current = true;
             t.action?.onClick();

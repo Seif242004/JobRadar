@@ -20,7 +20,7 @@ export function useTailor(onReady: (cv: CvVersion) => void) {
   const toast = useToast();
   const [resume] = useResume();
   const profile = useProfile();
-  const bank = useSaveToBank(resume, profile.data);
+  const bank = useSaveToBank(resume, profile.data, { quiet: true });
   const copyFirst = bank.pending > 0 && !bank.blocked;
   return useMutation({
     mutationFn: async (postingId: string) => {

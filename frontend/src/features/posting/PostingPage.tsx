@@ -6,7 +6,7 @@ import { ingestionApi, type Posting } from '@/api/ingestion';
 import { levelOf, matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi, type CvVersion } from '@/api/tailoring';
-import { AtsComparison } from '@/components/domain/AtsComparison';
+import { AtsPanel } from '@/components/domain/AtsComparison';
 import { FitMark } from '@/components/domain/FitMark';
 import { FitScore } from '@/components/domain/FitScore';
 import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
@@ -359,7 +359,8 @@ function Job({ postingId }: { postingId: string }) {
       <div className="flex items-center gap-4">
         <FitScore fit={m?.fitScore ?? known?.fitScore} loading={match.isPending && !known} size="lg" />
         <p className="min-w-0 flex-1 text-sm text-ink-2">
-          {channelLabel && fmt(t.applyVia, { channel: channelLabel })}
+          {/* On a phone the Apply bar already says where, and the words had no room. */}
+          {wide ? channelLabel && fmt(t.applyVia, { channel: channelLabel }) : t.fitCaption}
         </p>
         <div className="flex shrink-0 gap-2">
           {save}
@@ -542,10 +543,7 @@ function Job({ postingId }: { postingId: string }) {
             </Panel>
           )}
 
-          <Panel className="flex flex-col gap-3 p-5" id="ats">
-            <h2 className="font-sans text-base font-semibold tracking-normal">{t.atsTitle}</h2>
-            <AtsComparison postingId={postingId} />
-          </Panel>
+          <AtsPanel postingId={postingId} />
 
           {versions.data && versions.data.items.length > 0 && (
             <Panel className="flex flex-col gap-2 p-5">
