@@ -53,6 +53,9 @@ export function Coach({
   // A long CV is checked after the press is shown, so buttons never feel stuck.
   const current = useDeferredValue(resume);
   const result = useMemo(() => review(current), [current]);
+  // What the file scored as it was uploaded.
+  const { read, layout } = current;
+  const atUpload = useMemo(() => (read ? review({ ...read, layout, read }).score : null), [read, layout]);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const todo = result.findings.filter((f) => !f.skipped);
@@ -91,6 +94,11 @@ export function Coach({
               {t.title}
             </h2>
             <p className="text-sm text-ink-3">{t.lede}</p>
+            {atUpload !== null && atUpload < result.score && (
+              <p className="text-sm font-medium text-success">
+                {fmt(t.since, { was: atUpload, more: result.score - atUpload })}
+              </p>
+            )}
           </div>
           <p className="shrink-0 text-right" role="status">
             <span className={cn('figure-nums text-5xl leading-none font-semibold', TONE[band])}>

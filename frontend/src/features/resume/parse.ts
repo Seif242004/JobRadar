@@ -702,10 +702,15 @@ function toExperience(e: Entry): Experience {
     out.start = dated.start;
     out.end = dated.end;
   }
-  const texts = parsed.map((p, i) => {
+  let place = '';
+  const texts = parsed.map((own, i) => {
+    // Only the first dates and the first place have a field; later ones stay in the text, never dropped.
+    const p = i > datedAt && own.end ? { rest: e.heads[i]?.raw ?? own.rest } : own;
     let loc = splitLocation(p.rest);
     // "Data Trainee, Rowad Schools" on the first line is a job, whatever its shape.
     if (i === 0 && loc && !loc.rest) loc = null;
+    if (loc && place && loc.location !== place) loc = null;
+    if (loc) place = loc.location;
     return {
       text: flat(loc ? loc.rest : p.rest),
       location: loc?.location ?? '',
@@ -786,8 +791,9 @@ function toProject(e: Entry): Project {
     out.tech = tech;
   }
   for (const h of more) {
-    const d = splitDates(h.raw);
-    if (!out.end && d.end) {
+    let d = splitDates(h.raw);
+    if (d.end && out.end) d = { rest: h.raw, start: '', end: '' };
+    else if (d.end) {
       out.start = d.start;
       out.end = d.end;
     }
@@ -819,12 +825,17 @@ function toEducation(e: Entry): Education {
   };
   const details: string[] = [];
   for (const h of e.heads) {
-    const d = splitDates(h.raw);
-    if (d.end && !out.end) {
+    let d = splitDates(h.raw);
+    // Only the first dates and the first place have a field; later ones stay in the text, never dropped.
+    if (d.end && out.end) d = { rest: h.raw, start: '', end: '' };
+    else if (d.end) {
       out.start = d.start;
       out.end = d.end;
     }
-    const loc = splitLocation(d.rest);
+    let loc = splitLocation(d.rest);
+    // "Coursework: Operating Systems, Databases, Computer Graphics" ends like a place, but is not one.
+    if (loc && out.school && out.degree && !d.rest.includes('\t')) loc = null;
+    if (loc && out.location && loc.location !== out.location) loc = null;
     const text = flat(loc ? loc.rest : d.rest);
     if (loc?.location && !out.location) out.location = loc.location;
     if (!text) continue;

@@ -167,4 +167,20 @@ describe('CVs from outside tech', () => {
     ]);
     expect(read.projects[0]).toMatchObject({ name: 'Company Valuation', tech: 'Excel' });
   });
+
+  it('keeps every word of a line that ends like a place, or has a second date', () => {
+    const cv = parseResumeText([
+      'Mona Adel',
+      'EDUCATION',
+      'Delta University\tMansoura, Egypt',
+      'BSc Computer Engineering\tSep 2022 – Jul 2027',
+      'Relevant coursework: Data Structures, Operating Systems, Databases, Computer Graphics',
+      'Exchange semester, Jan 2025 – Jun 2025',
+    ]);
+    expect(cv.education[0]?.location).toBe('Mansoura, Egypt');
+    expect(cv.education[0]?.details).toContain('Operating Systems, Databases, Computer Graphics');
+    expect(cv.education.map((e) => `${e.school} ${e.degree} ${e.details} ${e.start}`).join(' ')).toMatch(
+      /Jan 2025/,
+    );
+  });
 });

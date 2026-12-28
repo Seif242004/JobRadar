@@ -3,6 +3,7 @@ import type { Profile } from '@/api/profile';
 import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { OverflowMenu, type MenuItem } from '@/components/ui/Craft';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
@@ -10,15 +11,17 @@ import { fmt } from '@/i18n/fmt';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as reviewText } from '@/i18n/review';
 import { cn } from '@/lib/cn';
+import { deliverFile } from '@/lib/files/deliver';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Coach } from './coach/Coach';
 import { CvVersionsBar } from './CvVersionsBar';
 import { useCvLibrary } from './library';
-import { contentOf, withRead, type Resume } from './model';
+import { contentOf, resumeToText, withRead, type Resume } from './model';
 import { useOriginal, type OriginalFile } from './originalFile';
 import { PdfPages } from './PdfPages';
 import { useCvPage } from './page/useCvPage';
-import { cvFileName } from './fileName';
+import { cvBaseName, cvFileName } from './fileName';
+import { WORD_TYPE, wordOf } from './word/writeWord';
 import { ResumeEditor } from './ResumeEditor';
 import { StartCv } from './StartCv';
 import { loadResume, saveResume, useResume } from './storage';
@@ -181,6 +184,30 @@ function PagePane({
   const comparing = showFile && changed && original;
   const blob = useMemo(() => (page ? new Blob([page.bytes], { type: 'application/pdf' }) : null), [page]);
   const read = resume.read;
+  const others: MenuItem[] = [
+    {
+      id: 'word',
+      label: p.word,
+      icon: 'download',
+      onSelect: () => {
+        const name = `${cvBaseName(resume.name, 'CV')}.docx`;
+        void deliverFile(new Blob([wordOf(resume)], { type: WORD_TYPE }), name).then((how) => {
+          if (how === 'saved') toast.show(p.wordNote, 'success');
+        });
+      },
+    },
+    {
+      id: 'copy',
+      label: p.copy,
+      icon: 'copy',
+      onSelect: () => {
+        void navigator.clipboard.writeText(resumeToText(resume)).then(
+          () => toast.show(p.copied, 'success'),
+          () => toast.show(p.copyFailed, 'error'),
+        );
+      },
+    },
+  ];
   const notes = page
     ? [
         page.untouched
@@ -208,6 +235,12 @@ function PagePane({
         >
           {p.download}
         </PdfButton>
+        <OverflowMenu label={p.more} items={others}>
+          <span className="sr-only">{p.more}</span>
+          <span aria-hidden className="text-lg leading-none">
+            ⋯
+          </span>
+        </OverflowMenu>
         {changed && fromFile && (
           <Button size="sm" aria-pressed={showFile} onClick={() => setShowFile((v) => !v)}>
             {showFile ? p.showFixed : p.showFile}

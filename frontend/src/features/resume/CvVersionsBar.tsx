@@ -1,5 +1,7 @@
+import { review } from './coach/review';
+import type { Resume } from './model';
 import { useFieldWords } from '@/features/onboarding/useFieldWords';
-import { useState, type SyntheticEvent } from 'react';
+import { useDeferredValue, useMemo, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OverflowMenu, type MenuItem } from '@/components/ui/Craft';
 import { Dialog } from '@/components/ui/Dialog';
@@ -106,7 +108,7 @@ export function CvVersionsBar() {
           >
             <span className="text-sm font-medium">{nameOf(v)}</span>
             <span className="text-xs text-ink-3">
-              {v.kind === 'main' ? t.mainBadge : v.resume ? t.pageBadge : t.empty}
+              {v.kind === 'main' ? t.mainBadge : v.resume ? <PageBadge resume={v.resume} /> : t.empty}
             </span>
           </button>
         ))}
@@ -141,6 +143,13 @@ export function CvVersionsBar() {
       )}
     </section>
   );
+}
+
+/** What a one-page CV scores, so the weak one is easy to spot. */
+function PageBadge({ resume }: { resume: Resume }) {
+  const current = useDeferredValue(resume);
+  const score = useMemo(() => review(current).score, [current]);
+  return fmt(t.pageBadge, { score });
 }
 
 function VersionDialog({
