@@ -69,5 +69,5 @@ export const help = {
   privacy:
     'Your profile, saved jobs and applications are kept on JobRadar’s server, in your account. CV studio works on a copy in your browser. You can download or delete everything under Settings, Privacy.',
   privacyAi:
-    'Lines of your CV go to an AI model run by NVIDIA only if you turn that on under Settings, Privacy, or press a button that says AI, which tells you what it sends. What you write to the Copilot goes to that model too, and so does a search by meaning.',
+    'Lines of your CV go to an AI model run by NVIDIA only if you turn that on under Settings, Privacy, or press a button that says AI, which tells you what it sends. What you write to the Copilot goes to that model too, with your job search preferences, and so do the words of a search by meaning.',
 } as const;

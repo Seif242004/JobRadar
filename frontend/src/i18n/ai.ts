@@ -15,5 +15,6 @@ export const ai = {
   more: 'You can change this under Settings, Privacy.',
   ask: 'May the AI read your CV?',
   saved: { on: 'The AI may read your CV now.', off: 'The AI no longer reads your CV.' },
-  copilotOff: 'The Copilot can’t see your CV. What you type here goes to the AI at NVIDIA.',
+  copilotOff:
+    'The Copilot can’t see your CV. What you type here goes to the AI at NVIDIA, with your job search preferences.',
 } as const;
