@@ -108,4 +108,9 @@ jobs:
           git config user.email "123273307+Seif242004@users.noreply.github.com"
           git add -A
           git commit -q -m "Pictures of $FOLDER"
-          git push -q origin HEAD:refs/heads/phone-pictures
+          # Two runs can finish together; each only adds its own folder.
+          for i in 1 2 3 4 5; do
+            git push -q origin HEAD:refs/heads/phone-pictures && exit 0
+            git fetch -q origin phone-pictures && git rebase -q FETCH_HEAD
+          done
+          exit 1

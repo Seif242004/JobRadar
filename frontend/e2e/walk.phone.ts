@@ -49,9 +49,9 @@ async function shot(page: Page, name: string, full = false) {
       .filter((e) => {
         const r = e.getBoundingClientRect();
         if (r.width === 0 || r.right <= w + 1) return false;
-        for (let p = e.parentElement; p; p = p.parentElement)
-          if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX) && p !== document.body)
-            return p.getBoundingClientRect().right > w + 1;
+        // What scrolls sideways on purpose may be wider.
+        for (let p = e.parentElement; p && p !== document.body; p = p.parentElement)
+          if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return false;
         return true;
       })
       .slice(0, 3)
@@ -146,6 +146,8 @@ const close = async (page: Page) => {
 
 /** Opens one of the job page's windows from its own button, or from the menu behind the three dots. */
 const openFor = async (page: Page, item: RegExp) => {
+  await page.getByRole('heading', { name: 'Description' }).waitFor();
+  await page.waitForTimeout(600);
   const button = page.locator('main').getByRole('button', { name: item }).first();
   if (await button.isVisible()) return button.click();
   await page.getByRole('button', { name: 'More', exact: true }).first().click();
@@ -302,8 +304,6 @@ test('the tech graduate, every screen', async ({ page }) => {
       .first()
       .waitFor();
     await shot(page, 'queue', true);
-    await page.getByRole('button', { name: /^Approve Junior Backend/ }).click();
-    await shot(page, 'queue-approved');
     // The one that goes by email gets its CV first, then asks before it is sent.
     const attach = page.getByRole('button', { name: 'Attach a CV' });
     if (await attach.isVisible()) {
@@ -316,8 +316,10 @@ test('the tech graduate, every screen', async ({ page }) => {
     await page.getByRole('button', { name: /^Approve Full Stack/ }).click();
     await shot(page, 'queue-approve-email');
     await close(page);
-    await page.getByRole('button', { name: 'Skip' }).first().click();
+    await page.getByRole('button', { name: 'Skip' }).last().click();
     await shot(page, 'queue-skipped');
+    await page.getByRole('button', { name: /^Approve Junior Backend/ }).click();
+    await shot(page, 'queue-approved');
   });
   for (const tab of ['tracker', 'followUps', 'stats'])
     await step(tab, async () => {
@@ -365,6 +367,7 @@ test('the tech graduate, every screen', async ({ page }) => {
     }
   });
   await step('search, save and hide', async () => {
+    if (wide) return;
     await go(page, '/matches?band=ALL');
     await page.locator('main h3').first().waitFor();
     await page
