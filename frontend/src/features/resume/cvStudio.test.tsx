@@ -78,9 +78,14 @@ describe('CV studio: My CV', () => {
     const job = await screen.findByLabelText('Job description');
     await user.click(job);
     await user.paste('Backend intern. Java, Spring Boot, Kafka and Kubernetes on AWS.');
-    expect(await screen.findByText('kafka')).toBeInTheDocument();
+    expect(await screen.findByText('Kafka')).toBeInTheDocument();
     expect(screen.getByText('ATS score')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'What to fix' })).toBeInTheDocument();
+
+    // Having it is one press, and the skill is then in the CV.
+    await user.click(screen.getByRole('button', { name: 'I have Kafka: add it to my CV' }));
+    expect(screen.queryByRole('button', { name: /^I have Kafka/ })).not.toBeInTheDocument();
+    expect(loadResume()?.skills.some((s) => s.items.endsWith(', Kafka'))).toBe(true);
   });
 
   it('says what an uploaded CV loses points for, and fixes it', async () => {
