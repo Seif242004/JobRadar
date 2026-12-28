@@ -16,8 +16,8 @@ import { filled, resumeToText, type Resume, type SkillGroup } from './model';
  *  4. up to three skills the job asks for are added, only when the Main CV lists them.
  *
  * Nothing is invented: every word comes from one of the person's own CVs. Entries, dates, links,
- * headings and order stay as they are, and no change may add a printed line, so a one-page CV
- * stays one page. Each change is listed so the person can see exactly what differs from the original.
+ * headings and order stay as they are, and a change that looks like it adds a printed line is not made.
+ * onePage.ts then sets the result on its page and makes sure that it is one. Each change is listed so the person can see exactly what differs from the original.
  */
 
 export interface JobForTailoring {
@@ -389,6 +389,8 @@ export function tailorResume(
   main: Resume | null,
   job: JobForTailoring,
   plan: CvPlan | null = null,
+  /** Kinds of change to leave out, for a page that turned out too full for them. */
+  skip: readonly ChangeKind[] = [],
 ): Tailored {
   const keywords = jobKeywords(job);
   const jobHay = normalize(`${job.title}\n${job.text}`);
@@ -404,7 +406,7 @@ export function tailorResume(
   // The summary, when there is one, names the target: the AI's, which the server checked against
   // the CV, or the rules' one sentence.
   const summary = plan?.summary && base.summary.trim() ? plan.summary : retargetSummary(out.summary, job);
-  if (summary !== out.summary) {
+  if (summary !== out.summary && !skip.includes('summary')) {
     const next = { ...out, summary };
     if (fits(next)) {
       changes.push({ kind: 'summary', where: 'Summary', before: out.summary, after: summary });
@@ -414,7 +416,7 @@ export function tailorResume(
 
   if (main) {
     // Bullets: only from the same job or project in Main, so a line never moves to the wrong entry.
-    let swaps = 0;
+    let swaps = skip.includes('bullet') ? MAX_SWAPS : 0;
     const experience = out.experience.map((e) => {
       if (swaps >= MAX_SWAPS) return e;
       const twin =
@@ -463,7 +465,7 @@ export function tailorResume(
     const mainSkills = main.skills.flatMap((g) =>
       splitItems(g.items).map((item) => ({ label: key(g.label), item })),
     );
-    let added = 0;
+    let added = skip.includes('added') ? MAX_ADDED : 0;
     for (const k of keywords) {
       if (added >= MAX_ADDED) break;
       if (k.weight < 2 || mentionsAny(hay, k.term)) continue;
@@ -485,10 +487,21 @@ export function tailorResume(
     }
   }
 
+  return measured({ ...out, updatedAt: base.updatedAt ?? null }, base, main, keywords, changes);
+}
+
+/** A tailored CV with what it covers of the job. */
+export function measured(
+  out: Resume,
+  base: Resume,
+  main: Resume | null,
+  keywords: Keyword[],
+  changes: TailorChange[],
+): Tailored {
   const finalHay = normalize(resumeToText(out));
   const mainHay = main ? normalize(resumeToText(main)) : finalHay;
   return {
-    resume: { ...out, updatedAt: base.updatedAt ?? null },
+    resume: out,
     changes,
     matched: keywords.filter((k) => mentionsAny(finalHay, k.term)).map((k) => k.term),
     missing: keywords

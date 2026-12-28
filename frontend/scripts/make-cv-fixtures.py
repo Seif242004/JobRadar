@@ -303,6 +303,117 @@ def two_column():
     p.save()
 
 
+def full(name):
+    """A page set as tight as students set it: 10 pt type, small margins, every line taken down to the
+    last one, and lines that end close to the right edge, so one more word starts another line."""
+    p = Page(name, left=34, right=W - 34, top=H - 36)
+    TR, TB, size, step = "Times-Roman", "Times-Bold", 10, 11.6
+    p.c.setFont(TB, 17)
+    p.c.drawCentredString(W / 2, p.y, "Karim Nabil")
+    p.down(12)
+    contact = "Mansoura, Egypt | +20 100 555 0000 | karim.nabil@example.com | linkedin.com/in/karim-nabil-dev"
+    p.text(contact, W / 2 - stringWidth(contact, TR, 9) / 2, font=TR, size=9)
+    p.down(16)
+
+    def heading(s):
+        p.text(s, font=TB, size=10.5)
+        p.c.line(p.left, p.y - 2.5, p.right, p.y - 2.5)
+        p.down(12.2)
+
+    def head(left, right):
+        p.text(left, font=TB, size=size)
+        p.right_text(right, font=TB, size=size)
+        p.down(step)
+
+    def wrapped(s, x, first=""):
+        for i, l in enumerate(p.wrap(s, x, p.right - x, font=TR, size=size)):
+            if i == 0 and first:
+                p.text(first, x - 8, font=TR, size=size)
+            p.text(l, x, font=TR, size=size)
+            p.down(step)
+
+    def bullets(items):
+        for b in items:
+            wrapped(b, p.left + 16, "\u2022")
+        p.down(2.4)
+
+    def skill(label, items):
+        x = p.text(label + ": ", font=TB, size=size)
+        lines = p.wrap(items, x, p.right - x, font=TR, size=size)
+        p.text(lines[0], x, font=TR, size=size)
+        p.down(step)
+        for l in lines[1:]:
+            p.text(l, p.left, font=TR, size=size)
+            p.down(step)
+
+    heading("SUMMARY")
+    wrapped(
+        "Computer engineering student who builds backend services and the data pipelines behind them. Ran billing and "
+        "stock systems used by 40 shops during two internships, and led a team of five through a hospital booking project "
+        "from first interviews to launch. Comfortable owning a service end to end, from schema to dashboards on call.",
+        p.left,
+    )
+    p.down(4)
+    heading("EDUCATION")
+    head("B.Sc. Computer Engineering, Delta University of Technology", "Sep 2022 \u2013 Jun 2027")
+    wrapped("GPA 3.5 of 4.0. Courses: databases, operating systems, distributed systems, machine learning, networks.", p.left)
+    p.down(4)
+    heading("EXPERIENCE")
+    for title, dates, items in [
+        ("Backend Intern, Lotus Retail Systems", "Jun 2026 \u2013 Sep 2026", [
+            "Rebuilt the stock service in Java and Spring Boot with PostgreSQL, so 40 shops see the same count within two seconds instead of the next morning.",
+            "Added idempotent order endpoints and a retry queue on RabbitMQ, which ended the double orders that shop managers had reported every week.",
+            "Wrote 90 integration tests with JUnit and Testcontainers and ran them in GitHub Actions on every pull request before a release went out.",
+            "Profiled the slowest reports with EXPLAIN and added three covering indexes, taking the month-end stock report from four minutes to nine seconds.",
+        ]),
+        ("Data Engineering Intern, Horizon Clinics", "Jul 2025 \u2013 Sep 2025", [
+            "Moved nightly exports from 11 clinics into Airflow with checks on every table, so missing files are noticed the same night and not at month end.",
+            "Modelled appointments and invoices in dbt on PostgreSQL, giving the finance team one set of figures in place of six separate spreadsheets.",
+            "Built a Power BI dashboard for waiting times that clinic managers open daily, and trained four of them to add their own filters and views.",
+        ]),
+        ("Teaching Assistant, Delta University of Technology", "Feb 2025 \u2013 Jun 2025", [
+            "Ran weekly SQL and data structures labs for 70 students and wrote the automatic grader that marks their homework within a minute of upload.",
+            "Kept a list of common mistakes and turned it into six short practice sheets, which later groups used to prepare for the final examination.",
+        ]),
+    ]:
+        head(title, dates)
+        bullets(items)
+    p.down(1.6)
+    heading("PROJECTS")
+    for title, dates, items in [
+        ("Hospital Booking Platform | Java, Spring Boot, React, PostgreSQL, Docker", "Feb 2026 \u2013 Jun 2026", [
+            "Led five students through a booking platform with roles for patients, nurses and doctors, tested with 25 patients at a public hospital.",
+            "Designed the slot table with exclusion constraints, so two people can never hold one slot even when both press the button at the same time.",
+            "Shipped it in Docker Compose behind Nginx with health checks and nightly backups, and wrote the guide the hospital's own staff now follow.",
+        ]),
+        ("Bus Arrival Predictor | Python, scikit-learn, FastAPI, Redis", "Oct 2025 \u2013 Jan 2026", [
+            "Predicted arrivals on 14 city routes from three months of location data with gradient boosting, off by 2.1 minutes on a normal weekday.",
+            "Served predictions through FastAPI with Redis in front of the model, answering 300 requests a second on one small rented virtual machine.",
+        ]),
+        ("Recipe Search Engine | Go, Elasticsearch, TypeScript", "Mar 2025 \u2013 May 2025", [
+            "Indexed 50,000 recipes in Elasticsearch with Arabic and English analyzers, so a search in either language finds the same dishes and spices.",
+            "Ranked results by what is already in the kitchen, which 30 testers preferred to plain text search in four out of every five comparisons.",
+        ]),
+        ("Greenhouse Monitor | C++, ESP32, MQTT, Grafana", "Oct 2024 \u2013 Dec 2024", [
+            "Built soil and air sensors on ESP32 boards that report over MQTT every minute and warn the grower by message before the plants run dry.",
+            "Ran it for ten weeks in a university greenhouse, where it saved about a fifth of the water against the timer that was used until then.",
+        ]),
+    ]:
+        head(title, dates)
+        bullets(items)
+    p.down(1.6)
+    heading("TECHNICAL SKILLS")
+    skill("Languages", "Java, Python, SQL, Go, TypeScript, JavaScript, C++, Bash")
+    skill("Backend", "Spring Boot, FastAPI, REST, gRPC, RabbitMQ, Redis, Hibernate, JUnit, Testcontainers, Nginx, OpenAPI, OAuth, Kafka, WebSockets, Maven")
+    skill("Data", "PostgreSQL, Elasticsearch, Airflow, dbt, Power BI, pandas, scikit-learn, MongoDB, Excel")
+    skill("Cloud", "Docker, GitHub Actions, AWS, Linux, Terraform, Kubernetes, Prometheus, Grafana, Ansible")
+    p.down(4)
+    heading("LANGUAGES")
+    wrapped("Arabic (native), English (fluent), German (basic)", p.left)
+    print(name, "last line at", round(p.y + step, 1), "of", H)
+    p.save()
+
+
 def dense(name, variant):
     """A dense one-page CV in the style many LaTeX templates produce: ALL-CAPS bold headings, a
     summary, "Role · Company" heads with the dates or project type right-aligned, en-dash bullets
@@ -459,4 +570,5 @@ if __name__ == "__main__":
     two_column()
     dense("dense-a.pdf", "a")
     dense("dense-b.pdf", "b")
+    full("full-page.pdf")
     print("wrote", sorted(f.name for f in OUT.glob("*.pdf")))

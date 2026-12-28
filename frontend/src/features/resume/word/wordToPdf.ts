@@ -10,11 +10,15 @@ import { attr, kid, kids, WordStyles } from './wordStyles';
  * A Word CV as a PDF, made on this device, so the rest of CV studio treats it like any other file. It
  * keeps the text, order, fonts, tabs, bullets, rules and links; pictures and coloured panels are left out.
  */
-export async function wordToPdf(
-  bytes: ArrayBuffer,
-  title: string,
-  get?: Parameters<typeof loadFaces>[1],
-): Promise<Uint8Array> {
+export async function wordToPdf(bytes: ArrayBuffer, title: string, get?: Fetch): Promise<Uint8Array> {
+  const { page, end, faces } = await layWord(bytes, get);
+  return writePdf(page.flow(end), faces, { title });
+}
+
+type Fetch = Parameters<typeof loadFaces>[1];
+
+/** The Word file set on its page: where its text ends, and where the first page does. */
+export async function layWord(bytes: ArrayBuffer, get?: Fetch) {
   const part = openZip(bytes);
   const xml = async (name: string) => {
     const text = await part(name);
@@ -60,5 +64,5 @@ export async function wordToPdf(
   const right = sheet.width - sheet.right;
   const from = header.length > 0 ? page.blocks(header, sheet.left, right, sheet.header) : 0;
   const end = page.blocks(blocks, sheet.left, right, Math.max(sheet.top, from));
-  return writePdf(page.flow(end), faces, { title });
+  return { page, end, faces, limit: sheet.height - sheet.bottom };
 }

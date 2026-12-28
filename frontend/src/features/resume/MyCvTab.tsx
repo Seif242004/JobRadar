@@ -241,9 +241,18 @@ function PagePane({
       icon: 'download',
       onSelect: () => {
         const name = `${cvBaseName(resume.name, 'CV')}.docx`;
-        void deliverFile(new Blob([wordOf(resume)], { type: WORD_TYPE }), name).then((how) => {
-          if (how === 'saved') toast.show(p.wordNote, 'success');
-        });
+        void import('./word/fitWord')
+          .then(({ fitWord }) => fitWord(resume))
+          // Without the fonts to measure with, the file is made all the same, at its usual size.
+          .then(
+            ({ bytes }) => bytes,
+            () => wordOf(resume),
+          )
+          .then((bytes) => deliverFile(new Blob([bytes], { type: WORD_TYPE }), name))
+          .then((how) => {
+            if (how === 'saved') toast.show(p.wordNote, 'success');
+            else if (how === 'needs-tap') toast.show(resumeText.tailor.again);
+          });
       },
     },
     {
