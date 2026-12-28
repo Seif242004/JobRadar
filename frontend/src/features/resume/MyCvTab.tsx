@@ -107,7 +107,9 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
             title={bank.blocked ? t.bank.template : t.bank.hint}
             onClick={() => bank.save.mutate()}
           >
-            {bank.pending === 0 ? t.bank.upToDate : fmt(t.bank.actionCount, { n: bank.pending })}
+            {bank.pending === 0
+              ? t.bank.upToDate
+              : fmt(bank.pending === 1 ? t.bank.actionOne : t.bank.actionCount, { n: bank.pending })}
           </Button>
         )}
         <Button variant="ghost" size="sm" onClick={() => setStarting(true)}>

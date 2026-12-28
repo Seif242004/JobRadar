@@ -96,6 +96,7 @@ export const resume = {
   bank: {
     action: 'Use for matching',
     actionCount: 'Use {n} lines for matching',
+    actionOne: 'Use 1 line for matching',
     upToDate: 'Matching uses every line',
     hint: 'JobRadar compares jobs with these lines and builds your tailored CVs from them.',
     template: 'Replace the template text with your own before using it for matching.',

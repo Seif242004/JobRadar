@@ -237,3 +237,56 @@ describe('reading dates', () => {
     expect(readDate('Summer 2026')).toBeNull();
   });
 });
+
+describe('a CV that says nothing about what was done', () => {
+  const bare = () => ({
+    ...sampleResume(),
+    experience: [],
+    projects: [],
+    summary: '',
+    order: ['education', 'courses', 'skills'],
+    extra: [
+      {
+        id: 'courses',
+        heading: 'Training Courses',
+        text: '• Summer training at Nile Motors factory (August 2025)\n• SolidWorks course',
+      },
+    ],
+  });
+
+  it('asks once, starting from what the CV already names', () => {
+    const f = review(bare()).findings.filter((x) => x.target.at === 'addEntry');
+    expect(f).toHaveLength(1);
+    expect(f[0]?.reasons.length).toBeGreaterThan(3);
+    expect(f[0]?.how).toMatchObject({
+      kind: 'entry',
+      start: { title: 'Summer training', place: 'Nile Motors factory', end: 'August 2025' },
+    });
+  });
+
+  it('turns the answers into a job, and the score follows', () => {
+    const r = bare();
+    const f = find(r, (x) => x.target.at === 'addEntry');
+    const next = apply(
+      r,
+      f,
+      JSON.stringify({
+        kind: 'work',
+        title: 'Summer Trainee',
+        place: 'Nile Motors',
+        start: 'Jul 2025',
+        end: 'Aug 2025',
+        lines: '- Checked 40 machines a week with the maintenance team\nReplaced worn belts on 6 lines',
+      }),
+    );
+    expect(next.experience[0]).toMatchObject({
+      role: 'Summer Trainee',
+      company: 'Nile Motors',
+      bullets: ['Checked 40 machines a week with the maintenance team', 'Replaced worn belts on 6 lines'],
+    });
+    // It comes after the education, not at the end of the page.
+    expect(next.order.indexOf('experience')).toBe(next.order.indexOf('education') + 1);
+    expect(next.order.indexOf('courses')).toBeGreaterThan(next.order.indexOf('experience'));
+    expect(review(next).score).toBeGreaterThan(review(r).score + 30);
+  });
+});

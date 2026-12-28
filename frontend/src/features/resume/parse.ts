@@ -133,7 +133,9 @@ const HEADINGS: [SectionKind, RegExp][] = [
   ],
 ];
 
-const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
+// Whole names or their short forms: "Marketing 2026" does not start with a month.
+const MONTH =
+  '\\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?';
 const SEASON = '(?:spring|summer|fall|autumn|winter)';
 const DATE = `(?:(?:${MONTH}|${SEASON})\\s*\\d{4}|(?:\\d{1,2}[/.])?\\d{1,2}[/.]\\d{4}|\\d{4})`;
 const END = `(?:${DATE}|present|current|now|today|ongoing)`;
@@ -386,6 +388,9 @@ const looksLikeLocation = (s: string) => {
   return (
     t.length < 40 &&
     !DEGREE.test(t) &&
+    // "Computer Science, Ain Shams University" is no place, but "College Station, TX" is.
+    !/universit|institut|academy/i.test(t) &&
+    !SCHOOL.test(t.split(',').pop() ?? '') &&
     (/^(?:\p{Lu}|\d+th )[\p{L}.' -]+,\s*[\p{Lu}][\p{L}.' -]+$/u.test(t) ||
       /^(remote|hybrid|on-?site)$/i.test(t))
   );
@@ -453,7 +458,13 @@ function nameFirst(lines: Line[]): Line[] {
 /** "Phone number: … Email address: … Address: …" in one row, as Europass writes them, cut at each label. */
 const LABELS =
   /\s+((?:date of birth|place of birth|nationality|gender|phone(?: number)?|mobile|e-?mail(?: address)?|address|website|linkedin|whatsapp messenger)\s*:)/gi;
-const labelsApart = (l: Line): Line => ({ ...l, raw: l.raw.replace(LABELS, '\t$1') });
+/** "Name<tab>Karim Adel": a table of personal data, as many CVs open with. */
+const CELL =
+  /^((?:full )?name|address|city|mobile(?: number| no\.?)?|phone(?: number| no\.?)?|tel(?:ephone)?|e-?mail(?: address)?|date of birth|birth ?date|nationality|gender|marital status|military status|religion)\s*:?\s*\t\s*:?\s*/i;
+const labelsApart = (l: Line): Line => {
+  const raw = l.raw.replace(CELL, '$1: ').replace(LABELS, '\t$1');
+  return raw === l.raw ? l : { ...l, raw, text: flat(raw) };
+};
 
 export function parseResumeText(input: (string | ResumeLine)[]): Resume {
   const all = nameFirst(input.map(toLine).filter((l) => l.text));
@@ -700,11 +711,18 @@ function entries(lines: Line[], geo: boolean): Entry[] {
   return out;
 }
 
+/** A line that opens with what someone did is a point of its own, also where the file only drew its dot. */
+const OPENS =
+  /^(?!(?:United|Limited|Advanced|Applied|Certified|Allied|Red)\b)(?:\p{Lu}\p{Ll}+ed|Built|Led|Wrote|Made|Ran|Taught|Drove|Won|Held|Kept|Sold|Grew|Cut|Took|Gave|Sent|Dealt|Set up)\s/u;
+/** Ends in the middle of a sentence. */
+const MID = /(?:[,&/(–-]|\b(?:and|or|with|for|of|the|an?|to|in|on|by|from|at|as|using|via|than|that))$/i;
+
 /** The rest of the bullet above: it wrapped at the right margin, or it starts mid-sentence. */
 function continues(line: Line, prev: Line, geo: boolean, fullAt: number, margin: number) {
   if (startsLower(line.text)) return true;
   if (!geo) return false;
-  const prevFull = prev.right >= fullAt && !/[.!?]$/.test(prev.text);
+  const prevFull =
+    prev.right >= fullAt && !/[.!?]$/.test(prev.text) && !(OPENS.test(line.text) && !MID.test(prev.text));
   return prevFull && line.x > margin + 4;
 }
 
@@ -782,6 +800,12 @@ function toExperience(e: Entry): Experience {
       out.company = named[1].text;
       used = 2;
     }
+  }
+  // "Pyramid Couriers, Cairo" under the job names a company and its city, not a place.
+  const both = /^(.+),\s+([^,]+)$/.exec(out.location);
+  if (!out.company && both?.[1] && both[2] && CITY.test(both[2]) && !CITY.test(both[1])) {
+    out.company = both[1].trim();
+    out.location = both[2].trim();
   }
   const loc = splitLocation(out.company);
   if (loc?.rest && !out.location) {
@@ -875,7 +899,15 @@ function toEducation(e: Entry): Education {
     details: '',
   };
   const details: string[] = [];
-  for (const h of e.heads) {
+  // "- BEng Mechatronics, Benha University. - Graduation year: 2026": a list instead of a heading.
+  const listed = e.heads.length ? [] : e.bullets.splice(0).map((b) => b.replace(/\.$/, ''));
+  const heads = [
+    ...e.heads,
+    ...listed.map((b) =>
+      toLine(b.replace(/^(?:expected )?graduat(?:ion|ed)(?: year| date)?\s*(?::|in)?\s*(?=.*\d{4})/i, '')),
+    ),
+  ];
+  for (const h of heads) {
     let d = splitDates(h.raw);
     // Only the first dates and the first place have a field; later ones stay in the text, never dropped.
     if (d.end && out.end) d = { rest: h.raw, start: '', end: '' };
@@ -906,8 +938,8 @@ function toEducation(e: Entry): Education {
       } else if (
         left &&
         right &&
-        DEGREE.test(left) &&
-        (dot || SCHOOL.test(right) || /^[A-Z]{2,6}$/.test(right))
+        ((SCHOOL.test(right) && !SCHOOL.test(left)) ||
+          (DEGREE.test(left) && (dot || /^[A-Z]{2,6}$/.test(right))))
       ) {
         // "B.Sc. Computer Engineering · Alexandria University": degree first.
         out.degree = left;
@@ -952,7 +984,8 @@ function readSkills(lines: Line[], geo: boolean): SkillGroup[] {
       open = { id: newId('skl'), label: groups.length ? 'Other' : 'Skills', items: '' };
       groups.push(open);
     }
-    open.items = joinItems(open.items, line.text);
+    // "- AutoCAD." in a list is AutoCAD.
+    open.items = joinItems(open.items, line.glyph ? line.text.replace(/\.$/, '') : line.text);
   }
   return groups.filter((g) => g.items);
 }

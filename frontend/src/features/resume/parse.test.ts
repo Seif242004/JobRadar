@@ -290,6 +290,61 @@ describe('CVs from outside tech', () => {
     });
   });
 
+  it('reads a table of personal data and an education written as a list', () => {
+    const cv = parseResumeText([
+      at('CURRICULUM VITAE', 18),
+      at('PERSONAL DATA:-', 12),
+      at('Name\tKarim Adel Nasr'),
+      at('Marital Status\tSingle'),
+      at('Address\tShubra El Kheima, Egypt'),
+      at('Mobile\t01005550166'),
+      at('E-mail\tkarim.nasr@example.com'),
+      at('EDUCATION:-', 12),
+      at('- Bachelor of Engineering, Mechatronics Department, Benha University.'),
+      at('- Graduation year: 2026'),
+      at('- Grade: Very Good'),
+    ]);
+    expect(cv).toMatchObject({
+      name: 'Karim Adel Nasr',
+      phone: '01005550166',
+      email: 'karim.nasr@example.com',
+      location: 'Shubra El Kheima, Egypt',
+    });
+    expect(cv.education[0]).toMatchObject({
+      degree: 'Bachelor of Engineering',
+      school: 'Mechatronics Department, Benha University',
+      end: '2026',
+      details: 'Grade: Very Good',
+    });
+  });
+
+  it('knows a company and its city, a subject that starts like a month, and points without a dot', () => {
+    const wide = { right: 540 };
+    const inner = { x: 60, textX: 60 };
+    const cv = parseResumeText([
+      at('Dina Lotfy', 19),
+      at('Experience', 12.5),
+      at('Operations Trainee\tJan 2026 – Jun 2026', 10.5, wide),
+      at('Pyramid Couriers, Cairo'),
+      at('Prepared the monthly report for five branch managers and explained each change', 10.5, {
+        ...inner,
+        right: 520,
+      }),
+      at('Answered customer calls and wrote down every complaint with its date', 10.5, inner),
+      at('Education', 12.5),
+      at('BBA, Marketing\t2022 – 2026', 10.5, wide),
+      at('Corniche University of Technology'),
+    ]);
+    expect(cv.experience[0]).toMatchObject({ company: 'Pyramid Couriers', location: 'Cairo' });
+    expect(cv.experience[0]?.bullets).toHaveLength(2);
+    expect(cv.education[0]).toMatchObject({
+      degree: 'BBA, Marketing',
+      school: 'Corniche University of Technology',
+      start: '2022',
+      end: '2026',
+    });
+  });
+
   it('tells an Arabic CV from an English one with some Arabic in it', () => {
     expect(mostlyArabic('سلمى حسين الخبرة العملية salma@example.com')).toBe(true);
     expect(mostlyArabic('Salma Hussein سلمى, accountant in Cairo')).toBe(false);

@@ -10,6 +10,7 @@ import { resume as resumeText } from '@/i18n/resume';
 import { review as text } from '@/i18n/review';
 import { cn } from '@/lib/cn';
 import type { Resume } from '../model';
+import { AddEntry } from './AddEntry';
 import { AiWordings } from './AiWordings';
 import { bandOf, type Band } from './band';
 import { apply, applySafe, isSafe, POINTS, review, type CheckId, type Finding } from './review';
@@ -263,9 +264,12 @@ function Row({
       </button>
       {open && (
         <div id={id} className="flex flex-col gap-3 px-4 pb-4 md:px-5">
-          {f.reasons.map((x) => (
+          {/* A missing job costs points in many places; one reason says it, and the form does the rest. */}
+          {(f.how.kind === 'entry' ? f.reasons.slice(0, 1) : f.reasons).map((x) => (
             <p key={x.check} className="text-sm text-ink-2">
-              {f.reasons.length > 1 && <span className="font-medium text-ink">{x.title}. </span>}
+              {f.reasons.length > 1 && f.how.kind !== 'entry' && (
+                <span className="font-medium text-ink">{x.title}. </span>
+              )}
               {x.why}
             </p>
           ))}
@@ -467,6 +471,9 @@ function Fix({
         </div>
       </form>
     );
+
+  if (how.kind === 'entry')
+    return <AddEntry start={how.start} skip={skip} onAdd={(d) => onAccept(JSON.stringify(d))} />;
 
   if (how.kind === 'dates')
     return (

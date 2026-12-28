@@ -289,7 +289,9 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
               >
                 {bank.pending === 0
                   ? resumeText.bank.upToDate
-                  : fmt(resumeText.bank.actionCount, { n: bank.pending })}
+                  : fmt(bank.pending === 1 ? resumeText.bank.actionOne : resumeText.bank.actionCount, {
+                      n: bank.pending,
+                    })}
               </Button>
             </div>
           </div>

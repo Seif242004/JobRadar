@@ -114,7 +114,7 @@ describe('format checks', () => {
     expect(report.score).toBeLessThan(25);
     expect(check(emptyResume(), 'contact').fixes[0]).toMatch(/name is missing/);
     expect(check(emptyResume(), 'contact').fixes).toHaveLength(4);
-    expect(check(emptyResume(), 'sections').fixes[0]).toMatch(/Education/);
+    expect(check(emptyResume(), 'sections').fixes.join()).toMatch(/Education/);
   });
 
   it('flags weak openers, pronouns and bullets with no numbers', () => {

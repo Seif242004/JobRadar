@@ -1,3 +1,4 @@
+import { emptyDraft, mentionedWork, withEntry, type EntryDraft } from './newEntry';
 import { review as t } from '@/i18n/review';
 import { fmt } from '@/i18n/fmt';
 import {
@@ -71,6 +72,7 @@ export type Target =
   | { at: 'extra'; id: string }
   | { at: 'drop'; text: string }
   | { at: 'section'; key: string }
+  | { at: 'addEntry'; kind: EntryDraft['kind'] }
   | { at: 'heading'; key: string }
   | { at: 'look' };
 
@@ -85,6 +87,8 @@ export type How =
   | { kind: 'dates' }
   /** One press; nothing to read or type. */
   | { kind: 'act'; label: string; safe: boolean }
+  /** Questions that become a new job, project or place of study. */
+  | { kind: 'entry'; start: EntryDraft }
   /** Work for the editor: a missing section. */
   | { kind: 'edit' };
 
@@ -121,8 +125,9 @@ const NUMBER =
   /(\d|%|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|fifty|hundreds?|thousands?|millions?|dozens?|half|twice|double[ds]?|halved|tripled)\b)/i;
 const WEAK = /^(?:i\s+)?(?:helped|assisted|worked on|participated|involved|was involved|took part)\b/i;
 const PERSONAL: [RegExp, string][] = [
-  [/\b(?:date of birth|birth ?date|d\.?o\.?b\.?|born (?:on|in)|age)\s*[:\-–]/i, t.personal.birth],
-  [/\b(?:marital status|married|single)\b(?=\s*[:\-–|,]|\s*$)/i, t.personal.marital],
+  // A label like "Date of birth" says it all; "age" or "born in" needs something after it.
+  [/\b(?:date of birth|birth ?date|d\.o\.b\b)|\b(?:dob|born (?:on|in)|age)\s*[:\-–]/i, t.personal.birth],
+  [/\bmarital status\b|\b(?:married|single)\b(?=\s*[:\-–|,]|\s*$)/i, t.personal.marital],
   [/\b(?:religion|muslim|christian|coptic)\b/i, t.personal.religion],
   [/\b(?:national id|id number|passport (?:no|number))\b/i, t.personal.id],
 ];
@@ -198,6 +203,15 @@ export function review(r: Resume): Review {
       twin.how = { ...twin.how, safe: twin.how.safe && f.how.safe };
       return;
     }
+    // One job or project settles everything that is missing without any.
+    const same = findings.find(
+      (x) => x.target.at === 'addEntry' && JSON.stringify(x.target) === JSON.stringify(f.target),
+    );
+    if (same) {
+      same.reasons.push(reason);
+      same.cost += f.cost;
+      return;
+    }
     findings.push({ before: '', ...f, reasons: [reason], id, skipped: skipped.has(id) });
   };
 
@@ -235,7 +249,9 @@ export function review(r: Resume): Review {
               target: { at: 'addBullet', list: roomy.list, id: roomy.id },
               how: { kind: 'write', label: t.count.label, placeholder: t.count.placeholder, long: true },
             }
-          : { target: { at: 'section', key: 'experience' }, how: { kind: 'edit' } }),
+          : lines.length === 0 && r.experience.length + r.projects.length === 0
+            ? newWork(r)
+            : { target: { at: 'section', key: 'experience' }, how: { kind: 'edit' } }),
     });
   }
   layout(r, add);
@@ -306,20 +322,22 @@ const VAGUE_AT = new RegExp(`[\\s,–-]+(?:in|at|for|with)\\s+${VAGUE.source.sli
 const OWN_WORK =
   /\b(?:freelanc\w*|self.?employed|volunteer\w*|independent|private (?:tutor|lessons)|own business|founder)\b/i;
 
+/** The questions that start an Experience section, from what the CV already says where it says something. */
+const newWork = (r: Resume): { target: Target; how: How } => ({
+  target: { at: 'addEntry', kind: 'work' },
+  how: { kind: 'entry', start: mentionedWork(r) ?? emptyDraft('work') },
+});
+
 function sections(r: Resume, add: Add) {
   const each = POINTS.sections / 3;
-  const missing = (key: string, words: { title: string; why: string }) =>
-    add({
-      check: 'sections',
-      cost: each,
-      title: words.title,
-      why: words.why,
-      place: t.wholeCv,
-      target: { at: 'section', key },
-      how: { kind: 'edit' },
+  const missing = (words: { title: string; why: string }, fix: { target: Target; how: How }) =>
+    add({ check: 'sections', cost: each, title: words.title, why: words.why, place: t.wholeCv, ...fix });
+  if (r.education.length === 0)
+    missing(t.missing.education, {
+      target: { at: 'addEntry', kind: 'education' },
+      how: { kind: 'entry', start: emptyDraft('education') },
     });
-  if (r.education.length === 0) missing('education', t.missing.education);
-  if (r.experience.length + r.projects.length === 0) missing('experience', t.missing.experience);
+  if (r.experience.length + r.projects.length === 0) missing(t.missing.experience, newWork(r));
   // "Trainee in a company" cannot be checked by anyone, so it counts for little.
   for (const e of r.experience) {
     const named = e.company.trim() && !VAGUE.test(e.company.trim());
@@ -414,12 +432,12 @@ function bullets(r: Resume, lines: Line[], add: Add, skipped: Set<string>) {
         title: words.title,
         why: words.why,
         place,
-        target: first
-          ? { at: 'addBullet', list: first.list, id: first.id }
-          : { at: 'section', key: 'experience' },
-        how: first
-          ? { kind: 'write', label: t.count.label, placeholder: words.placeholder, long: true }
-          : { kind: 'edit' },
+        ...(first
+          ? {
+              target: { at: 'addBullet', list: first.list, id: first.id },
+              how: { kind: 'write', label: t.count.label, placeholder: words.placeholder, long: true },
+            }
+          : newWork(r)),
       });
     }
     if (entries.length === 0)
@@ -429,8 +447,7 @@ function bullets(r: Resume, lines: Line[], add: Add, skipped: Set<string>) {
         title: t.count.none,
         why: t.count.fewWhy,
         place,
-        target: { at: 'section', key: 'experience' },
-        how: { kind: 'edit' },
+        ...newWork(r),
       });
     return;
   }
@@ -901,6 +918,10 @@ const byLine = (text: string, change: (s: string) => string) =>
 const LOOK: Target = { at: 'look' };
 const CONTACT = /@|\b(?:e-?mail|phone|mobile|address)\b[^:]{0,12}:|\+\d{2}|\b01\d{9}\b/i;
 
+/** Drawn anew once something is changed: in one column, from the contact details alone. */
+const redrawnOf = (r: Resume) => r.read != null && contentOf(r.read) !== contentOf(r);
+const onCleanPage = (r: Resume) => r.look === 'clean' || (r.layout?.columns === true && redrawnOf(r));
+
 function personal(r: Resume, add: Add) {
   const kept: Kept[] = [
     ...r.extra.flatMap((x) =>
@@ -920,7 +941,7 @@ function personal(r: Resume, add: Add) {
       })),
     ),
     // The clean page has no such lines: it is drawn from the contact details alone.
-    ...(r.look === 'clean' ? [] : (r.layout?.header ?? []))
+    ...(onCleanPage(r) ? [] : (r.layout?.header ?? []))
       .filter((line) => !r.dropped.includes(line))
       .flatMap((line) =>
         PERSONAL.filter(([re]) => re.test(line)).map(([, what]): Kept => ({
@@ -954,7 +975,7 @@ const PICTURE = '#picture';
 function layout(r: Resume, add: Add) {
   const p = r.layout;
   // Once something is changed, the page is drawn again: in one column, and without the picture.
-  const redrawn = r.read != null && contentOf(r.read) !== contentOf(r);
+  const redrawn = redrawnOf(r);
   if (!p || r.look === 'clean') return;
   const found = [
     p.columns && !redrawn && { points: 2, words: t.layout.columns, target: LOOK },
@@ -1094,6 +1115,8 @@ export function apply(r: Resume, f: Finding, value?: string): Resume {
     case 'look':
       next.look = 'clean';
       return next;
+    case 'addEntry':
+      return value ? withEntry(next, JSON.parse(value) as EntryDraft) : r;
     case 'section':
       return r;
   }
