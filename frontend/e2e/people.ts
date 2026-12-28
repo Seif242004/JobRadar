@@ -355,6 +355,11 @@ export interface Seeded {
   jobs: { id: string; title: string }[];
 }
 
+/** The server says 409 to what it already has, which is as good. */
+const unlessThere = (e: unknown) => {
+  if (!String(e).includes('answered 409')) throw e;
+};
+
 /** Fills in what setting up asks for. */
 export async function setUp(person: Person, tokens: Seeded['tokens']) {
   const as = <T = Json>(method: string, path: string, body?: unknown) =>
@@ -383,7 +388,7 @@ export async function setUp(person: Person, tokens: Seeded['tokens']) {
     roles: person.roles,
     keywords: [],
     active: true,
-  });
+  }).catch(unlessThere);
   await as('POST', `${me}/onboarding/complete`);
 }
 
@@ -442,9 +447,6 @@ export async function applyAround({ tokens, jobs }: Seeded) {
   for (const i of [0, 2, 6, 7]) {
     const job = jobs.at(i);
     // The server may have proposed a strong match on its own by now, which is as good.
-    if (job)
-      await as('POST', '/applications', { postingId: job.id }).catch((e: unknown) => {
-        if (!String(e).includes('answered 409')) throw e;
-      });
+    if (job) await as('POST', '/applications', { postingId: job.id }).catch(unlessThere);
   }
 }
