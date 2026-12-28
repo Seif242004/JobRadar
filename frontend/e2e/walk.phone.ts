@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { applyAround, PEOPLE, settle, type Seeded } from './people';
+import { ADMIN, applyAround, PEOPLE, settle, tokensOf, type Seeded } from './people';
 
 /**
  * Walks through every screen as four invented people and takes a picture of each. What a phone must never
@@ -8,16 +8,39 @@ import { applyAround, PEOPLE, settle, type Seeded } from './people';
  */
 const CLOCK = 59;
 const OUT = process.env.PICTURES ?? 'e2e/pictures';
+let folder = OUT;
+let wide = false;
 /** Set to look at an older build, which is not held to today's rules. */
 const ONLY_LOOK = process.env.ONLY_LOOK === '1';
 const found: string[] = [];
 let part = 'tech';
 let n = 0;
 
+/** Waits until what slides or fades has arrived: a picture halfway through says nothing. */
+async function still(page: Page) {
+  await page.waitForTimeout(250);
+  await page.evaluate(async () => {
+    const moving = document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => undefined));
+    await Promise.race([Promise.all(moving), new Promise((done) => setTimeout(done, 3000))]);
+  });
+}
+
+/** Opens a page once the one before it has finished with the address. */
+async function go(page: Page, path: string) {
+  await page.waitForTimeout(400);
+  await page.goto(path).catch(async () => {
+    await page.waitForTimeout(800);
+    await page.goto(path);
+  });
+}
+
 async function shot(page: Page, name: string, full = false) {
-  await page.waitForTimeout(450);
+  await still(page);
   n += 1;
-  const file = `${OUT}/${part}-${String(n).padStart(2, '0')}-${name}`;
+  const file = `${folder}/${part}-${String(n).padStart(2, '0')}-${name}`;
   await page.screenshot({ path: `${file}.png` });
   if (full) await page.screenshot({ path: `${file}-full.png`, fullPage: true });
   const wide = await page.evaluate(() => {
@@ -80,6 +103,7 @@ async function signIn(page: Page, s: Seeded) {
 }
 
 async function windowIsRight(page: Page, name: string) {
+  await still(page);
   const box = await page.evaluate(() => {
     const d = document.querySelector('dialog[open]');
     const h = d?.querySelector('h2');
@@ -95,7 +119,7 @@ async function windowIsRight(page: Page, name: string) {
     };
   });
   console.log(`WINDOW ${name} ${JSON.stringify(box)}`);
-  if (!ONLY_LOOK) {
+  if (!ONLY_LOOK && !wide) {
     expect.soft(box, name).not.toBeNull();
     if (box) {
       expect.soft(box.title, `${name}: title below the clock`).toBeGreaterThanOrEqual(CLOCK);
@@ -120,21 +144,26 @@ const close = async (page: Page) => {
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 };
 
-/** The menu behind the three dots holds plain buttons. */
-const fromMore = async (page: Page, item: RegExp) => {
+/** Opens one of the job page's windows from its own button, or from the menu behind the three dots. */
+const openFor = async (page: Page, item: RegExp) => {
+  const button = page.locator('main').getByRole('button', { name: item }).first();
+  if (await button.isVisible()) return button.click();
   await page.getByRole('button', { name: 'More', exact: true }).first().click();
   await page.getByRole('button', { name: item }).last().click();
 };
 
 const seeded: Seeded[] = [];
-test.beforeAll(async () => {
-  mkdirSync(OUT, { recursive: true });
+test.beforeAll(async ({ browserName: _engine }, { project }) => {
+  folder = `${OUT}/${project.name}`;
+  wide = project.name === 'laptop';
+  mkdirSync(folder, { recursive: true });
   const all = PEOPLE.flatMap((p) => p.jobs);
   for (const p of PEOPLE)
     seeded.push(await settle(p, [...p.jobs, ...all.filter((j) => !p.jobs.includes(j))]));
   await applyAround(seeded[0]);
 });
 test.afterAll(() => {
+  if (!ONLY_LOOK) expect.soft(found, 'steps that could not be done').toEqual([]);
   console.log(`\nFOUND ${String(found.length)}\n${found.join('\n')}`);
 });
 
@@ -149,14 +178,14 @@ test('the tech graduate, every screen', async ({ page }) => {
   await signIn(page, me);
 
   await step('radar', async () => {
-    await page.goto('/');
+    await go(page, '/');
     await page.getByRole('heading').first().waitFor();
     await page.waitForTimeout(1500);
     await shot(page, 'radar', true);
   });
 
   await step('cv from pasted text', async () => {
-    await page.goto('/cv');
+    await go(page, '/cv');
     await shot(page, 'cv-empty', true);
     await page.getByRole('button', { name: /paste/i }).first().click();
     await shot(page, 'cv-paste-window');
@@ -168,15 +197,16 @@ test('the tech graduate, every screen', async ({ page }) => {
   });
   for (const tab of ['bullets', 'base', 'versions', 'tracks', 'resume'])
     await step(`cv tab ${tab}`, async () => {
-      await page.goto(`/cv?tab=${tab}`);
+      await go(page, `/cv?tab=${tab}`);
       await page.waitForTimeout(900);
       await shot(page, `cv-tab-${tab}`, true);
     });
 
   await step('matches', async () => {
-    await page.goto('/matches');
+    await go(page, '/matches');
     await page.getByRole('article').first().or(page.locator('main li').first()).waitFor();
     await shot(page, 'matches', true);
+    if (wide) return;
     await page
       .getByRole('button', { name: /^Filters/ })
       .first()
@@ -188,17 +218,17 @@ test('the tech graduate, every screen', async ({ page }) => {
 
   const job = `/postings/${me.jobs[0].id}`;
   await step('job page', async () => {
-    await page.goto(job);
+    await go(page, job);
     await page.getByRole('heading', { name: 'Description' }).waitFor();
     await page.waitForTimeout(1200);
     await shot(page, 'job', true);
-    await page.getByRole('button', { name: 'More', exact: true }).first().click();
+    await page.locator('main').getByRole('button', { name: 'More', exact: true }).first().click();
     await shot(page, 'job-more-menu');
     await page.keyboard.press('Escape');
   });
 
   await step('interview', async () => {
-    await page.goto(`${job}?practise=1`);
+    await go(page, `${job}?practise=1`);
     await page.locator('dialog[open] h2').waitFor();
     await shot(page, 'interview');
     await windowIsRight(page, 'interview');
@@ -219,7 +249,7 @@ test('the tech graduate, every screen', async ({ page }) => {
   });
 
   await step('tailor', async () => {
-    await page.goto(job);
+    await go(page, job);
     await page.getByRole('button', { name: 'Tailor CV' }).first().click();
     await page.locator('dialog[open] h2').waitFor();
     await page.waitForTimeout(3500);
@@ -235,11 +265,11 @@ test('the tech graduate, every screen', async ({ page }) => {
   for (const [id, item] of [
     ['cold-email', /cold email/i],
     ['cover-letter', /cover letter/i],
-    ['form', /form/i],
+    ['form', /details for the form/i],
   ] as const)
     await step(id, async () => {
-      await page.goto(job);
-      await fromMore(page, item);
+      await go(page, job);
+      await openFor(page, item);
       await page.locator('dialog[open] h2').waitFor();
       await shot(page, id);
       await windowIsRight(page, id);
@@ -252,8 +282,8 @@ test('the tech graduate, every screen', async ({ page }) => {
     });
 
   await step('cold email with the keyboard up', async () => {
-    await page.goto(job);
-    await fromMore(page, /cold email/i);
+    await go(page, job);
+    await openFor(page, /cold email/i);
     await page.locator('dialog[open] h2').waitFor();
     await page.evaluate(() => {
       const vv = window.visualViewport;
@@ -266,7 +296,7 @@ test('the tech graduate, every screen', async ({ page }) => {
   });
 
   await step('review queue', async () => {
-    await page.goto('/applications?tab=queue');
+    await go(page, '/applications?tab=queue');
     await page
       .getByRole('button', { name: /^Approve/ })
       .first()
@@ -274,19 +304,30 @@ test('the tech graduate, every screen', async ({ page }) => {
     await shot(page, 'queue', true);
     await page.getByRole('button', { name: /^Approve Junior Backend/ }).click();
     await shot(page, 'queue-approved');
-    await page.waitForTimeout(500);
+    // The one that goes by email gets its CV first, then asks before it is sent.
+    const attach = page.getByRole('button', { name: 'Attach a CV' });
+    if (await attach.isVisible()) {
+      await attach.click();
+      await page.locator('dialog[open] h2').waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await shot(page, 'queue-cv-attached');
+      await close(page);
+    }
     await page.getByRole('button', { name: /^Approve Full Stack/ }).click();
     await shot(page, 'queue-approve-email');
+    await close(page);
+    await page.getByRole('button', { name: 'Skip' }).first().click();
+    await shot(page, 'queue-skipped');
   });
   for (const tab of ['tracker', 'followUps', 'stats'])
     await step(tab, async () => {
-      await page.goto(`/applications?tab=${tab}`);
+      await go(page, `/applications?tab=${tab}`);
       await page.waitForTimeout(900);
       await shot(page, tab, true);
     });
 
   await step('copilot', async () => {
-    await page.goto('/copilot');
+    await go(page, '/copilot');
     await page.waitForTimeout(900);
     await shot(page, 'copilot');
     const box = page.getByRole('textbox').last();
@@ -297,23 +338,24 @@ test('the tech graduate, every screen', async ({ page }) => {
   });
 
   await step('bell', async () => {
-    await page.goto('/matches');
+    await go(page, '/matches');
     await page.getByRole('button', { name: /^Notifications/ }).click();
     await shot(page, 'bell');
   });
   await step('account menu', async () => {
-    await page.goto('/matches');
+    await go(page, '/matches');
     await page.getByRole('button', { name: 'Account and settings' }).click();
     await shot(page, 'account-menu');
   });
   for (const path of ['notifications', 'share', 'help', 'settings', 'nowhere'])
     await step(path, async () => {
-      await page.goto(`/${path}`);
+      await go(page, `/${path}`);
       await page.waitForTimeout(900);
       await shot(page, path, true);
     });
   await step('settings tabs', async () => {
-    await page.goto('/settings');
+    await go(page, '/settings');
+    await page.getByRole('tab').first().waitFor();
     const tabs = await page.getByRole('tab').all();
     for (const [i, tab] of tabs.entries()) {
       const name = (await tab.textContent())?.trim().toLowerCase().replace(/\W+/g, '-') ?? String(i);
@@ -322,10 +364,54 @@ test('the tech graduate, every screen', async ({ page }) => {
       await shot(page, `settings-${name}`, true);
     }
   });
-  await step('job light', async () => {
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-    await shot(page, 'settings-light');
+  await step('search, save and hide', async () => {
+    await go(page, '/matches?band=ALL');
+    await page.locator('main h3').first().waitFor();
+    await page
+      .getByPlaceholder(/search|job, company/i)
+      .first()
+      .fill('developer');
+    await page.waitForTimeout(1500);
+    await shot(page, 'matches-search', true);
+    await page.locator('main').getByRole('button', { name: /^Save/ }).last().click();
+    await page.locator('main').getByRole('button', { name: /^Hide/ }).last().click();
+    await shot(page, 'matches-hidden');
+  });
+  await step('move an application', async () => {
+    await go(page, '/applications?tab=tracker');
+    const move = page.locator('main select').first();
+    await move.waitFor();
+    await move.selectOption({ index: 1 });
+    await page.waitForTimeout(800);
+    await shot(page, 'tracker-moved', true);
+  });
+  await step('job added by its text', async () => {
+    await go(page, '/share');
+    await page.getByRole('button', { name: /paste the text/i }).click();
+    await shot(page, 'share-text', true);
+  });
+  await step('light theme', async () => {
+    await go(page, '/');
+    await page.getByRole('button', { name: 'Account and settings' }).click();
+    await page.getByText(/light theme/i).click();
+    for (const [name, path] of [
+      ['radar', '/'],
+      ['matches', '/matches?band=ALL'],
+      ['job', job],
+      ['queue', '/applications?tab=queue'],
+      ['cv', '/cv'],
+      ['settings', '/settings'],
+    ] as const) {
+      await go(page, path);
+      await page.waitForTimeout(1200);
+      await shot(page, `light-${name}`);
+    }
+  });
+  await step('sign out', async () => {
+    await page.getByRole('button', { name: 'Account and settings' }).click();
+    await page.getByText('Sign out', { exact: true }).click();
+    await page.waitForTimeout(1500);
+    await shot(page, 'signed-out');
   });
 });
 
@@ -337,17 +423,17 @@ for (const i of [1, 2, 3])
     n = 0;
     await signIn(page, me);
     await step(`${tag} radar`, async () => {
-      await page.goto('/');
+      await go(page, '/');
       await page.waitForTimeout(2200);
       await shot(page, 'radar', true);
     });
     await step(`${tag} matches`, async () => {
-      await page.goto('/matches');
+      await go(page, '/matches');
       await page.waitForTimeout(1200);
       await shot(page, 'matches', true);
     });
     await step(`${tag} job`, async () => {
-      await page.goto(`/postings/${me.jobs[0].id}`);
+      await go(page, `/postings/${me.jobs[0].id}`);
       await page.waitForTimeout(1500);
       await shot(page, 'job', true);
     });
@@ -357,12 +443,12 @@ test('someone new signs up', async ({ page }) => {
   part = 'new';
   n = 0;
   await step('landing', async () => {
-    await page.goto('/start');
+    await go(page, '/start');
     await page.waitForTimeout(1500);
     await shot(page, 'landing', true);
   });
   await step('sign in, wrong password', async () => {
-    await page.goto('/sign-in');
+    await go(page, '/sign-in');
     await shot(page, 'sign-in');
     await page.getByLabel('Email').fill('nobody@example.com');
     await page.getByLabel('Password', { exact: true }).fill('Wrong-Pass-999');
@@ -371,7 +457,7 @@ test('someone new signs up', async ({ page }) => {
     await shot(page, 'sign-in-wrong');
   });
   await step('sign up', async () => {
-    await page.goto('/join');
+    await go(page, '/join');
     await shot(page, 'join', true);
     const email = `new-${Date.now().toString(36)}@example.com`;
     for (const [label, value] of [
@@ -411,4 +497,17 @@ test('someone new signs up', async ({ page }) => {
     await page.waitForTimeout(2500);
     await shot(page, 'first-radar', true);
   });
+});
+
+test('the admin', async ({ page }) => {
+  part = 'admin';
+  n = 0;
+  const me = seeded[0];
+  await signIn(page, { ...me, tokens: await tokensOf(ADMIN) });
+  for (const at of ['overview', 'people', 'invites', 'sources'])
+    await step(`admin ${at}`, async () => {
+      await go(page, `/admin/${at}`);
+      await page.waitForTimeout(1200);
+      await shot(page, `admin-${at}`, true);
+    });
 });

@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: '**/*.phone.ts',
   outputDir: './results',
-  timeout: 240_000,
+  timeout: 300_000,
   workers: 1,
   reporter: [['list']],
   use: {
@@ -24,6 +24,11 @@ export default defineConfig({
     {
       name: 'iphone',
       use: { ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 },
+    },
+    {
+      // The same engine on a laptop, for the layouts a phone never shows.
+      name: 'laptop',
+      use: { ...devices['Desktop Safari'], viewport: { width: 1366, height: 860 }, deviceScaleFactor: 1 },
     },
   ],
 });
