@@ -767,13 +767,15 @@ const lettersOf = (r: Resume) =>
     .replace(/[^\p{L}]/gu, '');
 
 /** A CV typed with the capitals lock on, which is tiring to read and hides where names begin. */
-function capitals(r: Resume, add: Add) {
+const allCapitals = (r: Resume) => {
   const letters = lettersOf(r);
-  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
-  if (letters.length < 60 || upper < letters.length * 0.7) return;
+  return letters.length >= 60 && letters.replace(/[^\p{Lu}]/gu, '').length >= letters.length * 0.7;
+};
+function capitals(r: Resume, add: Add) {
+  if (!allCapitals(r)) return;
   add({
     check: 'characters',
-    cost: 1.5,
+    cost: 3,
     title: t.capitals.title,
     why: t.capitals.why,
     place: t.wholeCv,
@@ -907,7 +909,10 @@ function texts(r: Resume, lines: Line[], add: Add) {
     POINTS.characters,
     t.odd,
   );
+  const shouting = allCapitals(r);
   const typos = all
+    // Names are written right along with the rest once the capitals are gone.
+    .filter((x) => !shouting || x.text !== x.text.toUpperCase())
     .map((x) => ({ x, after: byLine(x.text, x.target.at === 'skill' ? spellSkills : spell) }))
     .filter(({ x, after }) => after !== x.text)
     .map(({ x, after }) => ({ x, after: whole(x, after) }));
