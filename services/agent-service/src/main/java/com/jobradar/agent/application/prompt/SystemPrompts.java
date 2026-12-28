@@ -28,8 +28,14 @@ public final class SystemPrompts {
 
     private static final Logger log = LoggerFactory.getLogger(SystemPrompts.class);
 
-    /** The prompt text and the version that produced it (stored on the run). */
-    public record Rendered(String version, String text) {}
+    /**
+     * The prompt text and the version that produced it (stored on the run).
+     *
+     * @param cvShared the user agreed that the model may read their CV
+     */
+    public record Rendered(String version, String text, boolean cvShared) {}
+
+    private record About(String preferences, boolean cvShared) {}
 
     private final PromptLibrary library;
     private final ProfileApi profile;
@@ -55,22 +61,25 @@ public final class SystemPrompts {
         values.put("weekday", now.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
         values.put("time", now.format(DateTimeFormatter.ofPattern("HH:mm")));
         values.put("timezone", zone.getId());
-        values.put("preferences", preferences());
+        About about = about();
+        values.put("preferences", about.preferences());
         values.put("postingId", postingId == null ? "" : postingId.toString());
         String version = versionFor(mode);
-        return new Rendered(version, library.render(version, values));
+        return new Rendered(version, library.render(version, values), about.cvShared());
     }
 
     /** The preferences as a few lines; the prompt still works (and says so) when profile-service is down. */
-    String preferences() {
+    private About about() {
         JsonNode me;
         try {
             me = profile.me();
         } catch (DownstreamException e) {
             log.warn("Profile unavailable for the system prompt: {}", e.getMessage());
-            return "(The user's preferences could not be loaded right now; call get_profile if you need them.)";
+            return new About(
+                    "(The user's preferences could not be loaded right now; call get_profile if you need them.)", false);
         }
-        return summarize(me.path("preferences"));
+        JsonNode preferences = me.path("preferences");
+        return new About(summarize(preferences), preferences.path("aiConsent").asBoolean(false));
     }
 
     static String summarize(JsonNode p) {

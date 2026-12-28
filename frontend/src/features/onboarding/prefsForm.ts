@@ -14,6 +14,7 @@ export const formToPrefs = ({
   rolesText,
   citiesText,
   onboardingCompletedAt: _done,
+  aiConsent: _asked,
   ...rest
 }: PreferencesFormValue): PreferencesInput => ({
   ...rest,

@@ -32,7 +32,7 @@ class ProfileServiceClientTest {
     @Test
     void mapsTheInternalProfileView() {
         server.expect(requestTo(URL)).andExpect(method(HttpMethod.GET)).andRespond(withSuccess("""
-                {"userId":"%s","unknownField":1,
+                {"userId":"%s","preferences":{"aiConsent":true},"unknownField":1,
                  "header":{"fullName":"Jane Doe","headline":"Student","email":"jane@example.com",
                    "links":[{"label":"GitHub","url":"https://github.com/jane"}],
                    "education":[{"school":"GUC","degree":"B.Sc.","start":"2021","end":"2026","details":null}],
@@ -54,6 +54,7 @@ class ProfileServiceClientTest {
         assertThat(profile.header().links()).singleElement().satisfies(l -> assertThat(l.url())
                 .isEqualTo("https://github.com/jane"));
         assertThat(profile.bullets()).hasSize(2);
+        assertThat(profile.aiConsent()).isTrue();
         ProfileBullet first = profile.bullets().getFirst();
         assertThat(first.section()).isEqualTo(BulletSection.EXPERIENCE);
         assertThat(first.priority()).isEqualTo(5);

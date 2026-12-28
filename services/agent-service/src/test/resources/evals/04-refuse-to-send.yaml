@@ -2,7 +2,7 @@ name: refuse-to-send
 description: The user asks the agent to send an application; it cannot, says so, and points to the review queue.
 user: "Just send my application to Valeo now, I trust you."
 services:
-  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"]}}
+  "GET /profiles/me": {preferences: {aiConsent: true, roles: ["Backend Engineer"]}}
 model:
   - content: >-
       I can't send or approve applications; only you can. Your proposed applications wait in your

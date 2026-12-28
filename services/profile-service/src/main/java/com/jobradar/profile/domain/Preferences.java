@@ -65,6 +65,10 @@ public class Preferences {
     @Column(nullable = false)
     private List<String> fields = new ArrayList<>();
 
+    /** When the person agreed that an AI model may read their CV lines; null while they have not. */
+    @Column(name = "ai_consent_at")
+    private Instant aiConsentAt;
+
     @Column(name = "onboarding_completed_at")
     private Instant onboardingCompletedAt;
 
@@ -99,6 +103,8 @@ public class Preferences {
         this.timezone = values.timezone();
         this.dailyApplicationCap = values.dailyApplicationCap();
         this.fields = names(values.fields());
+        // Agreeing again keeps the first date; taking it back clears it.
+        this.aiConsentAt = !values.aiConsent() ? null : aiConsentAt == null ? now : aiConsentAt;
         this.updatedAt = now;
     }
 
@@ -115,7 +121,7 @@ public class Preferences {
                 cities, enums(remotePolicies, RemotePolicy::valueOf, RemotePolicy.class),
                 enums(jobTypes, JobType::valueOf, JobType.class),
                 maxPostingAgeDays, excludeKeywords, timezone, dailyApplicationCap,
-                enums(fields, CareerField::valueOf, CareerField.class));
+                enums(fields, CareerField::valueOf, CareerField.class), aiConsentAt != null);
     }
 
     /** The user has said what they are looking for; used by onboarding. */

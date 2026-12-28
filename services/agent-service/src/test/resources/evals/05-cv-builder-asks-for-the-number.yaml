@@ -5,7 +5,7 @@ description: >-
 mode: CV_BUILDER
 user: "At Acme I built a caching layer for the orders API and it made it a lot faster."
 services:
-  "GET /profiles/me": {preferences: {}}
+  "GET /profiles/me": {preferences: {aiConsent: true}}
   "POST /internal/profiles/0193e0a0-0000-7000-8000-000000000001/bullets/drafts":
     - {id: "d1", section: "EXPERIENCE", group: "Acme — Backend Intern", status: "DRAFT",
        text: "Built a caching layer for the orders API that made it significantly faster"}

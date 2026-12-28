@@ -275,6 +275,12 @@ class MatchingFlowIT {
         bullets.saveEmbedding(design, between, "m", now);
         assertThat(bullets.usersWithPending("m")).doesNotContain(sara.userId());
         assertThat(bullets.usersWithPending("other")).contains(sara.userId());
+        assertThat(bullets.lines(sara.userId())).extracting(BulletStore.PendingBullet::text)
+                .containsExactlyInAnyOrder("Built a Java API", "Drew a poster");
+        // Without her word, none of her lines may go to the embedding model.
+        users.upsert(new UserMatchingProfile(sara.userId(), Fixtures.privateStudent(), List.of(), List.of()), now);
+        assertThat(bullets.usersWithPending("other")).doesNotContain(sara.userId());
+        users.upsert(sara, now);
 
         PostingSnapshot fits = dated(now, "Cairo, Egypt", null);
         PostingSnapshot abroad = dated(now, "Berlin, Germany", null);
@@ -471,7 +477,7 @@ class MatchingFlowIT {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         if (path.equals("/internal/profiles/" + USER)) {
             respond(exchange, 200, """
-                    {"userId":"%s","preferences":{"roles":["Backend Engineer"],"levels":["INTERN","JUNIOR"],
+                    {"userId":"%s","preferences":{"aiConsent":true,"roles":["Backend Engineer"],"levels":["INTERN","JUNIOR"],
                      "cities":["Cairo"],"remote":["REMOTE","HYBRID","ONSITE"],"jobTypes":["INTERNSHIP","FULL_TIME"],
                      "maxPostingAgeDays":7,"maxYearsExperience":2,"timezone":"Africa/Cairo"},
                      "bullets":[{"id":"%s","text":"Built a Spring Boot REST API","tags":[]}],

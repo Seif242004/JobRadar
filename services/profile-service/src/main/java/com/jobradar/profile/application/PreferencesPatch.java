@@ -22,7 +22,8 @@ public record PreferencesPatch(
         List<String> excludeKeywords,
         String timezone,
         Integer dailyApplicationCap,
-        Set<CareerField> fields) {
+        Set<CareerField> fields,
+        Boolean aiConsent) {
 
     public PreferenceValues applyTo(PreferenceValues current) {
         return new PreferenceValues(
@@ -35,6 +36,7 @@ public record PreferencesPatch(
                 excludeKeywords != null ? excludeKeywords : current.excludeKeywords(),
                 timezone != null ? timezone : current.timezone(),
                 dailyApplicationCap != null ? dailyApplicationCap : current.dailyApplicationCap(),
-                fields != null ? fields : current.fields());
+                fields != null ? fields : current.fields(),
+                aiConsent != null ? aiConsent : current.aiConsent());
     }
 }

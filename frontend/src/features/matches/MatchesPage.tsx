@@ -33,6 +33,7 @@ import { SwipeCard } from './SwipeCard';
 import { useListKeys } from './useListKeys';
 import { useMatchActions } from './useMatchActions';
 import { rememberJobs } from '@/features/posting/trail';
+import { AskForCv } from '@/features/ai/AskForCv';
 import { useProfile } from './useProfile';
 
 const t = en.matches;
@@ -192,6 +193,7 @@ export function MatchesPage() {
 
   return (
     <Page title={t.title} kicker={stats.data ? fmt(t.kicker, { n: stats.data.total }) : undefined}>
+      <AskForCv />
       <Tabs
         idPrefix="bands"
         label={t.title}

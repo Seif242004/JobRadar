@@ -22,6 +22,9 @@ import com.jobradar.agent.domain.RunTotals;
 import com.jobradar.agent.domain.StepKind;
 import com.jobradar.agent.domain.StoredToolCall;
 import com.jobradar.agent.domain.StoredToolResult;
+import com.jobradar.agent.application.tools.StandardTools;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.jobradar.agent.domain.chat.ChatMessage;
 import com.jobradar.agent.domain.chat.ToolCall;
 import com.jobradar.contracts.UuidV7;
@@ -107,7 +110,8 @@ public class ChatService {
         try {
             SystemPrompts.Rendered prompt = prompts.render(turn.mode(), turn.postingId());
             outcome = loop.run(new RunInput(turn.userId(), turn.conversationId(), turn.runId(), turn.mode(),
-                    prompt.text(), turn.history(), turn.content(), cancellation), listener, journal);
+                    prompt.text(), prompt.cvShared() ? turn.history() : withoutCv(turn.history()), turn.content(),
+                    cancellation), listener, journal);
         } catch (RuntimeException e) {
             log.error("Agent run {} failed", turn.runId(), e);
             outcome = RunOutcome.failed(RunTotals.ZERO, "The copilot hit an internal error.", "agent-error");
@@ -130,6 +134,14 @@ public class ChatService {
         });
         log.info("Agent run {} ended {} after {} steps, {} tokens, ${}", turn.runId(), outcome.status(),
                 outcome.totals().steps(), outcome.totals().tokens(), outcome.totals().costUsd());
+    }
+
+    /** An earlier answer of a tool may hold the CV; it is not sent again once the user has taken their word back. */
+    static List<ChatMessage> withoutCv(List<ChatMessage> history) {
+        Set<String> cvCalls = history.stream().flatMap(m -> m.toolCalls().stream())
+                .filter(c -> StandardTools.SHOW_THE_CV.contains(c.name())).map(ToolCall::id).collect(Collectors.toSet());
+        return history.stream().map(m -> m.toolCallId() != null && cvCalls.contains(m.toolCallId())
+                ? ChatMessage.tool(m.toolCallId(), "(Left out: the user no longer shares their CV with the AI.)") : m).toList();
     }
 
     static ChatMessage toChat(Message m) {

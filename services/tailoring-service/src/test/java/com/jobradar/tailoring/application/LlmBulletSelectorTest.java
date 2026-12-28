@@ -65,6 +65,16 @@ class LlmBulletSelectorTest {
     }
 
     @Test
+    void nothingIsSentForAUserWhoHasNotAgreed() {
+        Profile quiet = new Profile(profile.userId(), profile.header(), profile.bullets(), profile.baseCvs(), profile.tracks());
+
+        Outcome outcome = selector.select(quiet, Fixtures.posting(), keywords, Optional.empty(), headlines);
+
+        assertThat(outcome).isEqualTo(new Outcome.Unusable("llm:not-agreed"));
+        assertThat(chat.prompts).isEmpty();
+    }
+
+    @Test
     void thePromptAsksForReferencesOnlyWithAJsonSchemaAndListsOnlyConfirmedBullets() {
         chat.reply(p -> answer(p, null, "Built Spring Boot REST", "Containerised", "Wrote integration tests"));
 
@@ -146,7 +156,7 @@ class LlmBulletSelectorTest {
 
     @Test
     void aProfileWithoutConfirmedBulletsNeverCallsTheModel() {
-        Profile empty = new Profile(Fixtures.USER, Fixtures.header(), List.of(), List.of(), List.of());
+        Profile empty = new Profile(Fixtures.USER, Fixtures.header(), List.of(), List.of(), List.of(), true);
         assertThat(selector.select(empty, Fixtures.posting(), keywords, Optional.empty(), HeadlineOptions.of(empty)))
                 .isEqualTo(new Outcome.Unusable("no-bullets"));
         assertThat(chat.prompts).isEmpty();
