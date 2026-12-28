@@ -20,12 +20,15 @@ export function StartCv({
   onStart,
   onPdf,
   compact = false,
+  quiet = false,
 }: {
   profile?: Profile | undefined;
   onStart: (resume: Resume, how: 'pdf' | 'sample' | 'profile' | 'blank') => void;
   /** Also gets the file once it was read here, for example to have the server read it too. */
   onPdf?: (file: File) => void;
   compact?: boolean;
+  /** The screen says itself that a CV was read. */
+  quiet?: boolean;
 }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -44,7 +47,7 @@ export function StartCv({
       // The file itself is kept unchanged; what was read from it only feeds matching and the checks.
       await saveOriginal(file);
       onStart(resume, 'pdf');
-      toast.show(t.readDone, 'success');
+      if (!quiet) toast.show(t.readDone, 'success');
       onPdf?.(file);
     } catch (e) {
       toast.show(e instanceof Error && e.message === t.readEmpty ? t.readEmpty : t.readFailed, 'error');

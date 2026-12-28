@@ -147,11 +147,17 @@ export function AtsTab({
         </Panel>
 
         <Panel className="overflow-hidden">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 md:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-5">
             <h2 className="text-lg font-semibold">{t.fixes}</h2>
-            <span className="text-sm text-ink-3">
-              {fmt(t.words, { n: report.words, b: report.bulletCount })}
-            </span>
+            {toFix.length > 0 ? (
+              <Button size="sm" onClick={onOpenEditor}>
+                {t.fixInStudio}
+              </Button>
+            ) : (
+              <span className="text-sm text-ink-3">
+                {fmt(t.words, { n: report.words, b: report.bulletCount })}
+              </span>
+            )}
           </div>
           {toFix.length === 0 ? (
             <p className="border-t border-line px-4 py-4 text-sm text-ink-2 md:px-5">{t.allGood}</p>

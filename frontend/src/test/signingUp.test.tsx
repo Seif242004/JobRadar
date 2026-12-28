@@ -46,12 +46,12 @@ describe('signing up', () => {
     await waitFor(() => {
       expect(profileFor(NEW_USER).preferences.fields).toEqual(['FINANCE']);
     });
-    await user.click(screen.getByRole('button', { name: 'Use these 5 lines and go on' }));
+    await user.click(screen.getByRole('button', { name: 'Use these 6 lines and go on' }));
 
     expect(await screen.findByLabelText('Full name')).toHaveValue('Mona Ali');
     expect(screen.getByLabelText('Email')).toHaveValue('mona@example.com');
     expect(screen.getByText(/Finance graduate, accounting/)).toBeInTheDocument();
-    expect(profileFor(NEW_USER).bullets).toHaveLength(5);
+    expect(profileFor(NEW_USER).bullets).toHaveLength(6);
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
     expect(await screen.findByLabelText('Roles')).toHaveValue('Accountant, Financial Analyst');

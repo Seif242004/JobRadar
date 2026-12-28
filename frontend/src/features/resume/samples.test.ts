@@ -8,7 +8,7 @@ import { hasTemplateText } from './toProfile';
 describe('the sample CV of each field', () => {
   it.each(CAREER_FIELDS)('%s reads well to the check and is known as a sample', (field) => {
     const cv = sampleResume(field);
-    expect(analyze(cv).score).toBeGreaterThanOrEqual(85);
+    expect(analyze(cv).score).toBe(100);
     expect(hasTemplateText(cv)).toBe(true);
     expect(hasTemplateText({ ...cv, name: 'Someone Else' })).toBe(true);
   });

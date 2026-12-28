@@ -1,3 +1,4 @@
+import { spell } from './coach/wording';
 import {
   emptyResume,
   newId,
@@ -140,13 +141,14 @@ const SINGLE_AT_END = new RegExp(
   `(?:^|[\\s(|,–—-])((?:(?:expected|graduated|graduating|since|from|class of)\\s+)?${END}${NOTE})\\s*\\)?\\s*$`,
   'i',
 );
-const BULLET = /^\s*[•●▪◦‣∙·○■□➢►▸*]\s*|^\s*[–-]\s+/;
+/** Marks a line of a list starts with. Word draws some from symbol fonts, which come out as U+F0xx. */
+const BULLET = /^\s*(?:[•●▪◦‣∙·○■□➢➤➔►▸*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?\s*)+|^\s*(?:[–-]|o)\s+(?=\S)/;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 const PHONE = /\+?\(?\d[\d\s().-]{7,}\d/;
 const BARE_URL =
   /\b(?:https?:\/\/[^\s|,;]+|(?:www\.)?(?:linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|kaggle\.com|leetcode\.com|medium\.com|[\w-]+\.(?:dev|io|me|app|ai|tech|site|page|github\.io|vercel\.app|netlify\.app))(?:\/[^\s|,;]*)?)/gi;
 const DEGREE =
-  /\b(b\.?\s?sc|m\.?\s?sc|b\.?\s?eng|m\.?\s?eng|b\.?a\.?|b\.?s\.?|m\.?s\.?|ph\.?d|bachelor|master|diploma|associate|doctor|mba|high school|a-levels?|igcse|abitur)\b/i;
+  /\b(b\.?\s?sc|m\.?\s?sc|b\.?\s?eng|m\.?\s?eng|b\.?a\.?|b\.?s\.?|m\.?s\.?|ph\.?d|b\.?\s?com|bba|bachell?[oe]u?r|bachl?or|licentiate|master|diploma|associate|doctor|mba|high school|a-levels?|igcse|abitur)\b/i;
 
 const flat = (s: string) => s.replace(/\t/g, ' ').replace(/ +/g, ' ').trim();
 const present = (s: string) =>
@@ -170,7 +172,8 @@ interface Line {
 
 /** The heading text with small caps and letter spacing undone: "E DUCATION" → "EDUCATION". */
 function headingVariants(text: string): string[] {
-  const t = flat(text)
+  // "Experiance" is still the experience section.
+  const t = spell(flat(text))
     .replace(/^[^\p{L}]+|[^\p{L})]+$/gu, '')
     .trim();
   if (!t || t.length > 48) return [];
@@ -222,7 +225,17 @@ const headingShaped = (l: Line) =>
  * Projects" or "Languages", so no section is lost or read as part of the one above it.
  */
 function findHeadings(lines: Line[], geo: boolean): (SectionKind | null)[] {
-  const exact = lines.map((l) => (l.glyph ? null : headingOf(l.raw)));
+  const bodySize = (() => {
+    const s = lines.map((l) => l.size).sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)] ?? 0;
+  })();
+  // A heading may be decorated ("★ Experience :"), but a skill in a list ("✔ Leadership") is none.
+  const exact = lines.map((l) =>
+    // "skills." is how a wrapped sentence ends.
+    (l.glyph && !(geo && (l.bold || l.size > bodySize + 0.5))) || /^\p{Ll}.*\.$/u.test(l.text)
+      ? null
+      : headingOf(l.raw),
+  );
   const known = lines.filter((_, i) => exact[i]);
   const firstKnown = exact.findIndex(Boolean);
   const sizes = known.map((l) => l.size).sort((a, b) => a - b);
@@ -234,11 +247,6 @@ function findHeadings(lines: Line[], geo: boolean): (SectionKind | null)[] {
         x: Math.min(...known.map((l) => l.x)),
       }
     : null;
-  const bodySize = (() => {
-    const s = lines.map((l) => l.size).sort((a, b) => a - b);
-    return s[Math.floor(s.length / 2)] ?? 0;
-  })();
-
   return lines.map((l, i) => {
     const hit = exact[i];
     if (hit) return hit;
@@ -262,7 +270,8 @@ function findHeadings(lines: Line[], geo: boolean): (SectionKind | null)[] {
 
 /** "AI & MACHINE LEARNING PROJECTS" → "AI & Machine Learning Projects": acronyms stay in capitals. */
 function tidyHeading(text: string): string {
-  const t = headingVariants(text)[1] ?? flat(text);
+  const own = flat(text).replace(/^[^\p{L}]+|[^\p{L})]+$/gu, '');
+  const t = own.replace(/\b(\p{Lu})\s(?=\p{Lu}{2,})/gu, '$1') || flat(text);
   if (!isCaps(t)) return t;
   const small = /^(and|or|of|in|on|at|to|for|the|a|an|&)$/i;
   return t
@@ -481,6 +490,12 @@ function readBlock(lines: Line[], geo: boolean, prose = false): string {
 // ---------------------------------------------------------------------------------------------
 // Header
 
+const TITLE_OF_PAGE = /^(?:my )?(?:curriculum vitae|c\.?v\.?|r[eé]sum[eé])$/i;
+/** "Address : Nasr City" */
+const LABELLED = /^([\p{L} ]{3,20}?)\s*:\s*(\S.*)$/u;
+const CITY =
+  /^(?:(?:new |greater )?cairo|giza|alexandria|mansoura|tanta|zagazig|ismailia|suez|port said|damietta|assiut|asyut|minya|sohag|aswan|luxor|hurghada|fayoum|beni suef|qena|banha|shebin el kom|kafr el sheikh|damanhour|6th of october(?: city)?|sheikh zayed|nasr city|maadi|heliopolis|riyadh|jeddah|dubai|abu dhabi|doha|kuwait|amman|beirut|berlin|munich|london)$/i;
+
 function readHeader(r: Resume, header: Line[], all: Line[]) {
   const text = header.map((l) => l.text).join(' | ');
   const mailto = header.flatMap((l) => l.links).find((k) => /^mailto:/i.test(k.url));
@@ -493,10 +508,16 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
   // The name: the largest short line near the top that is not contact detail.
   const candidates = header
     .slice(0, 4)
+    .filter((l) => !TITLE_OF_PAGE.test(l.text) && !LABELLED.test(l.text))
     .filter((l) => !EMAIL.test(l.text) && !/\d{3}/.test(l.text) && !/https?:|www\.|\.com/i.test(l.text))
     .filter((l) => l.text.split(' ').length <= 5 && l.text.length <= 40);
   const nameLine = [...candidates].sort((a, b) => b.size - a.size)[0];
-  r.name = nameLine ? tidyName(nameLine.text) : '';
+  const labelled = (label: RegExp) =>
+    header
+      .map((l) => LABELLED.exec(l.text))
+      .find((m) => m?.[1] && label.test(m[1]))?.[2]
+      ?.trim() ?? '';
+  r.name = tidyName([labelled(/name$/i), nameLine?.text].find(Boolean) ?? '');
 
   const withoutUrls = text.replace(EMAIL, ' ').replace(BARE_URL, ' ');
   const phone = withoutUrls
@@ -506,11 +527,16 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
   r.phone = phone ?? '';
 
   r.links = headerLinks(header, r.email);
+  const parts = (cut: RegExp) => header.flatMap((l) => l.raw.split(cut)).map((p) => p.trim());
   r.location =
-    header
-      .flatMap((l) => l.raw.split(/\s*[|•·\t]\s*|\s{2,}/))
-      .map((p) => p.trim())
-      .find((part) => looksLikeLocation(part) && !EMAIL.test(part) && part !== r.name) ?? '';
+    [
+      parts(/\s*[|•·\t]\s*|\s{2,}/).find(
+        (part) => looksLikeLocation(part) && !EMAIL.test(part) && part !== r.name,
+      ),
+      labelled(/^(?:address|location|city|residence)$/i).replace(/\s+,/g, ','),
+      // "name@example.com - 0100 555 0142 - Cairo"
+      parts(/\s*[|•·\t]\s*|\s{2,}|\s+[-–—]\s+|,\s+/).find((part) => CITY.test(part)),
+    ].find(Boolean) ?? '';
 }
 
 /** "OMAR FAROUK" → "Omar Farouk"; mixed case stays as written. */
@@ -540,7 +566,7 @@ function headerLinks(header: Line[], email: string): ResumeLink[] {
   for (const line of header) {
     // Hyperlinks first: their address is the real one even when the text only says "GitHub".
     for (const link of line.links) {
-      const shown = flat(link.text).replace(/^[|•·\s]+|[|•·\s]+$/g, '');
+      const shown = flat(link.text).replace(/^[|•·–\s-]+|[|•·–\s-]+$/g, '');
       add(!shown || shown.length > 60 ? normalizeUrl(link.url) : shown, link.url);
     }
     const covered = line.links.map((k) => flat(k.text).toLowerCase());
@@ -669,7 +695,9 @@ function toExperience(e: Entry): Experience {
     out.end = dated.end;
   }
   const texts = parsed.map((p, i) => {
-    const loc = splitLocation(p.rest);
+    let loc = splitLocation(p.rest);
+    // "Data Trainee, Rowad Schools" on the first line is a job, whatever its shape.
+    if (i === 0 && loc && !loc.rest) loc = null;
     return {
       text: flat(loc ? loc.rest : p.rest),
       location: loc?.location ?? '',
@@ -809,6 +837,9 @@ function toEducation(e: Entry): Education {
     } else if (!out.degree) out.degree = text;
     else details.push(text);
   }
+  // "Bachelor of Commerce" on the first line and the university under it.
+  if (DEGREE.test(out.school) && out.degree && !DEGREE.test(out.degree))
+    [out.school, out.degree] = [out.degree, out.school];
   out.details = [...details, ...e.bullets].join(' ');
   return out;
 }

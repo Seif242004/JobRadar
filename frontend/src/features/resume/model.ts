@@ -55,7 +55,18 @@ export const extraSectionSchema = z.object({ id, heading: text, text });
 export const SECTION_KEYS = ['summary', 'education', 'experience', 'projects', 'skills'] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
-export const resumeSchema = z.object({
+/** What reading the uploaded file showed about its layout. */
+export const layoutSchema = z.object({
+  columns: z.boolean().default(false),
+  picture: z.boolean().default(false),
+  panels: z.boolean().default(false),
+  smallest: z.number().default(10),
+  pages: z.number().default(1),
+  /** The lines above the first section, as written. */
+  header: z.array(z.string()).default([]),
+});
+
+const resumeFields = z.object({
   version: z.literal(1).default(1),
   name: text,
   email: text,
@@ -76,9 +87,22 @@ export const resumeSchema = z.object({
   /** "pdf" when the CV came from an uploaded file, which stays the original. */
   origin: z.enum(['pdf', 'editor']).default('editor'),
   updatedAt: z.string().nullish(),
+  /** "file" keeps the uploaded file's own look; "clean" sets the CV on JobRadar's plain page. */
+  look: z.enum(['file', 'clean']).default('file'),
+  layout: layoutSchema.nullish(),
+  /** Suggestions the person chose to leave, by id. */
+  skipped: z.array(z.string()).default([]),
+  /** Lines of the file's header that were taken out. */
+  dropped: z.array(z.string()).default([]),
+});
+
+export const resumeSchema = resumeFields.extend({
+  /** The CV as it was read from the file, before any change: what the page is compared with. */
+  read: resumeFields.nullish(),
 });
 
 export type Resume = z.infer<typeof resumeSchema>;
+export type ResumeRead = z.infer<typeof resumeFields>;
 export type Education = z.infer<typeof educationSchema>;
 export type Experience = z.infer<typeof experienceSchema>;
 export type Project = z.infer<typeof projectSchema>;
@@ -154,6 +178,9 @@ export function emptyResume(field: CareerField = 'TECH'): Resume {
     order: [],
     origin: 'editor',
     updatedAt: null,
+    look: 'file',
+    skipped: [],
+    dropped: [],
   };
 }
 
@@ -237,4 +264,61 @@ export function resumeToText(r: Resume): string {
     }
   }
   return lines.filter((l) => l.trim()).join('\n');
+}
+
+/** What a CV says, without the notes kept beside it. */
+export function contentOf(r: Resume | ResumeRead): string {
+  const {
+    name,
+    email,
+    phone,
+    location,
+    links,
+    summary,
+    education,
+    experience,
+    projects,
+    skills,
+    extra,
+    headings,
+    order,
+    dropped,
+  } = r;
+  const lines = <T extends { bullets: string[] }>(a: T[]) =>
+    a.map((e) => ({ ...e, bullets: e.bullets.filter((b) => b.trim()) }));
+  return JSON.stringify([
+    name,
+    email,
+    phone,
+    location,
+    links,
+    summary,
+    education,
+    lines(experience),
+    lines(projects),
+    skills,
+    extra,
+    headings,
+    order,
+    dropped,
+  ]);
+}
+
+/** The headings JobRadar writes when a CV has none of its own. */
+export const HEADINGS: Record<string, string> = {
+  summary: 'Summary',
+  education: 'Education',
+  experience: 'Experience',
+  projects: 'Projects',
+  skills: 'Technical Skills',
+};
+export const headingOf = (r: Resume, key: string) =>
+  r.extra.find((x) => x.id === key)?.heading ?? ((r.headings[key] ?? '').trim() || (HEADINGS[key] ?? key));
+
+/** The CV as it was read from its file, kept from the first change on, so the page can follow every edit. */
+export function withRead(next: Resume, before: Resume | null): Resume {
+  if (next.read || before?.origin !== 'pdf') return next;
+  const kept = { ...before };
+  delete kept.read;
+  return { ...next, read: kept };
 }

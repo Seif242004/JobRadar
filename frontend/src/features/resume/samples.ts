@@ -1,6 +1,12 @@
 import type { CareerField } from '@/api/common';
 import { emptyResume, newId, type Resume } from './model';
 
+/** An address no real person has: LinkedIn names hold no dots. */
+const profileOf = (name: string) => {
+  const page = `linkedin.com/in/${name.toLowerCase().replace(' ', '.')}.example`;
+  return { label: page, url: `https://${page}` };
+};
+
 /**
  * A sample in the shape of Jake Gutierrez's one-page resume template (MIT licensed): name and
  * contact line, then Education, Experience, Projects and Technical Skills. The person is made up.
@@ -12,7 +18,7 @@ function techResume(): Resume {
     email: 'nour.hassan@example.com',
     phone: '+20 000 000 0000',
     location: 'Cairo, Egypt',
-    links: [{ label: 'nour-hassan.example.com', url: 'https://nour-hassan.example.com' }],
+    links: [profileOf('Nour Hassan')],
     summary: '',
     education: [
       {
@@ -28,6 +34,19 @@ function techResume(): Resume {
     experience: [
       {
         id: newId('exp'),
+        role: 'Teaching Assistant, Computer Programming Lab',
+        company: 'German University in Cairo',
+        team: '',
+        location: 'Cairo, Egypt',
+        start: 'Feb 2025',
+        end: 'Present',
+        bullets: [
+          'Lead weekly Java labs for 60 first-year students and grade assignments with an automated JUnit harness',
+          'Wrote 14 debugging exercises now used across all lab groups',
+        ],
+      },
+      {
+        id: newId('exp'),
         role: 'Software Engineering Intern',
         company: 'Nile Logistics',
         team: '',
@@ -38,19 +57,6 @@ function techResume(): Resume {
           'Built a Spring Boot service that tracks 12,000 daily shipments, replacing a nightly batch job and cutting status delays from 24 hours to 5 minutes',
           'Designed PostgreSQL indexes for the order search page, bringing p95 latency down from 1.8 s to 220 ms',
           'Added contract tests with Testcontainers to the CI pipeline, catching 9 breaking API changes before release',
-        ],
-      },
-      {
-        id: newId('exp'),
-        role: 'Teaching Assistant, Computer Programming Lab',
-        company: 'German University in Cairo',
-        team: '',
-        location: 'Cairo, Egypt',
-        start: 'Feb 2025',
-        end: 'Present',
-        bullets: [
-          'Lead weekly Java labs for 60 first-year students and grade assignments with an automated JUnit harness',
-          'Wrote 14 debugging exercises now used across all lab groups',
         ],
       },
     ],
@@ -91,18 +97,20 @@ function techResume(): Resume {
     headings: {},
     order: [],
     origin: 'editor',
+    look: 'file',
+    skipped: [],
+    dropped: [],
     updatedAt: null,
   };
 }
 
 const person = (name: string) => {
-  const site = `${name.toLowerCase().replace(' ', '-')}.example.com`;
   return {
     name,
     email: `${name.toLowerCase().replace(' ', '.')}@example.com`,
     phone: '+20 000 000 0000',
     location: 'Cairo, Egypt',
-    links: [{ label: site, url: `https://${site}` }],
+    links: [profileOf(name)],
   };
 };
 
@@ -146,6 +154,8 @@ const skills = (groups: Record<string, string>) =>
 const financeResume = (): Resume => ({
   ...emptyResume('FINANCE'),
   ...person('Mariam Fathy'),
+  summary:
+    'Accounting graduate with audit and accounting training, 240 invoices tested for real clients and a monthly schedule rebuilt in Excel. Looking for a junior role in audit or financial reporting.',
   education: school(
     'Bachelor of Commerce, Accounting (English Section), Very Good',
     'Relevant coursework: Financial Accounting, Auditing, Corporate Finance, Taxation',
@@ -159,6 +169,7 @@ const financeResume = (): Resume => ({
     job('Accounting Trainee', 'Nile Logistics', 'Jul 2025', 'Sep 2025', [
       'Reconciled 3 bank accounts with the general ledger every week and cleared 40 old open items',
       'Posted supplier invoices for 80 vendors and matched them to purchase orders',
+      'Prepared the daily cash report for the branch manager and explained every difference above EGP 500',
     ]),
   ],
   projects: [
@@ -172,11 +183,14 @@ const financeResume = (): Resume => ({
     Finance: 'Financial Modeling, Financial Statement Analysis, Budgeting',
     Tools: 'Excel (pivot tables, Power Query), SAP, Power BI',
   }),
+  extra: [{ id: newId('sec'), heading: 'Languages', text: 'Arabic (native), English (fluent)' }],
 });
 
 const businessResume = (): Resume => ({
   ...emptyResume('BUSINESS'),
   ...person('Hana Samir'),
+  summary:
+    'Marketing graduate who grew a food brand on Instagram by 3,800 followers in three months and screened 200 job applications. Looking for a junior role in marketing or human resources.',
   education: school(
     'Bachelor of Business Administration, Marketing, GPA 3.4 of 4.0',
     'Relevant coursework: Consumer Behaviour, Digital Marketing, Human Resources, Operations',
@@ -189,7 +203,8 @@ const businessResume = (): Resume => ({
     ]),
     job('HR Trainee', 'Nile Logistics', 'Jul 2025', 'Sep 2025', [
       'Screened 200 applications for 6 openings and scheduled 48 interviews with the managers',
-      'Wrote a first-week checklist that every new driver now gets',
+      'Wrote a first-week checklist that every new driver now gets, so fewer of them call the office for help',
+      'Collected the results of an exit survey from 22 employees and presented the three main reasons for leaving',
     ]),
   ],
   projects: [
@@ -203,11 +218,14 @@ const businessResume = (): Resume => ({
     People: 'Talent Acquisition, Interview Scheduling, Onboarding',
     Tools: 'Excel, PowerPoint, Canva, Google Analytics',
   }),
+  extra: [{ id: newId('sec'), heading: 'Languages', text: 'Arabic (native), English (fluent)' }],
 });
 
 const mechatronicsResume = (): Resume => ({
   ...emptyResume('MECHATRONICS'),
   ...person('Karim Adel'),
+  summary:
+    'Mechatronics graduate who has programmed Siemens PLCs on a working packaging line and built HMI screens for its operators. Looking for a junior role in automation or maintenance.',
   education: school(
     'Bachelor of Science in Mechatronics Engineering, Very Good',
     'Relevant coursework: Control Systems, PLC and SCADA, Machine Design, Robotics',
@@ -216,17 +234,18 @@ const mechatronicsResume = (): Resume => ({
     job('Automation Intern', 'Nile Packaging', 'Jan 2026', 'Apr 2026', [
       'Wrote ladder logic for a carton feeder on a Siemens S7-1200 and cut its false stops from 9 to 2 a week',
       'Built 4 HMI screens that show operators which sensor stopped the line',
-      'Checked 110 cables in a control panel against the electrical drawings',
+      'Checked 110 cables in a control panel against the electrical drawings and corrected 6 wrong labels',
     ]),
     job('Maintenance Trainee', 'Nile Foods', 'Jul 2025', 'Sep 2025', [
       'Logged the stops of 3 filling machines for a month and traced a quarter of them to one loose coupling',
-      'Helped the technicians with preventive maintenance on 20 motors',
+      'Supported the technicians with preventive maintenance on 20 motors and noted worn parts for replacement',
     ]),
   ],
   projects: [
     project('Sorting Conveyor', 'Arduino, SolidWorks', 'Oct 2025', 'Jun 2026', [
       'Designed and built a conveyor that sorts parts by height, 15 parts a minute with 97% correct',
       'Drew the frame in SolidWorks and wired the sensors, motor driver and emergency stop',
+      'Presented the machine to a jury of four professors and three engineers from the packaging industry',
     ]),
   ],
   skills: skills({
@@ -234,6 +253,7 @@ const mechatronicsResume = (): Resume => ({
     Mechanical: 'SolidWorks, AutoCAD, 3D Printing',
     Electrical: 'Control Panels, Arduino, MATLAB/Simulink',
   }),
+  extra: [{ id: newId('sec'), heading: 'Languages', text: 'Arabic (native), English (fluent)' }],
 });
 
 const SAMPLES: Record<CareerField, () => Resume> = {

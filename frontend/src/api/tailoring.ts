@@ -79,7 +79,7 @@ export interface ColdEmailRequest {
   company: { note: string } | null;
 }
 
-/** POST /api/cv-render: a CV laid out as sections, drawn as a PDF the same way tailored CVs are. */
+/** A CV laid out as sections, which the demo draws in place of the server's tailored PDF. */
 export type CvRenderSection =
   | {
       kind: 'entries';
@@ -141,8 +141,6 @@ export const tailoringApi = {
   get: (id: string, signal?: AbortSignal) =>
     request(`/cv/${encodeURIComponent(id)}`, { schema: cvVersionSchema, signal }),
   pdf: (id: string) => requestBlob(`/cv/${encodeURIComponent(id)}/pdf`),
-  /** Draws a CV the browser holds as a PDF; the server stores nothing. */
-  renderPdf: (body: CvRenderRequest, signal?: AbortSignal) => requestBlob('/cv-render', { body, signal }),
   /** Reads the CV that is sent and stores nothing. */
   cvPlan: (body: CvPlanRequest, signal?: AbortSignal) =>
     request('/cv-plan', { method: 'POST', body, schema: cvPlanSchema, signal }),

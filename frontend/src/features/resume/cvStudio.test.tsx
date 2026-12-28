@@ -1,11 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { renderRoute, signInDemo } from '@/test/render';
 
 import { sampleResume } from './samples';
-import { RESUME_KEY, saveResume } from './storage';
+import { loadResume, RESUME_KEY, saveResume } from './storage';
 
 const stored = () => JSON.parse(localStorage.getItem(RESUME_KEY) ?? 'null') as { name: string } | null;
 
@@ -24,11 +24,12 @@ describe('CV studio: My CV', () => {
     await user.type(name, 'Seif Tamer');
     expect(stored()?.name).toBe('Seif Tamer');
 
-    await user.click(screen.getByRole('button', { name: 'Preview' }));
-    const page = screen.getByRole('article', { name: 'CV preview' });
-    expect(within(page).getByText('Seif Tamer')).toBeInTheDocument();
-    expect(within(page).getByRole('heading', { name: 'Experience' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Page' }));
+    expect(screen.getByRole('region', { name: 'Your CV' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Fixes' }));
+    expect(screen.getByRole('heading', { name: 'Your CV score' })).toBeInTheDocument();
   });
 
   it('keeps several CVs: adding one asks for its file, and switching back brings the first one', async () => {
@@ -46,9 +47,7 @@ describe('CV studio: My CV', () => {
     expect(within(library).getByRole('button', { name: /^Backend/ })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(within(library).getByRole('button', { name: /My CV/ }));
-    expect(
-      await screen.findByRole('button', { name: /^Edit Software Engineering Intern/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your CV score' })).toBeInTheDocument();
     expect(stored()?.name).toBe(sampleResume().name);
   });
 
@@ -57,8 +56,9 @@ describe('CV studio: My CV', () => {
     saveResume(sampleResume());
     const user = userEvent.setup();
     renderRoute('/cv?tab=resume');
+    await user.click(await screen.findByRole('button', { name: 'Edit text' }));
     await user.click(await screen.findByRole('button', { name: /^Edit Software Engineering Intern/ }));
-    expect(screen.getByLabelText('Bullet 1')).toHaveValue(sampleResume().experience[0]!.bullets[0]);
+    expect(screen.getByLabelText('Bullet 1')).toHaveValue(sampleResume().experience[1]!.bullets[0]);
 
     const row = screen.getByRole('button', { name: /^Edit Software Engineering Intern/ }).closest('li')!;
     await user.click(within(row).getByRole('button', { name: /^More for/ }));
@@ -83,30 +83,61 @@ describe('CV studio: My CV', () => {
     expect(screen.getByRole('heading', { name: 'What to fix' })).toBeInTheDocument();
   });
 
-  it('shows an uploaded CV as the file, and only edits a copy when asked', async () => {
+  it('says what an uploaded CV loses points for, and fixes it', async () => {
     signInDemo();
-    saveResume({
-      ...sampleResume(),
-      origin: 'pdf',
-      summary: 'Backend developer.',
-      headings: { projects: 'AI & Machine Learning Projects' },
-    });
+    const cv = sampleResume();
+    const [job] = cv.experience;
+    if (job) {
+      job.role = 'Sofware Engineering Intern';
+      job.bullets = [
+        'I was making REST services with nodejs and mysql for the orders team',
+        'Assisted in preparing the weekly report for the managers',
+        'Reviewed the pull requests of two colleagues before every release',
+      ];
+    }
+    saveResume({ ...cv, origin: 'pdf' });
     const user = userEvent.setup();
-    renderRoute('/cv?tab=resume');
-    expect(await screen.findByText(/This is your file, unchanged/)).toBeInTheDocument();
-    // No form until the person chooses to edit.
-    expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument();
+    renderRoute('/cv');
+    const box = (await screen.findByRole('heading', { name: 'Your CV score' })).closest('section')!;
+    const score = () => Number(/\d+/.exec(within(box).getByRole('status').textContent)?.[0]);
+    const before = score();
+    expect(before).toBeLessThan(97);
 
-    await user.click(screen.getByRole('button', { name: 'What JobRadar read' }));
-    const page = screen.getByRole('article', { name: 'CV preview' });
-    expect(within(page).getByRole('heading', { name: 'AI & Machine Learning Projects' })).toBeInTheDocument();
-    expect(within(page).getByText('Backend developer.')).toBeInTheDocument();
+    // The simple things go in one press, and one press takes them back.
+    await user.click(screen.getByRole('button', { name: /^Fix \d+ simple things$/ }));
+    await waitFor(() => expect(score()).toBeGreaterThan(before));
+    const edited = () => loadResume()?.experience.find((e) => e.id === job?.id);
+    const bullets = () => edited()?.bullets ?? [];
+    expect(bullets()[0]).toBe('Made REST services with Node.js and MySQL for the orders team');
+    expect(edited()?.role).toBe('Software Engineering Intern');
+    // What the file said is kept, so the page can follow the changes.
+    expect(loadResume()?.read?.experience[0]?.bullets[0]).toMatch(/^I was making/);
 
-    await user.click(screen.getByRole('button', { name: 'Edit in the template' }));
-    expect(screen.getByLabelText('Full name')).toHaveValue('Nour Hassan');
-    expect((JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as { origin: string }).origin).toBe(
-      'editor',
-    );
+    // A new wording waits for the person.
+    const between = score();
+    const row = screen.getByRole('button', { name: /Start with what you did/ });
+    if (row.getAttribute('aria-expanded') !== 'true') await user.click(row);
+    expect(
+      screen.getByText('Contributed to preparing the weekly report for the managers'),
+    ).toBeInTheDocument();
+    expect(bullets()[1]).toMatch(/^Assisted/);
+    await user.click(within(row.closest('li')!).getByRole('button', { name: 'Use this' }));
+    await waitFor(() => expect(score()).toBeGreaterThan(between));
+    expect(bullets()[1]).toBe('Contributed to preparing the weekly report for the managers');
+  });
+
+  it('keeps what was skipped in the list, still counted, until it is brought back', async () => {
+    signInDemo();
+    saveResume({ ...sampleResume(), phone: '' });
+    const user = userEvent.setup();
+    renderRoute('/cv');
+    const row = await screen.findByRole('button', { name: /No phone number/ });
+    if (row.getAttribute('aria-expanded') !== 'true') await user.click(row);
+    await user.click(within(row.closest('li')!).getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('button', { name: /No phone number/ })).not.toBeInTheDocument();
+    await user.click(screen.getByText('Skipped (1)'));
+    await user.click(screen.getByRole('button', { name: 'Bring back' }));
+    expect(screen.getByRole('button', { name: /No phone number/ })).toBeInTheDocument();
   });
 
   it('asks for a CV before an ATS check', async () => {

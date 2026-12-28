@@ -1,4 +1,4 @@
-import { coveredByAnother, extractKeywords, mentions, mentionsAny, normalize } from './ats';
+import { coveredByAnother, extractKeywords, mentions, mentionsAny, normalize } from './keywords';
 import type { CvPlan, CvPlanRequest } from '@/api/tailoring';
 import { filled, resumeToText, type Resume, type SkillGroup } from './model';
 

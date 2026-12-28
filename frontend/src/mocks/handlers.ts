@@ -1213,19 +1213,6 @@ const tailoring: HttpHandler[] = [
       return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
-  // Draws the CV sent to it, as the server does, in the browser.
-  http.post(
-    api('/cv-render'),
-    authed(async ({ request }) => {
-      const raw: Partial<CvRenderRequest> = await readJson(request);
-      if (typeof raw.name !== 'string' || !Array.isArray(raw.sections))
-        return problem(400, 'invalid-cv', 'This is not a CV to draw.');
-      const body = { ...raw, contacts: Array.isArray(raw.contacts) ? raw.contacts : [] } as CvRenderRequest;
-      return new HttpResponse(renderCvPdf(body), {
-        headers: PDF_HEADERS,
-      });
-    }),
-  ),
   // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
   http.post(
     api('/cv-plan'),

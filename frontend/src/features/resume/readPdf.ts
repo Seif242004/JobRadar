@@ -13,5 +13,7 @@ export async function resumeFromPdf(file: File): Promise<Resume> {
       .trim().length < 40
   )
     throw new Error(resumeText.readEmpty);
-  return parseResumeText(lines);
+  const resume = parseResumeText(lines);
+  // What the file said, for setting later changes into its own page.
+  return { ...resume, read: structuredClone(resume) };
 }

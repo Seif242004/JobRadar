@@ -205,7 +205,7 @@ const letterWidth = (ch: string) => {
   return code >= 32 && code <= 126 ? (ASCII_WIDTHS[code - 32] ?? 556) : 556;
 };
 
-const BULLET_GLYPH = /^[•●▪◦‣∙·○■□➢►▸–\-*]$/;
+const BULLET_GLYPH = /^(?:[•●▪◦‣∙·○■□➢➤➔►▸–\-*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?|o)$/;
 
 interface Row {
   y: number;

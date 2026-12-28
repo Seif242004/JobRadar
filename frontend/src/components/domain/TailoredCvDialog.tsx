@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { tailoringApi, type CvVersion } from '@/api/tailoring';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
-import { PdfPages } from '@/features/resume/OriginalPdf';
+import { PdfPages } from '@/features/resume/PdfPages';
 import { cv as cvText } from '@/i18n/cv';
 import { fmt } from '@/i18n/fmt';
 import { PdfButton } from './PdfButton';
