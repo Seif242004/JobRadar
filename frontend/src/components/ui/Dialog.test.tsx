@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { roomAboveKeyboard } from '@/lib/useKeyboardRoom';
 import { renderWithProviders } from '@/test/render';
+import { OverflowMenu } from './Craft';
 import { Dialog } from './Dialog';
 import { useToast } from './toastContext';
 
@@ -109,5 +110,32 @@ describe('the room above the keyboard', () => {
     });
     // Zoomed in by the person: leave it alone.
     expect(roomAboveKeyboard(844, { height: 400, offsetTop: 0, scale: 2 })).toBeNull();
+  });
+});
+
+describe('a long menu on a phone', () => {
+  it('opens as a window with every item in it, and pressing one closes it', async () => {
+    onPhone();
+    const user = userEvent.setup();
+    const chosen = vi.fn();
+    const items = Array.from({ length: 12 }, (_, i) => ({
+      id: String(i),
+      label: `Thing ${i + 1}`,
+      icon: 'pen' as const,
+      onSelect: () => {
+        chosen(i + 1);
+      },
+    }));
+    renderWithProviders(
+      <OverflowMenu label="More" items={items}>
+        …
+      </OverflowMenu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const sheet = await screen.findByRole('dialog', { name: 'More' });
+    expect(within(sheet).getAllByRole('listitem')).toHaveLength(12);
+    await user.click(within(sheet).getByRole('button', { name: 'Thing 1' }));
+    expect(chosen).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole('dialog', { name: 'More' })).not.toBeInTheDocument();
   });
 });

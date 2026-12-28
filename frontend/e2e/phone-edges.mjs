@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const root = process.argv[2] ?? 'dist';
 let changed = 0;
 for (const name of readdirSync(root, { recursive: true })) {
-  if (!/\.(css|js|html)$/.test(name)) continue;
+  if (!/\.(css|html)$/.test(name)) continue;
   const file = join(root, name);
   const before = readFileSync(file, 'utf8');
   const after = before

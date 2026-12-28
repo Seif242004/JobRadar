@@ -180,11 +180,31 @@
   p {
     text-wrap: pretty;
   }
+  /* The browser's own box is grey, and cuts its text off early; this is the app's field with an arrow. */
+  .select {
+    appearance: none;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23929299' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
   /* One visible focus style everywhere; mouse clicks do not show it. */
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
     border-radius: var(--radius-xs);
+  }
+  /* A field shows its focus on its own border, also when it is tapped; a second ring only adds noise. */
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+    textarea,
+    select
+  ):focus-visible {
+    outline-width: 1px;
+    outline-color: var(--accent);
+    outline-offset: 0;
+    border-radius: var(--radius-sm);
   }
   ::selection {
     background: var(--accent-soft);

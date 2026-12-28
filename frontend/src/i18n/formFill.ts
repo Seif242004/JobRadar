@@ -3,7 +3,7 @@ export const formFill = {
   menu: 'Copy my details for the form',
   title: 'For the application form',
   ledeThis: 'From this CV. Press a line to copy it, then paste it into the company’s form.',
-  lede: 'From your CV, {cv}. Press a line to copy it, then paste it into the company’s form.',
+  lede: 'From “{cv}”. Press a line to copy it, then paste it into the company’s form.',
   copied: '{what} copied',
   copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
   copy: 'Copy',

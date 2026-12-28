@@ -2,7 +2,7 @@
 export const interview = {
   title: 'Interview practice',
   menu: 'Practise the interview',
-  lede: 'From this job and your CV, {cv}. It stays on this device.',
+  lede: 'From this job and “{cv}”. It stays on this device.',
   ledeNoCv: 'Made from this job. Add a one-page CV in CV studio to practise your own work too.',
   ready: '{n} of {of} ready',
   practise: 'Practise one at a time',

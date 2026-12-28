@@ -23,7 +23,7 @@ export const coldEmail = {
   copied: 'Email copied',
   copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
   open: 'Open in mail app',
-  attach: 'Attach your {cv} CV before you send. Your Main CV is never used or attached.',
+  attach: 'Attach “{cv}” before you send. Your Main CV is never used or attached.',
   neverSends: 'JobRadar only drafts. You send it from your own mail app.',
   ai: {
     offHint: 'AI can write it for this job. That sends this CV to the AI model, never your Main CV.',

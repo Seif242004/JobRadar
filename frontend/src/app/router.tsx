@@ -117,7 +117,8 @@ export function routes(queryClient: QueryClient): RouteObject[] {
       // A page opens at its top, and Back returns to where the list was left.
       element: (
         <>
-          <ScrollRestoration />
+          {/* The first page of a visit has no key of its own, and took the place of whatever was open before. */}
+          <ScrollRestoration getKey={(at) => (at.key === 'default' ? at.pathname + at.search : at.key)} />
           <Outlet />
         </>
       ),

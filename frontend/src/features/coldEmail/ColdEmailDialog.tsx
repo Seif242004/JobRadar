@@ -163,6 +163,37 @@ export function ColdEmailDialog({
               </Field>
             )}
 
+            <Field label={t.to} hint={t.toHint}>
+              <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" />
+            </Field>
+            {addresses.length > 0 && (
+              <div className="-mt-3 flex flex-wrap gap-2">
+                {addresses
+                  .filter((a) => a !== to)
+                  .map((a) => (
+                    <Button key={a} size="sm" variant="ghost" icon="mail" onClick={() => setTo(a)}>
+                      {fmt(t.useAddress, { address: a })}
+                    </Button>
+                  ))}
+              </div>
+            )}
+            <Field label={t.subject}>
+              <Input value={draft.subject} onChange={(e) => change({ subject: e.target.value })} />
+            </Field>
+            <Field label={t.body}>
+              <Textarea rows={13} value={draft.body} onChange={(e) => change({ body: e.target.value })} />
+            </Field>
+            <div className="flex flex-col gap-1 text-sm text-ink-3">
+              <p>{fmt(t.attach, { cv: cvName })}</p>
+              <p>{t.neverSends}</p>
+            </div>
+            {edit?.key === draftKey && (
+              <Button variant="ghost" className="w-fit" onClick={() => setEdit(null)}>
+                {t.rewrite}
+              </Button>
+            )}
+
+            {/* The email can be read and sent as it is; what can make it better comes after it. */}
             {ai ? (
               <div className="flex items-center justify-between gap-3 text-sm">
                 <p className="text-ink-2" role="status">
@@ -229,36 +260,6 @@ export function ColdEmailDialog({
                 )}
               </form>
             </Disclosure>
-
-            <Field label={t.to} hint={t.toHint}>
-              <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" />
-            </Field>
-            {addresses.length > 0 && (
-              <div className="-mt-3 flex flex-wrap gap-2">
-                {addresses
-                  .filter((a) => a !== to)
-                  .map((a) => (
-                    <Button key={a} size="sm" variant="ghost" icon="mail" onClick={() => setTo(a)}>
-                      {fmt(t.useAddress, { address: a })}
-                    </Button>
-                  ))}
-              </div>
-            )}
-            <Field label={t.subject}>
-              <Input value={draft.subject} onChange={(e) => change({ subject: e.target.value })} />
-            </Field>
-            <Field label={t.body}>
-              <Textarea rows={13} value={draft.body} onChange={(e) => change({ body: e.target.value })} />
-            </Field>
-            <div className="flex flex-col gap-1 text-sm text-ink-3">
-              <p>{fmt(t.attach, { cv: cvName })}</p>
-              <p>{t.neverSends}</p>
-            </div>
-            {edit?.key === draftKey && (
-              <Button variant="ghost" className="w-fit" onClick={() => setEdit(null)}>
-                {t.rewrite}
-              </Button>
-            )}
           </>
         )}
       </div>
