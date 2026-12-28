@@ -10,6 +10,7 @@ import { resume as resumeText } from '@/i18n/resume';
 import { review as text } from '@/i18n/review';
 import { cn } from '@/lib/cn';
 import type { Resume } from '../model';
+import { AiWordings } from './AiWordings';
 import { bandOf, type Band } from './band';
 import { apply, applySafe, isSafe, POINTS, review, type CheckId, type Finding } from './review';
 
@@ -40,10 +41,13 @@ export function Coach({
   resume,
   onChange,
   onEdit,
+  aiAllowed = false,
 }: {
   resume: Resume;
   onChange: (next: Resume) => void;
   onEdit: () => void;
+  /** False for the Main CV, which is never sent anywhere. */
+  aiAllowed?: boolean;
 }) {
   const toast = useToast();
   // A long CV is checked after the press is shown, so buttons never feel stuck.
@@ -129,6 +133,7 @@ export function Coach({
               <Row
                 key={f.id}
                 finding={f}
+                resume={aiAllowed ? current : null}
                 open={opened === f.id}
                 onToggle={() => setOpen(opened === f.id ? '' : f.id)}
                 onAccept={(value) => accept(f, value)}
@@ -208,12 +213,15 @@ function Checks({ left }: { left: Record<CheckId, number> }) {
 
 function Row({
   finding: f,
+  resume,
   open,
   onToggle,
   onAccept,
   onSkip,
 }: {
   finding: Finding;
+  /** The CV, where a line of it may go to the AI when asked. */
+  resume: Resume | null;
   open: boolean;
   onToggle: () => void;
   onAccept: (value?: string) => void;
@@ -254,6 +262,7 @@ function Row({
             </p>
           ))}
           <Fix finding={f} onAccept={onAccept} onSkip={onSkip} />
+          {resume && <AiWordings resume={resume} finding={f} onAccept={onAccept} />}
         </div>
       )}
     </li>

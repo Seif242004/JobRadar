@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Coach } from './coach/Coach';
 import { CvVersionsBar } from './CvVersionsBar';
+import { useCvLibrary } from './library';
 import { contentOf, withRead, type Resume } from './model';
 import { useOriginal, type OriginalFile } from './originalFile';
 import { PdfPages } from './PdfPages';
@@ -47,6 +48,7 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
   const wide = useMediaQuery('(min-width: 64rem)');
   const bank = useSaveToBank(resume, profile);
   const original = useOriginal();
+  const active = useCvLibrary().find((v) => v.active);
   useLayoutOf(resume, original);
   // Kept here, so the page is ready when a phone switches to it, and a tap can open the share sheet.
   const drawn = useCvPage(resume, original);
@@ -118,7 +120,14 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           <Segmented label={c.view} value={tab} options={tabs} onChange={setView} />
-          {tab === 'fixes' && <Coach resume={resume} onChange={save} onEdit={() => setView('edit')} />}
+          {tab === 'fixes' && (
+            <Coach
+              resume={resume}
+              onChange={save}
+              onEdit={() => setView('edit')}
+              aiAllowed={active?.kind !== 'main'}
+            />
+          )}
           {tab === 'edit' && <ResumeEditor resume={resume} onChange={save} />}
           {tab === 'page' && <PagePane resume={resume} original={original} drawn={drawn} onChange={save} />}
         </div>

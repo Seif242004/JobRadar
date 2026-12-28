@@ -65,6 +65,15 @@ export interface CvPlanRequest {
   };
 }
 
+/** POST /api/cv-line: AI wordings of one CV line. 503 when there is no AI, or none kept to the facts. */
+export const cvLineSchema = z.object({ options: z.array(z.string()), model: z.string().nullish() });
+export interface CvLineRequest {
+  kind: 'BULLET' | 'SUMMARY';
+  text: string;
+  /** The role or project the line stands under. */
+  title?: string;
+}
+
 /** POST /api/cold-email: an AI draft of a cold e-mail about one job. 503 when no AI model is set up. */
 export const coldEmailSchema = z.object({
   subject: z.string(),
@@ -144,6 +153,9 @@ export const tailoringApi = {
   /** Reads the CV that is sent and stores nothing. */
   cvPlan: (body: CvPlanRequest, signal?: AbortSignal) =>
     request('/cv-plan', { method: 'POST', body, schema: cvPlanSchema, signal }),
+  /** Sends this line and its title, and stores nothing. */
+  cvLine: (body: CvLineRequest, signal?: AbortSignal) =>
+    request('/cv-line', { method: 'POST', body, schema: cvLineSchema, signal }),
   coldEmail: (body: ColdEmailRequest, signal?: AbortSignal) =>
     request('/cold-email', { method: 'POST', body, schema: coldEmailSchema, signal }),
   ats: (postingId: string, signal?: AbortSignal) =>

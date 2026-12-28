@@ -305,6 +305,16 @@ export const review = {
     check: '{left} of {of}',
     tabs: { fixes: 'Fixes', edit: 'Edit text', page: 'Page' },
     view: 'Show',
+    ai: {
+      ask: 'Reword with AI',
+      again: 'Try again',
+      sends: 'Sends this line and the title above it to an AI model run by NVIDIA. Nothing else in your CV.',
+      sendsSummary: 'Sends your summary to an AI model run by NVIDIA. Nothing else in your CV.',
+      pick: 'AI wordings. Check that every word is true.',
+      worth: '+{n}',
+      none: 'No AI wording this time that is better and keeps to your facts. The suggestion above still works.',
+      failed: 'The AI can’t be reached right now. The suggestion above still works.',
+    },
     honest: 'Only use what is true. An interviewer will ask about it.',
   },
   page: {
