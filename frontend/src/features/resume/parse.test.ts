@@ -263,6 +263,67 @@ describe('CVs from outside tech', () => {
     });
   });
 
+  it('reads numbered sections, labels between a job and its points, and dates in brackets', () => {
+    const head = (text: string) => at(text, 12.5, { bold: true });
+    const point = (text: string, x = 60) => at(text, 10.5, { x, textX: x });
+    const cv = parseResumeText([
+      at('Bassem Lotfy', 20, { bold: true }),
+      at('bassem.lotfy@example.com, 0109 555 0199, Mansoura'),
+      head('1. Education'),
+      at('BSc in Business Informatics, Mansoura Management Institute (2021-2025), GPA 3.1'),
+      head('2. Work Experience'),
+      at('2.1 Customer Support Agent, Blue Call, Mansoura, 03/2025 - now', 10.5, { bold: true }),
+      at('Responsibilities:'),
+      point('Answered 60 calls a day'),
+      at('Achievements:'),
+      point('Named agent of the month'),
+      point('Given a prize in June 2025'),
+      head('3. Skills'),
+      at('• SQL\t• Python\t• Power BI'),
+      at('• Excel\t• Tableau\t• R'),
+    ]);
+    expect(cv.education[0]).toMatchObject({
+      school: 'Mansoura Management Institute',
+      degree: 'BSc in Business Informatics',
+      start: '2021',
+      end: '2025',
+      details: 'GPA 3.1',
+    });
+    expect(cv.experience).toHaveLength(1);
+    expect(cv.experience[0]).toMatchObject({
+      role: 'Customer Support Agent',
+      company: 'Blue Call',
+      location: 'Mansoura',
+      bullets: ['Answered 60 calls a day', 'Named agent of the month', 'Given a prize in June 2025'],
+    });
+    expect(cv.skills[0]?.items).toBe('SQL, Python, Power BI, Excel, Tableau, R');
+    expect(cv.extra).toEqual([]);
+  });
+
+  it('reads the length of a job and the way of working after its dates and place', () => {
+    const cv = parseResumeText([
+      at('Rana Emad', 20, { bold: true }),
+      at('EXPERIENCE', 12, { bold: true }),
+      at('Data Analyst Intern', 10.5, { bold: true }),
+      at('Orbit Foods'),
+      at('Jun 2025 - Aug 2025 · 3 mos'),
+      at('Giza, Egypt · Hybrid'),
+      at('• Built a sales dashboard for 4 managers'),
+      at('Automation Trainee | Delta Glass', 10.5, { bold: true }),
+      at('Aug 2024 – Sep 2024 | Sadat City'),
+      at('• Replaced 12 sensors'),
+    ]);
+    expect(cv.experience).toMatchObject([
+      {
+        role: 'Data Analyst Intern',
+        company: 'Orbit Foods',
+        end: 'Aug 2025',
+        location: 'Giza, Egypt · Hybrid',
+      },
+      { role: 'Automation Trainee', company: 'Delta Glass', end: 'Sep 2024', location: 'Sadat City' },
+    ]);
+  });
+
   it('gives each numbered project its own entry', () => {
     const cv = parseResumeText([
       'AHMED SAMY',

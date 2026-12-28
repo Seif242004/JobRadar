@@ -223,8 +223,8 @@ export function toLines(items: TextItem[]): ResumeLine[] {
   const rows = groupRows(items.filter((i) => i.str.trim()).map(unspaced));
   const table = sideHeadings(rows);
   if (table) return table.map(lineOf).filter((l) => l.text);
-  const gutter = gutterOf(rows.map((r) => r.items.map((i) => ({ from: start(i), to: end(i) }))));
-  if (gutter === null) return rows.map(lineOf).filter((l) => l.text);
+  const gutter = gutterOf(rows.map((r) => r.items.map((i) => ({ from: start(i), to: end(i), text: i.str }))));
+  if (typeof gutter !== 'number') return rows.map(lineOf).filter((l) => l.text);
 
   // Rows that cross the gutter (a centred name, say) stay whole; the rest split into two columns.
   const before: ResumeLine[] = [];

@@ -68,7 +68,9 @@ export function layoutOf(read: FileRead): NonNullable<Resume['layout']> {
   );
   for (const x of read.resume.extra) titles.add(bare(x.heading));
   const texts = read.flow.lines.map((l) => lineText(l.atoms));
-  const end = texts.findIndex((l, i) => i > 0 && titles.has(bare(l)));
+  const end = texts.findIndex(
+    (l, i) => i > 0 && titles.has(bare(l.replace(/^\s*(?:\d{1,2}|[IVX]{1,4})[.)]\s*/, ''))),
+  );
   const untitled = !read.problems.columns && untitledPage(read.flow);
   return { ...read.problems, untitled, header: end > 0 ? texts.slice(0, end) : [] };
 }

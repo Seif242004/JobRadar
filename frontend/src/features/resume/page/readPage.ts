@@ -448,7 +448,8 @@ function inColumns(read: Row[], width: number): boolean {
   const cells = read.map(stretches);
   // A table with the section names on the left is read across just the same.
   if (cells.filter((c) => c.length > 1 && c[0] && headingOf(c[0].text)).length >= 3) return true;
-  if (gutterOf(cells) !== null) return true;
+  const gutter = gutterOf(cells);
+  if (gutter !== null) return gutter !== 'across';
   const starts = new Map<number, number>();
   for (const r of read) {
     r.atoms.forEach((a, i) => {

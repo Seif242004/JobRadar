@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resumeToText, type Resume } from './model';
 import { parseResumeText, type ResumeLine } from './parse';
 import { readDoc, type PdfDoc } from './pdfText';
+import datesBeside from './__fixtures__/dates-beside.pdf?inline';
 import denseA from './__fixtures__/dense-a.pdf?inline';
 import denseB from './__fixtures__/dense-b.pdf?inline';
 import drawn from './__fixtures__/drawn-bullets.pdf?inline';
@@ -18,6 +19,7 @@ const FILES: Record<string, string> = {
   'two-column.pdf': twoColumn,
   'side-column.pdf': sideColumn,
   'names-beside.pdf': namesBeside,
+  'dates-beside.pdf': datesBeside,
   'dense-a.pdf': denseA,
   'dense-b.pdf': denseB,
 };
@@ -162,6 +164,28 @@ describe('CV import from real PDFs', () => {
       ['Sales Associate', 'Cotton Shop', 1],
     ]);
     expect(r.skills[0]?.items).toBe('MS Office, Google Sheets, Odoo HR');
+  });
+
+  it('dates and levels in a column of their own, read across', async () => {
+    const r = await read('dates-beside.pdf');
+    expect(r).toMatchObject({ name: 'Salma Fathy', phone: '+20 106 555 0188', location: 'Tanta, Egypt' });
+    expect(r.education[0]).toMatchObject({
+      school: 'Tanta Business College',
+      degree: 'BCom Accounting',
+      start: '2020',
+      end: '2024',
+      details: 'GPA 3.4',
+    });
+    expect(
+      r.experience.map((e) => [e.role, e.company, e.location, e.start, e.end, e.bullets.length]),
+    ).toEqual([
+      ['Accountant', 'Gharbia Mills', 'Tanta', '01/2025', 'Present', 3],
+      ['Audit Intern', 'Nile Audit', 'Cairo', '07/2023', '08/2023', 1],
+    ]);
+    expect(r.skills.map((s) => [s.label, s.items])).toEqual([
+      ['Advanced', 'Excel, SAP'],
+      ['Basic', 'Power BI, SQL'],
+    ]);
   });
 
   it('two columns are read one at a time', async () => {

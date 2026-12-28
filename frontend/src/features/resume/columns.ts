@@ -2,21 +2,42 @@
  * Tells whether a page is set in two columns, from where its texts start and end. Shared by the reader that
  * makes the CV's fields and the one that rates its layout, so both see the same page.
  */
+import { headingOf } from './parse';
 
 /** One stretch of text without a wide gap in it. */
 export interface Span {
   from: number;
   to: number;
+  text: string;
 }
 
 const crosses = (s: Span, x: number) => s.from < x - 1 && s.to > x + 1;
 
 /**
- * The empty strip between two columns, or null. Two signs: many lines have text on both sides of it, or
+ * Dates, or "Basic" and "Advanced", in a narrow column of their own beside what they belong to. The section
+ * names stand in that column too, and none on the other side: it is one text, read across.
+ */
+function readAcross(rows: Span[][], x: number): boolean {
+  const names = (side: (s: Span) => boolean) =>
+    rows.filter((r) =>
+      headingOf(
+        r
+          .filter(side)
+          .map((s) => s.text)
+          .join(' '),
+      ),
+    ).length;
+  return names((s) => s.to <= x) >= 2 && names((s) => s.from >= x) === 0;
+}
+
+export type Gutter = number | 'across' | null;
+
+/**
+ * The empty strip between two columns, 'across' for a column of dates beside the text, or null. Two signs: many lines have text on both sides of it, or
  * lines that stand only on its left alternate down the page with lines only on its right, as in a side column
  * with its own line spacing. Right-aligned dates always share a line with a title, so they show neither.
  */
-export function gutterOf(rows: Span[][]): number | null {
+export function gutterOf(rows: Span[][]): Gutter {
   const all = rows.flat();
   if (rows.length < 8 || !all.length) return null;
   const minX = Math.min(...all.map((s) => s.from));
@@ -42,5 +63,6 @@ export function gutterOf(rows: Span[][]): number | null {
     const fewer = Math.min(alone.filter((s) => s === 'l').length, alone.filter((s) => s === 'r').length);
     if (turns >= 6 && fewer >= 5 && (!side || crossing < side.crossing)) side = { x, crossing };
   }
-  return best?.x ?? side?.x ?? null;
+  const x = best?.x ?? side?.x ?? null;
+  return x !== null && readAcross(rows, x) ? 'across' : x;
 }

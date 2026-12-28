@@ -142,14 +142,18 @@ const DATE = `(?:(?:${MONTH}|${SEASON})\\s*\\d{4}|(?:\\d{1,2}[/.])?\\d{1,2}[/.]\
 const END = `(?:${DATE}|present|current|now|today|ongoing)`;
 const NOTE = '(?:\\s*\\((?:expected|anticipated|planned)\\))?';
 /** LinkedIn writes how long a job took after its dates: "(1 year 3 months)". */
-const LENGTH = '(?:\\s*\\((?:\\d+\\s*(?:years?|yrs?|months?|mos?)\\s*)+\\))?';
+const LENGTH = '(?:\\s*[·•|(,]\\s*(?:\\d+\\s*(?:years?|yrs?|months?|mos?)\\s*)+\\)?)?';
 const RANGE_AT_END = new RegExp(
   `(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END}${NOTE})${LENGTH}\\s*\\)?\\s*$`,
   'i',
 );
+const DATES_IN_BRACKETS = new RegExp(
+  `\\s*\\(\\s*(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END}${NOTE})\\s*\\)`,
+  'i',
+);
 /** "Jul 2026 – Present   Accountant": dates in a column of their own, before what they belong to. */
 const DATES_FIRST = new RegExp(
-  `^((?:${DATE})\\s*(?:[-–—]|to|until)\\s*(?:${END}${NOTE})(?=\\t|\\s+(?:\\p{Lu}|\\d+th\\s))|(?:${DATE})(?=\\t))\\s*[|:]?\\s*((?:\\p{L}|\\d+th\\s).*)$`,
+  `^((?:${DATE})\\s*(?:[-–—]|to|until)\\s*(?:${END}${NOTE})(?=\\t|\\s*[|·•]\\s|\\s+(?:\\p{Lu}|\\d+th\\s))|(?:${DATE})(?=\\t|\\s*[|·•]\\s))\\s*[|:·•]?\\s*((?:\\p{L}|\\d+th\\s).*)$`,
   'iu',
 );
 const SINGLE_AT_END = new RegExp(
@@ -267,8 +271,12 @@ function findHeadings(lines: Line[], geo: boolean): (SectionKind | null)[] {
         x: Math.min(...known.map((l) => l.x)),
       }
     : null;
+  const strong = known.filter((l) => l.bold).length > known.length * 0.7;
   return lines.map((l, i) => {
     const hit = exact[i];
+    // "Achievements:" set like plain text belongs to the job above it.
+    if (hit && geo && strong && !l.bold && LABEL_ONLY.test(l.text) && l.size < (style?.size ?? 0) - 0.4)
+      return null;
     if (hit) return hit;
     if (!headingShaped(l)) return null;
     const topic = keywordKind(l.raw);
@@ -330,6 +338,14 @@ function splitDates(raw: string): { rest: string; start: string; end: string } {
   };
   const whole = tryPart(raw);
   if (whole) return { rest: trimSep(raw.slice(0, whole.index)), start: whole.start, end: whole.end };
+  // "Mansoura Institute (2021 - 2025), GPA 3.1"
+  const inner = DATES_IN_BRACKETS.exec(raw);
+  if (inner)
+    return {
+      rest: raw.slice(0, inner.index) + raw.slice(inner.index + inner[0].length),
+      start: inner[1] ?? '',
+      end: present(inner[2] ?? ''),
+    };
   // Dates in the middle of a line: "Role<TAB>Jun 2025 – Present<TAB>Cairo".
   const parts = raw.split('\t');
   for (let i = parts.length - 2; i >= 1; i--) {
@@ -419,6 +435,9 @@ function splitLocation(line: string): { rest: string; location: string } | null 
   if (parts.length > 1 && looksLikeLocation(last))
     return { rest: parts.slice(0, -1).join(' '), location: last };
   const text = flat(line);
+  // "Giza, Egypt · Hybrid"
+  const how = /^(.+?)\s+[·|(-]\s*(?:remote|hybrid|on-?site)\)?$/i.exec(text);
+  if (how?.[1] && (looksLikeLocation(how[1]) || CITY.test(how[1]))) return { rest: '', location: text };
   if (looksLikeLocation(text)) return { rest: '', location: text };
   const tail = /^(.+?),\s*([\p{Lu}][\p{L}.' -]+,\s*[\p{Lu}][\p{L}.' -]+)$/u.exec(text);
   if (tail?.[1] && tail[2] && looksLikeLocation(tail[2])) return { rest: tail[1], location: tail[2] };
@@ -434,7 +453,14 @@ function toLine(input: string | ResumeLine): Line {
   const glyph = BULLET.test(cleaned);
   const bare = cleaned.replace(BULLET, '');
   // Read as if they stood at the end of the line, where most CVs have them.
-  const raw = glyph ? bare : bare.replace(DATES_FIRST, '$2\t$1');
+  const raw = glyph
+    ? bare
+    : bare
+        // "2.1 Support Agent": a number of the outline, not of the person's.
+        .replace(/^\d{1,2}(?:\.\d{1,2}){1,2}\.?\s+(?=\p{Lu}\p{Ll})/u, '')
+        // "07–08/2023" runs from July to August 2023.
+        .replace(/^(\d{1,2})\s*[–-]\s*(\d{1,2})\/(\d{4})(?=\t)/, '$1/$3 – $2/$3')
+        .replace(DATES_FIRST, '$2\t$1');
   return {
     raw,
     text: flat(raw),
@@ -565,7 +591,7 @@ const TITLE_OF_PAGE = /^(?:my )?(?:curriculum vitae|c\.?v\.?|r[eé]sum[eé])$/i;
 /** "Address : Nasr City" */
 const LABELLED = /^([\p{L} ]{3,20}?)\s*:\s*(\S.*)$/u;
 const CITY =
-  /^(?:(?:new |greater )?cairo|giza|alexandria|mansoura|tanta|zagazig|ismailia|suez|port said|damietta|assiut|asyut|minya|sohag|aswan|luxor|hurghada|fayoum|beni suef|qena|banha|shebin el kom|kafr el sheikh|damanhour|6th of october(?: city)?|sheikh zayed|nasr city|maadi|heliopolis|riyadh|jeddah|dubai|abu dhabi|doha|kuwait|amman|beirut|berlin|munich|london)$/i;
+  /^(?:(?:new |greater )?cairo|giza|10th of ramadan(?: city)?|sadat city|new capital|obour(?: city)?|badr(?: city)?|alexandria|mansoura|tanta|zagazig|ismailia|suez|port said|damietta|assiut|asyut|minya|sohag|aswan|luxor|hurghada|fayoum|beni suef|qena|banha|shebin el kom|kafr el sheikh|damanhour|6th of october(?: city)?|sheikh zayed|nasr city|maadi|heliopolis|riyadh|jeddah|dubai|abu dhabi|doha|kuwait|amman|beirut|berlin|munich|london)$/i;
 
 function readHeader(r: Resume, header: Line[], all: Line[]) {
   const text = header.map((l) => l.raw.replace(/\t/g, ' | ')).join(' | ');
@@ -686,12 +712,17 @@ interface Entry {
 
 type Kind = 'head' | 'bullet' | 'cont';
 
+/** "Responsibilities:" between a job and its points says nothing itself. */
+const LABEL_ONLY =
+  /^(?:(?:key|main|my|job)\s+)?(?:responsibilities|duties|tasks|achievements|accomplishments|description)\s*:$/i;
+
 /**
  * Groups a section's lines into entries. Each line is a heading line of an entry, a bullet, or the
  * rest of the bullet above it. A new entry starts at a heading line once the current entry has
  * bullets, or when it brings a second set of dates.
  */
-function entries(lines: Line[], geo: boolean): Entry[] {
+function entries(all: Line[], geo: boolean): Entry[] {
+  const lines = all.filter((l) => l.glyph || !LABEL_ONLY.test(l.text));
   const margin = geo && lines.length ? Math.min(...lines.map((l) => l.x)) : 0;
   const maxRight = geo && lines.length ? Math.max(...lines.map((l) => l.right)) : 0;
   const fullAt = maxRight - Math.max((maxRight - margin) * 0.13, 24);
@@ -716,7 +747,8 @@ function entries(lines: Line[], geo: boolean): Entry[] {
     ) {
       kind = 'cont';
       says = prev.told ?? false;
-    } else if (indented && !dated) kind = 'bullet';
+    } else if (indented && (!dated || (prev?.kind === 'bullet' && Math.abs(prev.line.x - line.x) < 1)))
+      kind = 'bullet';
     else if (geo && !dated && cur && (prev?.kind === 'head' || prev?.told) && tells(line, cur, fullAt)) {
       kind = 'bullet';
       says = true;
@@ -823,7 +855,8 @@ function toExperience(e: Entry): Experience {
   let place = '';
   const texts = parsed.map((own, i) => {
     // Only the first dates and the first place have a field; later ones stay in the text, never dropped.
-    const p = i > datedAt && own.end ? { rest: e.heads[i]?.raw ?? own.rest } : own;
+    const p = { rest: i > datedAt && own.end ? (e.heads[i]?.raw ?? own.rest) : own.rest };
+    p.rest = p.rest.replace(/(?<=\p{Ll}{4})\.$/u, '');
     let loc = splitLocation(p.rest);
     // "Data Trainee, Rowad Schools" on the first line is a job, whatever its shape.
     // Under a plain line, one that opens in bold is the job, so the plain one is its place.
@@ -837,6 +870,12 @@ function toExperience(e: Entry): Experience {
     };
   });
   out.location = texts.find((t) => t.location)?.location ?? '';
+  // "Aug 2025 – Sep 2025 | Sadat City": what shares the dates' line is the place.
+  const beside = datedAt > 0 ? texts[datedAt] : undefined;
+  if (beside && !out.location && CITY.test(beside.text)) {
+    out.location = beside.text;
+    beside.text = '';
+  }
   const named = texts.filter((t) => t.text);
   let used = 1;
   if (datedAt > 0 && named.length >= 2) {
@@ -989,7 +1028,7 @@ function toEducation(e: Entry): Education {
     // "Coursework: Operating Systems, Databases, Computer Graphics" ends like a place, but is not one.
     if (loc && out.school && out.degree && !d.rest.includes('\t')) loc = null;
     if (loc && out.location && loc.location !== out.location) loc = null;
-    if (!out.school && !out.degree && inParts(h.text, out, details)) continue;
+    if (!out.school && !out.degree && inParts(flat(d.rest), out, details)) continue;
     const text = flat(loc ? loc.rest : d.rest);
     if (loc?.location && !out.location) out.location = loc.location;
     if (!text) continue;
@@ -1039,14 +1078,16 @@ function inParts(text: string, out: Education, details: string[]): boolean {
   const parts = text.split(/,\s+/);
   const degree = parts.findIndex((p) => DEGREE.test(p) && !SCHOOL.test(p));
   const school = parts.findIndex((p) => SCHOOL.test(p));
-  if (parts.length < 4 || degree < 0 || school < 0) return false;
+  if (parts.length < 3 || degree < 0 || school < 0) return false;
   const when = parts.findIndex((p) => splitDates(p).end && !splitDates(p).rest);
   const own = new Set([school, when]);
-  out.school = parts[school] ?? '';
   // What stands right after the degree, up to the school or the dates, is part of it.
-  const stop =
-    [school, when, parts.length].filter((i) => i > degree).sort((a, b) => a - b)[0] ?? parts.length;
+  const unit = parts.findIndex((p, i) => i > degree && i < school && /\b(?:department|dept)\b/i.test(p));
+  const from = unit < 0 ? school : unit;
+  const stop = [from, when, parts.length].filter((i) => i > degree).sort((x, y) => x - y)[0] ?? parts.length;
+  out.school = parts.slice(from, school + 1).join(', ');
   out.degree = parts.slice(degree, stop).join(', ');
+  for (let i = from; i < school; i++) own.add(i);
   for (let i = degree; i < stop; i++) own.add(i);
   if (when >= 0) {
     const d = splitDates(parts[when] ?? '');
@@ -1117,7 +1158,19 @@ function readSkills(lines: Line[], geo: boolean): SkillGroup[] {
   let labelled: SkillGroup | null = null;
   const margin = geo && lines.length ? Math.min(...lines.map((l) => l.x)) : 0;
   for (const read of lines) {
-    const line = { ...read, text: read.text.replace(RATING, ' ').trim() };
+    const line = {
+      ...read,
+      text: read.text
+        .replace(RATING, ' ')
+        // "SQL • Python • Power BI": several to a row.
+        .replace(/\s*[•●▪]\s*/g, ', ')
+        .replace(/^,\s*/, '')
+        .trim(),
+    };
+    // "Advanced<TAB>Excel, SAP": the level stands in a column of its own.
+    const cells = read.glyph ? [] : read.raw.split('\t');
+    if (cells.length === 2 && cells[0] && !cells[0].includes(',') && cells[1]?.includes(','))
+      line.text = `${cells[0].replace(/:$/, '')}: ${cells[1]}`;
     if (!line.text) continue;
     const m = /^([^:]{2,32}):\s*(.*)$/.exec(line.text);
     if (m?.[1] && !/https?$/i.test(m[1])) {
