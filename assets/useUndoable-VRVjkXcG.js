@@ -1,2 +1,0 @@
-import{a as i}from"./query-lJCLeuiv.js";import{b as r,e as c}from"./index-C5KXIsaf.js";const u=6e3;function f(){const t=r();return i.useCallback(({message:n,apply:s,revert:o,commit:a})=>{s(),t.show(n,"info",{durationMs:u,action:{label:c.app.undo,onClick:o},onGone:a})},[t])}function d(t,n,s){const o=(t??[]).filter(e=>e.id!==n.id),a=Math.max(0,Math.min(s,o.length));return[...o.slice(0,a),n,...o.slice(a)]}export{d as p,f as u};
-//# sourceMappingURL=useUndoable-VRVjkXcG.js.map
