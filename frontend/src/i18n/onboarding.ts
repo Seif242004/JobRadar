@@ -16,6 +16,7 @@ export const onboarding = {
   cvLede:
     'Upload your PDF or Word file, or start from the one-page template. It is kept in this browser, and JobRadar only uses lines you wrote and confirmed.',
   cvReady: 'Your CV is in',
+  cvScore: 'It scores {score} out of 100. CV studio shows what to fix, now or later.',
   cvSummary: '{name}: {jobs} experience entries, {projects} projects.',
   cvUnnamed: 'No name yet',
   useLines: 'Use these {n} lines and go on',

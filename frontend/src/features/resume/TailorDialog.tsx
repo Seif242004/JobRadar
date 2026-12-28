@@ -8,10 +8,14 @@ import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Select } from '@/components/ui/Field';
+import { useToast } from '@/components/ui/toastContext';
+import { en } from '@/i18n/en';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as reviewText } from '@/i18n/review';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { addSkill } from './addSkill';
+import { review } from './coach/review';
 import { useCvLibrary, versionName, type CvVersionEntry } from './library';
 import { loadOriginalOf, onOriginalChange, type OriginalFile } from './originalFile';
 import { withRead } from './model';
@@ -19,6 +23,7 @@ import { PdfPages } from './PdfPages';
 import type { CvPage } from './page/makePage';
 import { useCvPage } from './page/useCvPage';
 import { cvFileName } from './fileName';
+import { saveResume } from './storage';
 import {
   asWritten,
   planRequestOf,
@@ -29,6 +34,9 @@ import {
 } from './tailor';
 
 const t = resumeText.tailor;
+const ats = resumeText.ats;
+/** A CV under this is worth fixing before it is sent anywhere. */
+const WEAK = 80;
 
 /** The person's choice to let the AI read the CV being tailored, remembered on this device. */
 const AI_KEY = 'jobradar.tailor.ai';
@@ -68,6 +76,7 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
     enabled: postingId !== null,
   });
   const versions = useCvLibrary();
+  const toast = useToast();
   const p = posting.data;
   const job = useMemo<JobForTailoring | null>(
     () =>
@@ -103,6 +112,20 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
     rememberAi(on);
     setAi(on);
   };
+  /** A skill the person says they have goes into the CV itself, so every later job finds it too. */
+  const add = (term: string) => {
+    const before = base?.resume;
+    if (!before || !job) return;
+    const skill = asWritten(term, job.text);
+    if (!saveResume(withRead(addSkill(before, term, job.text), before))) {
+      toast.show(resumeText.saveFailed, 'error', { durationMs: 10000 });
+      return;
+    }
+    toast.show(fmt(ats.added, { skill }), 'success', {
+      action: { label: en.app.undo, onClick: () => saveResume(before) },
+    });
+  };
+  const baseScore = useMemo(() => (base?.resume ? review(base.resume).score : 100), [base]);
   const [view, setView] = useState<'tailored' | 'original'>('tailored');
   const original = useVersionFile(base);
   const nameOf = (v: CvVersionEntry) => versionName(v, versions.indexOf(v), resumeText.library.first);
@@ -193,6 +216,15 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
             onChange={chooseAi}
           />
 
+          {baseScore < WEAK && (
+            <p className="text-sm text-ink-2">
+              {fmt(t.weak, { score: baseScore })}{' '}
+              <Link to="/cv" className="font-medium text-ink underline underline-offset-2">
+                {t.weakFix}
+              </Link>
+            </p>
+          )}
+
           <Changes changes={tailored.changes} />
 
           {tailored.missing.length > 0 && (
@@ -200,13 +232,25 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               <h3 id="tailor-missing" className="text-sm font-medium text-ink-2">
                 {t.missingTitle}
               </h3>
-              <p className="text-sm text-ink">
-                {tailored.missing
-                  .slice(0, 10)
-                  .map((k) => asWritten(k, job?.text ?? ''))
-                  .join(', ')}
-              </p>
-              <p className="text-sm text-ink-3">{t.missingHint}</p>
+              {base.active ? (
+                <ul className="flex flex-wrap gap-2">
+                  {tailored.missing.slice(0, 10).map((k) => (
+                    <li key={k}>
+                      <Button size="sm" icon="plus" title={ats.have} onClick={() => add(k)}>
+                        {asWritten(k, job?.text ?? '')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink">
+                  {tailored.missing
+                    .slice(0, 10)
+                    .map((k) => asWritten(k, job?.text ?? ''))
+                    .join(', ')}
+                </p>
+              )}
+              <p className="text-sm text-ink-3">{base.active ? t.missingPress : t.missingHint}</p>
             </section>
           )}
 

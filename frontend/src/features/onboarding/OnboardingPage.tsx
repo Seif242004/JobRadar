@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { CAREER_FIELDS, type CareerField } from '@/api/common';
 import type { User } from '@/api/identity';
@@ -15,6 +15,7 @@ import { AskForCv } from '@/features/ai/AskForCv';
 import { DraftList } from '@/features/cv-studio/DraftList';
 import type { Resume } from '@/features/resume/model';
 import { StartCv } from '@/features/resume/StartCv';
+import { review } from '@/features/resume/coach/review';
 import { useResume } from '@/features/resume/storage';
 import { headerFromResume } from '@/features/resume/toProfile';
 import { useSaveToBank } from '@/features/resume/useSaveToBank';
@@ -212,6 +213,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const [resume, setResume] = useResume();
   const [replacing, setReplacing] = useState(false);
   const bank = useSaveToBank(resume, profile);
+  const score = useMemo(() => (resume ? review(resume).score : 0), [resume]);
   const unused = resume && !replacing && !bank.blocked ? bank.pending : 0;
 
   const importV1 = useMutation({
@@ -262,6 +264,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
                   projects: resume.projects.length,
                 })}
               </p>
+              <p className="text-sm text-ink-2">{fmt(t.cvScore, { score })}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>

@@ -194,6 +194,28 @@ describe('CV studio: three steps', () => {
     await user.click(screen.getByRole('button', { name: 'Original' }));
     expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('warns about a weak CV before it is sent, and takes a skill the person has into it', async () => {
+    signInDemo();
+    const cv = { ...sampleResume(), email: '', phone: '', summary: '', links: [] };
+    cv.experience.forEach((e) => (e.bullets = ['I was responsible for many tasks']));
+    cv.skills = cv.skills.map((s) => ({ ...s, items: 'Teamwork' }));
+    saveResume(cv);
+    const user = userEvent.setup();
+    renderRoute('/cv?tab=versions');
+    const tailor = await screen.findAllByRole('button', { name: 'Tailor CV' });
+    await user.click(tailor[0]!);
+    expect(await screen.findByText(/This CV scores \d+ out of 100, so fix it/)).toBeInTheDocument();
+    const missing = (await screen.findByRole('heading', { name: /none of your CVs mention/ })).closest(
+      'section',
+    )!;
+    const [first] = within(missing).getAllByRole('button');
+    const skill = first!.textContent;
+    await user.click(first!);
+    expect(loadResume()?.skills.some((s) => s.items.endsWith(skill))).toBe(true);
+    expect(within(missing).queryByRole('button', { name: skill })).not.toBeInTheDocument();
+  });
+
   it('says why the last tailoring failed and offers to try again', async () => {
     signInDemo();
     // A newer FAILED version on top for every posting: each row's latest CV is the failed one.

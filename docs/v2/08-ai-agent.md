@@ -173,7 +173,7 @@ No line of a CV goes to a model by itself until its owner says so. `aiConsent` i
 | Automatic and on-demand tailoring | all confirmed lines, to choose from | the built-in selector |
 | Copilot tools that show the CV | name, city, education and lines | the tool says the CV is not shared |
 
-"Fit with AI", "Write with AI" and "Reword with AI" say what they send and run only when pressed. Taking the word back stops
+"Fit with AI", "Write with AI" and "Reword with AI" say what they send and run only once pressed ("Fit with AI" is then remembered on the device until it is turned off). Taking the word back stops
 new sending; earlier tool answers that hold the CV are left out of later messages.
 
 ### Prompts
