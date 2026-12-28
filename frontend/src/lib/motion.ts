@@ -219,6 +219,8 @@ export function useSheetDrag(onClose: () => void) {
   const startY = useRef<number | null>(null);
   const handlers = {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      // A button on the bar is for pressing: capturing the pointer would take its click away.
+      if ((e.target as Element).closest('button, a')) return;
       startY.current = e.clientY;
       setDragging(true);
       e.currentTarget.setPointerCapture(e.pointerId);

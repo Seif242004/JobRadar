@@ -133,7 +133,7 @@ export function LandingPage() {
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas pt-[var(--safe-t)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
           <Link to="/start" aria-label={t.nav} className="flex items-center gap-2.5">
             <Logo size={30} />

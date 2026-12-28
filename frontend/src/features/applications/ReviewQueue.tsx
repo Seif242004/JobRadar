@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { applicationsApi, type Application, type ApproveResult, type BulkApprove } from '@/api/applications';
+import {
+  applicationsApi,
+  stillWaiting,
+  type Application,
+  type ApproveResult,
+  type BulkApprove,
+} from '@/api/applications';
 import { labelOf, type CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -74,7 +80,7 @@ export function ReviewQueue() {
         onSuccess: (data) => {
           setResult({ data, apps });
           // What did not go through stays selected, ready for another try.
-          setSelected(new Set(data.results.filter((r) => r.status === 'PROPOSED').map((r) => r.id)));
+          setSelected(new Set(data.results.filter(stillWaiting).map((r) => r.id)));
           const done = data.results.filter((r) => r.outcome === 'SENT' || r.outcome === 'APPROVED').length;
           const problems = data.results.length - done;
           toast.show(

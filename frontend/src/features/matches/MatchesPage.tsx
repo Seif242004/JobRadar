@@ -14,7 +14,7 @@ import { Select } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page } from '@/components/ui/Page';
 import { PullIndicator } from '@/components/ui/PullIndicator';
-import { Sheet } from '@/components/ui/Sheet';
+import { Dialog } from '@/components/ui/Dialog';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { en } from '@/i18n/en';
@@ -293,7 +293,7 @@ export function MatchesPage() {
                 );
               })}
             </div>
-            <Sheet
+            <Dialog
               open={sheetOpen}
               onClose={closeSheet}
               title={t.filtersTitle}
@@ -304,7 +304,7 @@ export function MatchesPage() {
               }
             >
               {panel}
-            </Sheet>
+            </Dialog>
           </div>
         )}
 

@@ -219,6 +219,62 @@ jobs:
           path: frontend/dist/
           retention-days: 7
 
+  # The website's own API code against the real server. The page tests above use a mock of it, so they can't
+  # see the two drifting apart: that is how approving in the tracker came to show an error on success.
+  together:
+    name: Website and server together
+    needs: changes
+    if: needs.changes.outputs.java == 'true' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: check
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Forget failed downloads from earlier runs
+        run: find ~/.m2/repository -name '*.lastUpdated' -delete 2>/dev/null || true
+      - name: Build the server
+        run: ./mvnw -q -Pfast -DskipTests -pl services/lite -am package
+      - name: Start it on an empty database
+        env:
+          DATABASE_URL: postgresql://postgres:check@localhost:5432/postgres
+          JOBRADAR_SECRET: check-only
+          JOBRADAR_INVITE_CODES: test-only
+          JOBRADAR_ADMIN_EMAIL: admin@example.com
+          JOBRADAR_ADMIN_PASSWORD: Invented-Pass-123
+        run: |
+          nohup java -Duser.timezone=UTC -jar services/lite/target/jobradar-lite.jar > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health || true)
+            [ "$code" = "200" ] && exit 0
+            sleep 2
+          done
+          tail -n 40 server.log
+          exit 1
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - name: Every call the website makes
+        working-directory: frontend
+        run: npm run test:server
+      - name: What the server logged
+        if: failure()
+        run: grep -E "ERROR|WARN" -A 5 server.log | cut -c1-300 | tail -n 80 || true
+
   ranker:
     name: Ranker (Python)
     needs: changes
@@ -327,7 +383,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, java, java-it, frontend, ranker, helm, terraform, compose]
+    needs: [changes, java, java-it, frontend, together, ranker, helm, terraform, compose]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

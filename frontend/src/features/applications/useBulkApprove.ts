@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { applicationsApi, type Application, type BulkApprove } from '@/api/applications';
+import { applicationsApi, stillWaiting, type Application, type BulkApprove } from '@/api/applications';
 import type { CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
 
@@ -13,9 +13,7 @@ export function useBulkApprove() {
   return useMutation({
     mutationFn: (ids: string[]) => applicationsApi.approveMany(ids),
     onSuccess: (result: BulkApprove) => {
-      const left = new Set(
-        result.results.filter((r) => r.status && r.status !== 'PROPOSED').map((r) => r.id),
-      );
+      const left = new Set(result.results.filter((r) => !stillWaiting(r)).map((r) => r.id));
       queryClient.setQueryData<CursorPage<Application>>(qk.applications.list('PROPOSED'), (old) =>
         old ? { ...old, items: old.items.filter((a) => !left.has(a.id)) } : old,
       );

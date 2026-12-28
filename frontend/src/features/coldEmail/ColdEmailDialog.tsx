@@ -5,6 +5,7 @@ import { ingestionApi, type Posting } from '@/api/ingestion';
 import { tailoringApi } from '@/api/tailoring';
 import { Button, MailButtonLink } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { resume as resumeText } from '@/i18n/resume';
@@ -141,52 +142,6 @@ export function ColdEmailDialog({
           {[posting.title, posting.companyName].filter(Boolean).join(' · ')}
         </p>
 
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (site.trim()) check.mutate(site.trim());
-          }}
-        >
-          <div className="flex items-end gap-2">
-            <Field label={t.site} className="min-w-0 flex-1">
-              <Input
-                type="url"
-                inputMode="url"
-                placeholder="https://"
-                value={site}
-                onChange={(e) => setSite(e.target.value)}
-              />
-            </Field>
-            <Button type="submit" className="shrink-0" disabled={!site.trim() || check.isPending}>
-              {check.isPending ? t.checking : t.check}
-            </Button>
-          </div>
-          <p className="-mt-1.5 text-sm text-ink-3">{t.siteHint}</p>
-          {check.isError && (
-            <p className="text-sm text-danger" role="alert">
-              {fmt(t.siteFailed, { reason: messageOf(check.error) })}
-            </p>
-          )}
-          {check.data && (
-            <div
-              className="flex flex-col gap-2 rounded-sm border border-line bg-raised px-3 py-2.5 text-sm"
-              role="status"
-            >
-              {check.data.description ? (
-                <>
-                  <p className="font-medium text-ink-2">
-                    {fmt(t.siteSays, { company: check.data.name ?? posting.companyName ?? site })}
-                  </p>
-                  <p className="text-ink">{check.data.description}</p>
-                </>
-              ) : (
-                <p className="text-ink-2">{t.siteNothing}</p>
-              )}
-            </div>
-          )}
-        </form>
-
         {!base?.resume || !draft ? (
           <div className="flex flex-col gap-3">
             <p className="text-ink-2">{t.noCv}</p>
@@ -213,18 +168,67 @@ export function ColdEmailDialog({
                 <p className="text-ink-2" role="status">
                   {aiLine}
                 </p>
-                <Button variant="ghost" className="shrink-0" onClick={() => chooseAi(false)}>
+                <Button size="sm" variant="ghost" className="shrink-0" onClick={() => chooseAi(false)}>
                   {t.ai.turnOff}
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-col gap-2 rounded-sm border border-line bg-raised px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center justify-between gap-3 rounded-md bg-raised py-2.5 pr-2.5 pl-3">
                 <p className="text-sm text-ink-2">{t.ai.offHint}</p>
-                <Button variant="secondary" className="shrink-0" onClick={() => chooseAi(true)}>
+                <Button size="sm" variant="secondary" className="shrink-0" onClick={() => chooseAi(true)}>
                   {t.ai.turnOn}
                 </Button>
               </div>
             )}
+
+            <Disclosure
+              className="rounded-md border border-line px-3"
+              summaryClass="text-sm font-medium text-ink"
+              summary={check.data ? fmt(t.siteRead, { company: posting.companyName ?? site }) : t.siteOpen}
+            >
+              <form
+                className="flex flex-col gap-3 pb-3.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (site.trim()) check.mutate(site.trim());
+                }}
+              >
+                <div className="flex items-end gap-2">
+                  <Field label={t.site} className="min-w-0 flex-1">
+                    <Input
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://"
+                      value={site}
+                      onChange={(e) => setSite(e.target.value)}
+                    />
+                  </Field>
+                  <Button type="submit" className="shrink-0" disabled={!site.trim() || check.isPending}>
+                    {check.isPending ? t.checking : t.check}
+                  </Button>
+                </div>
+                <p className="-mt-1.5 text-sm text-ink-3">{t.siteHint}</p>
+                {check.isError && (
+                  <p className="text-sm text-danger" role="alert">
+                    {fmt(t.siteFailed, { reason: messageOf(check.error) })}
+                  </p>
+                )}
+                {check.data && (
+                  <div className="flex flex-col gap-2 rounded-sm bg-raised px-3 py-2.5 text-sm" role="status">
+                    {check.data.description ? (
+                      <>
+                        <p className="font-medium text-ink-2">
+                          {fmt(t.siteSays, { company: check.data.name ?? posting.companyName ?? site })}
+                        </p>
+                        <p className="text-ink">{check.data.description}</p>
+                      </>
+                    ) : (
+                      <p className="text-ink-2">{t.siteNothing}</p>
+                    )}
+                  </div>
+                )}
+              </form>
+            </Disclosure>
 
             <Field label={t.to} hint={t.toHint}>
               <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" />

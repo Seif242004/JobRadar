@@ -189,9 +189,9 @@ describe('CV studio: three steps', () => {
     await user.click(tailor[0]!);
     expect(await screen.findByRole('heading', { name: 'Tailored CV' })).toBeInTheDocument();
     expect(await screen.findByText(/of the job’s keywords/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download tailored PDF' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Use original' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Original' }));
+    expect(screen.getByRole('button', { name: 'Download original' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -206,7 +206,7 @@ describe('CV studio: three steps', () => {
     const tailor = await screen.findAllByRole('button', { name: 'Tailor CV' });
     await user.click(tailor[0]!);
     expect(await screen.findByText(/This CV scores \d+ out of 100, so fix it/)).toBeInTheDocument();
-    const missing = (await screen.findByRole('heading', { name: /none of your CVs mention/ })).closest(
+    const missing = (await screen.findByRole('heading', { name: 'The job also asks for' })).closest(
       'section',
     )!;
     const [first] = within(missing).getAllByRole('button');

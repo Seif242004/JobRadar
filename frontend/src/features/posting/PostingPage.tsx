@@ -602,7 +602,7 @@ function Job({ postingId }: { postingId: string }) {
       {!wide && (
         <div
           ref={bar}
-          className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+env(safe-area-inset-bottom)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8"
+          className="bar-follow sticky bottom-[var(--bar-h,calc(4rem+var(--safe-b)+var(--vv-lift,0px)))] z-20 -mx-4 border-t border-line bg-surface px-4 py-3 md:bottom-0 md:-mx-8 md:px-8"
         >
           {apply}
         </div>

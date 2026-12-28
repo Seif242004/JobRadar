@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import type { Posting } from '@/api/ingestion';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { Icon } from '@/components/ui/Icon';
 import { useProfile } from '@/features/matches/useProfile';
 import { chosenFields } from '@/features/onboarding/careerFields';
 import { useCvLibrary, versionName } from '@/features/resume/library';
@@ -11,6 +13,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { interview as t } from '@/i18n/interview';
 import { resume as resumeText } from '@/i18n/resume';
+import { cn } from '@/lib/cn';
 import { keepReady, questionsFor, readyFor, type Group, type Question } from './prepare';
 
 const GROUPS: readonly Group[] = ['you', 'cv', 'job', 'field'];
@@ -111,9 +114,17 @@ export function InterviewDialog({
                 : t.ledeNoCv}
             </p>
           )}
-          <p className="text-sm text-ink-2" role="status">
-            {left.length ? fmt(t.ready, { n: readyCount, of: questions.length }) : t.done}
-          </p>
+          <div className="mt-2 flex items-center gap-3">
+            <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised">
+              <span
+                className="block h-full rounded-full bg-success transition-[width] duration-[var(--duration-slow)]"
+                style={{ width: `${questions.length ? (readyCount / questions.length) * 100 : 0}%` }}
+              />
+            </span>
+            <p className="shrink-0 text-sm text-ink-2" role="status">
+              {left.length ? fmt(t.ready, { n: readyCount, of: questions.length }) : t.done}
+            </p>
+          </div>
         </div>
 
         {current ? (
@@ -128,24 +139,42 @@ export function InterviewDialog({
                   <h3 id={`iv-${g}`} className="font-sans text-base font-semibold tracking-normal">
                     {t.groups[g]}
                   </h3>
-                  <ul className="divide-y divide-line rounded-sm border border-line">
-                    {items.map((q) => (
-                      <li key={q.id} className="flex items-start gap-3 px-3">
-                        <input
-                          type="checkbox"
-                          className="mt-3.5 size-4 shrink-0 accent-[var(--accent)]"
-                          aria-label={fmt(t.markReady, { question: q.ask })}
-                          checked={ready.has(q.id)}
-                          onChange={(e) => mark(q.id, e.target.checked)}
-                        />
-                        <details className="group min-w-0 flex-1">
-                          <summary className="cursor-pointer py-3 text-ink" dir="auto">
-                            {q.ask}
-                          </summary>
-                          <Cover lines={q.cover} className="pb-3" />
-                        </details>
-                      </li>
-                    ))}
+                  <ul className="divide-y divide-line rounded-md border border-line">
+                    {items.map((q) => {
+                      const on = ready.has(q.id);
+                      return (
+                        <li key={q.id} className="flex items-start">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={on}
+                            aria-label={fmt(t.markReady, { question: q.ask })}
+                            onClick={() => mark(q.id, !on)}
+                            className="press flex h-12 w-11 shrink-0 items-center justify-center"
+                          >
+                            <span
+                              className={cn(
+                                'flex size-5 items-center justify-center rounded-full border',
+                                on ? 'border-success bg-success text-surface' : 'border-ink-3',
+                              )}
+                            >
+                              {on && <Icon name="check" size={12} strokeWidth={3} />}
+                            </span>
+                          </button>
+                          <Disclosure
+                            className="min-w-0 flex-1 pr-3"
+                            summaryClass="py-3"
+                            summary={
+                              <span dir="auto" className={cn('block', on ? 'text-ink-2' : 'text-ink')}>
+                                {q.ask}
+                              </span>
+                            }
+                          >
+                            <Cover lines={q.cover} className="pb-3.5" />
+                          </Disclosure>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               );

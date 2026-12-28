@@ -28,6 +28,7 @@ code **`RADAR-2027`**.
 | `npm run typecheck`                | `tsc -b --noEmit`                                                        |
 | `npm run lint`                     | ESLint (typescript-eslint strict + stylistic, type-aware), zero warnings |
 | `npm test -- --run`                | Vitest + Testing Library, once                                           |
+| `npm run test:server`              | Every API call against a real local server (never the live one)          |
 | `npm run format` / `format:check`  | Prettier                                                                 |
 
 Environment (see `.env.example`): `VITE_API_MOCK` (`true` for mock mode) and `VITE_GATEWAY_URL`

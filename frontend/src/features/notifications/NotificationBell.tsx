@@ -9,6 +9,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { setBadge } from '@/lib/appBadge';
 import { cn } from '@/lib/cn';
+import { lockScroll } from '@/lib/scrollLock';
 import { useSheetDrag } from '@/lib/motion';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { NotificationItem } from './NotificationItem';
@@ -55,12 +56,11 @@ export function NotificationBell() {
     document.addEventListener('keydown', onKey);
     panel.current?.focus();
     // The sheet covers the page on a phone, so the page behind it should not scroll.
-    const overflow = document.body.style.overflow;
-    if (phone) document.body.style.overflow = 'hidden';
+    const unlock = phone ? lockScroll() : null;
     return () => {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
+      unlock?.();
     };
   }, [open, phone]);
 
@@ -86,7 +86,7 @@ export function NotificationBell() {
         className={cn(
           'z-50 flex flex-col border border-line-strong bg-surface shadow-[var(--shadow-overlay)] outline-none',
           phone
-            ? 'sheet-in fixed inset-x-0 bottom-0 max-h-[min(70dvh,32rem)] rounded-t-xl border-b-0 pb-[env(safe-area-inset-bottom)]'
+            ? 'sheet-in fixed inset-x-0 bottom-0 max-h-[min(70dvh,32rem)] rounded-t-xl border-b-0 pb-[var(--safe-b)]'
             : 'pop-origin absolute right-0 mt-2 max-h-[min(70vh,32rem)] w-[22rem] rounded-lg',
         )}
       >

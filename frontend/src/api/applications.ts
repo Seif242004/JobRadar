@@ -119,13 +119,17 @@ export type ApproveOutcome = (typeof APPROVE_OUTCOMES)[number];
 export const approveResultSchema = z.object({
   id: z.string(),
   outcome: z.enum(APPROVE_OUTCOMES).or(z.string()),
-  status: applicationStatusSchema.nullish(),
+  /** The HTTP status this one would have had on its own (409 when refused). Its stage is in `application`. */
+  status: z.number().nullish(),
   /** Problem type of a refusal, e.g. https://jobradar.dev/problems/gmail-not-linked. */
   type: z.string().nullish(),
   detail: z.string().nullish(),
   application: applicationSchema.nullish(),
 });
 export type ApproveResult = z.infer<typeof approveResultSchema>;
+
+/** Still in the review queue after an approval run, for example an email over today's cap. */
+export const stillWaiting = (r: ApproveResult) => r.application?.status === 'PROPOSED';
 
 export const bulkApproveSchema = z.object({
   results: z.array(approveResultSchema),

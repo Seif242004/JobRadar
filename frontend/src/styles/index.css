@@ -73,6 +73,12 @@
   --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
 }
 
+:root {
+  /* The clock and the home bar of a phone without a home button; one name each, so tests can set them. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -199,9 +205,6 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums slashed-zero;
     letter-spacing: -0.01em;
-  }
-  dialog::backdrop {
-    background: var(--scrim);
   }
   /* iPhone zooms the page into any field set under 16px and leaves it zoomed, which pushes the
      bottom bar off screen; at 16px it stays put. */
@@ -477,8 +480,7 @@
 /* Messages sit above the phone's bottom bar, and above a page's own bar of buttons (useActionBar). */
 .toast-stack {
   bottom: calc(
-    var(--bar-h, calc(4rem + env(safe-area-inset-bottom) + var(--vv-lift, 0px))) + var(--action-bar-h, 0px) +
-      0.75rem
+    var(--bar-h, calc(4rem + var(--safe-b) + var(--vv-lift, 0px))) + var(--action-bar-h, 0px) + 0.75rem
   );
 }
 @media (min-width: 48rem) {
@@ -674,12 +676,72 @@
     opacity: 0;
   }
 }
-dialog[open] {
-  animation: stage-in 220ms var(--ease-out) both;
+/* backwards, not both: a transform left in effect would hold the messages inside the window's own box. */
+.window[open] {
+  animation: stage-in 220ms var(--ease-out) backwards;
 }
-dialog[open]::backdrop {
-  backdrop-filter: blur(2px);
+.window::backdrop {
+  background: var(--scrim);
+}
+.window[open]::backdrop {
   animation: scrim-in 220ms var(--ease-out) both;
+}
+@media (width >= 48rem) {
+  .window {
+    margin: auto;
+    max-height: calc(100dvh - 1.5rem);
+    border-width: 1px;
+    border-radius: var(--radius-lg);
+  }
+  .window[open]::backdrop {
+    backdrop-filter: blur(2px);
+  }
+  .window-body {
+    max-height: calc(100dvh - 1.625rem);
+  }
+}
+/* On a phone: a sheet, edge to edge, from the bottom up to just under the clock. */
+@media (width < 48rem) {
+  .window {
+    --window-safe-b: var(--safe-b);
+    --window-max: calc(100dvh - var(--safe-t) - 0.5rem);
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: var(--window-max);
+    border-width: 1px 0 0;
+    border-radius: 1.125rem 1.125rem 0 0;
+  }
+  .window[open] {
+    animation: sheet-in 260ms var(--ease-out) backwards;
+  }
+  .window-body {
+    max-height: calc(var(--window-max) - 1px);
+  }
+  .window[data-tall] .window-body {
+    height: calc(var(--window-max) - 1px);
+  }
+  /* The keyboard is up: the sheet fills what is left above it (useKeyboardRoom). */
+  .window[data-keyboard] {
+    --window-safe-b: 0px;
+    --window-max: calc(var(--room-h) - var(--safe-t));
+    inset: calc(var(--room-top) + var(--safe-t)) 0 auto;
+  }
+  /* Two things that scroll, one in the other, trap a thumb. */
+  .window textarea {
+    max-height: none;
+  }
+}
+/* A message over a window sits above its buttons. */
+.window .toast-stack {
+  bottom: calc(var(--foot-h, var(--window-safe-b, 0px)) + 0.75rem);
+}
+@media (width >= 48rem) {
+  .window .toast-stack {
+    bottom: 1.5rem;
+  }
 }
 
 /* Expand the same element: a match's title grows into the posting page's heading. */
@@ -690,7 +752,7 @@ dialog[open]::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .handoff,
-  dialog[open],
+  .window[open],
   .pop-origin {
     animation-name: scrim-in;
     animation-duration: 120ms !important;

@@ -59,7 +59,7 @@ function delayFor(res: Response): number {
   return Math.min(RETRY_MAX_MS, Math.max(RETRY_MIN_MS, ms));
 }
 
-function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+export function pause(ms: number, signal?: AbortSignal | null): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason as Error);
@@ -100,7 +100,7 @@ export async function fetchAwake(
   url: string,
   init: RequestInit = {},
   now: () => number = Date.now,
-  wait: (ms: number, signal?: AbortSignal | null) => Promise<void> = sleep,
+  wait: (ms: number, signal?: AbortSignal | null) => Promise<void> = pause,
 ): Promise<Response> {
   const deadline = now() + WAKE_LIMIT_MS;
   let res = await fetch(url, init);

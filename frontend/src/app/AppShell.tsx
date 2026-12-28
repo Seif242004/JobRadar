@@ -164,7 +164,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* One sticky block so the account menu and Exit demo stay reachable while scrolling.
             The top inset keeps it below the iPhone status bar, where taps only scroll the page. */}
-        <div ref={chrome} className="sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top)]">
+        <div ref={chrome} className="sticky top-0 z-30 bg-canvas pt-[var(--safe-t)]">
           <header className="relative flex h-14 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
             <div className="flex items-center gap-2 md:hidden">
               <Logo size={24} />
@@ -248,7 +248,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom)+var(--vv-lift,0px))] outline-none md:pb-0"
+          className="flex-1 pb-[calc(4.5rem+var(--safe-b)+var(--vv-lift,0px))] outline-none md:pb-0"
         >
           <ErrorBoundary resetKey={location.pathname}>
             {/* Keyed by section (/matches, /copilot), so moving to another page fades it in quickly
@@ -265,7 +265,7 @@ export function AppShell() {
         <nav
           aria-label={en.nav.primary}
           data-hidden={barHidden}
-          className="bar-slide fixed inset-x-0 bottom-[var(--vv-lift,0px)] z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="bar-slide fixed inset-x-0 bottom-[var(--vv-lift,0px)] z-30 border-t border-line bg-surface pb-[var(--safe-b)] md:hidden"
         >
           <ul className="grid grid-cols-5">
             {NAV.filter((n) => n.mobile).map((item) => (
