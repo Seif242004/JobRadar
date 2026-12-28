@@ -31,7 +31,6 @@ export function NextInterview({ applications }: { applications: Application[] })
       <div className="flex flex-wrap gap-2 max-sm:ml-8">
         <Button
           size="sm"
-          icon="clock"
           onClick={() =>
             addInterview({
               id: next.id,

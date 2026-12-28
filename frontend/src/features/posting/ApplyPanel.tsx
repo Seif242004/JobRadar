@@ -96,8 +96,10 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false, sim
   const url = email ? null : (posting.applyUrl ?? null);
   const site = siteName(url);
 
+  // Approving sends an email, but on a company's site the person still has to apply: Apply stays.
+  const leftToApply = application?.status === 'APPROVED' && application.channel !== 'EMAIL';
   // Gone past applying: say where it stands, link to the tracker, keep the posting one tap away.
-  if (application && PAST_APPLYING.has(application.status)) {
+  if (application && PAST_APPLYING.has(application.status) && !leftToApply) {
     if (inBar)
       return (
         <div className="flex items-center gap-2">
@@ -195,7 +197,9 @@ export function ApplyPanel({ postingId, posting, cvVersionId, inBar = false, sim
   const oneRow = inBar && !asking && url !== null;
   return (
     <div className={cn('flex gap-2', oneRow ? 'items-center' : 'flex-col')}>
-      {proposed && !inBar && <p className="text-sm text-ink-2">{t.inQueue}</p>}
+      {(proposed || leftToApply) && !inBar && (
+        <p className="text-sm text-ink-2">{leftToApply ? t.approvedNowApply : t.inQueue}</p>
+      )}
       {url ? (
         // Magnetic on mouse: the main action leans toward the cursor as it nears.
         <span

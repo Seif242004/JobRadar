@@ -402,6 +402,8 @@ function HeaderStep({
     mutationFn: () =>
       profileApi.saveHeader({
         ...profile.header,
+        // Not asked for here, but the CV has it: what someone studied, and until when, goes on tailored CVs.
+        education: profile.header.education.length ? profile.header.education : (imported?.education ?? []),
         fullName: form.fullName.trim(),
         headline: form.headline.trim() || null,
         email: form.email.trim() || null,

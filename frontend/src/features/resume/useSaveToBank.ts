@@ -6,7 +6,7 @@ import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
 import type { Resume } from './model';
-import { hasTemplateText, newBullets } from './toProfile';
+import { hasTemplateText, headerFromResume, newBullets } from './toProfile';
 
 /**
  * Copies the CV's lines into the bullet bank, so matching and tailoring can use them. Lines the bank
@@ -23,7 +23,14 @@ export function useSaveToBank(
   const pending = resume ? newBullets(resume, profile) : [];
   const blocked = resume ? hasTemplateText(resume) : true;
   const save = useMutation({
-    mutationFn: () => profileApi.addBullets(pending),
+    mutationFn: async () => {
+      const added = await profileApi.addBullets(pending);
+      // A CV made on the server takes the education from the profile, which nothing else fills in.
+      const education = resume ? (headerFromResume(resume).education ?? []) : [];
+      if (profile && education.length > 0 && profile.header.education.length === 0)
+        await profileApi.saveHeader({ ...profile.header, education }).catch(() => undefined);
+      return added;
+    },
     onSuccess: (n) => {
       void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
       if (!quiet) toast.show(fmt(resumeText.bank.saved, { n }), 'success');

@@ -356,7 +356,8 @@ function Scope({ zones, count }: { zones: Zone[]; count: number }) {
           textAnchor="start"
           dominantBaseline="middle"
           style={{
-            fill: z.key === 'today' ? 'var(--accent-strong)' : 'var(--ink-3)',
+            // The scope is dark in both themes, so its words keep the dark theme's colours.
+            fill: z.key === 'today' ? '#ffa3ae' : '#a3a3ad',
             fontSize: 0.046,
             letterSpacing: 0.006,
             fontWeight: 600,
