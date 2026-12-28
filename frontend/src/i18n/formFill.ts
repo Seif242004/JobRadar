@@ -22,6 +22,7 @@ export const formFill = {
     first: 'First name',
     last: 'Last name',
     email: 'Email',
+    headline: 'Title',
     phone: 'Phone',
     location: 'City',
     school: 'School',

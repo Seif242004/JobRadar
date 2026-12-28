@@ -27,6 +27,7 @@ export function formParts(r: Resume): FormGroup[] {
       [
         [f.first, first],
         [f.last, rest.join(' ')],
+        [f.headline, r.headline],
         [f.email, r.email],
         [f.phone, r.phone],
         [f.location, r.location],

@@ -593,6 +593,27 @@ const LABELLED = /^([\p{L} ]{3,20}?)\s*:\s*(\S.*)$/u;
 const CITY =
   /^(?:(?:new |greater )?cairo|giza|10th of ramadan(?: city)?|sadat city|new capital|obour(?: city)?|badr(?: city)?|alexandria|mansoura|tanta|zagazig|ismailia|suez|port said|damietta|assiut|asyut|minya|sohag|aswan|luxor|hurghada|fayoum|beni suef|qena|banha|shebin el kom|kafr el sheikh|damanhour|6th of october(?: city)?|sheikh zayed|nasr city|maadi|heliopolis|riyadh|jeddah|dubai|abu dhabi|doha|kuwait|amman|beirut|berlin|munich|london)$/i;
 
+/** "Marketing Specialist" under the name, or at the start of the contact line. */
+const TITLE =
+  /\b(?:student|graduate|undergraduate|senior|junior|specialist|scientist|architect|designer|lead|director|expert|freelancer)\b/i;
+function headlineIn(header: Line[], name: string): string {
+  const at = header.findIndex(
+    (l) =>
+      name &&
+      flat(l.text)
+        .toLowerCase()
+        .includes(name.toLowerCase().split(' ')[0] ?? ''),
+  );
+  for (const l of header.slice(at + 1, at + 4)) {
+    if (LABELLED.test(l.text)) continue;
+    const part = l.raw.split(/\s*[|•·\t]\s*/)[0]?.trim() ?? '';
+    const fits = part.length <= 60 && part.split(' ').length <= 8 && !/[\d@]|\.$/.test(part);
+    if (fits && part.toLowerCase() !== name.toLowerCase() && (JOB.test(part) || TITLE.test(part)))
+      return part;
+  }
+  return '';
+}
+
 function readHeader(r: Resume, header: Line[], all: Line[]) {
   const text = header.map((l) => l.raw.replace(/\t/g, ' | ')).join(' | ');
   const mailto = header.flatMap((l) => l.links).find((k) => /^mailto:/i.test(k.url));
@@ -629,6 +650,7 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
       ?.trim() ?? '';
   r.name = tidyName([labelled(/name$/i), nameLine?.text].find(Boolean) ?? '');
 
+  r.headline = headlineIn(header, r.name);
   const withoutUrls = text.replace(EMAIL, ' ').replace(BARE_URL, ' ');
   const phone = withoutUrls
     .split(/\s*[|•·\t]\s*/)

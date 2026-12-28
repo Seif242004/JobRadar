@@ -114,6 +114,8 @@ function baselineOf(resume: Resume, file: FileRead): Resume | null {
   if (resume.origin === 'pdf') return resume;
   const again = withIdsOf(file.resume, resume);
   const text = (r: Resume) => [r.name, r.email, ...r.experience.map((e) => e.role + e.company)].join(' ');
+  // A CV saved before the line under the name was read has none to compare.
+  if (!resume.headline) again.headline = '';
   // A file left from another CV is no guide to this one.
   return likeness(text(again), text(resume)) > 0.6 ? again : null;
 }

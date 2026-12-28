@@ -127,6 +127,7 @@ describe('CV import from real PDFs', () => {
     const r = await read('side-column.pdf');
     expect(r).toMatchObject({
       name: 'Nadine Sherif',
+      headline: 'MARKETING SPECIALIST',
       email: 'nadine.sherif@example.com',
       phone: '010 0555 0201',
       location: 'Nasr City, Cairo',

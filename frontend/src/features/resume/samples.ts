@@ -15,6 +15,7 @@ function techResume(): Resume {
   return {
     version: 1,
     name: 'Nour Hassan',
+    headline: '',
     email: 'nour.hassan@example.com',
     phone: '+20 000 000 0000',
     location: 'Cairo, Egypt',

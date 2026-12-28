@@ -787,6 +787,7 @@ function capitals(r: Resume, add: Add) {
 function inNormalLetters(r: Resume): Resume {
   return {
     ...r,
+    headline: inTitle(r.headline),
     email: r.email.toLowerCase(),
     location: inTitle(r.location),
     summary: inSentence(r.summary),

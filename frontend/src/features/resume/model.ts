@@ -73,6 +73,8 @@ export const DESIGNS = ['standard', 'classic', 'modern'] as const;
 const resumeFields = z.object({
   version: z.literal(1).default(1),
   name: text,
+  /** What the person is or wants to be, under the name: "Junior Accountant". */
+  headline: text,
   email: text,
   phone: text,
   location: text,
@@ -172,6 +174,7 @@ export function emptyResume(field: CareerField = 'TECH'): Resume {
   return {
     version: 1,
     name: '',
+    headline: '',
     email: '',
     phone: '',
     location: '',
@@ -236,6 +239,7 @@ export const companyWithTeam = (company: string, team: string) =>
 export function resumeToText(r: Resume): string {
   const lines: string[] = [
     r.name,
+    r.headline,
     [r.email, r.phone, r.location, ...r.links.map((l) => l.label)].join(' | '),
   ];
   const title = (key: string, fallback: string) => {
@@ -278,6 +282,7 @@ export function resumeToText(r: Resume): string {
 export function contentOf(r: Resume | ResumeRead): string {
   const {
     name,
+    headline,
     email,
     phone,
     location,
@@ -296,6 +301,7 @@ export function contentOf(r: Resume | ResumeRead): string {
     a.map((e) => ({ ...e, bullets: e.bullets.filter((b) => b.trim()) }));
   return JSON.stringify([
     name,
+    headline,
     email,
     phone,
     location,

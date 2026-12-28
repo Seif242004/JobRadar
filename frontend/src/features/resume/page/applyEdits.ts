@@ -1,6 +1,7 @@
 import { dateRange, filled, headingOf, sectionOrder, type Resume } from '../model';
 import {
   bulletLines,
+  centre,
   educationLines,
   experienceLines,
   headerLines,
@@ -678,6 +679,7 @@ function header(
   if (old.name.trim() !== now.name.trim() && !(old.name.trim() && change(old.name, now.name, 0, at.header)))
     return false;
   if (old.links.length > now.links.length) return false;
+  if (old.headline.trim() !== now.headline.trim() && !headline(set, old, now, at, change, add)) return false;
   const mail = (s: string) => (s.trim() ? `mailto:${s.trim()}` : undefined);
   const items: { a: string; b: string; label: string; url?: string | undefined; moved?: boolean }[] = [
     { a: old.location, b: now.location, label: 'Address' },
@@ -738,6 +740,39 @@ function header(
         const range = locate(flow.lines, x.b, 0, at.header + 1 + fresh.length);
         if (range) setUrl(flow, range, x.url);
       });
+  return true;
+}
+
+/** The line under the name: reworded where it stands, or put there in the style of the contact details. */
+function headline(
+  set: Setting,
+  old: Resume,
+  now: Resume,
+  at: Placed,
+  change: (a: string, b: string, from: number, to: number) => boolean,
+  add: (line: number, atom: number, run: () => void) => void,
+): boolean {
+  const { flow } = set;
+  const next = now.headline.trim();
+  if (!next) return false;
+  if (old.headline.trim()) return change(old.headline, next, 0, at.header);
+  // A CV saved before this line was read can have it on its page already.
+  if (locate(flow.lines, next, 0, at.header + 1)) return true;
+  const name = locate(flow.lines, old.name, 0, at.header + 1);
+  const own = name && flow.lines[name.to.line];
+  const like = name && flow.lines[name.to.line + 1]?.atoms[0]?.style;
+  const x0 = own?.atoms[0]?.x ?? flow.left;
+  if (!own || !like) return false;
+  const centred =
+    x0 > flow.left + 20 && Math.abs((x0 + endOf(own.atoms)) / 2 - (flow.left + flow.right) / 2) < 8;
+  const lines = setWords(
+    next.split(/\s+/).map((text) => ({ text, style: like, glued: false })),
+    set,
+    { x: centred ? flow.left : x0, hang: centred ? flow.left : x0, right: flow.right },
+    { gap: like.size * 1.4, rules: [] },
+  );
+  if (centred) for (const l of lines) centre(l, flow);
+  add(name.to.line, Infinity, () => flow.lines.splice(name.to.line + 1, 0, ...lines));
   return true;
 }
 

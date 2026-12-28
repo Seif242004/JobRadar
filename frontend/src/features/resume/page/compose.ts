@@ -240,6 +240,13 @@ export function headerLines(set: Setting, look: Look, r: Resume, top: number): F
   const { flow } = set;
   const at = { x: flow.left, hang: flow.left, right: flow.right };
   const lines = r.name.trim() ? setWords(wordsIn(r.name, look.name), set, at, { gap: top, rules: [] }) : [];
+  if (r.headline.trim())
+    lines.push(
+      ...setWords(wordsIn(r.headline, { ...look.contact, size: look.contact.size * 1.12 }), set, at, {
+        gap: lines.length ? look.contact.size * 1.6 : top,
+        rules: [],
+      }),
+    );
   const parts: Word[][] = [
     wordsIn(r.location, look.contact),
     wordsIn(r.phone, look.contact),

@@ -138,6 +138,20 @@ describe('a CV that was uploaded', () => {
     expect(said(made.again.resume)).toEqual(said(next));
   });
 
+  it.each(['word-one-page', 'jake-links'])(
+    '%s: puts a title under the name, and rewords it',
+    async (name) => {
+      const { file, resume, page } = await load(name);
+      const first = await page(change(resume, (r) => void (r.headline = 'Backend Developer')));
+      expect(first.reset).toEqual([]);
+      const lines = first.again.flow.lines.map((l) => lineText(l.atoms));
+      expect(lines[1]).toBe('Backend Developer');
+      // The rest of the page stays as it was.
+      expect(lines.filter((_, i) => i !== 1)).toEqual(file.flow.lines.map((l) => lineText(l.atoms)));
+      expect(first.again.resume.headline).toBe('Backend Developer');
+    },
+  );
+
   it('keeps links on their words', async () => {
     const { resume, page } = await load('word-one-page');
     const next = change(resume, (r) => {

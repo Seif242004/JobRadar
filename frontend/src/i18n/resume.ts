@@ -151,6 +151,8 @@ export const resume = {
   fields: {
     name: 'Full name',
     email: 'Email',
+    headline: 'Title under your name',
+    headlineHint: 'What you are or want to be, like “Junior Accountant”. Leave it empty for none.',
     phone: 'Phone',
     location: 'City, country',
     linkLabel: 'Link text',

@@ -116,6 +116,13 @@ export function ResumeEditor({ resume, onChange }: { resume: Resume; onChange: (
           <Field label={t.fields.name}>
             <Input value={resume.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />
           </Field>
+          <Field label={t.fields.headline} hint={t.fields.headlineHint}>
+            <Input
+              value={resume.headline}
+              autoComplete="organization-title"
+              onChange={(e) => set({ headline: e.target.value })}
+            />
+          </Field>
           <Field label={t.fields.email}>
             <Input
               type="email"

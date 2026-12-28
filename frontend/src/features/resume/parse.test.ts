@@ -324,6 +324,15 @@ describe('CVs from outside tech', () => {
     ]);
   });
 
+  it('reads the title under a name or at the start of the contact line, and takes no school for one', () => {
+    const title = (...lines: string[]) =>
+      parseResumeText([at('Rana Emad', 20), ...lines.map((l) => at(l)), at('EXPERIENCE', 12)]).headline;
+    expect(title('Junior Data Analyst', 'rana@example.com')).toBe('Junior Data Analyst');
+    expect(title('Data Analyst | Cairo, Egypt | rana@example.com')).toBe('Data Analyst');
+    expect(title('Cairo, Egypt | rana@example.com')).toBe('');
+    expect(title('Cairo University', 'rana@example.com')).toBe('');
+  });
+
   it('gives each numbered project its own entry', () => {
     const cv = parseResumeText([
       'AHMED SAMY',

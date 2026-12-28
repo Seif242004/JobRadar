@@ -70,7 +70,11 @@ export function wordOf(r: Resume): Uint8Array<ArrayBuffer> {
       .map((b) => para('Bullet', run(b)))
       .join('');
 
-  const body = [para('Title', run(r.name.trim())), para('Contact', contact.join(run('  |  ')))];
+  const body = [
+    para('Title', run(r.name.trim())),
+    ...(r.headline.trim() ? [para('Contact', run(r.headline.trim()))] : []),
+    para('Contact', contact.join(run('  |  '))),
+  ];
   for (const key of sectionOrder(r)) {
     const own = (r.headings[key] ?? '').trim();
     const heading = own === '' ? (TITLES[key] ?? '') : own;
