@@ -1,0 +1,26 @@
+/** The words of one part of the app, loaded with it (see en.ts). */
+export const systemReads = {
+  menu: 'What a system reads',
+  title: 'What a hiring system reads',
+  lede: 'This is the text inside the PDF you download, read straight across the page, the way many systems do. If it reads well here, it reads well there.',
+  loading: 'Reading your PDF…',
+  failed: 'This browser could not read the PDF again. Your file is not affected.',
+  found: 'Found in it',
+  text: 'The text',
+  copy: 'Copy the text',
+  copied: 'Text copied',
+  copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
+  yes: 'Found',
+  no: 'Not found',
+  none: 'None on your CV',
+  parts: {
+    name: 'Name',
+    email: 'Email',
+    phone: 'Phone',
+    location: 'City',
+    jobs: 'Jobs and projects',
+    schools: 'Education',
+    skills: 'Skills',
+  },
+  count: '{n} of {of}',
+} as const;

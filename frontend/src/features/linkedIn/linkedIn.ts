@@ -21,7 +21,8 @@ const skillsOf = (r: Resume) =>
 
 /** A headline and an About made of what the CV says, and the roles the person told JobRadar they want. */
 export function linkedInText(r: Resume, roles: readonly string[] = [], now = new Date()) {
-  const who = capital(headlineOf(r, now));
+  // The title people gave themselves says it best.
+  const who = r.headline.trim() || capital(headlineOf(r, now));
   const skills = skillsOf(r);
   let headline = who;
   for (let n = Math.min(4, skills.length); n > 0; n--) {

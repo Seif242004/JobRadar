@@ -39,7 +39,8 @@ interface PdfPage {
   commonObjs: { has(id: string): boolean; get(id: string): unknown };
 }
 
-export async function pdfLines(file: File): Promise<ResumeLine[]> {
+/** With `across`, straight across the page, as a plain system reads it, whatever the columns. */
+export async function pdfLines(file: File, across = false): Promise<ResumeLine[]> {
   const [pdfjs, worker] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
@@ -49,14 +50,14 @@ export async function pdfLines(file: File): Promise<ResumeLine[]> {
   const task = pdfjs.getDocument({ data: await file.arrayBuffer(), fontExtraProperties: true });
   try {
     const doc: PdfDoc = await task.promise;
-    return await readDoc(doc);
+    return await readDoc(doc, across);
   } finally {
     void task.destroy();
   }
 }
 
 /** Reads up to four pages of an open document into lines, in reading order. */
-export async function readDoc(doc: PdfDoc): Promise<ResumeLine[]> {
+export async function readDoc(doc: PdfDoc, across = false): Promise<ResumeLine[]> {
   const lines: ResumeLine[] = [];
   for (let n = 1; n <= Math.min(doc.numPages, 4); n++) {
     const page = await doc.getPage(n);
@@ -67,7 +68,7 @@ export async function readDoc(doc: PdfDoc): Promise<ResumeLine[]> {
     const items: TextItem[] = [];
     for (const item of content.items) if (isText(item)) items.push({ ...item });
     await markBold(page, items);
-    lines.push(...toLines(attachLinks(items, linkBoxes(annotations))));
+    lines.push(...toLines(attachLinks(items, linkBoxes(annotations)), across));
   }
   return lines;
 }
@@ -218,9 +219,10 @@ interface Row {
  * characters becomes a tab, which is how right-aligned dates and places stay apart from the title.
  * A two-column page is read one column at a time.
  */
-export function toLines(items: TextItem[]): ResumeLine[] {
+export function toLines(items: TextItem[], across = false): ResumeLine[] {
   // Whitespace runs are gaps, not text: dropping them lets a wide gap become a tab.
   const rows = groupRows(items.filter((i) => i.str.trim()).map(unspaced));
+  if (across) return rows.map(lineOf).filter((l) => l.text);
   const table = sideHeadings(rows);
   if (table) return table.map(lineOf).filter((l) => l.text);
   const gutter = gutterOf(rows.map((r) => r.items.map((i) => ({ from: start(i), to: end(i), text: i.str }))));

@@ -67,11 +67,11 @@ export const help = {
     },
     {
       name: 'More on a job’s page',
-      body: 'Press ⋯ beside Tailor CV to write a cover letter or a cold email, practise the interview, share the job or hide the company.',
+      body: 'Press ⋯ beside Tailor CV to write a cover letter (PDF or Word) or a cold email, practise the interview, share the job or hide the company.',
     },
     {
       name: 'More on your CV',
-      body: 'Press ⋯ beside Download PDF for a Word file, plain text for application forms, and text for your LinkedIn.',
+      body: 'Press ⋯ beside Download PDF for a Word file, the text a hiring system reads from it, your details for application forms, and text for your LinkedIn. No file at hand? Start over lets you paste a CV as text.',
     },
     {
       name: 'What to learn next',

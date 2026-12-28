@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { formFill as formText } from '@/i18n/formFill';
+import { systemReads as readsText } from '@/i18n/systemReads';
 import { linkedIn as linkedInText } from '@/i18n/linkedIn';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as reviewText } from '@/i18n/review';
@@ -30,6 +31,9 @@ import { loadResume, saveResume, useResume } from './storage';
 import { useSaveToBank } from './useSaveToBank';
 
 const t = resumeText;
+const SystemReadsDialog = lazy(() =>
+  import('@/features/systemReads/SystemReadsDialog').then((m) => ({ default: m.SystemReadsDialog })),
+);
 const FormFillDialog = lazy(() =>
   import('@/features/formFill/FormFillDialog').then((m) => ({ default: m.FormFillDialog })),
 );
@@ -196,6 +200,7 @@ function PagePane({
   const read = resume.read;
   const [linkedIn, setLinkedIn] = useState(false);
   const [filling, setFilling] = useState(false);
+  const [reads, setReads] = useState(false);
   const others: MenuItem[] = [
     {
       id: 'word',
@@ -219,6 +224,9 @@ function PagePane({
         );
       },
     },
+    ...(page
+      ? [{ id: 'reads', label: readsText.menu, icon: 'search' as const, onSelect: () => setReads(true) }]
+      : []),
     { id: 'form', label: formText.menu, icon: 'list', onSelect: () => setFilling(true) },
     { id: 'linkedin', label: linkedInText.menu, icon: 'share', onSelect: () => setLinkedIn(true) },
   ];
@@ -243,6 +251,11 @@ function PagePane({
       {linkedIn && (
         <Suspense fallback={null}>
           <LinkedInDialog resume={resume} onClose={() => setLinkedIn(false)} />
+        </Suspense>
+      )}
+      {reads && page && (
+        <Suspense fallback={null}>
+          <SystemReadsDialog resume={resume} bytes={page.bytes} onClose={() => setReads(false)} />
         </Suspense>
       )}
       {filling && (
