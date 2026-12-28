@@ -4,6 +4,7 @@ import {
   filled,
   headingOf,
   sectionOrder,
+  type Design,
   type Education,
   type Experience,
   type Project,
@@ -252,27 +253,43 @@ export function headerLines(set: Setting, look: Look, r: Resume, top: number): F
 }
 
 const INK = '#000000';
-const plain = (size: number, more: Partial<TextStyle> = {}): TextStyle => ({
-  font: 'Carlito',
-  bold: false,
-  italic: false,
-  serif: false,
-  size,
-  color: INK,
-  ...more,
-});
+/** Dark enough to print as black on a grey printer. */
+const NAVY = '#1f3a5f';
+
+/** What sets the three clean pages apart; everything else about them is the same, and as easy to parse. */
+const DESIGN: Record<
+  Design,
+  { font: string; serif: boolean; scale: number; centred: boolean; color: string; caps: boolean }
+> = {
+  standard: { font: 'Carlito', serif: false, scale: 1, centred: true, color: INK, caps: true },
+  classic: { font: 'Times New Roman', serif: true, scale: 1.04, centred: true, color: INK, caps: true },
+  modern: { font: 'Lato', serif: false, scale: 0.95, centred: false, color: NAVY, caps: false },
+};
 
 /** JobRadar's own page: one column, standard headings, nothing a reader or a parser trips over. */
-export function plainLook(size = 10.5): Look {
+export function plainLook(base = 10.5, design: Design | null | undefined = 'standard', air = 1): Look {
+  const d = DESIGN[design ?? 'standard'];
+  const size = base * d.scale;
+  const plain = (s: number, more: Partial<TextStyle> = {}): TextStyle => ({
+    font: d.font,
+    bold: false,
+    italic: false,
+    serif: d.serif,
+    size: s,
+    color: INK,
+    ...more,
+  });
   const body = plain(size);
   return {
-    centred: true,
-    name: plain(size * 1.8, { bold: true }),
+    centred: d.centred,
+    name: plain(size * (d.centred ? 1.8 : 2.1), { bold: true, color: d.color }),
     contact: plain(size * 0.95),
     heading: {
-      style: plain(size * 1.1, { bold: true }),
-      rules: [{ x: MARGIN, width: LETTER_WIDTH - 2 * MARGIN, dy: size * 0.32, thickness: 0.6, color: INK }],
-      caps: true,
+      style: plain(size * (d.caps ? 1.1 : 1.2), { bold: true, color: d.color }),
+      rules: [
+        { x: MARGIN, width: LETTER_WIDTH - 2 * MARGIN, dy: size * 0.32, thickness: 0.6, color: d.color },
+      ],
+      caps: d.caps,
       centred: false,
       x: MARGIN,
       mark: null,
@@ -286,13 +303,13 @@ export function plainLook(size = 10.5): Look {
     bullet: { mark: '•', style: body, x: MARGIN + 9, textX: MARGIN + 20 },
     joined: null,
     gaps: {
-      heading: size * 1.75,
-      first: size * 1.5,
-      entry: size * 1.5,
-      sub: size * 1.2,
-      list: size * 1.22,
-      bullet: size * 1.22,
-      line: size * 1.22,
+      heading: size * (d.caps ? 1.75 : 1.95) * air ** 2,
+      first: size * 1.5 * air ** 0.5,
+      entry: size * 1.5 * air ** 1.5,
+      sub: size * 1.2 * air ** 0.5,
+      list: size * 1.22 * air,
+      bullet: size * 1.22 * air,
+      line: size * 1.22 * air,
     },
   };
 }
@@ -313,11 +330,21 @@ export const stylesOf = (look: Look): TextStyle[] => [
   ...(look.bullet ? [look.bullet.style] : []),
 ];
 
+/** Type size and room between lines, tried from the roomiest: a short CV fills more of its page. */
+const FITS = [
+  [11.5, 1.3],
+  [11, 1.2],
+  [10.5, 1.1],
+  [10.5, 1],
+  [10, 1],
+  [9.5, 1],
+] as const;
+
 /** A whole CV on a clean page. Type is made a little smaller, never below 9.5, to keep it to one page. */
 export function plainFlow(faces: Setting['faces'], r: Resume): Flow {
   let best: Flow | null = null;
-  for (const size of [10.5, 10, 9.5]) {
-    const look = plainLook(size);
+  for (const [size, air] of FITS) {
+    const look = plainLook(size, r.design, air);
     const flow: Flow = {
       pageWidth: LETTER_WIDTH,
       pageHeight: LETTER_HEIGHT,
@@ -325,6 +352,7 @@ export function plainFlow(faces: Setting['faces'], r: Resume): Flow {
       right: LETTER_WIDTH - MARGIN,
       bottom: LETTER_HEIGHT - 34,
       pages: 1,
+      leading: 1.2 * air,
       lines: [],
     };
     const set = { faces, flow };

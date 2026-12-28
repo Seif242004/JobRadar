@@ -57,6 +57,8 @@ export interface Flow {
   bottom: number;
   /** Pages the file had. */
   pages: number;
+  /** From one line of a paragraph to the next, in type sizes, on a page set here; a file's own is measured. */
+  leading?: number;
   lines: FlowLine[];
 }
 

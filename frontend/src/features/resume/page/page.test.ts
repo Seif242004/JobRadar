@@ -3,8 +3,9 @@ import { familyOf } from './fonts';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { apply, applySafe, review } from '../coach/review';
-import { emptyExperience, emptyProject, emptySkillGroup, resumeToText, type Resume } from '../model';
+import { DESIGNS, emptyExperience, emptyProject, emptySkillGroup, resumeToText, type Resume } from '../model';
 import { parseResumeText } from '../parse';
+import { sampleResume } from '../samples';
 import { readDoc } from '../pdfText';
 import { layoutOf, makePage, withIdsOf } from './makePage';
 import { lineText } from './model';
@@ -223,5 +224,22 @@ describe('matching the lines of two versions', () => {
     };
     const again = (await page(added)).again.flow.lines.map((l) => lineText(l.atoms));
     expect(again.find((l) => /projects/i.test(l))).toMatch(/^★ Projects ?:$/i);
+  });
+});
+
+describe('the looks of the clean page', () => {
+  it.each(DESIGNS)('%s keeps a full CV on one page and reads back the same', async (design) => {
+    const r: Resume = { ...sampleResume('FINANCE'), design };
+    const made = await makePage(r, null, { get: font });
+    const back = await open(new Uint8Array(made.bytes));
+    expect(back.flow.pages).toBe(1);
+    const words = (x: Resume) =>
+      resumeToText(x)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .split(' ')
+        .sort()
+        .join(' ');
+    expect(words(back.resume)).toBe(words(r));
   });
 });

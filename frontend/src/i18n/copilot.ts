@@ -73,7 +73,7 @@ export const copilot = {
   confirmDrafts: 'Confirm them in CV studio',
   suggestionsCard: '{n} suggested rewrites',
   reviewSuggestions: 'Review them in CV studio',
-  tailoredCard: 'Tailored CV, ATS {n}',
+  tailoredCard: 'Tailored CV, ATS score {n}',
   showDetails: 'Details',
   error: 'The copilot stopped: {detail}',
   noModel:

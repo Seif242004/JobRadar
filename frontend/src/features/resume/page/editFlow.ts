@@ -175,6 +175,7 @@ const spaceOf = (faces: Faces, style: TextStyle) => widthOf(faces, style, ' ') |
 
 /** The distance between two lines of one paragraph: as elsewhere in the file at this size, or the usual 1.2. */
 function leadingOf(flow: Flow, size: number): number {
+  if (flow.leading) return size * flow.leading;
   const gaps = flow.lines
     .filter((l, i) => {
       const above = flow.lines[i - 1];

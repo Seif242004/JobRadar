@@ -473,7 +473,7 @@ export const en = {
     actions: 'Actions',
     tailor: 'Tailor CV',
     tailoring: 'Tailoring…',
-    tailored: 'Tailored CV ready, ATS {n}',
+    tailored: 'Tailored CV ready, ATS score {n}',
     tailorStillRunning: 'Still tailoring. It lands under Tailored CVs when it is done.',
     save: 'Save',
     savedDone: 'Saved',

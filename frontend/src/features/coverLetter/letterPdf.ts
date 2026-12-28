@@ -15,7 +15,7 @@ export async function letterPdf(
   text: string,
   get?: Parameters<typeof loadFaces>[1],
 ): Promise<Uint8Array> {
-  const look = { ...plainLook(11), centred: false };
+  const look = { ...plainLook(11, resume.design), centred: false };
   const faces = await loadFaces(stylesOf(look), get);
   const flow: Flow = {
     pageWidth: WIDTH,

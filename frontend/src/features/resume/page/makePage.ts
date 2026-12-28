@@ -114,7 +114,7 @@ function baselineOf(resume: Resume, file: FileRead): Resume | null {
 }
 
 type Fetch = Parameters<typeof loadFaces>[1];
-const plainStyles = () => stylesOf(plainLook());
+const plainStyles = (r: Resume) => stylesOf(plainLook(undefined, r.design));
 const stylesIn = (flow: Flow): TextStyle[] => flow.lines.flatMap((l) => l.atoms.map((a) => a.style));
 
 export async function makePage(
@@ -124,7 +124,7 @@ export async function makePage(
 ): Promise<CvPage> {
   const about = { title: `${resume.name || 'CV'} CV`, author: resume.name };
   const clean = async (): Promise<CvPage> => {
-    const faces = await loadFaces(plainStyles(), get);
+    const faces = await loadFaces(plainStyles(resume), get);
     const bytes = await writePdf(plainFlow(faces, resume), faces, about);
     return { bytes: bytes.slice().buffer, untouched: false, clean: true, otherFonts: [], reset: [] };
   };

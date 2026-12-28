@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Profile } from '@/api/profile';
 import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { linkedIn as linkedInText } from '@/i18n/linkedIn';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as reviewText } from '@/i18n/review';
 import { cn } from '@/lib/cn';
@@ -16,7 +17,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Coach } from './coach/Coach';
 import { CvVersionsBar } from './CvVersionsBar';
 import { useCvLibrary } from './library';
-import { contentOf, resumeToText, withRead, type Resume } from './model';
+import { contentOf, DESIGNS, resumeToText, withRead, type Resume } from './model';
 import { useOriginal, type OriginalFile } from './originalFile';
 import { PdfPages } from './PdfPages';
 import { useCvPage } from './page/useCvPage';
@@ -28,6 +29,9 @@ import { loadResume, saveResume, useResume } from './storage';
 import { useSaveToBank } from './useSaveToBank';
 
 const t = resumeText;
+const LinkedInDialog = lazy(() =>
+  import('@/features/linkedIn/LinkedInDialog').then((m) => ({ default: m.LinkedInDialog })),
+);
 const c = reviewText.coach;
 const p = reviewText.page;
 
@@ -186,6 +190,7 @@ function PagePane({
   const comparing = showFile && changed && original;
   const blob = useMemo(() => (page ? new Blob([page.bytes], { type: 'application/pdf' }) : null), [page]);
   const read = resume.read;
+  const [linkedIn, setLinkedIn] = useState(false);
   const others: MenuItem[] = [
     {
       id: 'word',
@@ -209,6 +214,7 @@ function PagePane({
         );
       },
     },
+    { id: 'linkedin', label: linkedInText.menu, icon: 'share', onSelect: () => setLinkedIn(true) },
   ];
   const notes = page
     ? [
@@ -226,6 +232,11 @@ function PagePane({
 
   return (
     <section className="flex flex-col gap-3" aria-label={p.label}>
+      {linkedIn && (
+        <Suspense fallback={null}>
+          <LinkedInDialog resume={resume} onClose={() => setLinkedIn(false)} />
+        </Suspense>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <PdfButton
           size="sm"
@@ -276,6 +287,22 @@ function PagePane({
       <p className="text-sm text-ink-3" role="status">
         {failed ? p.failed : busy && page ? p.updating : (comparing ? [p.file] : notes).join(' ')}
       </p>
+      {page?.clean && !comparing && (
+        <div role="group" aria-label={p.design} className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-sm text-ink-2">{p.design}</span>
+          {DESIGNS.map((d) => (
+            <Button
+              key={d}
+              size="sm"
+              variant={(resume.design ?? 'standard') === d ? 'secondary' : 'ghost'}
+              aria-pressed={(resume.design ?? 'standard') === d}
+              onClick={() => onChange({ ...resume, design: d })}
+            >
+              {p.designs[d]}
+            </Button>
+          ))}
+        </div>
+      )}
       {page ? (
         <PdfPages bytes={comparing ? original.bytes : page.bytes} label={p.label} />
       ) : (

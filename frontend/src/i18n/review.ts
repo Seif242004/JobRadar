@@ -370,5 +370,7 @@ export const review = {
     resetDone: 'Back to your file as uploaded.',
     cleanLook: 'Use a clean page',
     fileLook: 'Use my file’s look',
+    design: 'Look',
+    designs: { standard: 'Standard', classic: 'Classic', modern: 'Modern' },
   },
 } as const;

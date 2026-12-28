@@ -66,6 +66,8 @@ export const layoutSchema = z.object({
   header: z.array(z.string()).default([]),
 });
 
+export const DESIGNS = ['standard', 'classic', 'modern'] as const;
+
 const resumeFields = z.object({
   version: z.literal(1).default(1),
   name: text,
@@ -89,6 +91,8 @@ const resumeFields = z.object({
   updatedAt: z.string().nullish(),
   /** "file" keeps the uploaded file's own look; "clean" sets the CV on JobRadar's plain page. */
   look: z.enum(['file', 'clean']).default('file'),
+  /** How the clean page is set; missing is the standard one. */
+  design: z.enum(DESIGNS).nullish().catch(null),
   layout: layoutSchema.nullish(),
   /** Suggestions the person chose to leave, by id. */
   skipped: z.array(z.string()).default([]),
@@ -109,6 +113,8 @@ export type Project = z.infer<typeof projectSchema>;
 export type SkillGroup = z.infer<typeof skillGroupSchema>;
 export type ResumeLink = z.infer<typeof linkSchema>;
 export type ExtraSection = z.infer<typeof extraSectionSchema>;
+
+export type Design = (typeof DESIGNS)[number];
 
 /** The list sections, in the order the preview prints them. */
 export const LIST_SECTIONS = ['education', 'experience', 'projects', 'skills'] as const;

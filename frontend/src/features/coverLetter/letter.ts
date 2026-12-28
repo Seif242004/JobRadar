@@ -25,11 +25,11 @@ function afterI(line: string): string | null {
   return lowered.replace(/[.;,\s]+$/, '');
 }
 
-const listed = (words: string[]) =>
+export const listed = (words: string[]) =>
   words.length < 3 ? words.join(' and ') : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 
 /** The lines that fit the job best, as sentences; two about the same place are not introduced twice. */
-function deeds(resume: Resume, job: JobForTailoring): string[] {
+export function deeds(resume: Resume, job: JobForTailoring): string[] {
   const out: string[] = [];
   let place = '';
   let run = 0;

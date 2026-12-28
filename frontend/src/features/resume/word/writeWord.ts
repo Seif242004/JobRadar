@@ -127,11 +127,13 @@ export function wordOf(r: Resume): Uint8Array<ArrayBuffer> {
           `<Relationship Id="link${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${esc(url)}" TargetMode="External"/>`,
       )
       .join('')}</Relationships>`,
-    'word/styles.xml': STYLES,
+    // The font of the chosen clean page, or the nearest one every Word has.
+    'word/styles.xml': STYLES.replaceAll('"Calibri"', `"${WORD_FONT[r.design ?? 'standard']}"`),
     'word/numbering.xml': `${HEAD}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="284" w:hanging="227"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
   });
 }
 
+const WORD_FONT = { standard: 'Calibri', classic: 'Times New Roman', modern: 'Arial' } as const;
 const tab = `<w:tabs><w:tab w:val="right" w:pos="${RIGHT}"/></w:tabs>`;
 const style = (id: string, name: string, p: string, r = '') =>
   `<w:style w:type="paragraph" w:styleId="${id}"${id === 'Normal' ? ' w:default="1"' : ''}><w:name w:val="${name}"/>${id === 'Normal' ? '' : '<w:basedOn w:val="Normal"/>'}<w:qFormat/><w:pPr>${p}</w:pPr><w:rPr>${r}</w:rPr></w:style>`;

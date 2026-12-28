@@ -16,6 +16,7 @@ import { fmt } from '@/i18n/fmt';
 import { useWorkProgress } from '@/lib/motion';
 import { useCanTailorLocally } from '@/features/resume/library';
 import { TailorDialog } from '@/features/resume/TailorDialog';
+import { SkillGap } from './SkillGap';
 import { useTailor } from './useTailor';
 import { VersionsTab } from './VersionsTab';
 
@@ -79,46 +80,49 @@ function ForJobs({ onView }: { onView: (cv: CvVersion) => void }) {
   const items = matches.data?.items ?? [];
   const shown = all ? items : items.slice(0, SHOWN);
   return (
-    <section aria-labelledby="cv-for-job-title" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id="cv-for-job-title" className="text-xl font-semibold">
-          {t.forJob.title}
-        </h2>
-        <p className="text-ink-2">{t.forJob.lede}</p>
-      </div>
-      {matches.isPending ? (
-        <SkeletonList rows={3} />
-      ) : items.length === 0 ? (
-        <EmptyState icon="list" body={t.forJob.none} />
-      ) : (
-        <>
-          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
-            {shown.map((m) => (
-              <JobRow
-                key={m.postingId}
-                postingId={m.postingId}
-                title={m.title}
-                company={m.companyName}
-                fit={m.fitScore}
-                cv={latest.get(m.postingId)}
-                onView={onView}
-              />
-            ))}
-          </ul>
-          {!all && items.length > SHOWN && (
-            <Button
-              variant="ghost"
-              className="self-start"
-              onClick={() => {
-                setAll(true);
-              }}
-            >
-              {fmt(t.forJob.more, { n: items.length - SHOWN })}
-            </Button>
-          )}
-        </>
-      )}
-    </section>
+    <>
+      <section aria-labelledby="cv-for-job-title" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="cv-for-job-title" className="text-xl font-semibold">
+            {t.forJob.title}
+          </h2>
+          <p className="text-ink-2">{t.forJob.lede}</p>
+        </div>
+        {matches.isPending ? (
+          <SkeletonList rows={3} />
+        ) : items.length === 0 ? (
+          <EmptyState icon="list" body={t.forJob.none} />
+        ) : (
+          <>
+            <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
+              {shown.map((m) => (
+                <JobRow
+                  key={m.postingId}
+                  postingId={m.postingId}
+                  title={m.title}
+                  company={m.companyName}
+                  fit={m.fitScore}
+                  cv={latest.get(m.postingId)}
+                  onView={onView}
+                />
+              ))}
+            </ul>
+            {!all && items.length > SHOWN && (
+              <Button
+                variant="ghost"
+                className="self-start"
+                onClick={() => {
+                  setAll(true);
+                }}
+              >
+                {fmt(t.forJob.more, { n: items.length - SHOWN })}
+              </Button>
+            )}
+          </>
+        )}
+      </section>
+      <SkillGap postingIds={items.map((m) => m.postingId)} />
+    </>
   );
 }
 
