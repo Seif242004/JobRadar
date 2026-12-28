@@ -155,7 +155,7 @@ const NAMES = `JavaScript TypeScript Python Java HTML CSS SQL MySQL PostgreSQL M
   GitHub GitLab LinkedIn Docker Kubernetes Linux Ubuntu Android iOS macOS JSON XML Node.js Next.js Vue.js Express.js
   jQuery Django FastAPI Laravel Hibernate PyTorch TensorFlow NumPy OpenCV MATLAB Simulink Arduino AutoCAD SolidWorks
   Figma Photoshop PowerPoint WordPress Shopify HubSpot Salesforce QuickBooks YouTube Facebook Instagram TikTok
-  WhatsApp GraphQL OpenGL API APIs AWS SEO CRM ERP KPI KPIs IFRS GAAP VAT PLC SCADA HMI CNC CAD PCB IoT SAP`
+  WhatsApp Firebase GraphQL OpenGL API APIs AWS SEO CRM ERP KPI KPIs IFRS GAAP VAT PLC SCADA HMI CNC CAD PCB IoT SAP`
   .split(/\s+/)
   .filter(Boolean);
 const NAME_OF = new Map(NAMES.map((n) => [n.toLowerCase(), n]));
@@ -226,6 +226,44 @@ export function spell(text: string): string {
     .replace(/ +([,;:.!?])(?=\s|$)/g, '$1')
     .replace(/,(?=[A-Za-z])/g, ', ');
 }
+
+const isUpper = (s: string) => /\p{Lu}{2}/u.test(s) && s === s.toUpperCase();
+/** Short forms that stay in capitals: known ones, and those no one could say as a word ("HTTP", "GCSE"). */
+const SHORT =
+  /^(?:ai|ml|ui|ux|hr|pr|qa|cv|gpa|iti|auc|guc|usa|uk|uae|api|apis|erp|crm|cad|cam|cnc|plc|cpa|cfa|cma|acca|icdl|ielts|toefl|mba|pmp|hse|seo|kpi|vat|ii|iii|iv)$/i;
+const DEGREES: Record<string, string> = { bsc: 'BSc', msc: 'MSc', beng: 'BEng', meng: 'MEng', phd: 'PhD' };
+const spoken = (w: string) =>
+  /[aeiouy]/i.test(w) && !/^(?!sch|str|thr|chr|spr|spl|scr|shr|phr)[^aeiouy]{3}/i.test(w);
+const lowered = (text: string, word: (w: string, i: number) => string) => {
+  let i = 0;
+  return spell(
+    text.replace(/[\p{L}\p{N}'’.@+#-]*\p{L}[\p{L}\p{N}'’@+#-]*/gu, (w) => {
+      const at = i++;
+      if (w.includes('@')) return w.toLowerCase();
+      const known = NAME_OF.get(w.toLowerCase()) ?? OFFICE.get(w.toLowerCase()) ?? DEGREES[w.toLowerCase()];
+      return known ?? (SHORT.test(w) || !spoken(w) ? w : word(w.toLowerCase(), at));
+    }),
+  );
+};
+/** "BUILT A WEBSITE USING PHP." as "Built a website using PHP."; text not in capitals stays. */
+export const inSentence = (text: string) =>
+  isUpper(text)
+    ? lowered(text, (w) => w).replace(
+        /(^|[.!?]\s+)(\p{Ll})/gu,
+        (_, a: string, c: string) => a + c.toUpperCase(),
+      )
+    : text;
+/** "GIZA COMPUTING INSTITUTE" as "Giza Computing Institute". */
+export const inTitle = (text: string) =>
+  isUpper(text)
+    ? lowered(text, (w, i) =>
+        w === 'it'
+          ? 'IT'
+          : i > 0 && /^(?:and|or|of|in|on|at|to|for|the|a|an|with|by)$/.test(w)
+            ? w
+            : capital(w),
+      )
+    : text;
 
 const OFFICE = new Map(
   [
@@ -336,6 +374,11 @@ export function verbFirst(text: string): Reworded | null {
       pastOf(w) ? `and ${pastOf(w) ?? ''}` : m,
     )
     .replace(/\b(and|then|while|so|because)\s+(?:also\s+)?(?:i|we)\s+(?=\p{L}+(?:ed|t|de)\b)/giu, '$1 ')
+    // "… and I prepare the bank reconciliation" does the same in the present.
+    .replace(
+      /\b(and|then|while|so)\s+(?:also\s+)?(?:i|we)\s+(?:also\s+|(?:am|was|were|are)\s+)?(\p{L}+)\b/giu,
+      (m, by: string, w: string) => (pastOf(w) ? `${by} ${pastOf(w) ?? ''}` : m),
+    )
     .replace(/\b(?:my|our)\s+(?=\p{L})/giu, 'the ')
     .replace(/\s+(?:with|to|for|by|from)\s+(?:me|us)\b/giu, '');
   return PRONOUNS.test(rest) ? null : { ...next, text: rest };
@@ -445,7 +488,7 @@ function joinVerbs(rest: string): string {
         const listed = /ing$/i.test(word);
         if (THINGS.test(word) && !/^(?:(?:the|a|an|new|their|and|,)\b|\p{Ll}+s\b)/iu.test(next)) return m;
         // Without "-ing" only a plain verb with its object is one: "and receive the goods", not "and design".
-        if (!listed && !/^(?:the|a|an|it|them|their|new|all|any|offers|with|to|\p{Ll}+s)\b/iu.test(next))
+        if (!listed && !/^(?:the|a|an|it|them|their|new|all|any|offers|with|to|up|\p{Ll}+s)\b/iu.test(next))
           return m;
         if (PAST.has(word.toLowerCase())) return m;
         const past = pastOf(word);

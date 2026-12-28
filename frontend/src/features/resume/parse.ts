@@ -9,6 +9,7 @@ import {
   type ResumeLink,
   type SkillGroup,
 } from './model';
+import { readProse, sentencesOf } from './prose';
 
 /**
  * Turns the lines of a CV, in reading order, into a Resume. It is a best guess: it finds the usual
@@ -157,7 +158,7 @@ const SINGLE_AT_END = new RegExp(
 );
 /** Marks a line of a list starts with. Word draws some from symbol fonts, which come out as U+F0xx. */
 const BULLET =
-  /^\s*(?:[•●▪◦‣∙·○■□➢➤➔►▸*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?\s*)+|^\s*(?:[–-]|o)\s+(?=\S)|^\s*\(?\d{1,2}[.)]\s+(?=\p{L})/u;
+  /^\s*(?:[•●▪◦‣∙·○■□➢➤➔►▸*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?\s*)+|^\s*(?:[–-]|o)\s+(?=\S)|^\s*\(?\d{1,2}\s?[.)–-]\s*(?=\p{L}{2})/u;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 const PHONE = /\(?\+?\(?\d[\d\s().-]{7,}\d/;
 const BARE_URL =
@@ -204,7 +205,7 @@ function headingVariants(text: string): string[] {
 }
 
 /** A heading that is exactly one of the usual names ("Experience", "Technical Skills"). */
-function headingOf(text: string): SectionKind | null {
+export function headingOf(text: string): SectionKind | null {
   for (const v of headingVariants(text)) for (const [kind, re] of HEADINGS) if (re.test(v)) return kind;
   return null;
 }
@@ -341,16 +342,25 @@ function splitDates(raw: string): { rest: string; start: string; end: string } {
   return { rest: raw.trim(), start: '', end: '' };
 }
 
-const trimSep = (s: string) => s.replace(/[\s|,·–—(-]+$/, '').trim();
+const trimSep = (s: string) => s.replace(/[\s|,·–—(/-]+$/, '').trim();
 
 /** "Role · Company" / "Role, Company" / "Role at Company" / "Role | Company" / "Role — Company". */
 function splitRole(s: string): [string, string] {
   const m =
     /^(.*?)\s+·\s+(.*)$/.exec(s) ??
-    /^(.*?)\s+(?:at|@|\||—|–|-)\s+(.*)$/i.exec(s) ??
+    /^(.*?)\s+(?:at|@|\||—|–|-|\/)\s+(.*)$/i.exec(s) ??
     /^(.*?),\s+(.*)$/.exec(s);
   return m ? [(m[1] ?? '').trim(), (m[2] ?? '').trim()] : [s.trim(), ''];
 }
+
+/** Words a job's title holds and a company's name hardly ever does. */
+const JOB =
+  /\b(?:intern|trainee|engineer|developer|programmer|analyst|accountant|auditor|assistant|specialist|coordinator|manager|officer|representative|agent|associate|consultant|designer|teacher|instructor|tutor|technician|supervisor|executive|administrator|cashier|receptionist|bookkeeper|operator|planner|buyer|editor|copywriter|photographer|barista|waiter)\b|\bvolunteer$/i;
+const FIRM =
+  /\b(?:co|company|ltd|inc|llc|corp|corporation|group|bank|holding|solutions|systems|services|industries|agency|studio|traders|trading|factory|hospital|hotels?|university|school)\b/i;
+/** "Coral Software — Backend Intern" and "Backend Intern — Coral Software" are the same job. */
+const rightWay = (role: string, company: string): [string, string] =>
+  company && JOB.test(company) && !FIRM.test(company) && !JOB.test(role) ? [company, role] : [role, company];
 
 const CORPORATE = /^(inc|llc|ltd|limited|co|corp|corporation|gmbh|plc|s\.?a\.?e?|ag|bv|llp|pvt)\.?$/i;
 /** Places of two or more words that could pass for a team name. */
@@ -447,7 +457,8 @@ function nameFirst(lines: Line[]): Line[] {
   const largest = sizes[0] ?? 0;
   const at = lines.findIndex((l) => l.size === largest);
   const name = lines[at];
-  if (!name || at < 4 || largest < (sizes[1] ?? 0) * 1.25) return lines;
+  const next = sizes.find((size) => size < largest - 0.5) ?? largest;
+  if (!name || at < 4 || largest < next * 1.25) return lines;
   if (headingOf(name.raw) || name.text.split(' ').length > 5 || /\d/.test(name.text)) return lines;
   // Something has to come before it that is a section: a first page's title can stand under a photo.
   if (!lines.slice(0, at).some((l) => headingOf(l.raw))) return lines;
@@ -486,7 +497,11 @@ export function parseResumeText(input: (string | ResumeLine)[]): Resume {
 
   const r = emptyResume();
   r.origin = 'pdf';
+  // With no heading anywhere, the top of the page ends with the last line that says how to reach the person.
+  const contacts = header.slice(0, 8).findLastIndex((l) => EMAIL.test(l.text) || PHONE.test(l.text));
+  const body = sections.length || contacts < 0 ? [] : header.splice(contacts + 1);
   readHeader(r, header.map(labelsApart), all);
+  if (body.length) readUntitled(r, body, geo);
   const seen = new Set<string>();
   for (const s of sections) {
     if (s.kind === 'contact') continue;
@@ -508,7 +523,7 @@ export function parseResumeText(input: (string | ResumeLine)[]): Resume {
       for (const entry of entries(s.lines, geo)) {
         if (s.kind === 'education') r.education.push(toEducation(entry));
         else if (s.kind === 'experience') r.experience.push(toExperience(entry));
-        else r.projects.push(toProject(entry));
+        else r.projects.push(...eachProject(entry).map(toProject));
       }
     }
   }
@@ -567,7 +582,18 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
     .filter((l) => !TITLE_OF_PAGE.test(l.text) && !LABELLED.test(l.text))
     .filter((l) => !EMAIL.test(l.text) && !/\d{3}/.test(l.text) && !/https?:|www\.|\.com/i.test(l.text))
     .filter((l) => l.text.split(' ').length <= 5 && l.text.length <= 40);
-  const nameLine = [...candidates].sort((a, b) => b.size - a.size)[0];
+  const first = [...candidates].sort((a, b) => b.size - a.size)[0];
+  // "NADINE" above "SHERIF", in letters larger than anything else.
+  const second = first && header[header.indexOf(first) + 1];
+  const twoLines =
+    first &&
+    second &&
+    candidates.includes(second) &&
+    first.size > 0 &&
+    Math.abs(first.size - second.size) < 0.5 &&
+    all.every((l) => l === first || l === second || l.size < first.size * 0.85) &&
+    first.text.split(' ').length + second.text.split(' ').length <= 4;
+  const nameLine = twoLines ? { text: `${first.text} ${second.text}` } : first;
   const labelled = (label: RegExp) =>
     header
       .flatMap((l) => l.raw.split('\t'))
@@ -596,8 +622,17 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
         .replace(/\s+,/g, ',')
         .replace(/\s*\((?:home|work)\)$/i, ''),
       // "name@example.com - 0100 555 0142 - Cairo"
-      parts(/\s*[|•·\t]\s*|\s{2,}|\s+[-–—]\s+|,\s+/).find((part) => CITY.test(part)),
+      parts(/\s*[|•·\t]\s*|\s{2,}|\s+[-–—]\s+|,\s+/)
+        .map((part) => part.replace(/^[^\p{L}\d]+/u, ''))
+        .filter((part, i, own) => CITY.test(part) && own.indexOf(part) === i)
+        .slice(0, 2)
+        .join(', '),
+      // "me@example.com 01205550144 Alexandria"
+      header
+        .map((l) => flat(l.raw.replace(EMAIL, ' ').replace(PHONE, ' ').replace(BARE_URL, ' ')))
+        .find((part) => CITY.test(part)),
     ].find(Boolean) ?? '';
+  if (CITY.test(r.location)) r.location = tidyName(r.location);
 }
 
 /** "OMAR FAROUK" → "Omar Farouk"; mixed case stays as written. */
@@ -663,17 +698,30 @@ function entries(lines: Line[], geo: boolean): Entry[] {
 
   const out: Entry[] = [];
   let cur: Entry | null = null;
-  let prev: { line: Line; kind: Kind } | null = null;
+  let prev: { line: Line; kind: Kind; told?: boolean } | null = null;
+  /** Paragraphs instead of points: each sentence says one thing the person did. */
+  const told = new Set<Entry>();
 
   for (const line of lines) {
     const dated = Boolean(splitDates(line.raw).end);
     const indented = geo && line.x > margin + 6;
     let kind: Kind;
+    let says = false;
     if (line.glyph) kind = 'bullet';
-    else if (prev && prev.kind !== 'head' && !dated && continues(line, prev.line, geo, fullAt, margin))
+    else if (
+      prev &&
+      prev.kind !== 'head' &&
+      !dated &&
+      continues(line, prev.line, geo, fullAt, prev.told ? -Infinity : margin)
+    ) {
       kind = 'cont';
-    else if (indented && !dated) kind = 'bullet';
-    else kind = 'head';
+      says = prev.told ?? false;
+    } else if (indented && !dated) kind = 'bullet';
+    else if (geo && !dated && cur && (prev?.kind === 'head' || prev?.told) && tells(line, cur, fullAt)) {
+      kind = 'bullet';
+      says = true;
+      told.add(cur);
+    } else kind = 'head';
 
     if (kind === 'head' && prev?.kind === 'head' && cur && /[,·|&/+]$/.test(prev.line.text)) {
       // A heading line that wrapped: "Role · Company," / "Team".
@@ -706,9 +754,19 @@ function entries(lines: Line[], geo: boolean): Entry[] {
         out.push(cur);
       } else cur.heads.push(line);
     }
-    prev = { line, kind };
+    prev = { line, kind, told: says };
   }
+  for (const e of told) e.bullets = e.bullets.flatMap(sentencesOf);
   return out;
+}
+
+/** A sentence under a job's heading, set like plain text: what the person did there, not one more heading. */
+function tells(line: Line, cur: Entry, fullAt: number) {
+  const dates = cur.heads.some((h) => splitDates(h.raw).end);
+  if (line.bold || line.strong || line.raw.includes('\t') || line.text.split(' ').length < 4) return false;
+  if (splitLocation(line.raw) || SCHOOL.test(line.text) || !(dates || cur.heads[0]?.bold)) return false;
+  if (/\b(?:co|inc|ltd|corp|s\.a\.e)\.$/i.test(line.text)) return false;
+  return line.right >= fullAt || /[.!]$/.test(line.text) || (dates && OPENS.test(line.text));
 }
 
 /** A line that opens with what someone did is a point of its own, also where the file only drew its dot. */
@@ -783,8 +841,7 @@ function toExperience(e: Entry): Experience {
   let used = 1;
   if (datedAt > 0 && named.length >= 2) {
     // "Company  City" above "Role  Dates".
-    out.company = named[0]?.text ?? '';
-    out.role = named[1]?.text ?? '';
+    [out.role, out.company] = rightWay(named[1]?.text ?? '', named[0]?.text ?? '');
     used = 2;
   } else {
     const first = named[0];
@@ -793,13 +850,19 @@ function toExperience(e: Entry): Experience {
     const [role, company] =
       strong && first?.text.startsWith(`${strong} `)
         ? [strong, first.text.slice(strong.length).replace(/^[\s,|·–—-]+/, '')]
-        : splitRole(first?.text ?? '');
+        : rightWay(...splitRole(first?.text ?? ''));
     out.role = role;
     if (company) out.company = company;
     else if (named[1]) {
       out.company = named[1].text;
       used = 2;
     }
+  }
+  // "Coral Software, Cairo": the city goes to its own field.
+  const city = /^(.+),\s+([^,]+)$/.exec(out.company);
+  if (city?.[1] && city[2] && !out.location && (CITY.test(city[2]) || /^remote$/i.test(city[2]))) {
+    out.company = city[1].trim();
+    out.location = city[2].trim();
   }
   // "Pyramid Couriers, Cairo" under the job names a company and its city, not a place.
   const both = /^(.+),\s+([^,]+)$/.exec(out.location);
@@ -841,6 +904,13 @@ function takeKind(raw: string): { rest: string; kind: string } {
   const m = PROJECT_KIND.exec(raw);
   if (m?.[1]) return { rest: trimSep(raw.slice(0, m.index)), kind: m[1].trim() };
   return { rest: raw, kind: '' };
+}
+
+/** "1- Library system: a website in PHP" / "2- Chat app: …": a list where each point is a project. */
+function eachProject(e: Entry): Entry[] {
+  const named = e.bullets.map((b) => /^([^:.]{3,60}?)\s*(?::|\s[–—-])\s+(.{8,})$/.exec(b));
+  if (e.heads.length || !named.every(Boolean)) return [e];
+  return named.map((m) => ({ heads: [toLine(m?.[1] ?? '')], bullets: [m?.[2] ?? ''] }));
 }
 
 function toProject(e: Entry): Project {
@@ -919,10 +989,19 @@ function toEducation(e: Entry): Education {
     // "Coursework: Operating Systems, Databases, Computer Graphics" ends like a place, but is not one.
     if (loc && out.school && out.degree && !d.rest.includes('\t')) loc = null;
     if (loc && out.location && loc.location !== out.location) loc = null;
+    if (!out.school && !out.degree && inParts(h.text, out, details)) continue;
     const text = flat(loc ? loc.rest : d.rest);
     if (loc?.location && !out.location) out.location = loc.location;
     if (!text) continue;
-    if (!out.school && h.strong && DEGREE.test(h.strong) && text.startsWith(`${h.strong} `)) {
+    const dash = /^(.*?)\s+[—–|-]\s+(.*)$/.exec(text);
+    if (!out.school && dash?.[1] && dash[2] && SCHOOL.test(dash[1]) && DEGREE.test(dash[2])) {
+      // "Maadi University, Cairo — BSc Computer Engineering".
+      const city = /^(.+),\s+([^,]+)$/.exec(dash[1]);
+      const placed = city?.[2] && CITY.test(city[2]) && !out.location;
+      out.school = (placed ? city[1] : undefined) ?? dash[1];
+      if (placed) out.location = city[2] ?? '';
+      out.degree = dash[2];
+    } else if (!out.school && h.strong && DEGREE.test(h.strong) && text.startsWith(`${h.strong} `)) {
       // "**BSc Mechatronics** Corniche University".
       out.degree = h.strong;
       out.school = text.slice(h.strong.length).replace(/^[\s,|·–—-]+/, '');
@@ -955,8 +1034,81 @@ function toEducation(e: Entry): Education {
   return out;
 }
 
+/** "Bachelor of Commerce, English Section, Heliopolis Institute, 2023, Grade: Very Good": all on one line. */
+function inParts(text: string, out: Education, details: string[]): boolean {
+  const parts = text.split(/,\s+/);
+  const degree = parts.findIndex((p) => DEGREE.test(p) && !SCHOOL.test(p));
+  const school = parts.findIndex((p) => SCHOOL.test(p));
+  if (parts.length < 4 || degree < 0 || school < 0) return false;
+  const when = parts.findIndex((p) => splitDates(p).end && !splitDates(p).rest);
+  const own = new Set([school, when]);
+  out.school = parts[school] ?? '';
+  // What stands right after the degree, up to the school or the dates, is part of it.
+  const stop =
+    [school, when, parts.length].filter((i) => i > degree).sort((a, b) => a - b)[0] ?? parts.length;
+  out.degree = parts.slice(degree, stop).join(', ');
+  for (let i = degree; i < stop; i++) own.add(i);
+  if (when >= 0) {
+    const d = splitDates(parts[when] ?? '');
+    out.start = d.start;
+    out.end = d.end;
+  }
+  parts.forEach((p, i) => {
+    if (own.has(i)) return;
+    if (!out.location && CITY.test(p)) out.location = p;
+    else details.push(p);
+  });
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A CV without headings
+
+/** Finds the parts of a CV that names none of them: entries by their dates, the rest by what the sentences say. */
+function readUntitled(r: Resume, lines: Line[], geo: boolean) {
+  const loose: Line[] = [];
+  // Lines on end in which someone says "I" are told, not listed.
+  const runs: Line[][] = [];
+  const plain = (l: Line) => !l.glyph && !splitDates(l.raw).end;
+  for (const l of lines) {
+    const run = runs[runs.length - 1];
+    if (run?.[0] && plain(run[0]) === plain(l)) run.push(l);
+    else runs.push([l]);
+  }
+  const listed = runs.flatMap((run) => {
+    const told = run[0] && plain(run[0]) && run.some((l) => /\bI\b/.test(l.text));
+    if (told) loose.push(...run);
+    return told ? [] : run;
+  });
+  for (const e of entries(listed, geo)) {
+    const heads = e.heads.map((h) => h.text).join(' ');
+    const dated = e.heads.some((h) => splitDates(h.raw).end);
+    if (!e.heads.length || !(dated || e.bullets.length)) {
+      loose.push(...e.heads, ...e.bullets.map(toLine));
+    } else if (DEGREE.test(heads) || SCHOOL.test(heads)) r.education.push(toEducation(e));
+    else r.experience.push(toExperience(e));
+  }
+  const paragraphs = readBlock(loose, geo && loose.every((l) => l.right > 0), true).split('\n');
+  const isList = (p: string) => p.split(/,\s*/).length > 2 && !/[.!?]$/.test(p) && !/\bI\b/.test(p);
+  const said = readProse(paragraphs.filter((p) => p && !isList(p)));
+  const skills = [...paragraphs.filter(isList), ...said.skills].join(', ');
+  r.summary = said.rest.join(' ');
+  for (const j of said.jobs) r.experience.push({ id: newId('exp'), team: '', location: '', ...j });
+  for (const s of said.schools) r.education.push({ id: newId('edu'), location: '', ...s });
+  if (skills) r.skills.push({ id: newId('skl'), label: 'Skills', items: skills });
+  r.order = (['summary', 'experience', 'education', 'skills'] as const).filter((k) => r[k].length > 0);
+  if (said.languages.length) {
+    const extra = { id: newId('sec'), heading: 'Languages', text: said.languages.join(', ') };
+    r.extra.push(extra);
+    r.order.push(extra.id);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Skills
+
+/** "Photoshop ●●●●○": dots a system reads as rubbish, and a person as a guess. */
+const RATING = /\s*[●○◉◯◐■□▪▫★☆⬤•]{2,}\s*/gu;
 
 /** "Label: items" lines become groups; lines without a label join one "Skills" group. */
 function readSkills(lines: Line[], geo: boolean): SkillGroup[] {
@@ -964,7 +1116,9 @@ function readSkills(lines: Line[], geo: boolean): SkillGroup[] {
   let open: SkillGroup | null = null;
   let labelled: SkillGroup | null = null;
   const margin = geo && lines.length ? Math.min(...lines.map((l) => l.x)) : 0;
-  for (const line of lines) {
+  for (const read of lines) {
+    const line = { ...read, text: read.text.replace(RATING, ' ').trim() };
+    if (!line.text) continue;
     const m = /^([^:]{2,32}):\s*(.*)$/.exec(line.text);
     if (m?.[1] && !/https?$/i.test(m[1])) {
       labelled = { id: newId('skl'), label: m[1].trim(), items: (m[2] ?? '').trim() };

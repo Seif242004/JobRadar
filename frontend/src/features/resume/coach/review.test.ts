@@ -198,6 +198,7 @@ describe('the layout of an uploaded file', () => {
     columns: true,
     picture: true,
     panels: false,
+    untitled: false,
     smallest: 10,
     pages: 1,
     header: ['Religion : Muslim'],
@@ -288,5 +289,49 @@ describe('a CV that says nothing about what was done', () => {
     expect(next.order.indexOf('experience')).toBe(next.order.indexOf('education') + 1);
     expect(next.order.indexOf('courses')).toBeGreaterThan(next.order.indexOf('experience'));
     expect(review(next).score).toBeGreaterThan(review(r).score + 30);
+  });
+});
+
+describe('a CV typed in capitals', () => {
+  it('is set in normal letters in one press, with names and short forms kept', () => {
+    const r = sampleResume();
+    r.summary = '';
+    r.experience = r.experience.slice(0, 1).map((e) => ({
+      ...e,
+      role: 'IT SUPPORT INTERN',
+      company: 'BANK OF THE NILE',
+      bullets: ['BUILT A WEBSITE USING PHP AND MYSQL. TESTED THE HTTP SERVER WITH THE HR TEAM.'],
+    }));
+    r.projects = [];
+    const f = find(r, (x) => x.target.at === 'capitals');
+    const next = apply(r, f);
+    expect(next.experience[0]).toMatchObject({
+      role: 'IT Support Intern',
+      company: 'Bank of the Nile',
+      bullets: ['Built a website using PHP and MySQL. Tested the HTTP server with the HR team.'],
+    });
+    // Lines already typed normally stay as they are.
+    expect(next.education).toEqual(r.education);
+    expect(review(next).findings.some((x) => x.target.at === 'capitals')).toBe(false);
+  });
+});
+
+describe('a CV without section headings', () => {
+  it('costs points until it is set on a page that has them', () => {
+    const r = {
+      ...sampleResume(),
+      layout: {
+        columns: false,
+        picture: false,
+        panels: false,
+        untitled: true,
+        smallest: 10,
+        pages: 1,
+        header: [],
+      },
+    };
+    const f = find(r, (x) => x.check === 'layout');
+    expect(f.cost).toBe(3);
+    expect(review(apply(r, f)).findings.some((x) => x.check === 'layout')).toBe(false);
   });
 });

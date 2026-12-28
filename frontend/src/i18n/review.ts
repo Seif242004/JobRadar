@@ -221,6 +221,11 @@ export const review = {
     title: 'Spelling and names',
     why: 'Fixes typing slips and writes tools the way they are spelled.',
   },
+  capitals: {
+    title: 'Everything is in capitals',
+    why: 'It is harder to read, and names and tools no longer stand out.',
+    act: 'Write it in normal letters',
+  },
   filler: { title: 'Words that say nothing', why: 'The line is stronger without them.' },
   cliche: {
     title: 'Words every CV uses',
@@ -261,6 +266,10 @@ export const review = {
     columns: {
       title: 'Two columns',
       why: 'Many systems read straight across, so the two sides get mixed together.',
+    },
+    untitled: {
+      title: 'No section headings',
+      why: 'Systems look for names like Experience, Education and Skills to know what each part is.',
     },
     picture: {
       title: 'A photo or picture',
@@ -352,6 +361,7 @@ export const review = {
     file: 'Your file, unchanged.',
     changed: 'Your file with the changes in it.',
     clean: 'On a clean one-column page.',
+    untitled: 'Your file has no section headings, so the fixed version is set on a clean page with them.',
     columns: 'Your file has two columns, so the fixed version moves to one.',
     picture: 'The picture is left out of the fixed version.',
     fonts: '{fonts} cannot be used here, so a font close to it stands in.',

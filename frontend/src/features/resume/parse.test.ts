@@ -121,8 +121,13 @@ describe('sections a CV names its own way', () => {
     expect(r.order).toHaveLength(6);
   });
 
-  it('leaves a one-word city with the company instead of calling it a team', () => {
-    expect(r.experience[0]).toMatchObject({ role: 'Backend Intern', company: 'Acme, Cairo', team: '' });
+  it('gives a one-word city its own field instead of calling it a team', () => {
+    expect(r.experience[0]).toMatchObject({
+      role: 'Backend Intern',
+      company: 'Acme',
+      location: 'Cairo',
+      team: '',
+    });
   });
 });
 
@@ -193,6 +198,99 @@ describe('CVs from outside tech', () => {
     right: 40 + text.length * 5,
     size,
     ...more,
+  });
+
+  it('reads jobs told in paragraphs, one point to a sentence', () => {
+    const full = { right: 550 };
+    const cv = parseResumeText([
+      at('FARIDA NABIL', 18),
+      at('Heliopolis, Cairo · 01115550122 · farida.nabil@example.com'),
+      at('EXPERIENCE', 12, { bold: true }),
+      at('Junior Accountant, Karnak Traders, Cairo (February 2024 – Present)', 10.5, { bold: true }),
+      at('I am responsible for the daily entries and I prepare the reconciliation of 4 banks. I', 10.5, full),
+      at('also handle the invoices of the suppliers.'),
+      at('Accounting Trainee, Lotus Audit, Giza (July 2023 – September 2023)', 10.5, { bold: true }),
+      at('I was learning how to review the vouchers.'),
+      at('EDUCATION', 12, { bold: true }),
+      at('Bachelor of Commerce, English Section, Heliopolis Commerce Institute, 2023, Grade: Very Good'),
+    ]);
+    expect(cv.experience).toMatchObject([
+      {
+        role: 'Junior Accountant',
+        company: 'Karnak Traders',
+        location: 'Cairo',
+        end: 'Present',
+        bullets: [
+          'I am responsible for the daily entries and I prepare the reconciliation of 4 banks.',
+          'I also handle the invoices of the suppliers.',
+        ],
+      },
+      { role: 'Accounting Trainee', company: 'Lotus Audit', location: 'Giza' },
+    ]);
+    expect(cv.education[0]).toMatchObject({
+      school: 'Heliopolis Commerce Institute',
+      degree: 'Bachelor of Commerce, English Section',
+      end: '2023',
+      details: 'Grade: Very Good',
+    });
+  });
+
+  it('reads the Google Docs template: company, city and role on one line, dates under it', () => {
+    const cv = parseResumeText([
+      at('Youssef Hany', 26),
+      at('12 Garden Street, Maadi, Cairo', 9),
+      at('youssef.hany@example.com', 9),
+      at('EXPERIENCE', 12, { bold: true }),
+      at('Coral Software, Cairo — Backend Intern', 10.5, { bold: true }),
+      at('JULY 2025 - SEPTEMBER 2025', 8.5),
+      at('Developed REST endpoints in Node.js for the booking service.'),
+      at('Wrote unit tests and fixed 12 bugs.'),
+      at('EDUCATION', 12, { bold: true }),
+      at('Maadi Engineering University, Cairo — BSc Computer Engineering', 10.5, { bold: true }),
+      at('SEPTEMBER 2021 - JUNE 2026', 8.5),
+    ]);
+    expect(cv.location).toBe('Maadi, Cairo');
+    expect(cv.experience[0]).toMatchObject({
+      role: 'Backend Intern',
+      company: 'Coral Software',
+      location: 'Cairo',
+    });
+    expect(cv.experience[0]?.bullets).toHaveLength(2);
+    expect(cv.education[0]).toMatchObject({
+      school: 'Maadi Engineering University',
+      degree: 'BSc Computer Engineering',
+      location: 'Cairo',
+    });
+  });
+
+  it('gives each numbered project its own entry', () => {
+    const cv = parseResumeText([
+      'AHMED SAMY',
+      'CAIRO - 01005550133 - AHMED.SAMY@EXAMPLE.COM',
+      'PROJECTS:',
+      '1- LIBRARY SYSTEM: BUILT A WEBSITE USING PHP AND MYSQL.',
+      '2- CHAT APPLICATION: MADE A CHAT APP USING FLUTTER.',
+    ]);
+    expect(cv.location).toBe('Cairo');
+    expect(cv.projects.map((p) => [p.name, p.bullets])).toEqual([
+      ['LIBRARY SYSTEM', ['BUILT A WEBSITE USING PHP AND MYSQL.']],
+      ['CHAT APPLICATION', ['MADE A CHAT APP USING FLUTTER.']],
+    ]);
+  });
+
+  it('finds the parts of a CV that names none of its sections', () => {
+    const cv = parseResumeText([
+      at('Tarek Mostafa', 15, { bold: true }),
+      at('tarek.m@example.com 01205550144 Alexandria'),
+      at('I worked at Coast Pumps as a maintenance trainee in July 2024.'),
+      at('I know AutoCAD and SolidWorks. I like the sea.'),
+      at('BSc Mechanical Engineering, Coast University, 2024'),
+    ]);
+    expect(cv).toMatchObject({ name: 'Tarek Mostafa', location: 'Alexandria', summary: 'I like the sea.' });
+    expect(cv.experience[0]).toMatchObject({ role: 'Maintenance trainee', company: 'Coast Pumps' });
+    expect(cv.education[0]).toMatchObject({ school: 'Coast University', end: '2024' });
+    expect(cv.skills[0]?.items).toBe('AutoCAD, SolidWorks');
+    expect(cv.order).toEqual(['summary', 'experience', 'education', 'skills']);
   });
 
   it('reads LinkedIn’s own PDF, whose side column comes before the name', () => {

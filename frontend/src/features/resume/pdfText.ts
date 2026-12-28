@@ -7,7 +7,8 @@
  * the targets of any hyperlinks on it, so "GitHub" in a header comes back as the real address.
  */
 
-import type { ResumeLine } from './parse';
+import { gutterOf } from './columns';
+import { headingOf, type ResumeLine } from './parse';
 
 export interface TextItem {
   str: string;
@@ -219,23 +220,25 @@ interface Row {
  */
 export function toLines(items: TextItem[]): ResumeLine[] {
   // Whitespace runs are gaps, not text: dropping them lets a wide gap become a tab.
-  const rows = groupRows(items.filter((i) => i.str.trim()));
-  const gutter = findGutter(rows);
+  const rows = groupRows(items.filter((i) => i.str.trim()).map(unspaced));
+  const table = sideHeadings(rows);
+  if (table) return table.map(lineOf).filter((l) => l.text);
+  const gutter = gutterOf(rows.map((r) => r.items.map((i) => ({ from: start(i), to: end(i) }))));
   if (gutter === null) return rows.map(lineOf).filter((l) => l.text);
 
   // Rows that cross the gutter (a centred name, say) stay whole; the rest split into two columns.
   const before: ResumeLine[] = [];
   const left: ResumeLine[] = [];
   const right: ResumeLine[] = [];
-  let columnsStarted = false;
   for (const row of rows) {
     if (row.items.some((i) => crosses(i, gutter))) {
-      (columnsStarted ? right : before).push(lineOf(row));
+      // Above the columns, short lines on the left belong to the page's top too.
+      if (right.length) right.push(lineOf(row));
+      else before.push(...left.splice(0), lineOf(row));
       continue;
     }
     const l = row.items.filter((i) => end(i) <= gutter);
     const r = row.items.filter((i) => start(i) >= gutter);
-    if (l.length && r.length) columnsStarted = true;
     if (l.length) left.push(lineOf({ y: row.y, items: l }));
     if (r.length) right.push(lineOf({ y: row.y, items: r }));
   }
@@ -260,34 +263,63 @@ function groupRows(items: TextItem[]): Row[] {
   return rows;
 }
 
+/** "M A R K E T I N G", written with a space after every letter for looks, as the word it is. */
+function unspaced(item: TextItem): TextItem {
+  const str = item.str.trim();
+  if (!/^(?:\p{L}\s+){3,}\p{L}$/u.test(str)) return item;
+  const words = str.split(/\s{2,}/).map((w) => w.replace(/\s/g, ''));
+  return { ...item, str: words.some((w) => w.length > 1) ? words.join(' ') : words.join('') };
+}
+
+/** The same, where the file draws each letter by itself: a wider gap is then the space between two words. */
+function lettersJoined(items: TextItem[]): TextItem[] {
+  const gaps = items.slice(1).map((i, k) => start(i) - start(items[k] ?? i));
+  const usual = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)] ?? 0;
+  const first = items[0];
+  if (!first || items.length < 4 || !items.every((i) => /^\p{L}$/u.test(i.str.trim()))) return items;
+  const str = items.map((i, k) => ((gaps[k - 1] ?? 0) > usual * 1.6 ? ' ' : '') + i.str.trim()).join('');
+  return [{ ...first, str, width: end(items[items.length - 1] ?? first) - start(first) }];
+}
+
 /**
- * A gutter is a vertical strip in the middle of the page that almost no line crosses while many
- * lines have text on both sides of it. Right-aligned dates leave gaps too, but bullets run through
- * them, so a one-column CV never has one.
+ * A table with the section names in its first column: "Education | BSc …". Each name becomes a line of its
+ * own above what stands beside it. A name set over two lines ("Computer" / "Skills") is put together.
  */
-function findGutter(rows: Row[]): number | null {
-  const all = rows.flatMap((r) => r.items);
-  if (rows.length < 8 || !all.length) return null;
-  const minX = Math.min(...all.map(start));
-  const maxX = Math.max(...all.map(end));
-  const width = maxX - minX;
-  let best: { x: number; both: number } | null = null;
-  for (let x = minX + width * 0.2; x <= minX + width * 0.6; x += 4) {
-    let crossing = 0;
-    let both = 0;
-    for (const row of rows) {
-      if (row.items.some((i) => crosses(i, x))) crossing++;
-      else if (row.items.some((i) => end(i) <= x) && row.items.some((i) => start(i) >= x)) both++;
-    }
-    if (crossing <= rows.length * 0.08 && both >= rows.length * 0.3 && (!best || both > best.both)) {
-      best = { x, both };
-    }
-  }
-  return best?.x ?? null;
+function sideHeadings(rows: Row[]): Row[] | null {
+  const cut = rows.map((row, i) => {
+    const [first, second] = row.items;
+    if (!first || !second || start(second) - end(first) < 12) return null;
+    const under = rows[i + 1]?.items[0];
+    if (headingOf(first.str)) return { name: first, x: start(second), taken: 0 };
+    const both = under && Math.abs(start(under) - start(first)) < 3 ? `${first.str} ${under.str}` : '';
+    return both && headingOf(both) && under
+      ? { name: { ...first, str: both.replace(/\s+/g, ' ') }, x: start(second), taken: i + 1 }
+      : null;
+  });
+  const found = cut.filter((c) => c !== null);
+  const x = found[0]?.x ?? 0;
+  if (found.length < 3 || found.some((c) => Math.abs(c.x - x) > 3)) return null;
+  const taken = new Set(found.map((c) => c.taken).filter(Boolean));
+  // In a real side column more than names stands there.
+  const from = cut.findIndex(Boolean);
+  const other = rows.filter(
+    (r, i) => i > from && !cut[i] && !taken.has(i) && r.items.some((t) => end(t) < x),
+  );
+  if (other.length > found.length / 2) return null;
+  return rows.flatMap((row, i) => {
+    const c = cut[i];
+    if (c)
+      return [
+        { y: row.y, items: [c.name] },
+        { y: row.y, items: row.items.slice(1) },
+      ];
+    const items = taken.has(i) ? row.items.slice(1) : row.items;
+    return items.length ? [{ y: row.y, items }] : [];
+  });
 }
 
 function lineOf(row: Row): ResumeLine {
-  const sorted = row.items;
+  const sorted = lettersJoined(row.items);
   let text = '';
   let prevEnd: number | null = null;
   let boldChars = 0;

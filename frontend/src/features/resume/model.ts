@@ -62,6 +62,8 @@ export const layoutSchema = z.object({
   panels: z.boolean().default(false),
   smallest: z.number().default(10),
   pages: z.number().default(1),
+  /** No section on the page has a name, so nothing says where one ends. */
+  untitled: z.boolean().default(false),
   /** The lines above the first section, as written. */
   header: z.array(z.string()).default([]),
 });

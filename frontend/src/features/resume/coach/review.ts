@@ -21,6 +21,8 @@ import {
   pastOf,
   spell,
   spellSkills,
+  inSentence,
+  inTitle,
   splitLine,
   tighten,
   verbFirst,
@@ -74,6 +76,7 @@ export type Target =
   | { at: 'section'; key: string }
   | { at: 'addEntry'; kind: EntryDraft['kind'] }
   | { at: 'heading'; key: string }
+  | { at: 'capitals' }
   | { at: 'look' };
 
 export type How =
@@ -221,6 +224,7 @@ export function review(r: Resume): Review {
   bullets(r, lines, add, skipped);
   dates(r, add);
   texts(r, lines, add);
+  capitals(r, add);
   personal(r, add);
 
   const words = resumeToText(r).split(/\s+/).filter(Boolean).length;
@@ -757,6 +761,61 @@ interface Kept {
 }
 
 /** Spelling, symbols, filler and words said too often, in every text of the CV. */
+const lettersOf = (r: Resume) =>
+  [r.summary, ...linesOf(r).map((l) => l.text), ...r.experience.map((e) => e.role + e.company)]
+    .join('')
+    .replace(/[^\p{L}]/gu, '');
+
+/** A CV typed with the capitals lock on, which is tiring to read and hides where names begin. */
+function capitals(r: Resume, add: Add) {
+  const letters = lettersOf(r);
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  if (letters.length < 60 || upper < letters.length * 0.7) return;
+  add({
+    check: 'characters',
+    cost: 1.5,
+    title: t.capitals.title,
+    why: t.capitals.why,
+    place: t.wholeCv,
+    before: clip(linesOf(r)[0]?.text ?? r.summary, 90),
+    target: { at: 'capitals' },
+    how: { kind: 'act', label: t.capitals.act, safe: false },
+  });
+}
+
+/** Only what is written in capitals changes, so a line already typed normally stays as it is. */
+function inNormalLetters(r: Resume): Resume {
+  return {
+    ...r,
+    email: r.email.toLowerCase(),
+    location: inTitle(r.location),
+    summary: inSentence(r.summary),
+    experience: r.experience.map((e) => ({
+      ...e,
+      role: inTitle(e.role),
+      company: inTitle(e.company),
+      team: inTitle(e.team),
+      location: inTitle(e.location),
+      bullets: e.bullets.map(inSentence),
+    })),
+    projects: r.projects.map((p) => ({
+      ...p,
+      name: inTitle(p.name),
+      tech: spellSkills(inTitle(p.tech)),
+      bullets: p.bullets.map(inSentence),
+    })),
+    education: r.education.map((e) => ({
+      ...e,
+      school: inTitle(e.school),
+      degree: inTitle(e.degree),
+      location: inTitle(e.location),
+      details: inSentence(e.details),
+    })),
+    skills: r.skills.map((s) => ({ ...s, label: inTitle(s.label), items: spellSkills(inTitle(s.items)) })),
+    extra: r.extra.map((x) => ({ ...x, text: x.text.split('\n').map(inTitle).join('\n') })),
+  };
+}
+
 function texts(r: Resume, lines: Line[], add: Add) {
   const all: Text[] = [
     ...(r.summary.trim()
@@ -920,7 +979,8 @@ const CONTACT = /@|\b(?:e-?mail|phone|mobile|address)\b[^:]{0,12}:|\+\d{2}|\b01\
 
 /** Drawn anew once something is changed: in one column, from the contact details alone. */
 const redrawnOf = (r: Resume) => r.read != null && contentOf(r.read) !== contentOf(r);
-const onCleanPage = (r: Resume) => r.look === 'clean' || (r.layout?.columns === true && redrawnOf(r));
+const onCleanPage = (r: Resume) =>
+  r.look === 'clean' || ([r.layout?.columns, r.layout?.untitled].includes(true) && redrawnOf(r));
 
 function personal(r: Resume, add: Add) {
   const kept: Kept[] = [
@@ -979,6 +1039,7 @@ function layout(r: Resume, add: Add) {
   if (!p || r.look === 'clean') return;
   const found = [
     p.columns && !redrawn && { points: 2, words: t.layout.columns, target: LOOK },
+    p.untitled && !redrawn && { points: 3, words: t.layout.untitled, target: LOOK },
     p.picture &&
       !redrawn && {
         points: 1,
@@ -987,7 +1048,7 @@ function layout(r: Resume, add: Add) {
       },
     p.smallest < 8.6 && { points: 0.5, words: t.layout.small, target: LOOK },
     p.pages > 1 && r.experience.length < 5 && { points: 0.5, words: t.layout.pages, target: LOOK },
-  ].filter((x) => x !== false);
+  ].filter((x) => typeof x === 'object');
   for (const { points, words, target } of found)
     add({
       check: 'layout',
@@ -1112,6 +1173,8 @@ export function apply(r: Resume, f: Finding, value?: string): Resume {
         next.extra = next.extra.map((x) => (x.id === target.key ? { ...x, heading: text } : x));
       else next.headings[target.key] = text;
       return next;
+    case 'capitals':
+      return inNormalLetters(next);
     case 'look':
       next.look = 'clean';
       return next;

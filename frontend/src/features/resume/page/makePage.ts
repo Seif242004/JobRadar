@@ -1,5 +1,5 @@
 import { contentOf, headingOf, type Resume } from '../model';
-import { parseResumeText } from '../parse';
+import { headingOf as sectionNamed, parseResumeText } from '../parse';
 import { readDoc } from '../pdfText';
 import { applyEdits, likeness, lookOf, pairUp } from './applyEdits';
 import { plainFlow, plainLook, stylesOf } from './compose';
@@ -59,6 +59,8 @@ export function readFile(bytes: ArrayBuffer): Promise<FileRead> {
   return read;
 }
 
+const untitledPage = (flow: Flow) => !flow.lines.some((l) => sectionNamed(lineText(l.atoms)));
+
 /** What the review needs to know about a file's layout. */
 export function layoutOf(read: FileRead): NonNullable<Resume['layout']> {
   const titles = new Set(
@@ -67,7 +69,8 @@ export function layoutOf(read: FileRead): NonNullable<Resume['layout']> {
   for (const x of read.resume.extra) titles.add(bare(x.heading));
   const texts = read.flow.lines.map((l) => lineText(l.atoms));
   const end = texts.findIndex((l, i) => i > 0 && titles.has(bare(l)));
-  return { ...read.problems, header: end > 0 ? texts.slice(0, end) : [] };
+  const untitled = !read.problems.columns && untitledPage(read.flow);
+  return { ...read.problems, untitled, header: end > 0 ? texts.slice(0, end) : [] };
 }
 
 /** Gives the entries read from a file the ids of the same entries in the CV that is being edited. */
@@ -133,7 +136,7 @@ export async function makePage(
     return { bytes: file, untouched: true, clean: false, otherFonts: [], reset: [] };
   const source = await read(file);
   const was = baselineOf(resume, source);
-  if (!was || source.problems.columns) return clean();
+  if (!was || source.problems.columns || untitledPage(source.flow)) return clean();
   if (contentOf(was) === contentOf(resume))
     return { bytes: file, untouched: true, clean: false, otherFonts: [], reset: [] };
 

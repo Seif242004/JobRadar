@@ -1,3 +1,5 @@
+import { gutterOf } from '../columns';
+import { headingOf } from '../parse';
 import type { Atom, Flow, FlowLine, PageRead, Rule, TextStyle } from './model';
 
 /**
@@ -428,8 +430,25 @@ export async function readPages(doc: DrawnDoc, ops: Record<string, number>): Pro
   };
 }
 
+/** A row's words, put together up to each wide gap. */
+const stretches = (r: Row) => {
+  const out: { from: number; to: number; text: string }[] = [];
+  for (const a of r.atoms) {
+    const last = out[out.length - 1];
+    if (last && a.x - last.to < a.style.size * 1.5) {
+      last.to = a.x + a.width;
+      last.text += ` ${a.text}`;
+    } else out.push({ from: a.x, to: a.x + a.width, text: a.text });
+  }
+  return out;
+};
+
 /** Two texts side by side on many lines, each with its own left edge: a sidebar, not dates on the right. */
 function inColumns(read: Row[], width: number): boolean {
+  const cells = read.map(stretches);
+  // A table with the section names on the left is read across just the same.
+  if (cells.filter((c) => c.length > 1 && c[0] && headingOf(c[0].text)).length >= 3) return true;
+  if (gutterOf(cells) !== null) return true;
   const starts = new Map<number, number>();
   for (const r of read) {
     r.atoms.forEach((a, i) => {

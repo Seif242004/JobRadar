@@ -229,7 +229,9 @@ function PagePane({
           : page.clean
             ? resume.layout?.columns && resume.look === 'file' && fromFile
               ? p.columns
-              : p.clean
+              : resume.layout?.untitled && resume.look === 'file' && fromFile
+                ? p.untitled
+                : p.clean
             : p.changed,
         !page.untouched && fromFile && resume.layout?.picture && p.picture,
         page.otherFonts.length > 0 && fmt(p.fonts, { fonts: page.otherFonts.join(', ') }),

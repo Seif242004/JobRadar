@@ -156,6 +156,17 @@ describe('a CV that was uploaded', () => {
     expect(made.again.problems).toMatchObject({ columns: false, pages: 1 });
     expect(made.again.resume.name).toBe('Nour Hassan');
   });
+
+  it.each(['side-column', 'names-beside'])('%s: the fixed page reads back as the same CV', async (name) => {
+    const { resume, page } = await load(name);
+    expect(resume.layout?.columns).toBe(true);
+    const next = applySafe(change(resume, (r) => void (r.location = 'Giza, Egypt'))).resume;
+    const made = await page(next);
+    expect(made.clean).toBe(true);
+    const jobs = (r: Resume) => r.experience.map((e) => [e.role, e.company, e.start, e.end, e.bullets]);
+    expect(jobs(made.again.resume)).toEqual(jobs(next));
+    expect(made.again.resume.skills.map((x) => x.items)).toEqual(next.skills.map((x) => x.items));
+  });
 });
 
 describe('a badly written CV', () => {
