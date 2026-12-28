@@ -353,7 +353,7 @@ export const review = {
       pick: 'AI wordings. Check that every word is true.',
       worth: '+{n}',
       none: 'No AI wording this time that is better and keeps to your facts. The suggestion above still works.',
-      failed: 'The AI can’t be reached right now. The suggestion above still works.',
+      still: 'The suggestion above still works.',
     },
     entry: {
       found: 'This is from your CV. Fill in the rest.',

@@ -10,11 +10,13 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { Select } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
+import { ai as aiText } from '@/i18n/ai';
 import { en } from '@/i18n/en';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as reviewText } from '@/i18n/review';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { whyNoAnswer, worthAnotherTry, type NoAnswer } from '@/lib/noAnswer';
 import { addSkill } from './addSkill';
 import { review } from './coach/review';
 import { useCvLibrary, versionName, type CvVersionEntry } from './library';
@@ -299,7 +301,9 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
 
           <AiRow
             on={ai}
-            state={plan.isFetching ? 'working' : plan.isError ? 'unavailable' : plan.data ? 'done' : 'idle'}
+            state={plan.isFetching ? 'working' : plan.isError ? 'none' : plan.data ? 'done' : 'idle'}
+            why={plan.isError ? whyNoAnswer(plan.error) : null}
+            onRetry={() => void plan.refetch()}
             model={plan.data?.model ?? null}
             summaryKept={plan.data?.notes.includes('summary-rejected') ?? false}
             onChange={chooseAi}
@@ -320,17 +324,22 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
 
 /**
  * The AI's part, chosen by the person: off until they turn it on, because it sends this CV (never
- * the Main CV) to the AI model. The rules always run, and alone when the AI is off or unavailable.
+ * the Main CV) to the AI model. The rules always run, and alone when the AI is off or gives no answer.
  */
 function AiRow({
   on,
   state,
+  why,
+  onRetry,
   model,
   summaryKept,
   onChange,
 }: {
   on: boolean;
-  state: 'idle' | 'working' | 'unavailable' | 'done';
+  state: 'idle' | 'working' | 'none' | 'done';
+  /** Why the AI gave nothing. */
+  why: NoAnswer | null;
+  onRetry: () => void;
   model: string | null;
   summaryKept: boolean;
   onChange: (on: boolean) => void;
@@ -348,8 +357,8 @@ function AiRow({
   const line =
     state === 'working'
       ? t.ai.working
-      : state === 'unavailable'
-        ? t.ai.unavailable
+      : state === 'none' && why
+        ? `${aiText.noAnswer[why]} ${t.ai.instead}`
         : state === 'done'
           ? fmt(t.ai.done, { model: model ?? 'AI' }) + (summaryKept ? ` ${t.ai.summaryKept}` : '')
           : t.ai.working;
@@ -358,9 +367,15 @@ function AiRow({
       <p className="text-ink-2" role="status">
         {line}
       </p>
-      <Button variant="ghost" className="shrink-0" onClick={() => onChange(false)}>
-        {t.ai.turnOff}
-      </Button>
+      {state === 'none' && why && worthAnotherTry(why) ? (
+        <Button size="sm" className="shrink-0" onClick={onRetry}>
+          {aiText.tryAgain}
+        </Button>
+      ) : (
+        <Button variant="ghost" className="shrink-0" onClick={() => onChange(false)}>
+          {t.ai.turnOff}
+        </Button>
+      )}
     </div>
   );
 }

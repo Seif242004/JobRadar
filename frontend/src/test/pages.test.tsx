@@ -326,7 +326,10 @@ describe('copilot', () => {
 });
 
 describe('copilot without an AI model', () => {
-  it('says no model is connected instead of showing an error code', async () => {
+  it.each([
+    ['no-model-set-up', /no AI model is connected/],
+    ['no-provider-available', /isn’t answering right now/],
+  ])('says what is wrong instead of showing an error code: %s', async (slug, words) => {
     signInDemo();
     const user = userEvent.setup();
     server.use(
@@ -335,7 +338,7 @@ describe('copilot without an AI model', () => {
         () =>
           new HttpResponse(
             sseFrame('error', {
-              type: 'https://jobradar.dev/problems/no-provider-available',
+              type: `https://jobradar.dev/problems/${slug}`,
               title: 'No AI model is available right now',
               status: 503,
             }),
@@ -349,7 +352,7 @@ describe('copilot without an AI model', () => {
     // The page moves to the new conversation's address meanwhile, so wait for the settled view.
     await waitFor(() => {
       expect(router.state.location.pathname).toMatch(/^\/copilot\/.+/);
-      expect(screen.getByText(/no AI model is connected/)).toBeInTheDocument();
+      expect(screen.getByText(words)).toBeInTheDocument();
     });
   });
 });

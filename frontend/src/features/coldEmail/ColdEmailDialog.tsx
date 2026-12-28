@@ -8,10 +8,12 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
+import { ai as aiText } from '@/i18n/ai';
 import { resume as resumeText } from '@/i18n/resume';
 import { coldEmail as coldEmailText } from '@/i18n/coldEmail';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
+import { whyNoAnswer, worthAnotherTry } from '@/lib/noAnswer';
 import { useCvLibrary, versionName } from '@/features/resume/library';
 import { rankVersions, type JobForTailoring } from '@/features/resume/tailor';
 import { coldEmailRequestOf, guessCompanySite, mailtoOf, templateDraft, type EmailDraft } from './draft';
@@ -114,7 +116,7 @@ export function ColdEmailDialog({
     : written.isFetching
       ? t.ai.working
       : written.isError
-        ? t.ai.unavailable
+        ? `${aiText.noAnswer[whyNoAnswer(written.error)]} ${t.ai.instead}`
         : written.data
           ? fmt(t.ai.done, { model: written.data.model ?? 'AI' })
           : t.ai.working;
@@ -199,9 +201,15 @@ export function ColdEmailDialog({
                 <p className="text-ink-2" role="status">
                   {aiLine}
                 </p>
-                <Button size="sm" variant="ghost" className="shrink-0" onClick={() => chooseAi(false)}>
-                  {t.ai.turnOff}
-                </Button>
+                {written.isError && !written.isFetching && worthAnotherTry(whyNoAnswer(written.error)) ? (
+                  <Button size="sm" className="shrink-0" onClick={() => void written.refetch()}>
+                    {aiText.tryAgain}
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="ghost" className="shrink-0" onClick={() => chooseAi(false)}>
+                    {t.ai.turnOff}
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3 rounded-md bg-raised py-2.5 pr-2.5 pl-3">

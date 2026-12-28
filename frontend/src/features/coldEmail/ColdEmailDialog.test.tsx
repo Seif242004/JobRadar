@@ -104,7 +104,9 @@ describe('ColdEmailDialog', () => {
     renderWithProviders(<ColdEmailDialog posting={posting} open onClose={() => undefined} />);
 
     await user.click(await screen.findByRole('button', { name: 'Write with AI' }));
-    expect(await screen.findByText('No AI right now, so this is the built-in draft.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/has no key for an AI model.*This is the built-in draft/),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText<HTMLTextAreaElement>('Email').value).toContain('Hi Acme team,');
 
     server.use(

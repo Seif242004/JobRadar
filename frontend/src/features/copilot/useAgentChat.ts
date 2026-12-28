@@ -94,12 +94,18 @@ export function useAgentChat(initial: ChatTurn[]) {
           } else if (event.event === 'error') {
             const p = streamEventSchemas.error.safeParse(data);
             const detail = p.success ? (p.data.detail ?? p.data.title ?? '') : '';
-            // No AI model behind the copilot (no key set, or every provider is down): say that plainly.
-            const noModel = p.success && /no-provider-available|gateway-unreachable/.test(p.data.type ?? '');
+            // A server without an AI key and a model that does not answer are told apart: only one passes.
+            const type = p.success ? (p.data.type ?? '') : '';
+            const noModel = type.includes('no-model-set-up');
+            const busyModel = /no-provider-available|gateway-unreachable/.test(type);
             updateLast((t) => ({
               ...t,
               status: 'error',
-              error: noModel ? copilotText.noModel : fmt(copilotText.error, { detail }),
+              error: noModel
+                ? copilotText.noModel
+                : busyModel
+                  ? copilotText.modelBusy
+                  : fmt(copilotText.error, { detail }),
             }));
           }
         }

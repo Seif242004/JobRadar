@@ -1224,18 +1224,18 @@ const tailoring: HttpHandler[] = [
   // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
   http.post(
     api('/cv-plan'),
-    authed(() => problem(503, 'no-ai', 'No AI model is set up, so the CV is fitted by the built-in rules.')),
+    authed(() => problem(503, 'no-model-set-up', 'No AI model is set up, so the CV is fitted by the built-in rules.')),
   ),
   // Nor for one line: CV studio says so, and its own suggestion stays.
   http.post(
     api('/cv-line'),
-    authed(() => problem(503, 'no-ai', 'No AI model is set up, so there is no AI wording.')),
+    authed(() => problem(503, 'no-model-set-up', 'No AI model is set up, so there is no AI wording.')),
   ),
   // Nor for cold e-mails: the dialog writes its own draft from the template.
   http.post(
     api('/cold-email'),
     authed(() =>
-      problem(503, 'no-ai', 'No AI model is set up, so the draft comes from the built-in template.'),
+      problem(503, 'no-model-set-up', 'No AI model is set up, so the draft comes from the built-in template.'),
     ),
   ),
   http.get(

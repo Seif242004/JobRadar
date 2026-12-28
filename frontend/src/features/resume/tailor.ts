@@ -288,22 +288,40 @@ function bestSwap(
  */
 export function planRequestOf(base: Resume, job: JobForTailoring): CvPlanRequest {
   return {
-    job: { title: job.title, company: job.company, text: job.text.slice(0, 20_000) },
+    job: {
+      title: job.title.slice(0, 300),
+      company: job.company.slice(0, 300),
+      text: job.text.slice(0, 20_000),
+    },
     cv: {
-      summary: base.summary.trim(),
+      summary: base.summary.trim().slice(0, 2_000),
       skills: base.skills
         .map((g) => ({ label: g.label, items: splitItems(g.items) }))
-        .filter((g) => g.items.length > 0)
+        // What the server would refuse stays home, and that part of the CV keeps its order: one long line
+        // must not cost the whole answer.
+        .filter(
+          (g) =>
+            g.items.length > 0 &&
+            g.items.length <= 40 &&
+            g.label.length <= 100 &&
+            g.items.every((i) => i.length <= 100),
+        )
         .slice(0, 12),
       entries: [
         ...base.experience.map((e) => ({
           key: `exp:${e.id}`,
-          heading: [e.role, e.company].filter(Boolean).join(', '),
+          heading: [e.role, e.company].filter(Boolean).join(', ').slice(0, 300),
           bullets: filled(e.bullets),
         })),
-        ...base.projects.map((p) => ({ key: `proj:${p.id}`, heading: p.name, bullets: filled(p.bullets) })),
+        ...base.projects.map((p) => ({
+          key: `proj:${p.id}`,
+          heading: p.name.slice(0, 300),
+          bullets: filled(p.bullets),
+        })),
       ]
-        .filter((e) => e.bullets.length > 0)
+        .filter(
+          (e) => e.bullets.length > 0 && e.bullets.length <= 12 && e.bullets.every((b) => b.length <= 600),
+        )
         .slice(0, 20),
     },
   };

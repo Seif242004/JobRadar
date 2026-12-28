@@ -78,6 +78,8 @@ export const copilot = {
   error: 'The copilot stopped: {detail}',
   noModel:
     "The copilot can't answer right now because no AI model is connected. Your matches, CV studio and tracker still work without it.",
+  modelBusy:
+    'The AI model isn’t answering right now. Try again in a minute. Your matches, CV studio and tracker still work.',
   maxSteps: 'I stopped after the most steps one answer may take. Ask me to continue if you need more.',
   budgetExceeded: 'I stopped because today’s AI budget is used up. It resets tomorrow.',
   deleteChat: 'Delete conversation',

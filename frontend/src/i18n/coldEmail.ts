@@ -30,7 +30,7 @@ export const coldEmail = {
     turnOn: 'Write with AI',
     turnOff: 'Use the template',
     working: 'The AI is writing the email…',
-    unavailable: 'No AI right now, so this is the built-in draft.',
+    instead: 'This is the built-in draft.',
     done: 'Written by {model} and checked against your CV.',
   },
 } as const;
