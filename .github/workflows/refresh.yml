@@ -221,6 +221,9 @@ jobs:
             | awk '{ print substr($0, 1, 300); fflush() }'
           # Printed as it happens, so a run that GitHub cancels still shows how far it got.
           status=${PIPESTATUS[0]}
+          # Why AI calls failed, counted by model and reason: http_404 is a model that was taken down, http_401 a
+          # key that is not accepted. The status report below counts them, but the reasons are only in this log.
+          grep -oE "provider=[^ ]+ model=[^ ]+ reason=[a-z0-9_]+" refresh.log | sort | uniq -c | sort -rn | head -10
           # Tells the next-pass job below to start again soon rather than in an hour.
           if grep -qE "Refresh stopped at its .* budget|Catch-up: more older events wait" refresh.log; then
             echo "unfinished=true" >> "$GITHUB_OUTPUT"
