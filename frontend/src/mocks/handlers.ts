@@ -1262,26 +1262,28 @@ const dailyCap = (userId: string) => profileFor(userId).preferences.dailyApplica
 
 /**
  * One approval, as application-service decides it: an email application is sent from Gmail now
- * (within the daily cap); any other channel is approved for the user to apply on the site.
+ * (within the daily cap); any other channel is approved for the user to apply on the site. `status` is the
+ * HTTP status of this one item, as the server sends it; the application's own stage is inside it.
  */
 function approveOne(id: string, userId: string): ApproveResult {
   const app = db.applications.find((a) => a.id === id);
-  if (!app) return { id, outcome: 'NOT_FOUND', status: null, detail: 'Application not found.' };
+  if (!app) return { id, outcome: 'NOT_FOUND', status: 404, detail: 'Application not found.' };
   const retry = app.status === 'APPROVED' && app.sendState === 'FAILED';
   if (app.status !== 'PROPOSED' && !retry) {
     return app.status === 'APPROVED' || app.status === 'SENT'
-      ? { id, outcome: 'UNCHANGED', status: app.status, application: app }
+      ? { id, outcome: 'UNCHANGED', status: 200, application: app }
       : {
           id,
           outcome: 'NOT_APPROVABLE',
-          status: app.status,
+          status: 409,
           detail: 'It is no longer waiting for approval.',
+          application: app,
         };
   }
   const blocked = (code: string, detail: string): ApproveResult => ({
     id,
     outcome: 'BLOCKED',
-    status: app.status,
+    status: 409,
     type: PROBLEMS + code,
     detail,
     application: app,
@@ -1294,7 +1296,7 @@ function approveOne(id: string, userId: string): ApproveResult {
       return {
         id,
         outcome: 'CAP_REACHED',
-        status: app.status,
+        status: 409,
         type: `${PROBLEMS}daily-cap-reached`,
         detail: 'Today’s email cap is reached.',
         application: app,
@@ -1320,12 +1322,12 @@ function approveOne(id: string, userId: string): ApproveResult {
       ghostSuggested: false,
       suggestedStatus: null,
     });
-    return { id, outcome: 'SENT', status: 'SENT', application: app };
+    return { id, outcome: 'SENT', status: 200, application: app };
   }
   app.status = 'APPROVED';
   app.approvedAt = now();
   app.updatedAt = now();
-  return { id, outcome: 'APPROVED', status: 'APPROVED', application: app };
+  return { id, outcome: 'APPROVED', status: 200, application: app };
 }
 
 /** The tracker's moves (application-service's state machine). */

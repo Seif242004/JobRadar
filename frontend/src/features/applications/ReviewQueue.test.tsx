@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
@@ -92,6 +93,34 @@ describe('ReviewQueue', () => {
     );
     expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
     expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
+  });
+
+  it('reads the real server’s answer: a number per item, the stage inside the application', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const site = proposed().find((a) => a.channel !== 'EMAIL')!;
+    // As application-service sends it (BulkApprovalResponse). `status` was read as the stage, so every
+    // approval ended in an error message although it had worked.
+    server.use(
+      http.post('/api/applications/approve', () => {
+        site.status = 'APPROVED';
+        return HttpResponse.json({
+          results: [
+            { id: site.id, outcome: 'APPROVED', status: 200, type: null, detail: null, application: site },
+          ],
+          approved: [site.id],
+          capReached: false,
+          dailyCap: 10,
+          approvedToday: 0,
+          capResetsAt: '2026-12-29T00:00:00Z',
+        });
+      }),
+    );
+    renderWithProviders(<ReviewQueue />);
+    const name = `Approve ${site.postingTitle ?? ''}, ${site.companyName ?? ''}`;
+    await user.click(await screen.findByRole('button', { name }));
+    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull());
   });
 
   it('asks before one email goes out from its row', async () => {
