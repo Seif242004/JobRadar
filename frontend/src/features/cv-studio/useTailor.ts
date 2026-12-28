@@ -13,7 +13,7 @@ const t = cvText;
 
 /**
  * Tailors a CV for a posting and opens it when it is ready. Tailoring picks from the bullet bank, so
- * lines of the CV the bank lacks are copied there first. 202 PENDING is polled until READY or FAILED.
+ * lines of the CV the bank lacks, and an education the profile lacks, are copied there first. 202 PENDING is polled until READY or FAILED.
  */
 export function useTailor(onReady: (cv: CvVersion) => void) {
   const queryClient = useQueryClient();
@@ -21,7 +21,7 @@ export function useTailor(onReady: (cv: CvVersion) => void) {
   const [resume] = useResume();
   const profile = useProfile();
   const bank = useSaveToBank(resume, profile.data, { quiet: true });
-  const copyFirst = bank.pending > 0 && !bank.blocked;
+  const copyFirst = bank.incomplete && !bank.blocked;
   return useMutation({
     mutationFn: async (postingId: string) => {
       if (copyFirst) await bank.save.mutateAsync();

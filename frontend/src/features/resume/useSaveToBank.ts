@@ -22,12 +22,14 @@ export function useSaveToBank(
   const toast = useToast();
   const pending = resume ? newBullets(resume, profile) : [];
   const blocked = resume ? hasTemplateText(resume) : true;
+  // Accounts set up before this was kept have a CV with an education and a profile without one.
+  const education = resume ? (headerFromResume(resume).education ?? []) : [];
+  const lacksEducation = Boolean(profile) && education.length > 0 && !profile?.header.education.length;
   const save = useMutation({
     mutationFn: async () => {
-      const added = await profileApi.addBullets(pending);
+      const added = pending.length > 0 ? await profileApi.addBullets(pending) : 0;
       // A CV made on the server takes the education from the profile, which nothing else fills in.
-      const education = resume ? (headerFromResume(resume).education ?? []) : [];
-      if (profile && education.length > 0 && profile.header.education.length === 0)
+      if (profile && lacksEducation)
         await profileApi.saveHeader({ ...profile.header, education }).catch(() => undefined);
       return added;
     },
@@ -40,5 +42,5 @@ export function useSaveToBank(
       toast.show(messageOf(e), 'error');
     },
   });
-  return { pending: pending.length, blocked, save };
+  return { pending: pending.length, blocked, save, incomplete: pending.length > 0 || lacksEducation };
 }
