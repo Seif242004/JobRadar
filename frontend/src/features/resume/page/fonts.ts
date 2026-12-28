@@ -88,6 +88,8 @@ export interface Face {
   unitsPerEm: number;
   ascent: number;
   descent: number;
+  /** Room between lines that the font asks for, as Word gives it. */
+  lineGap: number;
   capHeight: number;
   bbox: [number, number, number, number];
   italicAngle: number;
@@ -125,6 +127,7 @@ export function readFace(key: FaceKey, bytes: Uint8Array): Face {
     unitsPerEm,
     ascent: v.getInt16(hhea + 4) * per,
     descent: v.getInt16(hhea + 6) * per,
+    lineGap: v.getInt16(hhea + 8) * per,
     capHeight: cap || 700,
     bbox: [36, 38, 40, 42].map((o) => Math.round(v.getInt16(head + o) * per)) as Face['bbox'],
     italicAngle: key.endsWith('i') ? -12 : 0,

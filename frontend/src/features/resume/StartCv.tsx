@@ -11,10 +11,11 @@ import { emptyResume, isBlank, type Resume } from './model';
 import { sampleResume } from './samples';
 import { saveOriginal } from './originalFile';
 import { resumeFromPdf } from './readPdf';
+import { asPdf, CV_FILES } from './word/asPdf';
 
 const t = resumeText;
 
-/** The ways to start a CV: your PDF, the template, your profile, or a blank page. */
+/** The ways to start a CV: your own file, the template, your profile, or a blank page. */
 export function StartCv({
   profile,
   onStart,
@@ -40,9 +41,10 @@ export function StartCv({
     !isBlank(fromProfile) &&
     fromProfile.experience.length + fromProfile.projects.length > 0;
 
-  const read = async (file: File) => {
+  const read = async (chosen: File) => {
     setReading(true);
     try {
+      const file = await asPdf(chosen);
       const resume = await resumeFromPdf(file);
       // The file itself is kept unchanged; what was read from it only feeds matching and the checks.
       await saveOriginal(file);
@@ -50,7 +52,8 @@ export function StartCv({
       if (!quiet) toast.show(t.readDone, 'success');
       onPdf?.(file);
     } catch (e) {
-      toast.show(e instanceof Error && e.message === t.readEmpty ? t.readEmpty : t.readFailed, 'error');
+      const known: string[] = [t.readEmpty, t.readOldWord, t.readWordFailed];
+      toast.show(e instanceof Error && known.includes(e.message) ? e.message : t.readFailed, 'error');
     } finally {
       setReading(false);
     }
@@ -76,7 +79,7 @@ export function StartCv({
               <input
                 ref={input}
                 type="file"
-                accept="application/pdf,.pdf"
+                accept={CV_FILES}
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden="true"

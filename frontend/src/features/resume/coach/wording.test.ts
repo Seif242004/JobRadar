@@ -67,6 +67,7 @@ describe('spelling and names', () => {
     );
     expect(spell('EXPERIANCE')).toBe('EXPERIENCE');
     expect(spellSkills('excel, sap, power bi')).toBe('Excel, SAP, Power BI');
+    expect(spellSkills('excel (pivot tables, lookups), odoo')).toBe('Excel (pivot tables, lookups), Odoo');
   });
 
   it('leaves addresses, everyday words and correct text alone', () => {

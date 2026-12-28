@@ -14,7 +14,7 @@ export const onboarding = {
     'Pick one or more. Jobs, hints and the sample CV follow it, and you can change it later.',
   cvTitle: 'Add your CV',
   cvLede:
-    'Upload your PDF or start from the one-page template. It is kept in this browser, and JobRadar only uses lines you wrote and confirmed.',
+    'Upload your PDF or Word file, or start from the one-page template. It is kept in this browser, and JobRadar only uses lines you wrote and confirmed.',
   cvReady: 'Your CV is in',
   cvSummary: '{name}: {jobs} experience entries, {projects} projects.',
   cvUnnamed: 'No name yet',

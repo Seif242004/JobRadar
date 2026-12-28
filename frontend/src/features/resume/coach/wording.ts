@@ -249,7 +249,7 @@ export const SOFT =
 /** A list of skills: each spelled and written as its own name. */
 export const spellSkills = (text: string) =>
   spell(text)
-    .split(/(\s*[,;|]\s*)/)
+    .split(/(\s*[,;|]\s*)(?![^()]*\))/)
     .map(
       (x) =>
         OFFICE.get(x.toLowerCase()) ??
@@ -257,7 +257,7 @@ export const spellSkills = (text: string) =>
     )
     .join('');
 export function withoutSoft(text: string): string | null {
-  const items = text.split(/\s*[,;]\s*/).filter(Boolean);
+  const items = text.split(/\s*[,;]\s*(?![^()]*\))/).filter(Boolean);
   const kept = items.filter((x) => !SOFT.test(x.trim()));
   return kept.length < items.length && kept.length > 0 ? kept.join(', ') : null;
 }

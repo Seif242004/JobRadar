@@ -137,12 +137,18 @@ const DATE = `(?:(?:${MONTH}|${SEASON})\\s*\\d{4}|\\d{1,2}[/.]\\d{4}|\\d{4})`;
 const END = `(?:${DATE}|present|current|now|today|ongoing)`;
 const NOTE = '(?:\\s*\\((?:expected|anticipated|planned)\\))?';
 const RANGE_AT_END = new RegExp(`(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END}${NOTE})\\s*$`, 'i');
+/** "Jul 2026 – Present   Accountant": dates in a column of their own, before what they belong to. */
+const DATES_FIRST = new RegExp(
+  `^((?:${DATE})\\s*(?:[-–—]|to|until)\\s*(?:${END}${NOTE})(?=\\t|\\s+\\p{Lu})|(?:${DATE})(?=\\t))\\s*[|:]?\\s*(\\p{L}.*)$`,
+  'iu',
+);
 const SINGLE_AT_END = new RegExp(
   `(?:^|[\\s(|,–—-])((?:(?:expected|graduated|graduating|since|from|class of)\\s+)?${END}${NOTE})\\s*\\)?\\s*$`,
   'i',
 );
 /** Marks a line of a list starts with. Word draws some from symbol fonts, which come out as U+F0xx. */
-const BULLET = /^\s*(?:[•●▪◦‣∙·○■□➢➤➔►▸*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?\s*)+|^\s*(?:[–-]|o)\s+(?=\S)/;
+const BULLET =
+  /^\s*(?:[•●▪◦‣∙·○■□➢➤➔►▸*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?\s*)+|^\s*(?:[–-]|o)\s+(?=\S)|^\s*\(?\d{1,2}[.)]\s+(?=\p{L})/u;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 const PHONE = /\+?\(?\d[\d\s().-]{7,}\d/;
 const BARE_URL =
@@ -397,7 +403,9 @@ function toLine(input: string | ResumeLine): Line {
     .replace(/ *\t[\t ]*/g, '\t')
     .trim();
   const glyph = BULLET.test(cleaned);
-  const raw = cleaned.replace(BULLET, '');
+  const bare = cleaned.replace(BULLET, '');
+  // Read as if they stood at the end of the line, where most CVs have them.
+  const raw = glyph ? bare : bare.replace(DATES_FIRST, '$2\t$1');
   return {
     raw,
     text: flat(raw),
