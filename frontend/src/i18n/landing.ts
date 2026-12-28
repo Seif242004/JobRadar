@@ -4,6 +4,9 @@ export const landing = {
   nav: 'JobRadar home',
   signIn: 'Sign in',
   tryDemo: 'Try the demo',
+  checkCv: 'Check your CV',
+  checkCvNote:
+    'A CV check gives you a score out of 100 and fixes to press. No account, and your CV stays on your device.',
   createAccount: 'Create an account',
   openRadar: 'Open my radar',
   eyebrow: 'For students, graduates and people early in their career',

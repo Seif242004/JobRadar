@@ -33,7 +33,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
 import { countMark, editMatches, settled } from '@/features/matches/matchCache';
 import { useMatchActions } from '@/features/matches/useMatchActions';
-import { useHideCompany } from '@/features/matches/hiddenCompanies';
+import { languageIn, useHide } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
 import { useTailor } from '@/features/cv-studio/useTailor';
 import { useKeys } from '@/features/help/shortcuts';
@@ -185,7 +185,7 @@ function Job({ postingId }: { postingId: string }) {
     },
   });
 
-  const hideCompany = useHideCompany();
+  const hideAll = useHide();
   const share = async (job: Posting) => {
     try {
       if ((await shareJob(job)) === 'copied') toast.show(t.linkCopied, 'success');
@@ -217,6 +217,7 @@ function Job({ postingId }: { postingId: string }) {
   }
 
   const p = posting.data;
+  const language = languageIn(p?.title);
   // Until the job itself arrives, its card says enough to open the page with.
   const known = p ? undefined : knownMatch(queryClient, postingId);
   const job = p
@@ -335,6 +336,20 @@ function Job({ postingId }: { postingId: string }) {
             { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
+            ...(language
+              ? [
+                  {
+                    id: 'hide-language',
+                    label: fmt(t.hideWord, { word: language }),
+                    icon: 'eyeOff' as const,
+                    onSelect: () => {
+                      void hideAll('word', language);
+                      goBack();
+                    },
+                    tone: 'danger' as const,
+                  },
+                ]
+              : []),
             ...(p?.companyName
               ? [
                   {
@@ -342,7 +357,7 @@ function Job({ postingId }: { postingId: string }) {
                     label: fmt(t.hideCompany, { company: p.companyName }),
                     icon: 'eyeOff' as const,
                     onSelect: () => {
-                      void hideCompany(p.companyName ?? '');
+                      void hideAll('company', p.companyName ?? '');
                       goBack();
                     },
                     tone: 'danger' as const,

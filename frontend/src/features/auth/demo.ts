@@ -15,6 +15,9 @@ export const DEMO_FIELD_KEY = 'jobradar.demoField';
 export const demoField = (): CareerField =>
   careerFieldSchema.safeParse(localStorage.getItem(DEMO_FIELD_KEY)).data ?? 'TECH';
 
+/** Opens the demo where a visitor adds their own CV and sees its score. */
+export const CHECK_CV_URL = `${MOCK_MODE ? import.meta.env.BASE_URL : DEMO_URL}?to=cv`;
+
 /** Opens the demo as someone in this field, already signed in (mocks/chosenField.ts). */
 export const demoAs = (field: CareerField) =>
   `${MOCK_MODE ? import.meta.env.BASE_URL : DEMO_URL}?as=${field.toLowerCase()}`;

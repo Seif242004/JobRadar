@@ -12,6 +12,7 @@ export async function asPdf(file: File): Promise<File> {
     '',
   );
   if (start === 'd0cf11e0') throw new Error(t.readOldWord);
+  if (/^(89504e47|ffd8ff|47494638|52494646)/.test(start)) throw new Error(t.readPicture);
   if (start !== '504b0304') return file;
   try {
     const { wordToPdf } = await import('./wordToPdf');

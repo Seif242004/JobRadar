@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
 import type { Application } from '@/api/applications';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Joined } from '@/components/ui/Joined';
+import { addInterview } from '@/features/posting/calendar';
 import { en } from '@/i18n/en';
 import { formatWhen } from '@/lib/time';
 import { nextInterview } from './interviews';
@@ -27,9 +28,27 @@ export function NextInterview({ applications }: { applications: Application[] })
           </span>
         </span>
       </Link>
-      <ButtonLink size="sm" className="max-sm:ml-8" to={`/postings/${next.postingId}?practise=1`}>
-        {en.posting.progress.prepare}
-      </ButtonLink>
+      <div className="flex flex-wrap gap-2 max-sm:ml-8">
+        <Button
+          size="sm"
+          icon="clock"
+          onClick={() =>
+            addInterview({
+              id: next.id,
+              postingId: next.postingId,
+              title: next.postingTitle ?? '',
+              company: next.companyName,
+              at: next.interviewAt ?? '',
+              notes: next.notes ?? null,
+            })
+          }
+        >
+          {en.posting.progress.addInterview}
+        </Button>
+        <ButtonLink size="sm" to={`/postings/${next.postingId}?practise=1`}>
+          {en.posting.progress.prepare}
+        </ButtonLink>
+      </div>
     </div>
   );
 }

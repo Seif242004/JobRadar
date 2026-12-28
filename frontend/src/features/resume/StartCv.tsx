@@ -1,15 +1,18 @@
 import { chosenFields } from '@/features/onboarding/careerFields';
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { Profile } from '@/api/profile';
 import { Button } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
+import { fmt } from '@/i18n/fmt';
+import { cn } from '@/lib/cn';
 import { resume as resumeText } from '@/i18n/resume';
 import { resumeFromProfile } from './fromProfile';
 import { emptyResume, isBlank, type Resume } from './model';
 import { sampleResume } from './samples';
-import { saveOriginal } from './originalFile';
+import { cvFromDemo } from './fromDemo';
+import { originalInDemo, saveOriginal } from './originalFile';
 import { resumeFromPdf } from './readPdf';
 import { asPdf, CV_FILES } from './word/asPdf';
 
@@ -37,12 +40,21 @@ export function StartCv({
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [pasting, setPasting] = useState(false);
+  /** A file is being dragged over the choices. */
+  const [over, setOver] = useState(false);
   const field = chosenFields(profile?.preferences.fields)[0];
   const fromProfile = profile ? resumeFromProfile(profile) : null;
   const profileUsable =
     fromProfile !== null &&
     !isBlank(fromProfile) &&
     fromProfile.experience.length + fromProfile.projects.length > 0;
+
+  const [checked] = useState(cvFromDemo);
+  const bring = async (resume: Resume) => {
+    const file = resume.origin === 'pdf' ? await originalInDemo() : null;
+    if (file) await saveOriginal(file);
+    onStart(resume, resume.origin === 'pdf' ? 'pdf' : 'text');
+  };
 
   const read = async (chosen: File) => {
     setReading(true);
@@ -55,7 +67,7 @@ export function StartCv({
       if (!quiet) toast.show(t.readDone, 'success');
       onPdf?.(file);
     } catch (e) {
-      const known: string[] = [t.readEmpty, t.readArabic, t.readOldWord, t.readWordFailed];
+      const known: string[] = [t.readEmpty, t.readArabic, t.readOldWord, t.readPicture, t.readWordFailed];
       const why =
         e instanceof Error && e.name === 'PasswordException'
           ? t.readLocked
@@ -78,7 +90,34 @@ export function StartCv({
           <p className="text-ink-2">{t.startLede}</p>
         </div>
       )}
-      <Panel className="grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
+      {checked && (
+        <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="min-w-0 text-ink-2">
+            {fmt(t.fromDemo, { name: checked.name.trim() || t.fromDemoUnnamed })}
+          </p>
+          <Button variant="primary" onClick={() => void bring(checked)}>
+            {t.fromDemoUse}
+          </Button>
+        </Panel>
+      )}
+      <Panel
+        className={cn(
+          'grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0',
+          over && 'outline-2 outline-offset-2 outline-accent',
+        )}
+        onDragOver={(e: DragEvent) => {
+          if (!e.dataTransfer.types.includes('Files')) return;
+          e.preventDefault(); // or the browser opens the file and leaves the app
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e: DragEvent) => {
+          e.preventDefault();
+          setOver(false);
+          const file = e.dataTransfer.files[0];
+          if (file && !reading) void read(file);
+        }}
+      >
         <Choice
           icon="upload"
           title={t.uploadTitle}

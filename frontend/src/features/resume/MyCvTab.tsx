@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import type { Profile } from '@/api/profile';
 import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
@@ -43,38 +44,38 @@ const LinkedInDialog = lazy(() =>
 const c = reviewText.coach;
 const p = reviewText.page;
 
-/** CV studio's main tab: the row of CV versions, then the active one with its score, fixes and page. */
-export function MyCvTab(props: { profile?: Profile | undefined; onCheck: () => void }) {
-  return (
-    <div className="flex flex-col gap-5">
-      <CvVersionsBar />
-      <ActiveCv {...props} />
-    </div>
-  );
-}
-
 type View = 'fixes' | 'edit' | 'page';
 
-function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck: () => void }) {
+/** CV studio's main tab: the row of CV versions, then the active one with its score, fixes and page. */
+export function MyCvTab({ profile, onCheck }: { profile?: Profile | undefined; onCheck: () => void }) {
   const toast = useToast();
   const [resume, setResume] = useResume();
-  const [starting, setStarting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [starting, setStarting] = useState(params.get('add') === '1');
   const [view, setView] = useState<View>('fixes');
   const wide = useMediaQuery('(min-width: 64rem)');
   const bank = useSaveToBank(resume, profile);
   const original = useOriginal();
-  const active = useCvLibrary().find((v) => v.active);
+  const versions = useCvLibrary();
+  const active = versions.find((v) => v.active);
   useLayoutOf(resume, original);
   // Kept here, so the page is ready when a phone switches to it, and a tap can open the share sheet.
   const drawn = useCvPage(resume, original);
+  const [reads, setReads] = useState(false);
+  const showReads = () => setReads(true);
 
   const save = (next: Resume) => {
     if (!setResume(withRead(next, resume))) toast.show(t.saveFailed, 'error', { durationMs: 10000 });
   };
+  // A reload after this must open the CV, not the way in again.
+  const stopStarting = () => {
+    setStarting(false);
+    if (params.has('add')) setParams({}, { replace: true, preventScrollReset: true });
+  };
   const start = (next: Resume, how: 'pdf' | 'text' | 'sample' | 'profile' | 'blank') => {
     const previous = resume;
     setResume(next);
-    setStarting(false);
+    stopStarting();
     // A file is read and rated; a page to fill in starts with the form.
     setView(how === 'pdf' || how === 'text' ? 'fixes' : 'edit');
     if (previous) {
@@ -85,10 +86,12 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
   if (!resume || starting) {
     return (
       <div className="flex flex-col gap-4">
+        {/* Someone adding their first CV has none to pick from, and on a phone the row hid the upload. */}
+        {!starting && versions.length > 1 && <CvVersionsBar />}
         <StartCv profile={profile} onStart={start} quiet={Boolean(resume)} />
         {resume && (
           <div>
-            <Button variant="ghost" onClick={() => setStarting(false)}>
+            <Button variant="ghost" onClick={stopStarting}>
               {en.app.cancel}
             </Button>
           </div>
@@ -106,6 +109,12 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
 
   return (
     <div className="flex flex-col gap-4">
+      <CvVersionsBar />
+      {reads && drawn.page && (
+        <Suspense fallback={null}>
+          <SystemReadsDialog resume={resume} bytes={drawn.page.bytes} onClose={() => setReads(false)} />
+        </Suspense>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" icon="search" onClick={onCheck}>
           {t.checkAts}
@@ -142,15 +151,30 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
               resume={resume}
               onChange={save}
               onEdit={() => setView('edit')}
+              onSystemReads={drawn.page ? showReads : undefined}
               aiAllowed={active?.kind !== 'main'}
             />
           )}
           {tab === 'edit' && <ResumeEditor resume={resume} onChange={save} />}
-          {tab === 'page' && <PagePane resume={resume} original={original} drawn={drawn} onChange={save} />}
+          {tab === 'page' && (
+            <PagePane
+              resume={resume}
+              original={original}
+              drawn={drawn}
+              onChange={save}
+              onSystemReads={showReads}
+            />
+          )}
         </div>
         {wide && (
           <div className="min-w-0 lg:sticky lg:top-20">
-            <PagePane resume={resume} original={original} drawn={drawn} onChange={save} />
+            <PagePane
+              resume={resume}
+              original={original}
+              drawn={drawn}
+              onChange={save}
+              onSystemReads={showReads}
+            />
           </div>
         )}
       </div>
@@ -185,11 +209,13 @@ function PagePane({
   original,
   drawn: { page, busy, failed },
   onChange,
+  onSystemReads,
 }: {
   resume: Resume;
   original: OriginalFile | null | undefined;
   drawn: ReturnType<typeof useCvPage>;
   onChange: (next: Resume) => void;
+  onSystemReads: () => void;
 }) {
   const toast = useToast();
   const [showFile, setShowFile] = useState(false);
@@ -200,7 +226,6 @@ function PagePane({
   const read = resume.read;
   const [linkedIn, setLinkedIn] = useState(false);
   const [filling, setFilling] = useState(false);
-  const [reads, setReads] = useState(false);
   const others: MenuItem[] = [
     {
       id: 'word',
@@ -225,7 +250,7 @@ function PagePane({
       },
     },
     ...(page
-      ? [{ id: 'reads', label: readsText.menu, icon: 'search' as const, onSelect: () => setReads(true) }]
+      ? [{ id: 'reads', label: readsText.menu, icon: 'search' as const, onSelect: onSystemReads }]
       : []),
     { id: 'form', label: formText.menu, icon: 'list', onSelect: () => setFilling(true) },
     { id: 'linkedin', label: linkedInText.menu, icon: 'share', onSelect: () => setLinkedIn(true) },
@@ -251,11 +276,6 @@ function PagePane({
       {linkedIn && (
         <Suspense fallback={null}>
           <LinkedInDialog resume={resume} onClose={() => setLinkedIn(false)} />
-        </Suspense>
-      )}
-      {reads && page && (
-        <Suspense fallback={null}>
-          <SystemReadsDialog resume={resume} bytes={page.bytes} onClose={() => setReads(false)} />
         </Suspense>
       )}
       {filling && (

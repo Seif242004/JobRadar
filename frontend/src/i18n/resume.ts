@@ -75,12 +75,17 @@ export const resume = {
   startTitle: 'Add your CV',
   startLede:
     'Start from your PDF or Word file, from a clean one-page template, or from what your profile already has.',
+  fromDemo: 'You checked a CV in the demo: {name}.',
+  fromDemoUnnamed: 'one without a name',
+  fromDemoUse: 'Use it here',
   uploadTitle: 'Upload your CV',
   uploadBody:
     'PDF or Word. It is rated on this device, and every fix is set into your own page, with the look you gave it.',
   uploadAction: 'Choose your CV',
   reading: 'Reading your CV…',
   readFailed: 'That file could not be read. Try exporting it again, or start from the template.',
+  readPicture:
+    'That is a picture, so there is no text in it to read. Upload the PDF or Word file it was made from, or paste the text.',
   readOldWord:
     'That is an old Word file (.doc). In Word, choose Save as and pick .docx or PDF, then upload that.',
   readWordFailed: 'That Word file could not be read. Save it as a PDF from Word, then upload the PDF.',

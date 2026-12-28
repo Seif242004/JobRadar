@@ -6,7 +6,12 @@ import { useEffect, useState } from 'react';
  * stored CV; this file is never rewritten. Nothing here leaves the device.
  */
 
-const DB = 'jobradar';
+const DEMO_DB = 'jobradar-demo';
+/**
+ * The demo site shares this origin with the real one, and a database is shared by origin: with one name, a CV
+ * tried in the demo took the place of the file in the person's own account.
+ */
+const DB = import.meta.env.VITE_DEMO_SITE === 'true' ? DEMO_DB : 'jobradar';
 const STORE = 'files';
 const KEY = 'cv-original';
 const CHANGE_EVENT = 'jobradar:cv-original';
@@ -19,11 +24,11 @@ export interface OriginalFile {
   bytes: ArrayBuffer;
 }
 
-function open(): Promise<IDBDatabase | null> {
+function open(name = DB): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
-      const req = indexedDB.open(DB, 1);
+      const req = indexedDB.open(name, 1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
       };
@@ -36,8 +41,12 @@ function open(): Promise<IDBDatabase | null> {
   });
 }
 
-function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
-  return open().then(
+function run<T>(
+  mode: IDBTransactionMode,
+  act: (store: IDBObjectStore) => IDBRequest<T>,
+  name = DB,
+): Promise<T | null> {
+  return open(name).then(
     (db) =>
       new Promise((resolve) => {
         if (!db) {
@@ -61,6 +70,12 @@ function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBReq
         }
       }),
   );
+}
+
+/** The file a visitor uploaded in the demo, to bring along into their own account. */
+export async function originalInDemo(): Promise<File | null> {
+  const found = (await run<unknown>('readonly', (store) => store.get(KEY), DEMO_DB)) as OriginalFile | null;
+  return found?.bytes ? new File([found.bytes], found.name, { type: found.type }) : null;
 }
 
 /** Keeps the uploaded file. Resolves false when this browser cannot store it (private mode). */

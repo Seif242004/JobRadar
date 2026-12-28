@@ -8,6 +8,7 @@ import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as text } from '@/i18n/review';
+import { systemReads as readsText } from '@/i18n/systemReads';
 import { cn } from '@/lib/cn';
 import type { Resume } from '../model';
 import { AddEntry } from './AddEntry';
@@ -42,11 +43,14 @@ export function Coach({
   resume,
   onChange,
   onEdit,
+  onSystemReads,
   aiAllowed = false,
 }: {
   resume: Resume;
   onChange: (next: Resume) => void;
   onEdit: () => void;
+  /** Shows the page's text the way a system reads it; missing while there is no page. */
+  onSystemReads?: (() => void) | undefined;
   /** False for the Main CV, which is never sent anywhere. */
   aiAllowed?: boolean;
 }) {
@@ -147,6 +151,7 @@ export function Coach({
                 onToggle={() => setOpen(opened === f.id ? '' : f.id)}
                 onAccept={(value) => accept(f, value)}
                 onSkip={() => skip(f)}
+                onSystemReads={f.title === text.layout.columns.title ? onSystemReads : undefined}
               />
             ))}
           </ul>
@@ -227,8 +232,10 @@ function Row({
   onToggle,
   onAccept,
   onSkip,
+  onSystemReads,
 }: {
   finding: Finding;
+  onSystemReads?: (() => void) | undefined;
   /** The CV, where a line of it may go to the AI when asked. */
   resume: Resume | null;
   open: boolean;
@@ -273,6 +280,11 @@ function Row({
               {x.why}
             </p>
           ))}
+          {onSystemReads && (
+            <Button size="sm" icon="search" className="self-start" onClick={onSystemReads}>
+              {readsText.see}
+            </Button>
+          )}
           <Fix finding={f} onAccept={onAccept} onSkip={onSkip} />
           {resume && <AiWordings resume={resume} finding={f} onAccept={onAccept} />}
         </div>

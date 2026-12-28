@@ -7,7 +7,7 @@ import { afterglowStyle } from '@/features/radar/scopeMotion';
 import { AnchorButton, Button, ButtonLink } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { CAREER_FIELDS } from '@/api/common';
-import { DEMO_ACCOUNT, DEMO_URL, MOCK_MODE, demoAs } from '@/features/auth/demo';
+import { CHECK_CV_URL, DEMO_ACCOUNT, DEMO_URL, MOCK_MODE, demoAs } from '@/features/auth/demo';
 import { en } from '@/i18n/en';
 import { landing as landingText } from '@/i18n/landing';
 import { fmt } from '@/i18n/fmt';
@@ -166,6 +166,11 @@ export function LandingPage() {
               >
                 {primary}
               </span>
+              {(MOCK_MODE || DEMO_URL) && !signedIn && (
+                <AnchorButton href={CHECK_CV_URL} icon="file">
+                  {t.checkCv}
+                </AnchorButton>
+              )}
               <a
                 href="#how"
                 className="inline-flex h-10 items-center rounded-sm px-3 text-sm font-medium text-ink-2 hover:bg-raised hover:text-ink pointer-coarse:h-11"
@@ -175,6 +180,7 @@ export function LandingPage() {
             </div>
             {(MOCK_MODE || DEMO_URL) && !signedIn && (
               <div className="flex flex-col gap-2">
+                <p className="text-sm text-ink-2">{t.checkCvNote}</p>
                 <p className="text-sm text-ink-3">{t.demoNote}</p>
                 <ul aria-label={t.demoAsLabel} className="flex flex-wrap gap-2">
                   {CAREER_FIELDS.map((field) => (

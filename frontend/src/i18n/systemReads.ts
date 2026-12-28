@@ -1,6 +1,7 @@
 /** The words of one part of the app, loaded with it (see en.ts). */
 export const systemReads = {
   menu: 'What a system reads',
+  see: 'See what a system reads',
   title: 'What a hiring system reads',
   lede: 'This is the text inside the PDF you download, read straight across the page, the way many systems do. If it reads well here, it reads well there.',
   loading: 'Reading your PDF…',

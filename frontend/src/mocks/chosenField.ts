@@ -17,9 +17,12 @@ export function chosenField(): CareerField {
  * belong to the person seen before, so they go when it is another one. True when the link named a field.
  */
 export function settleField(): boolean {
-  const field = asked();
-  if (!field) return false;
+  const params = new URLSearchParams(window.location.search);
+  // "Check your CV" on the front page: straight to adding one, as whoever the demo showed last.
+  const toCv = params.get('to') === 'cv';
   const before = demoField();
+  const field = asked() ?? (toCv ? before : undefined);
+  if (!field) return false;
   if (field !== before) {
     const kept = KEEP.map((key) => [key, localStorage.getItem(key)] as const);
     localStorage.clear();
@@ -29,6 +32,10 @@ export function settleField(): boolean {
   localStorage.setItem(KEY, field);
   const url = new URL(window.location.href);
   url.searchParams.delete('as');
+  if (toCv) {
+    url.pathname = `${import.meta.env.BASE_URL}cv`;
+    url.search = '?add=1';
+  }
   window.history.replaceState(null, '', url);
   return true;
 }

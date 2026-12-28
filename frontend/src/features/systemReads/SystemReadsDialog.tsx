@@ -78,6 +78,10 @@ export function SystemReadsDialog({
                 {t.text}
               </h3>
               <p
+                // Lets the arrow keys scroll the dialog, which has nothing else to land on.
+                tabIndex={0}
+                role="group"
+                aria-labelledby="sr-text"
                 dir="auto"
                 className="rounded-sm border border-line bg-raised p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink"
               >
