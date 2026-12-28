@@ -83,8 +83,8 @@ describe('CV studio: My CV', () => {
     expect(screen.getByRole('heading', { name: 'What to fix' })).toBeInTheDocument();
 
     // Having it is one press, and the skill is then in the CV.
-    await user.click(screen.getByRole('button', { name: 'I have Kafka: add it to my CV' }));
-    expect(screen.queryByRole('button', { name: /^I have Kafka/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I have this: add Kafka to my CV' }));
+    expect(screen.queryByRole('button', { name: /add Kafka to/ })).not.toBeInTheDocument();
     expect(loadResume()?.skills.some((s) => s.items.endsWith(', Kafka'))).toBe(true);
   });
 

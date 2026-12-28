@@ -6,7 +6,7 @@ export const formFill = {
   lede: 'From your CV, {cv}. Press a line to copy it, then paste it into the company’s form.',
   copied: '{what} copied',
   copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
-  copyLabel: 'Copy {what}: {value}',
+  copy: 'Copy',
   noCv: 'Add a one-page CV in CV studio first.',
   openStudio: 'Open CV studio',
   groups: {

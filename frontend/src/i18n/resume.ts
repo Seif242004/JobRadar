@@ -204,7 +204,7 @@ export const resume = {
     missingHint:
       'Press I have this only for a skill you can talk about in an interview. It goes under Skills in your CV.',
     have: 'I have this',
-    haveLabel: 'I have {skill}: add it to my CV',
+    haveLabel: 'I have this: add {skill} to my CV',
     added: '{skill} is in your CV now, under Skills.',
     allFound: 'Your CV names every skill the posting lists.',
     noKeywords: 'Pick a match or paste a job description to compare keywords.',

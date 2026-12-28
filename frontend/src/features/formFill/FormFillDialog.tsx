@@ -53,12 +53,14 @@ export function FormFillDialog({
                     <li key={key}>
                       <button
                         type="button"
-                        aria-label={fmt(t.copyLabel, { what: part.label, value: part.value.slice(0, 80) })}
                         onClick={() => void copy(key, part)}
                         className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-raised"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block text-xs text-ink-3">{part.label}</span>
+                          <span className="block text-xs text-ink-3">
+                            <span className="sr-only">{t.copy} </span>
+                            {part.label}
+                          </span>
                           <span
                             dir="auto"
                             className="line-clamp-3 text-sm break-words whitespace-pre-line text-ink"
