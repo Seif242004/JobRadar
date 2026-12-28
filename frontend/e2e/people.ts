@@ -355,14 +355,8 @@ export interface Seeded {
   jobs: { id: string; title: string }[];
 }
 
-/** Signs the person up the way the site does, adds the jobs, and waits until they are scored. */
-export async function settle(person: Person, everyJob: Job[]): Promise<Seeded> {
-  const tokens = await call<Seeded['tokens']>(null, 'POST', '/auth/register', {
-    email: person.email,
-    password: PASSWORD,
-    displayName: person.name,
-    inviteCode: 'test-only',
-  });
+/** Fills in what setting up asks for. */
+export async function setUp(person: Person, tokens: Seeded['tokens']) {
   const as = <T = Json>(method: string, path: string, body?: unknown) =>
     call<T>(tokens.accessToken, method, path, body);
   const me = '/profile/me';
@@ -391,6 +385,19 @@ export async function settle(person: Person, everyJob: Job[]): Promise<Seeded> {
     active: true,
   });
   await as('POST', `${me}/onboarding/complete`);
+}
+
+/** Signs the person up the way the site does, adds the jobs, and waits until they are scored. */
+export async function settle(person: Person, everyJob: Job[]): Promise<Seeded> {
+  const tokens = await call<Seeded['tokens']>(null, 'POST', '/auth/register', {
+    email: person.email,
+    password: PASSWORD,
+    displayName: person.name,
+    inviteCode: 'test-only',
+  });
+  const as = <T = Json>(method: string, path: string, body?: unknown) =>
+    call<T>(tokens.accessToken, method, path, body);
+  await setUp(person, tokens);
   const jobs: Seeded['jobs'] = [];
   for (const j of everyJob) {
     const site = j.mail ? {} : { applyUrl: `https://jobs.example.com/${run}/${String(jobs.length)}` };
