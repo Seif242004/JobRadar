@@ -43,7 +43,7 @@ async function shot(page: Page, name: string, full = false) {
   const file = `${folder}/${part}-${String(n).padStart(2, '0')}-${name}`;
   await page.screenshot({ path: `${file}.png` });
   if (full) await page.screenshot({ path: `${file}-full.png`, fullPage: true });
-  const wide = await page.evaluate(() => {
+  const sizes = await page.evaluate(() => {
     const w = document.documentElement.clientWidth;
     const over = [...document.querySelectorAll<HTMLElement>('main *, dialog[open] *')]
       .filter((e) => {
@@ -76,8 +76,10 @@ async function shot(page: Page, name: string, full = false) {
       );
     return { over, small: [...new Set(small)].slice(0, 6), height: document.documentElement.scrollHeight };
   });
+  if (sizes.over.length > 0 && !wide)
+    found.push(`WIDER THAN THE SCREEN on ${name}: ${sizes.over.join(' | ')}`);
   console.log(
-    `PIC ${name} height=${wide.height}${wide.over.length ? ` WIDE ${wide.over.join(' | ')}` : ''}${wide.small.length ? ` SMALL ${wide.small.join(' | ')}` : ''}`,
+    `PIC ${name} height=${sizes.height}${sizes.over.length ? ` WIDE ${sizes.over.join(' | ')}` : ''}${sizes.small.length ? ` SMALL ${sizes.small.join(' | ')}` : ''}`,
   );
 }
 
