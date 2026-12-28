@@ -152,6 +152,15 @@ CV does not state. A failed draft is sent back once with the problems; a second 
 answers 503 and the web app writes the draft from its own template under the same rules. Copy and
 "Open in mail app" hand the draft to the person's own mail app.
 
+### Better wordings for a CV line
+
+CV studio rates and fixes a CV with rules in the browser. For a weak line the person can also press
+"Reword with AI", which says beside it that this line and the title above it go to the model. It is never
+offered for the Main CV. `POST /api/cv-line` returns up to three wordings and
+throws out any that adds a number, skill, name or result, or a bigger part in the work, that the line
+does not have. After two failed tries, or with no AI key, it answers 503 and the rules' own suggestion
+stays.
+
 ### Asking before a CV goes to a model
 
 No line of a CV goes to a model by itself until its owner says so. `aiConsent` in the preferences
@@ -164,7 +173,7 @@ No line of a CV goes to a model by itself until its owner says so. `aiConsent` i
 | Automatic and on-demand tailoring | all confirmed lines, to choose from | the built-in selector |
 | Copilot tools that show the CV | name, city, education and lines | the tool says the CV is not shared |
 
-"Fit with AI" and "Write with AI" say what they send and run only when pressed. Taking the word back stops
+"Fit with AI", "Write with AI" and "Reword with AI" say what they send and run only once pressed ("Fit with AI" is then remembered on the device until it is turned off). Taking the word back stops
 new sending; earlier tool answers that hold the CV are left out of later messages.
 
 ### Prompts

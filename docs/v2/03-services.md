@@ -145,7 +145,7 @@ server (JWKS from identity-service), OpenTelemetry tracing, JSON logs.
   last change), `POST /applications/follow-ups/{id}/snooze`.
 - **Events in:** `cv.tailored` (creates or updates a proposal), `user.deleted`.
 - **Events out:** `application.proposed`, `application.approved`, `application.sent`,
-  `application.status-changed`.
+  `application.status-changed`, `application.interview-soon` (once per planned time, within a day of it).
 
 ## notification-service
 

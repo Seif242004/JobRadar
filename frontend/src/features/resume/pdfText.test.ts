@@ -31,6 +31,12 @@ describe('toLines', () => {
       'Acme\tCairo, Egypt',
     ]);
   });
+
+  it('reads a word written with a space after every letter as the word it is', () => {
+    expect(text([run('S K I L L S', 50, 500)])).toEqual(['SKILLS']);
+    const letters = Array.from('NADINESHERIF', (c, i) => run(c, 50 + i * 12 + (i > 5 ? 12 : 0), 700, 7));
+    expect(text(letters)).toEqual(['NADINE SHERIF']);
+  });
 });
 
 describe('attachLinks', () => {

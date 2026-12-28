@@ -1,3 +1,4 @@
+import { chosenFields } from '@/features/onboarding/careerFields';
 import type { Profile } from '@/api/profile';
 import { emptyResume, newId, type Resume } from './model';
 
@@ -7,7 +8,7 @@ import { emptyResume, newId, type Resume } from './model';
  */
 export function resumeFromProfile(profile: Profile): Resume {
   const h = profile.header;
-  const r = emptyResume();
+  const r = emptyResume(chosenFields(profile.preferences.fields)[0]);
   r.name = h.fullName ?? '';
   r.email = h.email ?? '';
   r.phone = h.phone ?? '';
@@ -47,7 +48,7 @@ export function resumeFromProfile(profile: Profile): Resume {
       id: newId('exp'),
       role,
       company: company || (meta?.subtitle ?? ''),
-      team: '',
+      team: company ? (meta?.subtitle ?? '') : '',
       location: '',
       start,
       end,
@@ -56,12 +57,16 @@ export function resumeFromProfile(profile: Profile): Resume {
   });
   r.projects = byGroup('PROJECT').map(([group, bullets]) => {
     const meta = groupMeta.get(group);
-    const [start, end] = splitDates(meta?.dates ?? '');
+    // "Graduation Project, 2026" is what kind of project it was, then its date.
+    const [, kind = '', dates = ''] = /^(?:(\D{3,40}?),\s*)?(.*)$/.exec(meta?.dates ?? '') ?? [];
+    const [start, end] = splitDates(dates);
+    // "Parcel Tracker · Java, Docker": what it was built with stands in the name.
+    const [name = group, ...tech] = group.split(/\s+·\s+/);
     return {
       id: newId('prj'),
-      name: group,
-      tech: meta?.subtitle ?? '',
-      kind: '',
+      name,
+      tech: [...tech, meta?.subtitle ?? ''].filter(Boolean).join(', '),
+      kind,
       start,
       end,
       link: '',
@@ -81,9 +86,9 @@ export function resumeFromProfile(profile: Profile): Resume {
   return r;
 }
 
-/** "Backend Intern — Valeo", "Backend Intern at Valeo", "Backend Intern, Valeo". */
+/** "Backend Intern — Valeo", "Backend Intern · Valeo", "Backend Intern at Valeo", "Backend Intern, Valeo". */
 function splitGroup(group: string): [string, string] {
-  const m = /^(.*?)\s+(?:—|–|-|at|@|\|)\s+(.*)$/i.exec(group) ?? /^(.*?),\s+(.*)$/.exec(group);
+  const m = /^(.*?)\s+(?:—|·|–|-|at|@|\|)\s+(.*)$/i.exec(group) ?? /^(.*?),\s+(.*)$/.exec(group);
   return m ? [(m[1] ?? '').trim(), (m[2] ?? '').trim()] : [group, ''];
 }
 

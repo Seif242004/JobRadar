@@ -3,12 +3,14 @@ import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { applicationsApi, nextStatuses, type Application, type ApplicationStatus } from '@/api/applications';
 import { labelOf, type CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
+import { Button } from '@/components/ui/Button';
 import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
+import { applicationsCsv, saveFile } from '@/features/settings/exportData';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { messageOf } from '@/lib/http/errors';
@@ -140,6 +142,22 @@ export function Tracker() {
     retrying: retry.isPending && retry.variables === a.id,
   });
 
+  const hintAndTable = (hint: string) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm text-ink-3">{hint}</p>
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="download"
+        onClick={() => {
+          const day = new Date().toISOString().slice(0, 10);
+          saveFile(`jobradar-applications-${day}.csv`, applicationsCsv(tracked), 'text/csv');
+        }}
+      >
+        {t.asSpreadsheet}
+      </Button>
+    </div>
+  );
   const none = q !== '' && [...byStatus.values()].every((items) => items.length === 0);
   const find = (
     <>
@@ -187,7 +205,7 @@ export function Tracker() {
     return (
       <div className="flex flex-col gap-6">
         {find}
-        {!none && <p className="text-sm text-ink-3">{t.stageHint}</p>}
+        {!none && hintAndTable(t.stageHint)}
         {running.map(stage)}
         {over > 0 && (
           // Open while it holds the only results, so a search never ends on a closed drawer.
@@ -206,7 +224,7 @@ export function Tracker() {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {find}
-      <p className="text-sm text-ink-3">{t.dragHint}</p>
+      {hintAndTable(t.dragHint)}
       <Suspense fallback={<Skeleton className="h-64" />}>
         <Board columns={COLUMNS} byStatus={byStatus} cardProps={cardProps} onDrop={onDrop} />
       </Suspense>

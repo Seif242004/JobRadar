@@ -5,7 +5,8 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import { reloadOnNewRelease } from '@/app/newRelease';
 import { applicationsCsv } from '@/features/settings/exportData';
 import { listVersions, removeVersion } from '@/features/resume/library';
-import { sampleResume } from '@/features/resume/model';
+
+import { sampleResume } from '@/features/resume/samples';
 import { saveResume } from '@/features/resume/storage';
 import { withScheme } from '@/features/share/sharedLink';
 import { clearDrafts } from '@/lib/useDraft';
@@ -109,6 +110,7 @@ it('brings a removed CV back with Undo, in its place', async () => {
 
 it('leaves the page alone when a letter is pressed in front of a dialog', async () => {
   signInDemo();
+  saveResume(sampleResume('TECH'));
   const user = userEvent.setup();
   const { router } = renderRoute('/cv');
   await user.click(await screen.findByRole('button', { name: 'Add a CV' }));

@@ -1,3 +1,4 @@
+import { useFieldWords } from '@/features/onboarding/useFieldWords';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useCallback,
@@ -41,6 +42,7 @@ const turnAction =
   'inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 text-sm text-ink-3 hover:bg-raised hover:text-ink pointer-coarse:min-h-11';
 
 export function CopilotPage() {
+  const words = useFieldWords();
   const { conversationId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -159,7 +161,7 @@ export function CopilotPage() {
   const track = profile.data?.tracks[0]?.name;
   const suggestions =
     mode === 'CV_BUILDER'
-      ? t.cvBuilderSuggestions
+      ? words.aboutMe
       : postingId
         ? t.jobSuggestions
         : [track ? fmt(t.suggestTrack, { track }) : t.suggestToday, ...t.suggestions];

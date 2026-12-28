@@ -17,6 +17,8 @@ public enum NotificationKind {
     WARM_BATCH(EnumSet.of(ChannelKind.NTFY, ChannelKind.TELEGRAM, ChannelKind.WEB_PUSH), true),
     /** A job the user saved closes within two days. */
     SAVED_CLOSING(EnumSet.of(ChannelKind.NTFY, ChannelKind.TELEGRAM, ChannelKind.WEB_PUSH), true),
+    /** An interview the user planned is within a day. Theirs to miss, so it never waits behind the push cap. */
+    INTERVIEW(EnumSet.of(ChannelKind.NTFY, ChannelKind.TELEGRAM, ChannelKind.WEB_PUSH), false),
     /** The morning summary; one per day, so it does not count towards the push cap. */
     DIGEST(EnumSet.allOf(ChannelKind.class), false),
     /** The copilot (or the user) proposed an application that waits for approval. */

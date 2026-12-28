@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { resume as resumeText } from '@/i18n/resume';
 import { linkBoxes } from './pdfText';
-import type { OriginalFile } from './originalFile';
 
-const t = resumeText.original;
+const t = resumeText.pages;
 
 interface PageView {
   width: number;
@@ -12,14 +11,9 @@ interface PageView {
 }
 
 /**
- * The uploaded PDF drawn page by page, exactly as the file has it, with its hyperlinks clickable
- * on top. pdf.js loads only when a CV from a file is shown.
+ * A PDF drawn page by page, exactly as the file has it, with its hyperlinks clickable on top. pdf.js
+ * loads only when a CV is shown.
  */
-export function OriginalPdf({ file }: { file: OriginalFile }) {
-  return <PdfPages bytes={file.bytes} label={t.label} />;
-}
-
-/** Any PDF drawn page by page (the uploaded CV, a tailored CV), links clickable on top. */
 export function PdfPages({ bytes, label }: { bytes: ArrayBuffer; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<PageView[]>([]);

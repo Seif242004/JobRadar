@@ -107,6 +107,9 @@ export function HoldButton({
   );
 }
 
+/** The menu's w-56, in pixels at the usual text size. */
+const MENU_WIDTH = 224;
+
 export interface MenuItem {
   id: string;
   label: string;
@@ -135,6 +138,8 @@ export function OverflowMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [upward, setUpward] = useState(false);
+  // Where the menu starts from the button's left edge, so that it stays inside a narrow screen.
+  const [left, setLeft] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -172,6 +177,11 @@ export function OverflowMenu({
           // Near the bottom of the screen the menu opens upward, and grows from the button's top edge.
           const box = button.current?.getBoundingClientRect();
           setUpward(box ? box.bottom > window.innerHeight - 60 - items.length * 48 : false);
+          if (box) {
+            const wanted = align === 'right' ? box.right - MENU_WIDTH : box.left;
+            const most = document.documentElement.clientWidth - MENU_WIDTH - 8;
+            setLeft(Math.max(8, Math.min(wanted, most)) - box.left);
+          }
           setOpen((o) => !o);
         }}
         className={cn(
@@ -193,9 +203,8 @@ export function OverflowMenu({
           className={cn(
             'pop-origin absolute z-40 w-56 rounded-md border border-line-strong bg-surface p-1.5 shadow-[var(--shadow-overlay)]',
             upward ? 'bottom-12' : 'top-12',
-            align === 'right' ? 'right-0' : 'left-0',
           )}
-          style={{ ['--origin' as string]: `${upward ? 'bottom' : 'top'} ${align}` }}
+          style={{ left, ['--origin' as string]: `${upward ? 'bottom' : 'top'} ${align}` }}
         >
           {items.map((item) => (
             <button

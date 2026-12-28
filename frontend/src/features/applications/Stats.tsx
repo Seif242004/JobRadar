@@ -11,6 +11,8 @@ import { fmt } from '@/i18n/fmt';
 import { formatDate } from '@/lib/time';
 
 const t = en.applications;
+/** Under this many, a percentage says more than the numbers do: one answer out of one is not "100%". */
+const FEW = 5;
 
 export function Stats() {
   const stats = useQuery({
@@ -25,20 +27,25 @@ export function Stats() {
       {s.sent === 0 && <p className="max-w-prose text-ink-2">{t.statsEmpty}</p>}
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
-          { label: t.sent, value: String(s.sent) },
+          { label: t.sent, value: String(s.sent), note: '' },
           {
             label: t.responseRate,
             value: s.sent === 0 ? t.noRateYet : `${Math.round(s.responseRate * 100)}%`,
+            note: s.sent === 0 ? '' : fmt(t.answered, { n: s.responses, of: s.sent }),
           },
           {
             label: fmt(t.interviews, { days: s.interviewWindowDays }),
             value: String(s.interviewsWithin21Days),
+            note: '',
           },
-          { label: t.approvalsToday, value: `${s.approvedToday} / ${s.dailyCap}` },
+          { label: t.approvalsToday, value: `${s.approvedToday} / ${s.dailyCap}`, note: '' },
         ].map((item) => (
           <Panel as="div" key={item.label} className="flex flex-col justify-between gap-1 p-4 sm:p-5">
             <dt className="text-sm text-ink-2">{item.label}</dt>
-            <dd className="font-display text-2xl font-semibold figure sm:text-3xl">{item.value}</dd>
+            <dd className="flex flex-wrap items-baseline gap-x-2 font-display text-2xl font-semibold figure sm:text-3xl">
+              {item.value}
+              {item.note && <span className="font-sans text-sm font-normal text-ink-3">{item.note}</span>}
+            </dd>
           </Panel>
         ))}
       </dl>
@@ -75,9 +82,13 @@ export function Stats() {
             <tbody className="figure">
               {s.bySource.map((row) => (
                 <tr key={row.key} className="border-t border-line">
-                  <td className="py-1.5">{plainSourceName(row.key)}</td>
+                  <td className="py-1.5 font-sans">{plainSourceName(row.key)}</td>
                   <td className="py-1.5 text-right">{row.sent}</td>
-                  <td className="py-1.5 text-right">{Math.round(row.responseRate * 100)}%</td>
+                  <td className="py-1.5 text-right">
+                    {row.sent < FEW
+                      ? fmt(t.answered, { n: row.responses, of: row.sent })
+                      : `${Math.round(row.responseRate * 100)}%`}
+                  </td>
                 </tr>
               ))}
             </tbody>

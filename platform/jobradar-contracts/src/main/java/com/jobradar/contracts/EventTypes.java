@@ -6,6 +6,7 @@ import com.jobradar.contracts.events.ApplicationSent;
 import com.jobradar.contracts.events.ApplicationStatusChanged;
 import com.jobradar.contracts.events.CvTailored;
 import com.jobradar.contracts.events.FeedbackRecorded;
+import com.jobradar.contracts.events.InterviewSoon;
 import com.jobradar.contracts.events.MatchScored;
 import com.jobradar.contracts.events.PostingClosed;
 import com.jobradar.contracts.events.PostingIngested;
@@ -34,6 +35,7 @@ public final class EventTypes {
             Map.entry(ApplicationProposed.TYPE, ApplicationProposed.class),
             Map.entry(ApplicationApproved.TYPE, ApplicationApproved.class),
             Map.entry(ApplicationSent.TYPE, ApplicationSent.class),
+            Map.entry(InterviewSoon.TYPE, InterviewSoon.class),
             Map.entry(ApplicationStatusChanged.TYPE, ApplicationStatusChanged.class));
 
     private EventTypes() {}

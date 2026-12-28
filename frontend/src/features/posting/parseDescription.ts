@@ -20,7 +20,11 @@ function isHeading(line: string): boolean {
 export function parseDescription(text: string): DescriptionBlock[] {
   const blocks: DescriptionBlock[] = [];
   let paragraph: string[] = [];
+  const titles = new Set<string>();
   const flush = () => {
+    const [only, ...more] = paragraph;
+    if (only && more.length === 0 && /^\p{Lu}[^.!?,;]*\??$/u.test(only) && only.split(/\s+/).length <= 7)
+      titles.add(only);
     if (paragraph.length) blocks.push({ kind: 'paragraph', text: paragraph.join(' ') });
     paragraph = [];
   };
@@ -44,5 +48,10 @@ export function parseDescription(text: string): DescriptionBlock[] {
     }
   }
   flush();
-  return blocks;
+  // "What you will do" right above a list names it, also without a colon.
+  return blocks.map((b, i) =>
+    b.kind === 'paragraph' && blocks[i + 1]?.kind === 'list' && titles.has(b.text)
+      ? { kind: 'heading', text: b.text }
+      : b,
+  );
 }

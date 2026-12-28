@@ -58,6 +58,10 @@ public class Application {
     @Column(name = "interview_at")
     private Instant interviewAt;
 
+    /** The interview time the user has already been reminded of. */
+    @Column(name = "interview_reminded_for")
+    private Instant interviewRemindedFor;
+
     @Column(name = "posting_title")
     private String postingTitle;
 
@@ -192,6 +196,15 @@ public class Application {
 
     public void planInterview(Instant at) {
         interviewAt = at;
+    }
+
+    /** The planned time needs no (further) reminder. */
+    public void interviewReminded() {
+        interviewRemindedFor = interviewAt;
+    }
+
+    public boolean interviewReminderDue() {
+        return status == ApplicationStatus.INTERVIEW && interviewAt != null && !interviewAt.equals(interviewRemindedFor);
     }
 
     /** The email left through the sender; {@code messageId} is the provider's id for it. */

@@ -8,10 +8,15 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Field, Select, Textarea } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
+import { useToast } from '@/components/ui/toastContext';
+import { en } from '@/i18n/en';
 import { resume as resumeText } from '@/i18n/resume';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { analyze, type Check } from './ats';
+import { asWritten } from './tailor';
+import { addSkill } from './addSkill';
+import { withRead } from './model';
 import { useResume } from './storage';
 
 const t = resumeText.ats;
@@ -33,7 +38,8 @@ export function AtsTab({
   /** Actions for the picked match, shown under the picker (Tailor my CV for this job). */
   pickedActions?: (postingId: string) => ReactNode;
 }) {
-  const [resume] = useResume();
+  const toast = useToast();
+  const [resume, setResume] = useResume();
   const [job, setJob] = useState('');
   const [picked, setPicked] = useState(postingId ?? '');
   const deferredJob = useDeferredValue(job);
@@ -67,6 +73,20 @@ export function AtsTab({
       />
     );
   }
+
+  // As the job writes them: "SAP", not the "sap" they are compared by.
+  const spelled = (term: string) => asWritten(term, deferredJob);
+  const add = (term: string) => {
+    const before = resume;
+    const next = addSkill(resume, term, deferredJob);
+    if (!setResume(withRead(next, resume))) {
+      toast.show(resumeText.saveFailed, 'error', { durationMs: 10000 });
+      return;
+    }
+    toast.show(fmt(t.added, { skill: spelled(term) }), 'success', {
+      action: { label: en.app.undo, onClick: () => setResume(before) },
+    });
+  };
 
   const ranked = [...report.checks].sort((a, b) => b.weight * (1 - b.score) - a.weight * (1 - a.score));
   const toFix = ranked.filter((c) => c.fixes.length > 0);
@@ -104,13 +124,13 @@ export function AtsTab({
         {picked && posting.isSuccess && !posting.data.description && (
           <p className="text-sm text-warm">{t.noDescription}</p>
         )}
-        <Field label={t.job} hint={t.jobHint}>
-          <Textarea rows={12} value={job} onChange={(e) => setJob(e.target.value)} className="min-h-48" />
+        <Field label={matches.data?.items.length ? t.jobOr : t.job} hint={t.jobHint}>
+          <Textarea rows={7} value={job} onChange={(e) => setJob(e.target.value)} />
         </Field>
       </div>
 
       <div className="flex flex-col gap-4" aria-live="polite">
-        <Panel className="grid grid-cols-3 divide-x divide-line">
+        <Panel className={cn('grid divide-x divide-line', report.keywordScore !== null && 'grid-cols-3')}>
           <Score
             label={report.keywordScore === null ? t.scoreFormatOnly : t.score}
             value={report.score}
@@ -118,8 +138,13 @@ export function AtsTab({
             tone={bandTone[scoreBand]}
             big
           />
-          <Score label={t.keywords} value={report.keywordScore} />
-          <Score label={t.format} value={report.formatScore} />
+          {/* Without a job the score is the format's own, so showing its parts would say it twice. */}
+          {report.keywordScore !== null && (
+            <>
+              <Score label={t.keywords} value={report.keywordScore} />
+              <Score label={t.format} value={report.formatScore} />
+            </>
+          )}
         </Panel>
 
         <Panel className="p-4 md:p-5">
@@ -132,8 +157,15 @@ export function AtsTab({
                 title={`${t.missing} (${missing.length})`}
                 items={missing.map((k) => k.term)}
                 found={false}
+                onAdd={add}
+                nameOf={spelled}
               />
-              <KeywordList title={`${t.found} (${found.length})`} items={found.map((k) => k.term)} found />
+              <KeywordList
+                title={`${t.found} (${found.length})`}
+                items={found.map((k) => k.term)}
+                found
+                nameOf={spelled}
+              />
               <p className="text-sm text-ink-3 sm:col-span-2">
                 {missing.length ? t.missingHint : t.allFound}
               </p>
@@ -142,11 +174,17 @@ export function AtsTab({
         </Panel>
 
         <Panel className="overflow-hidden">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 md:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-5">
             <h2 className="text-lg font-semibold">{t.fixes}</h2>
-            <span className="text-sm text-ink-3">
-              {fmt(t.words, { n: report.words, b: report.bulletCount })}
-            </span>
+            {toFix.length > 0 ? (
+              <Button size="sm" onClick={onOpenEditor}>
+                {t.fixInStudio}
+              </Button>
+            ) : (
+              <span className="text-sm text-ink-3">
+                {fmt(t.words, { n: report.words, b: report.bulletCount })}
+              </span>
+            )}
           </div>
           {toFix.length === 0 ? (
             <p className="border-t border-line px-4 py-4 text-sm text-ink-2 md:px-5">{t.allGood}</p>
@@ -194,7 +232,20 @@ function Score({
   );
 }
 
-function KeywordList({ title, items, found }: { title: string; items: string[]; found: boolean }) {
+function KeywordList({
+  title,
+  items,
+  found,
+  onAdd,
+  nameOf,
+}: {
+  title: string;
+  items: string[];
+  found: boolean;
+  /** Puts a missing skill in the CV, when the person says they have it. */
+  onAdd?: (term: string) => void;
+  nameOf: (term: string) => string;
+}) {
   return (
     <div>
       <h3 className="mb-1.5 text-sm font-medium text-ink-2">{title}</h3>
@@ -205,7 +256,17 @@ function KeywordList({ title, items, found }: { title: string; items: string[]; 
           {items.map((k) => (
             <li key={k} className="flex items-center gap-2 text-sm">
               <Icon name={found ? 'check' : 'x'} size={14} className={found ? 'text-success' : 'text-hot'} />
-              {k}
+              <span className="min-w-0 flex-1">{nameOf(k)}</span>
+              {onAdd && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={fmt(t.haveLabel, { skill: nameOf(k) })}
+                  onClick={() => onAdd(k)}
+                >
+                  {t.have}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

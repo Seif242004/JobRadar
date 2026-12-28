@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi, type Posting } from '@/api/ingestion';
 import { levelOf, matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
@@ -18,7 +18,11 @@ import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
+import { resume as resumeText } from '@/i18n/resume';
 import { cv as cvText } from '@/i18n/cv';
+import { coverLetter as letterText } from '@/i18n/coverLetter';
+import { formFill as formText } from '@/i18n/formFill';
+import { interview as interviewText } from '@/i18n/interview';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
@@ -29,11 +33,12 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { knownMatch } from '@/features/matches/knownMatch';
 import { countMark, editMatches, settled } from '@/features/matches/matchCache';
 import { useMatchActions } from '@/features/matches/useMatchActions';
-import { useHideCompany } from '@/features/matches/hiddenCompanies';
+import { languageIn, useHide } from '@/features/matches/hiddenCompanies';
 import { markOpened } from '@/features/matches/opened';
 import { useTailor } from '@/features/cv-studio/useTailor';
 import { useKeys } from '@/features/help/shortcuts';
-import { useCanTailorLocally } from '@/features/resume/library';
+import { useCanTailorLocally, useCvLibrary, versionName } from '@/features/resume/library';
+import { rankVersions, type JobForTailoring } from '@/features/resume/tailor';
 import { TailorDialog } from '@/features/resume/TailorDialog';
 import { ColdEmailDialog } from '@/features/coldEmail/ColdEmailDialog';
 import { ApplicationProgress } from './ApplicationProgress';
@@ -45,8 +50,20 @@ import { ScoreBreakdown } from './ScoreBreakdown';
 import { shareJob, shareUrl } from './share';
 import { addDeadline } from './calendar';
 import { neighbours, placeBefore } from './trail';
+import { yearsAsked } from './yearsAsked';
+import { languagesAsked, licenceAsked, militaryAsked, shiftsAsked } from './asks';
 
 const t = en.posting;
+
+const CoverLetterDialog = lazy(() =>
+  import('@/features/coverLetter/CoverLetterDialog').then((m) => ({ default: m.CoverLetterDialog })),
+);
+const FormFillDialog = lazy(() =>
+  import('@/features/formFill/FormFillDialog').then((m) => ({ default: m.FormFillDialog })),
+);
+const InterviewDialog = lazy(() =>
+  import('@/features/interview/InterviewDialog').then((m) => ({ default: m.InterviewDialog })),
+);
 
 /** Keyed by the job, so "Next job" starts a fresh page: no dialog or half-asked question carries over. */
 export function PostingPage() {
@@ -138,6 +155,13 @@ function Job({ postingId }: { postingId: string }) {
   const tailorLocally = useCanTailorLocally();
   const [tailoringHere, setTailoringHere] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [lettering, setLettering] = useState(false);
+  const [filling, setFilling] = useState(false);
+  // In the address, so the next-interview card and a reminder can open it straight away.
+  const [params, setParams] = useSearchParams();
+  const practising = params.has('practise');
+  const practise = (on: boolean) =>
+    setParams(on ? { practise: '1' } : {}, { replace: true, preventScrollReset: true });
   const bar = useActionBar<HTMLDivElement>(!wide);
   // This page has no Page frame, so it names the tab, the history entry and the app switcher itself.
   const shownJob = posting.data ?? knownMatch(queryClient, postingId);
@@ -161,7 +185,7 @@ function Job({ postingId }: { postingId: string }) {
     },
   });
 
-  const hideCompany = useHideCompany();
+  const hideAll = useHide();
   const share = async (job: Posting) => {
     try {
       if ((await shareJob(job)) === 'copied') toast.show(t.linkCopied, 'success');
@@ -193,6 +217,7 @@ function Job({ postingId }: { postingId: string }) {
   }
 
   const p = posting.data;
+  const language = languageIn(p?.title);
   // Until the job itself arrives, its card says enough to open the page with.
   const known = p ? undefined : knownMatch(queryClient, postingId);
   const job = p
@@ -305,9 +330,26 @@ function Job({ postingId }: { postingId: string }) {
                   },
                 ]
               : []),
+            { id: 'practise', label: interviewText.menu, icon: 'clock', onSelect: () => practise(true) },
+            { id: 'cover-letter', label: letterText.menu, icon: 'pen', onSelect: () => setLettering(true) },
+            { id: 'form', label: formText.menu, icon: 'list', onSelect: () => setFilling(true) },
             { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
+            ...(language
+              ? [
+                  {
+                    id: 'hide-language',
+                    label: fmt(t.hideWord, { word: language }),
+                    icon: 'eyeOff' as const,
+                    onSelect: () => {
+                      void hideAll('word', language);
+                      goBack();
+                    },
+                    tone: 'danger' as const,
+                  },
+                ]
+              : []),
             ...(p?.companyName
               ? [
                   {
@@ -315,7 +357,7 @@ function Job({ postingId }: { postingId: string }) {
                     label: fmt(t.hideCompany, { company: p.companyName }),
                     icon: 'eyeOff' as const,
                     onSelect: () => {
-                      void hideCompany(p.companyName ?? '');
+                      void hideAll('company', p.companyName ?? '');
                       goBack();
                     },
                     tone: 'danger' as const,
@@ -533,6 +575,21 @@ function Job({ postingId }: { postingId: string }) {
       </div>
 
       <TailorDialog postingId={tailoringHere ? postingId : null} onClose={() => setTailoringHere(false)} />
+      {p && practising && (
+        <Suspense fallback={null}>
+          <InterviewDialog posting={p} pay={m?.salary} open onClose={() => practise(false)} />
+        </Suspense>
+      )}
+      {job && filling && (
+        <Suspense fallback={null}>
+          <BestCvForForm job={job} onClose={() => setFilling(false)} />
+        </Suspense>
+      )}
+      {p && lettering && (
+        <Suspense fallback={null}>
+          <CoverLetterDialog posting={p} open onClose={() => setLettering(false)} />
+        </Suspense>
+      )}
       {p && <ColdEmailDialog posting={p} open={emailing} onClose={() => setEmailing(false)} />}
       <TailoredCvDialog
         cv={viewing}
@@ -554,6 +611,19 @@ function Job({ postingId }: { postingId: string }) {
   );
 }
 
+/** The form's boxes from the CV that covers this job best. */
+function BestCvForForm({ job, onClose }: { job: JobForTailoring; onClose: () => void }) {
+  const versions = useCvLibrary();
+  const best = rankVersions(versions, job)[0]?.version;
+  return (
+    <FormFillDialog
+      resume={best?.resume ?? null}
+      {...(best && { cvName: versionName(best, versions.indexOf(best), resumeText.library.first) })}
+      onClose={onClose}
+    />
+  );
+}
+
 /**
  * The facts people check first (where, how, what level, how fresh): a line or two on a phone, so the
  * description starts higher, and a labelled grid where there is room.
@@ -568,6 +638,17 @@ function JobFacts({ posting: p, pay }: { posting: Posting; pay?: string | null |
   if (p.location) facts.push([f.location, p.location]);
   if (remote) facts.push([f.workStyle, labelOf(en.remote, remote) ?? remote]);
   if (level) facts.push([f.level, labelOf(en.levels, level) ?? level]);
+  const years = yearsAsked(p.description);
+  if (years) facts.push([f.experience, years]);
+  const languages = languagesAsked(p.description);
+  if (languages.length) facts.push([f.languages, languages.join(', ')]);
+  const shifts = shiftsAsked(p.description);
+  if (shifts) facts.push([f.shifts, f.shiftKinds[shifts]]);
+  const also = [
+    militaryAsked(p.description) ? f.military : '',
+    licenceAsked(p.description) ? f.licence : '',
+  ].filter(Boolean);
+  if (also.length) facts.push([f.also, also.join(', ')]);
   if (type) facts.push([f.type, labelOf(en.jobTypes, type) ?? type]);
   const posted = p.postedAt ?? p.firstSeenAt;
   if (posted) facts.push([f.posted, formatAgeSince(posted)]);

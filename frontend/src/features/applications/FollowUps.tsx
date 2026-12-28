@@ -96,20 +96,21 @@ function FollowUpRow({ f }: { f: DueFollowUp }) {
         {f.ghostSuggested && <p className="mt-1 text-sm text-ink-3">{t.ghostHint}</p>}
       </div>
       <div className="flex shrink-0 flex-wrap gap-1">
+        {/* What usually comes next first; on a phone the first two share a row. */}
+        <Button size="sm" icon="pen" onClick={() => setWriting(true)}>
+          {t.followUpMessage.action}
+        </Button>
+        <Button size="sm" variant="ghost" icon="check" loading={done.isPending} onClick={() => done.mutate()}>
+          {t.markDone}
+        </Button>
+        <Button size="sm" variant="ghost" loading={later.isPending} onClick={() => later.mutate()}>
+          {t.later}
+        </Button>
         {f.ghostSuggested && (
           <Button size="sm" variant="ghost" loading={ghost.isPending} onClick={() => ghost.mutate()}>
             {t.markGhosted}
           </Button>
         )}
-        <Button size="sm" variant="ghost" loading={later.isPending} onClick={() => later.mutate()}>
-          {t.later}
-        </Button>
-        <Button size="sm" variant="ghost" icon="pen" onClick={() => setWriting(true)}>
-          {t.followUpMessage.action}
-        </Button>
-        <Button size="sm" icon="check" loading={done.isPending} onClick={() => done.mutate()}>
-          {t.markDone}
-        </Button>
       </div>
       <FollowUpDialog
         about={writing ? { title: f.postingTitle ?? '', company: f.companyName, sentAt: f.sentAt } : null}

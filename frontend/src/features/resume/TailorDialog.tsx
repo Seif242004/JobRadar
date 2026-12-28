@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { ingestionApi } from '@/api/ingestion';
 import { tailoringApi } from '@/api/tailoring';
@@ -9,14 +8,24 @@ import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Select } from '@/components/ui/Field';
+import { useToast } from '@/components/ui/toastContext';
+import { en } from '@/i18n/en';
 import { resume as resumeText } from '@/i18n/resume';
+import { review as reviewText } from '@/i18n/review';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { addSkill } from './addSkill';
+import { review } from './coach/review';
 import { useCvLibrary, versionName, type CvVersionEntry } from './library';
 import { loadOriginalOf, onOriginalChange, type OriginalFile } from './originalFile';
-import { OriginalPdf } from './OriginalPdf';
-import { cvFileName, useRenderedPdf } from './renderPdf';
-import { ResumePreview } from './ResumePreview';
+import { withRead } from './model';
+import { PdfPages } from './PdfPages';
+import type { CvPage } from './page/makePage';
+import { useCvPage } from './page/useCvPage';
+import { cvFileName } from './fileName';
+import { deliverFile } from '@/lib/files/deliver';
+import { WORD_TYPE, wordOf } from './word/writeWord';
+import { saveResume } from './storage';
 import {
   asWritten,
   planRequestOf,
@@ -27,6 +36,9 @@ import {
 } from './tailor';
 
 const t = resumeText.tailor;
+const ats = resumeText.ats;
+/** A CV under this is worth fixing before it is sent anywhere. */
+const WEAK = 80;
 
 /** The person's choice to let the AI read the CV being tailored, remembered on this device. */
 const AI_KEY = 'jobradar.tailor.ai';
@@ -45,6 +57,15 @@ const rememberAi = (on: boolean) => {
   }
 };
 
+const blobs = new WeakMap<CvPage, Blob>();
+/** The page as a file to share; one page gives one file, so a tap never waits for it. */
+function blobOf(page: CvPage | null): Blob | null {
+  if (!page) return null;
+  const blob = blobs.get(page) ?? new Blob([page.bytes], { type: 'application/pdf' });
+  blobs.set(page, blob);
+  return blob;
+}
+
 /**
  * Tailors one of the person's own one-page CVs to a job, on this device. It picks the CV that fits
  * the job best, changes little (skills order, the summary's target, a stronger line from Main), shows
@@ -57,6 +78,7 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
     enabled: postingId !== null,
   });
   const versions = useCvLibrary();
+  const toast = useToast();
   const p = posting.data;
   const job = useMemo<JobForTailoring | null>(
     () =>
@@ -92,40 +114,35 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
     rememberAi(on);
     setAi(on);
   };
+  /** A skill the person says they have goes into the CV itself, so every later job finds it too. */
+  const add = (term: string) => {
+    const before = base?.resume;
+    if (!before || !job) return;
+    const skill = asWritten(term, job.text);
+    if (!saveResume(withRead(addSkill(before, term, job.text), before))) {
+      toast.show(resumeText.saveFailed, 'error', { durationMs: 10000 });
+      return;
+    }
+    toast.show(fmt(ats.added, { skill }), 'success', {
+      action: { label: en.app.undo, onClick: () => saveResume(before) },
+    });
+  };
+  const baseScore = useMemo(() => (base?.resume ? review(base.resume).score : 100), [base]);
   const [view, setView] = useState<'tailored' | 'original'>('tailored');
   const original = useVersionFile(base);
   const nameOf = (v: CvVersionEntry) => versionName(v, versions.indexOf(v), resumeText.library.first);
 
-  // Printing names the PDF after the page title, so it reads "Name - Company" in the save dialog.
-  const print = () => {
-    const previous = document.title;
-    document.title = [tailored?.resume.name, p?.companyName].filter(Boolean).join(' - ') || previous;
-    const restore = () => {
-      document.title = previous;
-      window.removeEventListener('afterprint', restore);
-    };
-    window.addEventListener('afterprint', restore);
-    window.print();
-  };
-  const printOriginal = () => {
-    setView('original');
-    // The print copy follows the view, so wait for it to switch before printing.
-    requestAnimationFrame(() => print());
-  };
-  // Both PDFs are made as soon as the CV is on screen, so a tap can open the iPhone share sheet.
+  // Both PDFs are made as soon as the CV is on screen, so a tap can open the iPhone share sheet. The
+  // tailored one keeps the look of the person's own file, with only the changed lines set anew.
   const tailoredName = cvFileName(tailored?.resume.name, p?.companyName);
-  const tailoredPdf = useRenderedPdf(tailored?.resume, tailoredName);
-  const baseName = cvFileName(base?.resume.name, 'CV');
-  const basePdf = useRenderedPdf(original ? null : base?.resume, baseName);
-  const originalBlob = useMemo(
-    () => (original ? new Blob([original.bytes], { type: original.type || 'application/pdf' }) : null),
-    [original],
+  const drawn = useMemo(
+    () => (tailored && base?.resume ? withRead(tailored.resume, base.resume) : null),
+    [tailored, base],
   );
-  const loadFrom = (q: typeof tailoredPdf) => async () => {
-    const r = await q.refetch();
-    if (!r.data) throw r.error ?? new Error('no PDF');
-    return r.data;
-  };
+  const tailoredPage = useCvPage(drawn, original);
+  const basePage = useCvPage(base?.resume ?? null, original);
+  const baseName = cvFileName(base?.resume.name, 'CV');
+  const shown = view === 'tailored' ? tailoredPage : basePage;
 
   const open = postingId !== null;
   return (
@@ -141,20 +158,33 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               variant="ghost"
               icon="file"
               title={t.useOriginalHint}
-              filename={original?.name ?? baseName}
-              blob={originalBlob ?? basePdf.data}
-              load={originalBlob ? undefined : loadFrom(basePdf)}
-              onFailed={printOriginal}
+              filename={basePage.page?.untouched && original ? original.name : baseName}
+              blob={blobOf(basePage.page)}
+              disabled={!basePage.page}
             >
               {t.useOriginal}
             </PdfButton>
+            <Button
+              variant="ghost"
+              icon="file"
+              aria-label={t.wordLong}
+              onClick={() =>
+                void deliverFile(
+                  new Blob([wordOf(tailored.resume)], { type: WORD_TYPE }),
+                  tailoredName.replace(/\.pdf$/, '.docx'),
+                ).then((how) => {
+                  if (how === 'needs-tap') toast.show(t.again);
+                })
+              }
+            >
+              {t.word}
+            </Button>
             <PdfButton
               variant="primary"
               icon="download"
               filename={tailoredName}
-              blob={tailoredPdf.data}
-              load={loadFrom(tailoredPdf)}
-              onFailed={print}
+              blob={blobOf(tailoredPage.page)}
+              disabled={!tailoredPage.page || tailoredPage.busy}
             >
               {t.download}
             </PdfButton>
@@ -178,7 +208,9 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
           <div className="flex flex-col gap-1">
             <p className="font-medium text-ink">{[p.title, p.companyName].filter(Boolean).join(' · ')}</p>
             <p className="figure text-sm text-ink-2">
-              {fmt(t.coverageChange, { before: tailored.coverageBefore, after: tailored.coverageAfter })}
+              {tailored.coverageBefore === tailored.coverageAfter
+                ? fmt(t.coverageSame, { n: tailored.coverageAfter })
+                : fmt(t.coverageChange, { before: tailored.coverageBefore, after: tailored.coverageAfter })}
             </p>
           </div>
 
@@ -203,6 +235,15 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
             onChange={chooseAi}
           />
 
+          {baseScore < WEAK && (
+            <p className="text-sm text-ink-2">
+              {fmt(t.weak, { score: baseScore })}{' '}
+              <Link to="/cv" className="font-medium text-ink underline underline-offset-2">
+                {t.weakFix}
+              </Link>
+            </p>
+          )}
+
           <Changes changes={tailored.changes} />
 
           {tailored.missing.length > 0 && (
@@ -210,13 +251,25 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               <h3 id="tailor-missing" className="text-sm font-medium text-ink-2">
                 {t.missingTitle}
               </h3>
-              <p className="text-sm text-ink">
-                {tailored.missing
-                  .slice(0, 10)
-                  .map((k) => asWritten(k, job?.text ?? ''))
-                  .join(', ')}
-              </p>
-              <p className="text-sm text-ink-3">{t.missingHint}</p>
+              {base.active ? (
+                <ul className="flex flex-wrap gap-2">
+                  {tailored.missing.slice(0, 10).map((k) => (
+                    <li key={k}>
+                      <Button size="sm" icon="plus" title={ats.have} onClick={() => add(k)}>
+                        {asWritten(k, job?.text ?? '')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink">
+                  {tailored.missing
+                    .slice(0, 10)
+                    .map((k) => asWritten(k, job?.text ?? ''))
+                    .join(', ')}
+                </p>
+              )}
+              <p className="text-sm text-ink-3">{base.active ? t.missingPress : t.missingHint}</p>
             </section>
           )}
 
@@ -245,24 +298,16 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               </button>
             ))}
           </div>
-          {view === 'original' && original ? (
-            <OriginalPdf file={original} />
+          {shown.failed && <p className="text-sm text-ink-3">{reviewText.page.failed}</p>}
+          {shown.page ? (
+            <PdfPages bytes={shown.page.bytes} label={t.view[view]} />
           ) : (
-            <ResumePreview
-              resume={view === 'tailored' ? tailored.resume : base.resume}
-              className="mx-auto w-full max-w-[816px] rounded-sm border border-line"
-            />
+            !shown.failed && (
+              <div className="aspect-[1/1.414] animate-pulse rounded-sm border border-line bg-raised" />
+            )
           )}
         </div>
       )}
-      {open &&
-        tailored &&
-        createPortal(
-          <div className="resume-print-root" aria-hidden="true">
-            <ResumePreview resume={view === 'original' && base ? base.resume : tailored.resume} />
-          </div>,
-          document.body,
-        )}
     </Dialog>
   );
 }

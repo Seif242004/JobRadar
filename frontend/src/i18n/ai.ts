@@ -9,7 +9,8 @@ export const ai = {
   off: 'Off: JobRadar compares your CV with jobs by the words they share, without AI. Matches can be less exact.',
   change:
     'You can change this at any time. Turning it off stops new sending; NVIDIA may keep what it already received under its own terms.',
-  presses: 'Buttons that say AI, such as Fit with AI, say what they send and work only when you press them.',
+  presses:
+    'Buttons that say AI, such as Fit with AI, say what they send, and send nothing until you press them. Fit with AI then stays on until you turn it off.',
   allow: 'Yes, let it read my CV',
   refuse: 'No, keep it off',
   more: 'You can change this under Settings, Privacy.',

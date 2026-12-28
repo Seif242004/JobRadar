@@ -51,11 +51,12 @@ export function ScoreBreakdown({
               return (
                 <li
                   key={s.key}
-                  className="grid grid-cols-[minmax(7rem,10rem)_1fr_auto] items-center gap-3 text-sm"
+                  // On a phone the bar gets a line of its own: beside its label it was too short to compare.
+                  className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[minmax(7rem,10rem)_1fr_auto] sm:gap-3"
                 >
                   <span className="text-ink">{label}</span>
                   <span
-                    className="relative h-2.5 overflow-hidden rounded-full bg-raised"
+                    className="relative order-last col-span-2 h-2.5 overflow-hidden rounded-full bg-raised sm:order-none sm:col-span-1"
                     role="meter"
                     aria-label={label}
                     aria-valuemin={0}

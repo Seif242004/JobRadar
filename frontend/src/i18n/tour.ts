@@ -31,8 +31,8 @@ export const tour = {
     },
     {
       target: 'cv',
-      title: 'CV studio: one CV per job',
-      body: 'Confirm your bullets once, then tailor a version to each job you apply to.',
+      title: 'CV studio: score it, fix it, fit it',
+      body: 'See what costs your CV points and fix it, then fit a version to each job you apply to.',
     },
     {
       target: 'applications',

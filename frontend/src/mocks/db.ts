@@ -7,20 +7,22 @@ import type { Invite, User } from '@/api/identity';
 import type { Source } from '@/api/ingestion';
 import { mockId } from './random';
 import {
-  SEED_CHANNELS,
-  SEED_NOTIFICATION_PREFS,
-  SEED_SUGGESTIONS,
+  STUDENTS,
   seedApplications,
+  seedChannels,
   seedFollowUps,
   seedConversations,
   seedCvVersions,
+  seedNotificationPrefs,
   seedNotifications,
   seedPostings,
   seedProfile,
   seedSources,
+  seedSuggestions,
   type MockPosting,
-  PERSON,
 } from './seed';
+import { chosenField } from './chosenField';
+import type { Student } from './students/types';
 
 /** The in-memory backend behind the MSW handlers. `resetDb()` rebuilds it from the seed. */
 
@@ -28,6 +30,8 @@ export const DEMO_USER_ID = mockId('usr', 1);
 export const INVITE_CODE = 'RADAR-2027';
 
 interface Db {
+  /** Whose JobRadar the demo shows. */
+  cast: Student;
   /** The mock keeps no passwords: any email with a 10+ character password signs in. */
   users: Map<string, User>;
   profiles: Map<string, Profile>;
@@ -58,30 +62,28 @@ interface Db {
 }
 
 function build(): Db {
-  const postings = seedPostings();
-  const applications = seedApplications(postings);
+  const cast = STUDENTS[chosenField()];
+  const postings = seedPostings(cast);
+  const applications = seedApplications(postings, cast);
   const demo = {
     id: DEMO_USER_ID,
     email: 'demo@example.com',
-    displayName: PERSON.name,
+    displayName: cast.person.name,
     // Each demo browser is its own JobRadar install, so its visitor is also its operator.
     roles: ['USER', 'ADMIN'],
     createdAt: new Date().toISOString(),
     lastLoginAt: new Date().toISOString(),
   };
   return {
+    cast,
     users: new Map([[demo.email, demo]]),
-    profiles: new Map([[DEMO_USER_ID, seedProfile(DEMO_USER_ID, true)]]),
+    profiles: new Map([[DEMO_USER_ID, seedProfile(DEMO_USER_ID, true, cast)]]),
     accessTokens: new Map(),
     refreshTokens: new Map(),
     postings,
     feedback: new Map([[postings[2]!.id, 'SAVED']]),
-    suggestions: SEED_SUGGESTIONS.map((s) => ({
-      ...s,
-      flags: [...s.flags],
-      flagDetails: [...s.flagDetails],
-    })),
-    cvVersions: seedCvVersions(postings),
+    suggestions: seedSuggestions(cast),
+    cvVersions: seedCvVersions(postings, cast),
     pendingCv: new Map(),
     applications,
     approvedToday: 2,
@@ -89,11 +91,11 @@ function build(): Db {
     followUps: seedFollowUps(applications),
     telegramBinds: new Map(),
     notifications: seedNotifications(postings),
-    channels: SEED_CHANNELS.map((c) => ({ ...c })),
+    channels: seedChannels(cast),
     sources: seedSources(),
     invites: seedInvites(),
-    notificationPrefs: { ...SEED_NOTIFICATION_PREFS },
-    conversations: new Map(seedConversations(postings).map((c) => [c.summary.id, c])),
+    notificationPrefs: seedNotificationPrefs(cast),
+    conversations: new Map(seedConversations(postings, cast).map((c) => [c.summary.id, c])),
     seq: 1000,
   };
 }
@@ -163,7 +165,7 @@ export const isHidden = (postingId: string) => db.feedback.get(postingId) === 'H
 export function profileFor(userId: string): Profile {
   let p = db.profiles.get(userId);
   if (!p) {
-    p = seedProfile(userId, true);
+    p = seedProfile(userId, true, db.cast);
     db.profiles.set(userId, p);
   }
   return p;

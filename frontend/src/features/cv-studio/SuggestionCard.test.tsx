@@ -2,13 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
-import { SEED_SUGGESTIONS } from '@/mocks/seed';
+import { seedSuggestions } from '@/mocks/seed';
 import { renderWithProviders, signInDemo } from '@/test/render';
 import { SuggestionDiff } from './SuggestionDiff';
 import { SuggestionCard } from './SuggestionCard';
 
-const flagged = SEED_SUGGESTIONS[1]!; // adds "3" and "Kubernetes"
-const plain = SEED_SUGGESTIONS[0]!;
+const flagged = seedSuggestions()[1]!; // adds "3" and "Kubernetes"
+const plain = seedSuggestions()[0]!;
 
 describe('SuggestionDiff', () => {
   it('strikes removed words, highlights added ones and marks flagged terms', () => {
@@ -23,6 +23,18 @@ describe('SuggestionDiff', () => {
     expect([...diff.querySelectorAll('del, ins')].map((n) => n.textContent).join(' ')).not.toContain(
       'transactional',
     );
+  });
+
+  it('shows a line that changed a lot on its own, with the old one under it', () => {
+    const s = {
+      ...plain,
+      originalText: 'Compared the result with 6 peers and wrote a two-page note that explained the gap.',
+      proposedText: 'Compared the result with 6 peers and explained the 12% gap in a two-page note.',
+    };
+    renderWithProviders(<SuggestionDiff suggestion={s} />);
+    const [now, was] = screen.getByTestId('suggestion-diff').querySelectorAll('p');
+    expect(now?.textContent).toBe(s.proposedText);
+    expect(was?.textContent).toContain(s.originalText);
   });
 
   it('renders no marks for a suggestion without flags', () => {

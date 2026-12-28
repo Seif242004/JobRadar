@@ -1,4 +1,7 @@
-import { useState, type SyntheticEvent } from 'react';
+import { review } from './coach/review';
+import type { Resume } from './model';
+import { useFieldWords } from '@/features/onboarding/useFieldWords';
+import { useDeferredValue, useMemo, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OverflowMenu, type MenuItem } from '@/components/ui/Craft';
 import { Dialog } from '@/components/ui/Dialog';
@@ -27,6 +30,7 @@ const t = resumeText.library;
  * the CV edited below. Adding a CV makes it active, so the screen below asks for its file.
  */
 export function CvVersionsBar() {
+  const words = useFieldWords();
   const toast = useToast();
   const versions = useCvLibrary();
   const [dialog, setDialog] = useState<{ mode: 'add' } | { mode: 'rename'; id: string } | null>(null);
@@ -104,7 +108,7 @@ export function CvVersionsBar() {
           >
             <span className="text-sm font-medium">{nameOf(v)}</span>
             <span className="text-xs text-ink-3">
-              {v.kind === 'main' ? t.mainBadge : v.resume ? t.pageBadge : t.empty}
+              {v.kind === 'main' ? t.mainBadge : v.resume ? <PageBadge resume={v.resume} /> : t.empty}
             </span>
           </button>
         ))}
@@ -121,7 +125,7 @@ export function CvVersionsBar() {
       {active?.kind === 'main' ? (
         <p className="text-sm text-ink-3">{t.mainNote}</p>
       ) : (
-        versions.length === 1 && <p className="text-sm text-ink-3">{t.lede}</p>
+        versions.length === 1 && <p className="text-sm text-ink-3">{words.cvLede}</p>
       )}
       {dialog && (
         <VersionDialog
@@ -141,6 +145,13 @@ export function CvVersionsBar() {
   );
 }
 
+/** What a one-page CV scores, so the weak one is easy to spot. */
+function PageBadge({ resume }: { resume: Resume }) {
+  const current = useDeferredValue(resume);
+  const score = useMemo(() => review(current).score, [current]);
+  return fmt(t.pageBadge, { score });
+}
+
 function VersionDialog({
   mode,
   initialName,
@@ -154,6 +165,7 @@ function VersionDialog({
   onClose: () => void;
   onSave: (name: string, kind: CvKind) => Promise<void>;
 }) {
+  const words = useFieldWords();
   const [name, setName] = useState(initialName);
   // The first extra CV is most often the long Main one; after that, more one-page CVs.
   const [kind, setKind] = useState<CvKind>(hasMain ? 'page' : 'main');
@@ -166,7 +178,7 @@ function VersionDialog({
   return (
     <Dialog open onClose={onClose} title={mode === 'add' ? t.addTitle : t.rename}>
       <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
-        <Field label={t.nameLabel} hint={t.nameHint}>
+        <Field label={t.nameLabel} hint={words.cvNameHint}>
           <Input value={name} autoFocus maxLength={40} onChange={(e) => setName(e.target.value)} />
         </Field>
         {mode === 'add' && (

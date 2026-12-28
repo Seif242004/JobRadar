@@ -4,6 +4,7 @@ import { matchingApi } from '@/api/matching';
 import { notificationsApi } from '@/api/notifications';
 import { profileApi } from '@/api/profile';
 import { listVersions } from '@/features/resume/library';
+import { localInput } from '@/lib/time';
 
 /**
  * Everything JobRadar holds about the person, in one readable file: the account, profile and
@@ -36,10 +37,12 @@ const COLUMNS: [string, (a: Application) => string | null | undefined][] = [
   ['Status', (a) => a.status],
   ['Applied by', (a) => a.channel],
   ['Sent', (a) => a.sentAt?.slice(0, 10)],
+  ['Interview', (a) => (a.interviewAt ? localInput(a.interviewAt).replace('T', ' ') : null)],
   ['Added', (a) => a.createdAt.slice(0, 10)],
   ['Last change', (a) => a.updatedAt?.slice(0, 10)],
   ['Link', (a) => a.applyUrl],
-  ['Note', (a) => a.coverNote],
+  ['Cover note', (a) => a.coverNote],
+  ['Your notes', (a) => a.notes],
 ];
 
 /** Quotes every cell, and keeps a spreadsheet from running one that starts like a formula. */

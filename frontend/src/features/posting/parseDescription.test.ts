@@ -31,4 +31,12 @@ describe('parseDescription', () => {
     const text = 'In this role you will work with our product and data teams on the following:';
     expect(parseDescription(text)).toEqual([{ kind: 'paragraph', text }]);
   });
+
+  it('takes a short line right above a list as its heading, also without a colon', () => {
+    const kinds = (text: string) => parseDescription(text).map((b) => b.kind);
+    expect(kinds('What you will do\n\n- Test boards\n- Write reports')).toEqual(['heading', 'list']);
+    // A sentence, or a short line with no list under it, stays text.
+    expect(kinds('You will do many things.\n- Test boards')).toEqual(['paragraph', 'list']);
+    expect(kinds('What you will do\n\nTest boards all day.')).toEqual(['paragraph', 'paragraph']);
+  });
 });

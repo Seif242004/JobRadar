@@ -1,4 +1,4 @@
-import { extractKeywords, mentions, mentionsAny, normalize } from './ats';
+import { coveredByAnother, extractKeywords, mentions, mentionsAny, normalize } from './keywords';
 import type { CvPlan, CvPlanRequest } from '@/api/tailoring';
 import { filled, resumeToText, type Resume, type SkillGroup } from './model';
 
@@ -100,9 +100,10 @@ export function asWritten(term: string, text: string): string {
 export function skillsFor(resume: Resume, job: JobForTailoring): { have: string[]; missing: string[] } {
   const hay = normalize(resumeToText(resume));
   const skills = jobKeywords(job).filter((k) => k.weight >= 2);
+  const terms = skills.map((k) => k.term);
   return {
-    have: skills.filter((k) => mentionsAny(hay, k.term)).map((k) => k.term),
-    missing: skills.filter((k) => !mentionsAny(hay, k.term)).map((k) => k.term),
+    have: terms.filter((k) => mentionsAny(hay, k)),
+    missing: terms.filter((k) => !mentionsAny(hay, k) && !coveredByAnother(job.text, hay, k, terms)),
   };
 }
 
@@ -136,10 +137,11 @@ function separatorOf(items: string): string {
   return ', ';
 }
 
-/** The items of a skills line. A full stop that ends the line is dropped, so it never lands mid-list. */
+/** The items of a skills line. A full stop that ends the line is dropped, so it never lands mid-list.
+ * What stands in brackets belongs to its item: "Excel (Power Query, pivot tables)" is one skill. */
 export function splitItems(items: string): string[] {
   return items
-    .split(/\s*[;,|•]\s*/)
+    .split(/\s*[;,|•]\s*(?![^()]*\))/)
     .map((s) => s.trim().replace(/\.$/, ''))
     .filter(Boolean);
 }

@@ -4,6 +4,7 @@ import type { JobForTailoring } from '@/features/resume/tailor';
 import {
   coldEmailRequestOf,
   guessCompanySite,
+  hasGraduated,
   headlineOf,
   mailtoOf,
   subjectFor,
@@ -99,7 +100,46 @@ describe('templateDraft', () => {
   });
 });
 
+describe('hasGraduated', () => {
+  it('goes by the end written on the degree', () => {
+    const today = new Date(2026, 11, 28);
+    expect(['Jul 2026', '2026', 'June 2025'].map((end) => hasGraduated(end, today))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(
+      ['Jul 2027', '2027 (Expected)', '2026 (Expected)', 'Present', ''].some((end) =>
+        hasGraduated(end, today),
+      ),
+    ).toBe(false);
+    expect(hasGraduated('2026', new Date(2026, 2, 1))).toBe(false);
+  });
+
+  it('calls someone who finished a graduate', () => {
+    const done = cv();
+    done.education[0]!.degree = 'Bachelor of Commerce, Accounting';
+    done.education[0]!.end = 'Jul 2026';
+    expect(headlineOf(done, new Date(2026, 11, 28))).toBe(
+      'Accounting graduate from Nile Institute of Technology',
+    );
+  });
+});
+
 describe('headlineOf', () => {
+  it.each([
+    ['Bachelor of Commerce, Accounting (English Section), Very Good', 'Accounting student'],
+    ['BSc Business Administration, Finance', 'Business Administration (Finance) student'],
+    ['Bachelor of Business Administration, Marketing, GPA 3.4 of 4.0', 'Marketing student'],
+    ['B.Sc. in Mechatronics Engineering', 'Mechatronics Engineering student'],
+    ['Banking and Finance', 'Banking and Finance student'],
+  ])('reads "%s" as %s', (degree, headline) => {
+    const student = cv();
+    student.education[0]!.degree = degree;
+    student.education[0]!.end = '2030';
+    expect(headlineOf(student)).toBe(`${headline} at Nile Institute of Technology`);
+  });
+
   it('prefers the job held now, then the studies', () => {
     const now = cv();
     now.experience[0] = { ...now.experience[0]!, end: 'Present' };

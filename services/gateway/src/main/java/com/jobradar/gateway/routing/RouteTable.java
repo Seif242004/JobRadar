@@ -29,6 +29,7 @@ public final class RouteTable {
             prefix("tailoring-cv", Backend.TAILORING, "/api/cv", "/cv-versions"),
             prefix("tailoring-ats", Backend.TAILORING, "/api/ats", "/ats"),
             exact("tailoring-cv-plan", Backend.TAILORING, "/api/cv-plan", "/cv-plan"),
+            exact("tailoring-cv-line", Backend.TAILORING, "/api/cv-line", "/cv-line"),
             exact("tailoring-cv-render", Backend.TAILORING, "/api/cv-render", "/cv-render"),
             exact("tailoring-cold-email", Backend.TAILORING, "/api/cold-email", "/cold-email"),
             // Google's OAuth redirect carries no JWT; the service checks the state and PKCE verifier.

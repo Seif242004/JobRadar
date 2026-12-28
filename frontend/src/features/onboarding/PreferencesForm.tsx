@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { CAREER_FIELDS, JOB_TYPES, LEVELS, REMOTE_POLICIES } from '@/api/common';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, Field, Input, ToggleGroup } from '@/components/ui/Field';
-import { hiddenCompanies, withoutCompany } from '@/features/matches/hiddenCompanies';
+import {
+  hiddenCompanies,
+  hiddenWords,
+  withoutCompany,
+  withoutWord,
+  withWord,
+} from '@/features/matches/hiddenCompanies';
 import { en } from '@/i18n/en';
 import { onboarding as onboardingText } from '@/i18n/onboarding';
 import { fmt } from '@/i18n/fmt';
@@ -112,6 +118,10 @@ export function PreferencesForm({
         onChange={(maxPostingAgeDays) => onChange({ ...value, maxPostingAgeDays })}
         labelOf={ageLabel}
       />
+      <HiddenWords
+        words={value.excludeKeywords}
+        onChange={(excludeKeywords) => onChange({ ...value, excludeKeywords })}
+      />
       {hidden.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t.hiddenCompanies}</legend>
@@ -157,6 +167,7 @@ function ageLabel(days: number): string {
   if (days === 1) return t.age.day;
   if (days === 7) return t.age.week;
   if (days === 14) return t.age.twoWeeks;
+  if (days === 21) return t.age.threeWeeks;
   if (days === 30) return t.age.month;
   return fmt(t.age.days, { n: days });
 }
@@ -203,5 +214,50 @@ function CapInput({
         onChange(Number.isFinite(n) && text !== '' ? Math.max(1, Math.min(50, Math.round(n))) : value);
       }}
     />
+  );
+}
+
+/** The words that keep a job out by its title. New accounts start with a few, so they have to be seen. */
+function HiddenWords({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
+  const [word, setWord] = useState('');
+  const add = () => {
+    if (!word.trim()) return;
+    onChange(word.split(',').reduce((all, w) => (w.trim() ? withWord(all, w) : all), words));
+    setWord('');
+  };
+  const own = hiddenWords(words);
+  return (
+    <div className="grid gap-2">
+      <Field label={t.hiddenWords} hint={t.hiddenWordsHint}>
+        <Input
+          value={word}
+          maxLength={120}
+          placeholder={t.hiddenWordsExample}
+          onChange={(e) => setWord(e.target.value)}
+          onBlur={add}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault(); // adds the word instead of saving the form
+            add();
+          }}
+        />
+      </Field>
+      {own.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label={t.hiddenWords}>
+          {own.map((w) => (
+            <li key={w}>
+              <Button
+                size="sm"
+                icon="x"
+                aria-label={fmt(t.showWord, { word: w })}
+                onClick={() => onChange(withoutWord(words, w))}
+              >
+                {w}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

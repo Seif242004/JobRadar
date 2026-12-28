@@ -1,5 +1,6 @@
 import type { BulletInput, CvHeader, Profile } from '@/api/profile';
-import { filled, sampleResume, type Resume } from './model';
+import { filled, type Resume } from './model';
+import { everySample } from './samples';
 
 /** The CV's lines as bullets for the bullet bank, which tailoring and matching read from. */
 export function bulletsFromResume(r: Resume): BulletInput[] {
@@ -29,14 +30,18 @@ export function newBullets(r: Resume, profile: Profile | undefined): BulletInput
   return bulletsFromResume(r).filter((b) => !have.has(normal(b.text)));
 }
 
-const SAMPLE_LINES = new Set(bulletsFromResume(sampleResume()).map((b) => normal(b.text)));
+/** Only what a job or project says: "Tools: Excel, SAP" can be anyone's own line. */
+const ownWords = (r: Resume) => bulletsFromResume(r).filter((b) => b.section !== 'SKILL');
+const SAMPLE_LINES = new Set(
+  everySample()
+    .flatMap(ownWords)
+    .map((b) => normal(b.text)),
+);
+const SAMPLE_NAMES = everySample().map((r) => r.name);
 
 /** True while any line is still the template's sample text, which is not the person's own. */
 export function hasTemplateText(r: Resume): boolean {
-  return (
-    r.name.trim() === sampleResume().name ||
-    bulletsFromResume(r).some((b) => SAMPLE_LINES.has(normal(b.text)))
-  );
+  return SAMPLE_NAMES.includes(r.name.trim()) || ownWords(r).some((b) => SAMPLE_LINES.has(normal(b.text)));
 }
 
 /** The CV's header in the profile's shape, to prefill the Header step. */

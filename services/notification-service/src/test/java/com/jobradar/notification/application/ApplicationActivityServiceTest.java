@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import com.jobradar.contracts.events.ApplicationApproved;
 import com.jobradar.contracts.events.ApplicationProposed;
 import com.jobradar.contracts.events.ApplicationSent;
+import com.jobradar.contracts.events.InterviewSoon;
 import com.jobradar.contracts.events.ApplicationStatus;
 import com.jobradar.contracts.events.ApplicationStatusChanged;
 import com.jobradar.contracts.events.ApplyChannel;
@@ -19,6 +20,7 @@ import com.jobradar.notification.application.port.ApplicationViewStore;
 import com.jobradar.notification.application.port.PostingLookup;
 import com.jobradar.notification.domain.NotificationDraft;
 import com.jobradar.notification.domain.NotificationKind;
+import com.jobradar.notification.domain.NotificationPreference;
 import com.jobradar.notification.domain.PostingInfo;
 import com.jobradar.starter.events.IdempotentConsumer;
 import java.time.Instant;
@@ -38,9 +40,10 @@ class ApplicationActivityServiceTest {
     final ApplicationViewStore applications = mock(ApplicationViewStore.class);
     final PostingLookup postings = mock(PostingLookup.class);
     final Notifier notifier = mock(Notifier.class);
+    final PreferencesService preferences = mock(PreferencesService.class);
     final IdempotentConsumer idempotency = mock(IdempotentConsumer.class);
     final ApplicationActivityService service =
-            new ApplicationActivityService(applications, postings, notifier, idempotency, clock);
+            new ApplicationActivityService(applications, postings, notifier, preferences, idempotency, clock);
 
     @BeforeEach
     void setUp() {
@@ -62,6 +65,25 @@ class ApplicationActivityServiceTest {
         service.onApproved(UUID.randomUUID(), new ApplicationApproved(USER, APP, POSTING));
 
         then(applications).should().upsertStatus(APP, USER, POSTING, ApplicationStatus.APPROVED, clock.instant());
+        then(notifier).should(never()).notify(any(), any());
+    }
+
+    @Test
+    void anInterviewIsAnnouncedInTheUsersOwnTimeAndOpensThePractice() {
+        given(preferences.getOrCreate(USER, null)).willReturn(NotificationPreference.defaults(USER, null, clock.instant()));
+        service.onInterviewSoon(UUID.randomUUID(),
+                new InterviewSoon(USER, APP, POSTING, Instant.parse("2026-12-17T09:00:00Z")));
+
+        assertThat(draft().kind()).isEqualTo(NotificationKind.INTERVIEW);
+        assertThat(draft().title()).isEqualTo("Interview Thu 17 Dec at 11:00: Data Intern at Nile");
+        assertThat(draft().link()).isEqualTo("/postings/" + POSTING + "?practise=1");
+    }
+
+    @Test
+    void anInterviewThatIsOverIsNotAnnounced() {
+        service.onInterviewSoon(UUID.randomUUID(),
+                new InterviewSoon(USER, APP, POSTING, Instant.parse("2026-12-16T09:00:00Z")));
+
         then(notifier).should(never()).notify(any(), any());
     }
 

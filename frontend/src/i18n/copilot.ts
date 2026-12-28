@@ -33,11 +33,6 @@ export const copilot = {
     'Prepare me for an interview for this job',
     'What should I ask them in the interview?',
   ],
-  cvBuilderSuggestions: [
-    'I interned at a telecom company as a backend developer',
-    'Help me describe my graduation project',
-    'Turn my course projects into bullets',
-  ],
   welcome:
     'I can search postings, explain scores, tailor CVs and propose applications. I never apply for you.',
   toolRunning: 'Working on it…',
@@ -78,7 +73,7 @@ export const copilot = {
   confirmDrafts: 'Confirm them in CV studio',
   suggestionsCard: '{n} suggested rewrites',
   reviewSuggestions: 'Review them in CV studio',
-  tailoredCard: 'Tailored CV, ATS {n}',
+  tailoredCard: 'Tailored CV, ATS score {n}',
   showDetails: 'Details',
   error: 'The copilot stopped: {detail}',
   noModel:

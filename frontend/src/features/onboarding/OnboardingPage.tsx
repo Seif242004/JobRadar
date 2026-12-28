@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { CAREER_FIELDS, type CareerField } from '@/api/common';
+import type { User } from '@/api/identity';
 import { isActive, profileApi, type CvHeader, type PreferencesInput, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { Field, Input, Select, Textarea, ToggleGroup } from '@/components/ui/Field';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -13,10 +15,12 @@ import { AskForCv } from '@/features/ai/AskForCv';
 import { DraftList } from '@/features/cv-studio/DraftList';
 import type { Resume } from '@/features/resume/model';
 import { StartCv } from '@/features/resume/StartCv';
+import { review } from '@/features/resume/coach/review';
 import { useResume } from '@/features/resume/storage';
 import { headerFromResume } from '@/features/resume/toProfile';
 import { useSaveToBank } from '@/features/resume/useSaveToBank';
 import { chosenFields, starterRoles } from './careerFields';
+import { useFieldWords } from './useFieldWords';
 import { PreferencesForm } from './PreferencesForm';
 import { formToPrefs, prefsToForm } from './prefsForm';
 import { useProfile } from '@/features/matches/useProfile';
@@ -102,7 +106,12 @@ export function OnboardingPage() {
       ) : step === 'preferences' ? (
         <PreferencesStep profile={profile.data} onBack={() => go('header')} onNext={() => go('tracks')} />
       ) : step === 'tracks' ? (
-        <TracksStep profile={profile.data} onBack={() => go('preferences')} onNext={() => go('done')} />
+        <TracksStep
+          profile={profile.data}
+          onGo={go}
+          onBack={() => go('preferences')}
+          onNext={() => go('done')}
+        />
       ) : (
         <DoneStep />
       )}
@@ -160,6 +169,41 @@ function Option({
   );
 }
 
+/** Asked first, because the hints, the sample CV and the starter roles after it follow the answer. */
+function FieldQuestion({ profile }: { profile: Profile }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const prefs = profile.preferences;
+  // An account that has saved neither starts on the server's default, which is not an answer.
+  const [picked, setPicked] = useDraft<CareerField[]>('onboarding.fields', () =>
+    prefs.roles.length > 0 ? chosenFields(prefs.fields) : [],
+  );
+  const save = useMutation({
+    mutationFn: profileApi.saveFields,
+    onSuccess: (saved) => {
+      queryClient.setQueryData<Profile>(qk.profile, (p) => p && { ...p, preferences: saved });
+      sessionStorage.removeItem('jobradar.draft.onboarding.prefs');
+    },
+    onError: (e) => toast.show(messageOf(e), 'error'),
+  });
+  return (
+    <div className="grid gap-1.5">
+      <ToggleGroup
+        label={t.fieldQuestion}
+        options={CAREER_FIELDS}
+        value={picked}
+        onChange={(next) => {
+          if (next.length === 0) return; // one field always stays picked
+          setPicked(next);
+          save.mutate(next);
+        }}
+        labelOf={(f) => en.careerFields[f]}
+      />
+      <p className="text-sm text-ink-3">{t.fieldQuestionHint}</p>
+    </div>
+  );
+}
+
 function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -169,6 +213,8 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const [resume, setResume] = useResume();
   const [replacing, setReplacing] = useState(false);
   const bank = useSaveToBank(resume, profile);
+  const score = useMemo(() => (resume ? review(resume).score : 0), [resume]);
+  const unused = resume && !replacing && !bank.blocked ? bank.pending : 0;
 
   const importV1 = useMutation({
     mutationFn: async (file: File) => {
@@ -196,6 +242,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
 
   return (
     <section className="flex flex-col gap-6" aria-labelledby="cv-step">
+      {profile.preferences.fields && <FieldQuestion profile={profile} />}
       <div>
         <h2 id="cv-step" className="text-2xl font-semibold">
           {t.cvTitle}
@@ -217,6 +264,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
                   projects: resume.projects.length,
                 })}
               </p>
+              <p className="text-sm text-ink-2">{fmt(t.cvScore, { score })}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>
@@ -241,7 +289,9 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
               >
                 {bank.pending === 0
                   ? resumeText.bank.upToDate
-                  : fmt(resumeText.bank.actionCount, { n: bank.pending })}
+                  : fmt(bank.pending === 1 ? resumeText.bank.actionOne : resumeText.bank.actionCount, {
+                      n: bank.pending,
+                    })}
               </Button>
             </div>
           </div>
@@ -293,11 +343,23 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
           />
         </div>
       </details>
-      <DraftList emptyText={t.noDrafts} />
-      <StepNav onNext={onNext} />
+      <DraftList emptyText={resume ? undefined : t.noDrafts} />
+      {/* The radar cannot start without these lines, and pressing only Next used to say so three steps later. */}
+      <StepNav
+        nextLabel={unused > 0 ? fmt(t.useLines, { n: unused }) : undefined}
+        busy={bank.save.isPending}
+        onNext={() => {
+          if (unused > 0) bank.save.mutate(undefined, { onSuccess: onNext });
+          else onNext();
+        }}
+      />
     </section>
   );
 }
+
+/** Without the empty values, so that they do not hide what another place knows. */
+const given = (header: Partial<CvHeader> | null): Partial<CvHeader> =>
+  Object.fromEntries(Object.entries(header ?? {}).filter(([, v]) => v !== null && v !== ''));
 
 function headerToForm(h: Partial<CvHeader> | null | undefined) {
   return {
@@ -320,11 +382,19 @@ function HeaderStep({
   onBack: () => void;
   onNext: () => void;
 }) {
+  const words = useFieldWords();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [imported] = useDraft<Partial<CvHeader> | null>('onboarding.header', () => null);
+  const me = queryClient.getQueryData<User>(qk.me);
+  // What signing up already asked for is not asked again.
   const [form, setForm] = useDraft('onboarding.headerForm', () =>
-    headerToForm({ ...imported, ...profile.header }),
+    headerToForm({
+      fullName: me?.displayName,
+      email: me?.email,
+      ...given(imported),
+      ...given(profile.header),
+    }),
   );
   const [error, setError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -347,8 +417,8 @@ function HeaderStep({
           .map(([label, url]) => ({ label, url })),
         languages: splitList(form.languages),
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
+    onSuccess: (header) => {
+      queryClient.setQueryData<Profile>(qk.profile, (p) => p && { ...p, header });
       onNext();
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
@@ -386,7 +456,7 @@ function HeaderStep({
             onBlur={() => setEmailError(emailProblem(form.email))}
           />
         </Field>
-        <Field label={t.headline} hint={t.headlineHint} className="sm:col-span-2">
+        <Field label={t.headline} hint={words.headlineHint} className="sm:col-span-2">
           <Input {...bind('headline')} />
         </Field>
         <Field label={t.phone}>
@@ -395,7 +465,7 @@ function HeaderStep({
         <Field label={t.location}>
           <Input {...bind('location')} />
         </Field>
-        <Field label={t.links} hint={t.linksHint} className="sm:col-span-2">
+        <Field label={t.links} hint={words.linksHint} className="sm:col-span-2">
           <Textarea rows={3} {...bind('links')} />
         </Field>
         <Field label={t.languages} hint={t.languagesHint} className="sm:col-span-2">
@@ -431,7 +501,7 @@ function emailProblem(email: string): string | null {
 }
 
 const DEFAULT_PREFS: PreferencesInput = {
-  roles: ['Backend Engineer', 'Software Engineer'],
+  roles: [],
   levels: ['INTERN', 'JUNIOR'],
   cities: ['Cairo', 'Alexandria'],
   remote: ['REMOTE', 'HYBRID', 'ONSITE'],
@@ -441,8 +511,6 @@ const DEFAULT_PREFS: PreferencesInput = {
   timezone: deviceZone(),
   dailyApplicationCap: 10,
 };
-
-const STARTER_ROLES = DEFAULT_PREFS.roles.join(', ');
 
 function PreferencesStep({
   profile,
@@ -455,20 +523,23 @@ function PreferencesStep({
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const starters = starterRoles(chosenFields(profile.preferences.fields));
   const [form, setForm] = useDraft('onboarding.prefs', () =>
     prefsToForm(
       profile.preferences.roles.length
         ? profile.preferences
         : {
             ...DEFAULT_PREFS,
+            roles: starters,
             fields: profile.preferences.fields && chosenFields(profile.preferences.fields),
           },
     ),
   );
   const save = useMutation({
     mutationFn: () => profileApi.savePreferences(formToPrefs(form)),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.profile, exact: true });
+    onSuccess: (preferences) => {
+      // The next step starts from these roles, so they must be here before it opens.
+      queryClient.setQueryData<Profile>(qk.profile, (p) => p && { ...p, preferences });
       onNext();
     },
     onError: (e) => toast.show(messageOf(e), 'error'),
@@ -485,7 +556,7 @@ function PreferencesStep({
         value={form}
         onChange={setForm}
         // A fresh account still showing the starter values gets the CV's suggestions filled in.
-        autoFillFromCv={!profile.preferences.roles.length && form.rolesText === STARTER_ROLES}
+        autoFillFromCv={!profile.preferences.roles.length && form.rolesText === starters.join(', ')}
       />
       <StepNav
         onBack={onBack}
@@ -506,15 +577,21 @@ interface TrackForm {
   baseCvId: string; // '' = create one from confirmed bullets
 }
 
+/** Where each thing the server can find missing is filled in. */
+const MISSING_AT: Record<string, Step> = { bullets: 'cv', header: 'header', preferences: 'preferences' };
+
 function TracksStep({
   profile,
+  onGo,
   onBack,
   onNext,
 }: {
   profile: Profile;
+  onGo: (step: Step) => void;
   onBack: () => void;
   onNext: () => void;
 }) {
+  const words = useFieldWords();
   const queryClient = useQueryClient();
   const toast = useToast();
   const examples = starterRoles(chosenFields(profile.preferences.fields).slice(0, 1));
@@ -538,7 +615,7 @@ function TracksStep({
             baseCvId: profile.baseCvs[0]?.id ?? '',
           }));
   const [tracks, setTracks] = useDraft<TrackForm[]>('onboarding.tracks', initial);
-  const [missing, setMissing] = useState<string[]>([]);
+  const [missing, setMissing] = useState<{ text: string; at?: Step }[]>([]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -573,11 +650,13 @@ function TracksStep({
         if (error instanceof ApiError && error.code === 'onboarding-incomplete') {
           const status = await profileApi.onboarding();
           setMissing(
-            status.missing.map((step) =>
-              step === 'bullets'
-                ? fmt(t.missingBullets, { have: status.activeBullets, need: status.requiredBullets })
-                : ((t.missingSteps as Record<string, string>)[step] ?? step),
-            ),
+            status.missing.map((step) => ({
+              text:
+                step === 'bullets'
+                  ? fmt(t.missingBullets, { have: status.activeBullets, need: status.requiredBullets })
+                  : ((t.missingSteps as Record<string, string>)[step] ?? step),
+              at: MISSING_AT[step],
+            })),
           );
           await queryClient.invalidateQueries({ queryKey: qk.profile });
           return false;
@@ -589,7 +668,13 @@ function TracksStep({
     onSuccess: async (completed) => {
       if (!completed) return;
       await queryClient.invalidateQueries({ queryKey: qk.profile });
-      ['onboarding.header', 'onboarding.headerForm', 'onboarding.prefs', 'onboarding.tracks'].forEach((k) => {
+      [
+        'onboarding.header',
+        'onboarding.headerForm',
+        'onboarding.fields',
+        'onboarding.prefs',
+        'onboarding.tracks',
+      ].forEach((k) => {
         sessionStorage.removeItem(`jobradar.draft.${k}`);
       });
       onNext();
@@ -630,7 +715,10 @@ function TracksStep({
               <Field label={t.trackRoles} hint={fmt(t.rolesHint, { examples: examples.join(', ') })}>
                 <Input value={tr.roles} onChange={(e) => update(tr.key, { roles: e.target.value })} />
               </Field>
-              <Field label={t.trackKeywords} hint={onboardingText.languagesHint}>
+              <Field
+                label={t.trackKeywords}
+                hint={fmt(t.trackKeywordsHint, { examples: words.skillsExample })}
+              >
                 <Input value={tr.keywords} onChange={(e) => update(tr.key, { keywords: e.target.value })} />
               </Field>
               {tracks.length > 1 && (
@@ -674,7 +762,18 @@ function TracksStep({
           <p className="font-medium text-ink">{t.incompleteTitle}</p>
           <ul className="mt-2 list-disc pl-5 text-ink-2">
             {missing.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m.text}>
+                {m.text}{' '}
+                {m.at && (
+                  <button
+                    type="button"
+                    className="min-h-6 font-medium text-accent-strong underline underline-offset-2"
+                    onClick={() => onGo(m.at ?? 'cv')}
+                  >
+                    {fmt(t.missingGo, { step: t.steps[m.at] })}
+                  </button>
+                )}
+              </li>
             ))}
           </ul>
         </div>

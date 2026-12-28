@@ -4,38 +4,45 @@ export const landing = {
   nav: 'JobRadar home',
   signIn: 'Sign in',
   tryDemo: 'Try the demo',
+  checkCv: 'Check your CV',
+  checkCvNote:
+    'A CV check gives you a score out of 100 and fixes to press. No account, and your CV stays on your device.',
   createAccount: 'Create an account',
   openRadar: 'Open my radar',
-  eyebrow: 'For students, graduates and early-career engineers',
+  eyebrow: 'For students, graduates and people early in their career',
   heroTitle: 'Catch new jobs while the ink is still wet.',
   heroLede:
     'JobRadar reads job boards, company careers pages and Google for Jobs about every hour, scores each posting against your CV, and has you applying in the first few days, when your odds are best.',
   seeHow: 'See how it works',
-  demoNote: 'The demo runs in your browser with sample jobs. No sign-up needed.',
+  demoNote: 'The demo runs in your browser with sample jobs. No sign-up needed. See it as someone in:',
+  demoAsLabel: 'Open the demo for a field',
   haveInvite: 'Have an invite code?',
   scopeLabel: 'A radar with three new matches near the centre',
   blips: [
     { title: 'Working student, Backend', place: 'Berlin', score: 92 },
-    { title: 'Software Engineering Intern', place: 'Cairo', score: 88 },
-    { title: 'Graduate Programme', place: 'Dubai', score: 81 },
+    { title: 'Audit Associate', place: 'Cairo', score: 88 },
+    { title: 'Junior Automation Engineer', place: '10th of Ramadan', score: 81 },
   ],
   facts: [
     {
       value: 'Job boards + careers pages',
-      label: 'Greenhouse, Lever, Ashby, Workable, SmartRecruiters and more, in one list',
+      label: 'Banks, factories, software houses and big firms with jobs in Egypt, in one list',
     },
     {
       value: 'Student filters',
       label: 'Internships, working-student roles and graduate programmes, by country',
     },
-    { value: 'You approve every send', label: 'Nothing goes to an employer without your yes' },
+    {
+      value: 'A CV score out of 100',
+      label: 'What costs you points, why, and one press to fix what can be fixed',
+    },
   ],
   howTitle: 'How it works',
   howLede: 'Three steps, then it runs on its own every day.',
   how: [
     {
       title: 'Add your CV',
-      body: 'Upload it or build it in a chat. JobRadar turns it into bullets you confirm.',
+      body: 'See its score, what holds it back and the fixes. No CV yet? Start from a page for your field.',
     },
     {
       title: 'Let the radar sweep',
@@ -43,7 +50,7 @@ export const landing = {
     },
     {
       title: 'Apply with a tailored CV',
-      body: 'Tailor your CV to one job, approve the application and track the replies.',
+      body: 'Fit your CV to one job, write the cover letter from it and practise the interview. Nothing is sent without your yes.',
     },
   ],
   insideTitle: 'What you can do inside',
@@ -71,13 +78,13 @@ export const landing = {
       to: '/cv',
       icon: 'file',
       name: 'CV studio',
-      body: 'Your bullets and the CV versions tailored to each job.',
+      body: 'A score with reasons and fixes, a PDF or Word file, and a version for each job.',
     },
     {
       to: '/applications',
       icon: 'briefcase',
       name: 'Applications',
-      body: 'The review queue, the tracker and follow-up reminders.',
+      body: 'Every application by stage, follow-up reminders and the messages to send.',
     },
     {
       to: '/copilot',

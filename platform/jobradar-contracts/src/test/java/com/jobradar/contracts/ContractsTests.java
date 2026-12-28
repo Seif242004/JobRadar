@@ -60,7 +60,7 @@ class ContractsTests {
             assertThat(cls.getSimpleName()).isNotBlank();
             assertThat(type).matches("[a-z]+\\.[a-z-]+");
         });
-        assertThat(EventTypes.all()).hasSize(14);
+        assertThat(EventTypes.all()).hasSize(15);
         assertThat(topics).isEmpty();
     }
 

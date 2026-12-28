@@ -19,17 +19,7 @@ import {
   userIdForRefresh,
 } from './db';
 import { UNREADABLE_HOSTS } from '@/api/ingestion';
-import {
-  BASE_CV_BULLETS,
-  PDF_DRAFTS,
-  PERSON,
-  SEED_BULLETS,
-  TRACKS,
-  seedProfile,
-  seedUsage,
-  toMatch,
-  type MockPosting,
-} from './seed';
+import { seedProfile, seedUsage, toMatch, type MockPosting } from './seed';
 import { SSE_HEADERS, api, currentUser, latency, page, problem, sleep, sseFrame, unauthorized } from './util';
 
 /**
@@ -65,7 +55,7 @@ function authed<P extends Record<string, string> = Record<string, string>>(
 const now = () => new Date().toISOString();
 
 function allMatches() {
-  return db.postings.filter((p) => !isHidden(p.id)).map((p) => toMatch(p, db.feedback));
+  return db.postings.filter((p) => !isHidden(p.id)).map((p) => toMatch(p, db.feedback, db.cast));
 }
 
 const identity: HttpHandler[] = [
@@ -369,22 +359,25 @@ const profile: HttpHandler[] = [
   http.get(
     api(`${P}/preferences/from-cv`),
     authed(({ userId }) => {
-      // The demo CV is a student's, so the demo suggests student roles once it has any lines.
       const hasCv = profileFor(userId).bullets.some((b) => b.status !== 'ARCHIVED');
       return HttpResponse.json(
         hasCv
           ? {
-              roles: ['Java Backend Developer', 'Full-Stack Developer', 'AI Engineer'],
+              roles: db.cast.tracks.map((t) => t.roles[0]),
+              // As profile-service reads it: a graduate looks for a job, a student for work beside their studies.
               levels: ['INTERN', 'JUNIOR'],
-              jobTypes: ['INTERNSHIP', 'WORKING_STUDENT', 'PART_TIME'],
-              stage: 'STUDENT',
-              graduationYear: new Date().getFullYear() + 1,
-              fields: ['TECH'],
-              evidence: {
-                'Java Backend Developer': ['java', 'spring boot', 'postgresql'],
-                'Full-Stack Developer': ['react', 'typescript', 'node.js'],
-                'AI Engineer': ['pytorch', 'machine learning'],
-              },
+              jobTypes: db.cast.graduates.includes('Expected')
+                ? ['INTERNSHIP', 'WORKING_STUDENT', 'PART_TIME']
+                : ['FULL_TIME', 'INTERNSHIP'],
+              stage: db.cast.graduates.includes('Expected') ? 'STUDENT' : 'GRADUATE',
+              graduationYear: Number.parseInt(db.cast.graduates),
+              fields: [db.cast.field],
+              evidence: Object.fromEntries<string[]>(
+                db.cast.tracks.map((t) => [
+                  t.roles[0] ?? t.name,
+                  t.keywords.map((k) => db.cast.skillNames[k] ?? k),
+                ]),
+              ),
             }
           : { roles: [], levels: [], jobTypes: [], stage: 'UNKNOWN', graduationYear: null, evidence: {} },
       );
@@ -546,7 +539,7 @@ const profile: HttpHandler[] = [
       await sleep(mockConfig.latencyMs * 4, request.signal).catch(() => undefined);
       const p = profileFor(userId);
       const existing = new Set(p.bullets.map((b) => b.text.toLowerCase()));
-      const fresh = PDF_DRAFTS.filter((d) => !existing.has(d.text.toLowerCase()));
+      const fresh = db.cast.drafts.filter((d) => !existing.has(d.text.toLowerCase()));
       let position = nextPosition(p);
       const drafts: Bullet[] = fresh.map((d) => ({
         ...d,
@@ -556,10 +549,10 @@ const profile: HttpHandler[] = [
       }));
       p.bullets.push(...drafts);
       const detectedHeader = {
-        fullName: PERSON.name,
-        email: PERSON.email,
+        fullName: db.cast.person.name,
+        email: db.cast.person.email,
         location: 'Cairo, Egypt',
-        headline: 'Computer Engineering student',
+        headline: db.cast.headline,
         links: [],
         education: [],
         languages: [],
@@ -569,7 +562,7 @@ const profile: HttpHandler[] = [
       if (headerUpdated) p.header = { ...p.header, ...detectedHeader };
       return HttpResponse.json({
         drafts,
-        duplicatesSkipped: PDF_DRAFTS.length - fresh.length,
+        duplicatesSkipped: db.cast.drafts.length - fresh.length,
         detectedHeader,
         headerUpdated,
         truncated: false,
@@ -586,16 +579,16 @@ const profile: HttpHandler[] = [
       }
       const p = profileFor(userId);
       const existing = new Set(p.bullets.map((b) => b.text));
-      const added = SEED_BULLETS.filter((b) => !existing.has(b.text));
+      const added = db.cast.bullets.filter((b) => !existing.has(b.text));
       let position = nextPosition(p);
       p.bullets.push(...added.map((b) => ({ ...b, id: nextId('blt'), position: position++ })));
       const headerUpdated = !p.header.fullName;
-      if (headerUpdated) p.header = { ...seedProfile(userId, true).header };
+      if (headerUpdated) p.header = { ...seedProfile(userId, true, db.cast).header };
       return HttpResponse.json({
         applied: true,
         bulletsCreated: added.length,
         draftsCreated: 0,
-        bulletsSkipped: SEED_BULLETS.length - added.length,
+        bulletsSkipped: db.cast.bullets.length - added.length,
         headerUpdated,
         preferencesUpdated: false,
       });
@@ -829,7 +822,9 @@ function matchStats() {
 function matchList(url: URL) {
   const all =
     url.searchParams.get('hidden') === 'true'
-      ? db.postings.filter((p) => db.feedback.get(p.id) === 'HIDDEN').map((p) => toMatch(p, db.feedback))
+      ? db.postings
+          .filter((p) => db.feedback.get(p.id) === 'HIDDEN')
+          .map((p) => toMatch(p, db.feedback, db.cast))
       : allMatches();
   const sort = url.searchParams.get('sort');
   const closes = (m: MockMatch) => (m.deadline ? Date.parse(m.deadline) : 0);
@@ -905,7 +900,7 @@ const matching: HttpHandler[] = [
     authed<{ id: string }>(({ params }) => {
       const p = db.postings.find((x) => x.id === params.id);
       return p
-        ? HttpResponse.json(toMatch(p, db.feedback))
+        ? HttpResponse.json(toMatch(p, db.feedback, db.cast))
         : problem(404, 'not-found', 'This posting is no longer in your matches.');
     }),
   ),
@@ -1037,28 +1032,6 @@ const matching: HttpHandler[] = [
 
 const PDF_HEADERS = { 'Content-Type': 'application/pdf' };
 
-/** Track keywords as a CV would write them. */
-const SKILL_NAMES: Record<string, string> = {
-  java: 'Java',
-  spring: 'Spring Boot',
-  postgresql: 'PostgreSQL',
-  kafka: 'Kafka',
-  python: 'Python',
-  pytorch: 'PyTorch',
-  llm: 'LLMs',
-  nlp: 'NLP',
-  react: 'React',
-  typescript: 'TypeScript',
-  node: 'Node.js',
-};
-
-/** What the summary says the person brings, by track. */
-const TRACK_FOCUS = [
-  'Builds Java and Spring Boot services with Kafka and PostgreSQL, and cares about fast, well-tested APIs.',
-  'Works in Python and PyTorch, with shipped projects in Arabic document reading and retrieval with LLMs.',
-  'Builds React and TypeScript front ends on Spring Boot or Node.js back ends, from database to screen.',
-];
-
 /**
  * The sample person's tailored CV as the server would lay it out. Like the real tailoring, it never
  * rewrites a line: it keeps the version's bullets, puts the ones closest to the job first in each
@@ -1069,8 +1042,8 @@ function tailoredCvRequest(v: CvVersion, userId: string): CvRenderRequest {
   const h = prof.header;
   const posting = db.postings.find((p) => p.id === v.postingId);
   const track = posting ? posting.track % 3 : 0;
-  const keywords: readonly string[] = TRACKS[track]?.keywords ?? [];
-  const skillNames = keywords.map((k) => (SKILL_NAMES[k] ?? k).toLowerCase());
+  const keywords: readonly string[] = db.cast.tracks[track]?.keywords ?? [];
+  const skillNames = keywords.map((k) => (db.cast.skillNames[k] ?? k).toLowerCase());
   const relevance = (b: Bullet) => b.tags.filter((t) => keywords.includes(t)).length * 10 + b.priority;
   const chosen = v.bulletIds
     .map((id) => prof.bullets.find((b) => b.id === id))
@@ -1098,14 +1071,14 @@ function tailoredCvRequest(v: CvVersion, userId: string): CvRenderRequest {
       });
   };
   const sections: CvRenderSection[] = [];
-  const intro = PERSON.summary;
+  const intro = db.cast.person.summary;
   const target = v.postingTitle
     ? ` Looking for a ${v.postingTitle.split(',')[0] ?? v.postingTitle} role${v.companyName ? ` at ${v.companyName}` : ''}.`
     : '';
   sections.push({
     kind: 'lines',
     title: 'Professional Summary',
-    lines: [`${intro} ${TRACK_FOCUS[track] ?? ''}${target}`.trim()],
+    lines: [`${intro} ${db.cast.tracks[track]?.focus ?? ''}${target}`.trim()],
   });
   const education = h.education.map((e) => ({
     title: [e.degree, e.school].filter(Boolean).join(' · '),
@@ -1139,7 +1112,7 @@ function tailoredCvRequest(v: CvVersion, userId: string): CvRenderRequest {
   if (h.languages.length)
     sections.push({ kind: 'lines', title: 'Languages', lines: [h.languages.join('\t')] });
   return {
-    name: h.fullName ?? PERSON.name,
+    name: h.fullName ?? db.cast.person.name,
     contacts: [
       ...[h.location, h.phone, h.email].filter((c): c is string => Boolean(c)).map((text) => ({ text })),
       ...h.links.map((l) => ({ text: l.url.replace(/^https?:\/\//, ''), url: l.url })),
@@ -1166,7 +1139,7 @@ const tailorKeys = new Map<string, string>();
 /** The track's one-page CV bullets the user still has, or all of them when none are left. */
 function baseBullets(active: Bullet[], track: number): string[] {
   const ids = new Set(active.map((b) => b.id));
-  const base = (BASE_CV_BULLETS[track % 3] ?? []).filter((id) => ids.has(id));
+  const base = (db.cast.baseCvBullets[track % 3] ?? []).filter((id) => ids.has(id));
   return base.length > 0 ? base : active.map((b) => b.id);
 }
 
@@ -1185,7 +1158,7 @@ const tailoring: HttpHandler[] = [
       const active = prof.bullets.filter((b) => b.status === 'ACTIVE');
       if (active.length === 0)
         return problem(409, 'no-bullets', 'Add bullets to your profile before tailoring.');
-      const track = TRACKS[p.track];
+      const track = db.cast.tracks[p.track];
       const id = nextId('cv');
       // With latency the service answers 202 and finishes in the background; tests get 201 READY.
       const pending = mockConfig.latencyMs > 0;
@@ -1240,23 +1213,15 @@ const tailoring: HttpHandler[] = [
       return v ? HttpResponse.json(settle(v)) : problem(404, 'not-found', 'CV version not found.');
     }),
   ),
-  // Draws the CV sent to it, as the server does, in the browser.
-  http.post(
-    api('/cv-render'),
-    authed(async ({ request }) => {
-      const raw: Partial<CvRenderRequest> = await readJson(request);
-      if (typeof raw.name !== 'string' || !Array.isArray(raw.sections))
-        return problem(400, 'invalid-cv', 'This is not a CV to draw.');
-      const body = { ...raw, contacts: Array.isArray(raw.contacts) ? raw.contacts : [] } as CvRenderRequest;
-      return new HttpResponse(renderCvPdf(body), {
-        headers: PDF_HEADERS,
-      });
-    }),
-  ),
   // The demo has no AI model, so the tailor dialog shows that and keeps its own rules.
   http.post(
     api('/cv-plan'),
     authed(() => problem(503, 'no-ai', 'No AI model is set up, so the CV is fitted by the built-in rules.')),
+  ),
+  // Nor for one line: CV studio says so, and its own suggestion stays.
+  http.post(
+    api('/cv-line'),
+    authed(() => problem(503, 'no-ai', 'No AI model is set up, so there is no AI wording.')),
   ),
   // Nor for cold e-mails: the dialog writes its own draft from the template.
   http.post(
@@ -1274,8 +1239,10 @@ const tailoring: HttpHandler[] = [
         baseCvId: cv.id,
         name: cv.name,
         score: Math.max(30, Math.min(95, fit - i * 9 + (p?.track === i ? 12 : 0))),
-        matchedKeywords: ['java', 'spring boot', 'postgresql', 'docker'].slice(0, 4 - i),
-        missingKeywords: ['kubernetes', 'grpc', 'redis'].slice(0, 1 + i),
+        matchedKeywords: (db.cast.tracks[i]?.keywords ?? [])
+          .map((k) => (db.cast.skillNames[k] ?? k).toLowerCase())
+          .slice(0, 4 - i),
+        missingKeywords: [...(db.cast.tracks[i]?.missing ?? [])],
       }));
       results.sort((a, b) => b.score - a.score);
       return HttpResponse.json({ postingId: params.postingId, results });
@@ -1508,7 +1475,7 @@ const applications: HttpHandler[] = [
         linkedAt: db.gmailLinked ? new Date(Date.now() - 3 * 86_400_000).toISOString() : null,
         scope: db.gmailLinked ? 'https://www.googleapis.com/auth/gmail.send' : null,
         configured: true,
-        sender: db.gmailLinked ? PERSON.email : null,
+        sender: db.gmailLinked ? db.cast.person.email : null,
       }),
     ),
   ),
@@ -1762,12 +1729,6 @@ const applications: HttpHandler[] = [
   ),
 ];
 
-const LIVE_TITLES = [
-  'New hot match: Junior Backend Engineer at Felucca Mobility',
-  'Apply now: AI Engineer Intern at Siwa Robotics',
-  'Corniche Commerce replied to your application',
-];
-
 /**
  * The demo sends a few live notifications so the bell can be seen working, then stops. Without a cap
  * the count climbed past 9 within minutes and every page load started its own feed.
@@ -1794,7 +1755,7 @@ const notifications: HttpHandler[] = [
               const item: Notification = {
                 id: nextId('ntf'),
                 kind,
-                title: LIVE_TITLES[n % LIVE_TITLES.length] ?? 'New match',
+                title: db.cast.liveTitles[n % db.cast.liveTitles.length] ?? 'New match',
                 body: kind === 'APPLY_NOW' ? 'Fit 88, posted 3 minutes ago.' : null,
                 deepLink: kind === 'REPLY' ? '/applications?tab=tracker' : '/matches?band=TOP',
                 postingId: null,

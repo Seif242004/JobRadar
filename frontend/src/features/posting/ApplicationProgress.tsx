@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Field';
 import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { FollowUpDialog } from '@/features/applications/FollowUpDialog';
+import type { MessageKind } from '@/features/applications/followUpMessage';
 import { useUndoMove } from '@/features/applications/useUndoMove';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
@@ -32,7 +33,7 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
   const toast = useToast();
   const id = useId();
   const undoMove = useUndoMove();
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState<MessageKind | 'waiting' | null>(null);
   // The apply button asks for this already; both read the same answer.
   const tracked = useQuery({
     queryKey: qk.applications.forPosting(postingId),
@@ -65,6 +66,18 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
   const keeps = app.notes !== undefined;
   const lastByHand = steps.length > 1 && steps.at(-1)?.actor === 'USER' && app.status !== 'APPROVED';
   const waiting = app.status === 'SENT' || app.status === 'APPLIED_MANUALLY';
+  const met = app.interviewAt ? Date.parse(app.interviewAt) < Date.now() : false;
+  // The one message each stage calls for.
+  const kind: MessageKind | null =
+    app.status === 'REPLIED'
+      ? 'reply'
+      : app.status === 'INTERVIEW' && met
+        ? 'thanks'
+        : app.status === 'OFFER'
+          ? 'offer'
+          : app.status === 'REJECTED'
+            ? 'feedback'
+            : null;
   return (
     <Panel className="flex flex-col gap-4 p-5" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="font-sans text-base font-semibold tracking-normal">
@@ -128,8 +141,23 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
         </div>
       )}
       {waiting && (
-        <Button size="sm" icon="pen" className="w-fit" onClick={() => setWriting(true)}>
+        <Button size="sm" icon="pen" className="w-fit" onClick={() => setWriting('waiting')}>
           {t.followUp}
+        </Button>
+      )}
+      {app.status === 'OFFER' && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="font-sans text-sm font-medium tracking-normal text-ink">{t.offerTitle}</h3>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink-2">
+            {t.offerChecks.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {kind && (
+        <Button size="sm" icon="pen" className="w-fit" onClick={() => setWriting(kind)}>
+          {words.followUpMessage.kinds[kind].action}
         </Button>
       )}
       {keeps && app.status === 'APPLIED_MANUALLY' && <AppliedOn key={app.sentAt} app={app} />}
@@ -151,11 +179,16 @@ export function ApplicationProgress({ postingId }: { postingId: string }) {
       <FollowUpDialog
         about={
           writing
-            ? { title: app.postingTitle ?? '', company: app.companyName, sentAt: app.sentAt ?? app.createdAt }
+            ? {
+                kind: writing === 'waiting' ? undefined : writing,
+                title: app.postingTitle ?? '',
+                company: app.companyName,
+                sentAt: app.sentAt ?? app.createdAt,
+              }
             : null
         }
         to={app.channel === 'EMAIL' ? (app.target ?? '') : ''}
-        onClose={() => setWriting(false)}
+        onClose={() => setWriting(null)}
       />
     </Panel>
   );

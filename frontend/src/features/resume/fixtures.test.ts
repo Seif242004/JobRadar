@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { resumeToText, type Resume } from './model';
 import { parseResumeText, type ResumeLine } from './parse';
 import { readDoc, type PdfDoc } from './pdfText';
+import datesBeside from './__fixtures__/dates-beside.pdf?inline';
 import denseA from './__fixtures__/dense-a.pdf?inline';
 import denseB from './__fixtures__/dense-b.pdf?inline';
 import drawn from './__fixtures__/drawn-bullets.pdf?inline';
 import jake from './__fixtures__/jake-links.pdf?inline';
+import namesBeside from './__fixtures__/names-beside.pdf?inline';
+import sideColumn from './__fixtures__/side-column.pdf?inline';
 import twoColumn from './__fixtures__/two-column.pdf?inline';
 import word from './__fixtures__/word-export.pdf?inline';
 
@@ -14,6 +17,9 @@ const FILES: Record<string, string> = {
   'word-export.pdf': word,
   'drawn-bullets.pdf': drawn,
   'two-column.pdf': twoColumn,
+  'side-column.pdf': sideColumn,
+  'names-beside.pdf': namesBeside,
+  'dates-beside.pdf': datesBeside,
   'dense-a.pdf': denseA,
   'dense-b.pdf': denseB,
 };
@@ -115,6 +121,72 @@ describe('CV import from real PDFs', () => {
       ['Kafka Order Pipeline', '2025', 1],
     ]);
     expect(r.projects[0]?.link).toBe('https://github.com/lailam/transit-delays');
+  });
+
+  it('a coloured side column with its own line spacing, a name on two lines and spaced-out headings', async () => {
+    const r = await read('side-column.pdf');
+    expect(r).toMatchObject({
+      name: 'Nadine Sherif',
+      headline: 'MARKETING SPECIALIST',
+      email: 'nadine.sherif@example.com',
+      phone: '010 0555 0201',
+      location: 'Nasr City, Cairo',
+    });
+    expect(r.summary).toMatch(/^Creative and hardworking .* reputable company\.$/);
+    expect(r.experience.map((e) => [e.role, e.company, e.end, e.bullets.length])).toEqual([
+      ['Social Media Intern', 'Delta Juice Co.', 'Sep 2025', 2],
+      ['Event Volunteer', 'Nile Youth Forum', 'Mar 2024', 1],
+    ]);
+    expect(r.education[0]).toMatchObject({
+      school: 'Delta University for Arts',
+      degree: 'BA in Mass Communication',
+      start: '2021',
+    });
+    // The dots that rate each skill are no text.
+    expect(r.skills.map((s) => s.items)).toEqual([
+      'Adobe Photoshop, Content Writing, Meta Business Suite, Excel',
+    ]);
+    expect(r.extra.map((x) => [x.heading, x.text])).toEqual([
+      ['Languages', 'Arabic - Native\nEnglish - Fluent'],
+    ]);
+  });
+
+  it('a table with the section names in its first column', async () => {
+    const r = await read('names-beside.pdf');
+    expect(r).toMatchObject({ name: 'Mai Khaled', phone: '0100 555 0166' });
+    expect(r.summary).toBe('Seeking a position in human resources.');
+    expect(r.education[0]).toMatchObject({
+      school: 'Nile Delta Business School',
+      degree: 'BSc Business Administration, HR major',
+      end: 'May 2025',
+    });
+    expect(r.experience.map((e) => [e.role, e.company, e.bullets.length])).toEqual([
+      ['HR Intern', 'Amber Hotels', 2],
+      ['Sales Associate', 'Cotton Shop', 1],
+    ]);
+    expect(r.skills[0]?.items).toBe('MS Office, Google Sheets, Odoo HR');
+  });
+
+  it('dates and levels in a column of their own, read across', async () => {
+    const r = await read('dates-beside.pdf');
+    expect(r).toMatchObject({ name: 'Salma Fathy', phone: '+20 106 555 0188', location: 'Tanta, Egypt' });
+    expect(r.education[0]).toMatchObject({
+      school: 'Tanta Business College',
+      degree: 'BCom Accounting',
+      start: '2020',
+      end: '2024',
+      details: 'GPA 3.4',
+    });
+    expect(
+      r.experience.map((e) => [e.role, e.company, e.location, e.start, e.end, e.bullets.length]),
+    ).toEqual([
+      ['Accountant', 'Gharbia Mills', 'Tanta', '01/2025', 'Present', 3],
+      ['Audit Intern', 'Nile Audit', 'Cairo', '07/2023', '08/2023', 1],
+    ]);
+    expect(r.skills.map((s) => [s.label, s.items])).toEqual([
+      ['Advanced', 'Excel, SAP'],
+      ['Basic', 'Power BI, SQL'],
+    ]);
   });
 
   it('two columns are read one at a time', async () => {

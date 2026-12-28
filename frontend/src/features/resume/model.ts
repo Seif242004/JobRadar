@@ -1,3 +1,4 @@
+import type { CareerField } from '@/api/common';
 import { z } from 'zod';
 
 /**
@@ -54,9 +55,26 @@ export const extraSectionSchema = z.object({ id, heading: text, text });
 export const SECTION_KEYS = ['summary', 'education', 'experience', 'projects', 'skills'] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
-export const resumeSchema = z.object({
+/** What reading the uploaded file showed about its layout. */
+export const layoutSchema = z.object({
+  columns: z.boolean().default(false),
+  picture: z.boolean().default(false),
+  panels: z.boolean().default(false),
+  smallest: z.number().default(10),
+  pages: z.number().default(1),
+  /** No section on the page has a name, so nothing says where one ends. */
+  untitled: z.boolean().default(false),
+  /** The lines above the first section, as written. */
+  header: z.array(z.string()).default([]),
+});
+
+export const DESIGNS = ['standard', 'classic', 'modern'] as const;
+
+const resumeFields = z.object({
   version: z.literal(1).default(1),
   name: text,
+  /** What the person is or wants to be, under the name: "Junior Accountant". */
+  headline: text,
   email: text,
   phone: text,
   location: text,
@@ -75,15 +93,32 @@ export const resumeSchema = z.object({
   /** "pdf" when the CV came from an uploaded file, which stays the original. */
   origin: z.enum(['pdf', 'editor']).default('editor'),
   updatedAt: z.string().nullish(),
+  /** "file" keeps the uploaded file's own look; "clean" sets the CV on JobRadar's plain page. */
+  look: z.enum(['file', 'clean']).default('file'),
+  /** How the clean page is set; missing is the standard one. */
+  design: z.enum(DESIGNS).nullish().catch(null),
+  layout: layoutSchema.nullish(),
+  /** Suggestions the person chose to leave, by id. */
+  skipped: z.array(z.string()).default([]),
+  /** Lines of the file's header that were taken out. */
+  dropped: z.array(z.string()).default([]),
+});
+
+export const resumeSchema = resumeFields.extend({
+  /** The CV as it was read from the file, before any change: what the page is compared with. */
+  read: resumeFields.nullish(),
 });
 
 export type Resume = z.infer<typeof resumeSchema>;
+export type ResumeRead = z.infer<typeof resumeFields>;
 export type Education = z.infer<typeof educationSchema>;
 export type Experience = z.infer<typeof experienceSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type SkillGroup = z.infer<typeof skillGroupSchema>;
 export type ResumeLink = z.infer<typeof linkSchema>;
 export type ExtraSection = z.infer<typeof extraSectionSchema>;
+
+export type Design = (typeof DESIGNS)[number];
 
 /** The list sections, in the order the preview prints them. */
 export const LIST_SECTIONS = ['education', 'experience', 'projects', 'skills'] as const;
@@ -131,10 +166,15 @@ export const emptyProject = (): Project => ({
 });
 export const emptySkillGroup = (): SkillGroup => ({ id: newId('skl'), label: '', items: '' });
 
-export function emptyResume(): Resume {
+/** "Technical Skills" is what an engineer's CV calls them; other fields just say "Skills". */
+const headingsFor = (field: CareerField): Record<string, string> =>
+  field === 'FINANCE' || field === 'BUSINESS' ? { skills: 'Skills' } : {};
+
+export function emptyResume(field: CareerField = 'TECH'): Resume {
   return {
     version: 1,
     name: '',
+    headline: '',
     email: '',
     phone: '',
     location: '',
@@ -145,10 +185,13 @@ export function emptyResume(): Resume {
     projects: [],
     skills: [],
     extra: [],
-    headings: {},
+    headings: headingsFor(field),
     order: [],
     origin: 'editor',
     updatedAt: null,
+    look: 'file',
+    skipped: [],
+    dropped: [],
   };
 }
 
@@ -164,100 +207,6 @@ export function isBlank(r: Resume): boolean {
     r.projects.length === 0 &&
     r.skills.length === 0
   );
-}
-
-/**
- * A sample in the shape of Jake Gutierrez's one-page resume template (MIT licensed): name and
- * contact line, then Education, Experience, Projects and Technical Skills. The person is made up.
- */
-export function sampleResume(): Resume {
-  return {
-    version: 1,
-    name: 'Nour Hassan',
-    email: 'nour.hassan@example.com',
-    phone: '+20 000 000 0000',
-    location: 'Cairo, Egypt',
-    links: [{ label: 'nour-hassan.example.com', url: 'https://nour-hassan.example.com' }],
-    summary: '',
-    education: [
-      {
-        id: newId('edu'),
-        school: 'German University in Cairo',
-        location: 'Cairo, Egypt',
-        degree: 'Bachelor of Science in Computer Engineering, GPA 1.4 (German scale)',
-        start: 'Sep 2022',
-        end: 'Jul 2027',
-        details: 'Relevant coursework: Data Structures, Operating Systems, Databases, Computer Graphics',
-      },
-    ],
-    experience: [
-      {
-        id: newId('exp'),
-        role: 'Software Engineering Intern',
-        company: 'Nile Logistics',
-        team: '',
-        location: 'Cairo, Egypt',
-        start: 'Jun 2026',
-        end: 'Sep 2026',
-        bullets: [
-          'Built a Spring Boot service that tracks 12,000 daily shipments, replacing a nightly batch job and cutting status delays from 24 hours to 5 minutes',
-          'Designed PostgreSQL indexes for the order search page, bringing p95 latency down from 1.8 s to 220 ms',
-          'Added contract tests with Testcontainers to the CI pipeline, catching 9 breaking API changes before release',
-        ],
-      },
-      {
-        id: newId('exp'),
-        role: 'Teaching Assistant, Computer Programming Lab',
-        company: 'German University in Cairo',
-        team: '',
-        location: 'Cairo, Egypt',
-        start: 'Feb 2025',
-        end: 'Present',
-        bullets: [
-          'Lead weekly Java labs for 60 first-year students and grade assignments with an automated JUnit harness',
-          'Wrote 14 debugging exercises now used across all lab groups',
-        ],
-      },
-    ],
-    projects: [
-      {
-        id: newId('prj'),
-        name: 'Orbit Renderer',
-        tech: 'C++, OpenGL, GLSL',
-        kind: '',
-        start: 'Jan 2026',
-        end: 'Mar 2026',
-        link: '',
-        bullets: [
-          'Wrote a deferred renderer with shadow mapping and SSAO that holds 60 fps with 200 dynamic lights',
-          'Profiled draw calls with RenderDoc and batched static meshes, halving frame time on integrated GPUs',
-        ],
-      },
-      {
-        id: newId('prj'),
-        name: 'Course Helper Bot',
-        tech: 'Python, FastAPI, PostgreSQL, React',
-        kind: '',
-        start: 'Oct 2025',
-        end: 'Dec 2025',
-        link: '',
-        bullets: [
-          'Built a web app that answers questions from 300 pages of lecture notes using retrieval and an LLM',
-          'Used by 450 students in its first exam season, with answers citing the slide they came from',
-        ],
-      },
-    ],
-    skills: [
-      { id: newId('skl'), label: 'Languages', items: 'Java, C++, Python, TypeScript, SQL, Luau' },
-      { id: newId('skl'), label: 'Frameworks', items: 'Spring Boot, React, FastAPI, OpenGL' },
-      { id: newId('skl'), label: 'Developer Tools', items: 'Git, Docker, GitHub Actions, Blender, Maya' },
-    ],
-    extra: [],
-    headings: {},
-    order: [],
-    origin: 'editor',
-    updatedAt: null,
-  };
 }
 
 /** Bullets that have text, so blank rows in the editor never reach the preview or the checker. */
@@ -290,6 +239,7 @@ export const companyWithTeam = (company: string, team: string) =>
 export function resumeToText(r: Resume): string {
   const lines: string[] = [
     r.name,
+    r.headline,
     [r.email, r.phone, r.location, ...r.links.map((l) => l.label)].join(' | '),
   ];
   const title = (key: string, fallback: string) => {
@@ -326,4 +276,63 @@ export function resumeToText(r: Resume): string {
     }
   }
   return lines.filter((l) => l.trim()).join('\n');
+}
+
+/** What a CV says, without the notes kept beside it. */
+export function contentOf(r: Resume | ResumeRead): string {
+  const {
+    name,
+    headline,
+    email,
+    phone,
+    location,
+    links,
+    summary,
+    education,
+    experience,
+    projects,
+    skills,
+    extra,
+    headings,
+    order,
+    dropped,
+  } = r;
+  const lines = <T extends { bullets: string[] }>(a: T[]) =>
+    a.map((e) => ({ ...e, bullets: e.bullets.filter((b) => b.trim()) }));
+  return JSON.stringify([
+    name,
+    headline,
+    email,
+    phone,
+    location,
+    links,
+    summary,
+    education,
+    lines(experience),
+    lines(projects),
+    skills,
+    extra,
+    headings,
+    order,
+    dropped,
+  ]);
+}
+
+/** The headings JobRadar writes when a CV has none of its own. */
+export const HEADINGS: Record<string, string> = {
+  summary: 'Summary',
+  education: 'Education',
+  experience: 'Experience',
+  projects: 'Projects',
+  skills: 'Technical Skills',
+};
+export const headingOf = (r: Resume, key: string) =>
+  r.extra.find((x) => x.id === key)?.heading ?? ((r.headings[key] ?? '').trim() || (HEADINGS[key] ?? key));
+
+/** The CV as it was read from its file, kept from the first change on, so the page can follow every edit. */
+export function withRead(next: Resume, before: Resume | null): Resume {
+  if (next.read || before?.origin !== 'pdf') return next;
+  const kept = { ...before };
+  delete kept.read;
+  return { ...next, read: kept };
 }
