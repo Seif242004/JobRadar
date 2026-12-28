@@ -452,8 +452,8 @@ jobradar:
       embedding: [nvidia/nemotron-embed, openai/text-embedding-3-small, gemini/gemini-embedding-001, cohere/embed-v4.0,
                   mistral/mistral-embed, azure-openai/embedding, ollama/nomic-embed-text, mock/embed]
 
-# Per-provider circuit breakers (named llm-<provider>): open after half of the last 20 calls failed (at least
-# 5 calls), stay open 30 s, then let 2 trial calls through.
+# Circuit breakers per provider, one for chat (llm-<provider>) and one for embeddings (llm-<provider>-embedding):
+# open after half of the last 20 calls failed (at least 5 calls), stay open 30 s, then let 2 trial calls through.
 resilience4j:
   circuitbreaker:
     configs:

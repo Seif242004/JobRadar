@@ -122,8 +122,8 @@ public class ColdEmailWriter {
 
     public record Draft(String subject, String body, String model) {}
 
-    /** @return the draft, or empty when no real model wrote one that keeps the rules */
-    public Optional<Draft> write(UUID userId, JobInput job, Sender sender, CompanyInput company) {
+    /** @throws AiUnavailable when no real model wrote a draft that keeps the rules, with the reason */
+    public Draft write(UUID userId, JobInput job, Sender sender, CompanyInput company) {
         List<Message> messages = new ArrayList<>(List.of(Message.system(SYSTEM),
                 Message.user(prompt(job, sender, company))));
         for (int attempt = 1; attempt <= 2; attempt++) {
@@ -133,23 +133,23 @@ public class ColdEmailWriter {
                         SCHEMA, maxTokens));
             } catch (DownstreamException e) {
                 log.info("No cold e-mail for user={}: {}", userId, e.reason());
-                return Optional.empty();
+                throw AiUnavailable.because(e);
             }
             if (reply.fromMock()) {
-                return Optional.empty();
+                throw AiUnavailable.notSetUp();
             }
             String body = body(reply.content()).map(ColdEmailWriter::tidy).orElse(null);
             List<String> problems = body == null ? List.of("the answer was not one JSON object with a body")
                     : problems(body, job, sender, company);
             if (problems.isEmpty()) {
-                return Optional.of(new Draft(subject(job), signed(body, sender), reply.model()));
+                return new Draft(subject(job), signed(body, sender), reply.model());
             }
             log.info("Cold e-mail draft {} rejected: {}", attempt, problems);
             messages.add(Message.assistant(reply.content() == null ? "" : reply.content()));
             messages.add(Message.user("Rewrite it. Problems: " + String.join("; ", problems)
                     + ". Reply with only the JSON object."));
         }
-        return Optional.empty();
+        throw AiUnavailable.noUse();
     }
 
     /** The subject names the role, so the reader knows what the mail is about before opening it. */

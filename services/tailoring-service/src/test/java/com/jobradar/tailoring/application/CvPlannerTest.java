@@ -1,6 +1,7 @@
 package com.jobradar.tailoring.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -49,7 +50,7 @@ class CvPlannerTest {
                  "bulletOrder": [{"entry": "e1", "bullets": ["e1-2"]}],
                  "summary": "Computer engineering student who builds Spring Boot APIs."}""");
 
-        var plan = planner.plan(user, cv, job).orElseThrow();
+        var plan = planner.plan(user, cv, job);
 
         assertThat(plan.skills()).containsExactly(
                 new SkillLine("Frameworks", List.of("Spring Boot", "React")),
@@ -67,7 +68,7 @@ class CvPlannerTest {
                 {"skillLines": [{"line": "s1", "items": ["s2-1", "s1-9", "s1-3"]}, {"line": "s7", "items": []}],
                  "bulletOrder": [{"entry": "e2", "bullets": ["e1-1"]}], "summary": null}""");
 
-        var plan = planner.plan(user, cv, job).orElseThrow();
+        var plan = planner.plan(user, cv, job);
 
         assertThat(plan.skills().getFirst().items()).containsExactly("TypeScript", "Python", "Java");
         assertThat(plan.skills().get(1).items()).containsExactly("React", "Spring Boot");
@@ -80,7 +81,7 @@ class CvPlannerTest {
         answer("""
                 {"skillLines": [], "bulletOrder": [], "summary": "Engineering student with Java and Kubernetes."}""");
 
-        var plan = planner.plan(user, cv, job).orElseThrow();
+        var plan = planner.plan(user, cv, job);
 
         assertThat(plan.summary()).isNull();
         assertThat(plan.notes()).containsExactly("summary-rejected");
@@ -100,19 +101,45 @@ class CvPlannerTest {
     }
 
     @Test
-    void theOfflineMockOrADownGatewayGivesNoPlan() {
+    void noPlanComesWithTheRealReason() {
         when(chat.complete(any())).thenReturn(new Reply("{}", "echo", "mock"));
-        assertThat(planner.plan(user, cv, job)).isEmpty();
+        gives(AiUnavailable.NOT_SET_UP, () -> planner.plan(user, cv, job));
 
-        when(chat.complete(any())).thenThrow(new DownstreamException("llm-gateway", DownstreamException.UNAVAILABLE, "down"));
-        assertThat(planner.plan(user, cv, job)).isEmpty();
+        fails(DownstreamException.NOT_SET_UP);
+        gives(AiUnavailable.NOT_SET_UP, () -> planner.plan(user, cv, job));
+        fails(DownstreamException.UNAVAILABLE);
+        gives(AiUnavailable.BUSY, () -> planner.plan(user, cv, job));
+        fails(DownstreamException.ERROR);
+        gives(AiUnavailable.BUSY, () -> planner.plan(user, cv, job));
+        fails(DownstreamException.BUDGET_EXHAUSTED);
+        gives(AiUnavailable.LIMIT, () -> planner.plan(user, cv, job));
+    }
+
+    private void fails(String reason) {
+        org.mockito.Mockito.doThrow(new DownstreamException("llm-gateway", reason, "no answer")).when(chat).complete(any());
+    }
+
+    @Test
+    void aFullPageGetsRoomForEveryReference() {
+        assertThat(planner.tokensFor(cv)).isEqualTo(1200);
+        List<String> skillsOfALine = java.util.stream.IntStream.range(0, 15).mapToObj(i -> "Skill " + i).toList();
+        List<String> lines = List.of("a", "b", "c");
+        CvInput full = new CvInput("x".repeat(300),
+                java.util.stream.IntStream.range(0, 5).mapToObj(i -> new SkillLine("L" + i, skillsOfALine)).toList(),
+                java.util.stream.IntStream.range(0, 7).mapToObj(i -> new Entry("e" + i, "Job", lines)).toList());
+        // 96 references of about ten tokens each, their keys and the summary.
+        assertThat(planner.tokensFor(full)).isBetween(1_800, 4_000);
+    }
+
+    private static void gives(String reason, org.assertj.core.api.ThrowableAssert.ThrowingCallable ask) {
+        assertThatThrownBy(ask).isInstanceOfSatisfying(AiUnavailable.class, e -> assertThat(e.reason()).isEqualTo(reason));
     }
 
     @Test
     void anInvalidReplyIsRetriedOnceThenGivesUp() {
         answer("not json");
 
-        assertThat(planner.plan(user, cv, job)).isEmpty();
+        gives(AiUnavailable.NO_USE, () -> planner.plan(user, cv, job));
         verify(chat, times(2)).complete(any());
     }
 

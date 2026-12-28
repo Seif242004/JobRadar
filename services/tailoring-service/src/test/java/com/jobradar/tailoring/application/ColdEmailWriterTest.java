@@ -1,6 +1,7 @@
 package com.jobradar.tailoring.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -64,7 +65,7 @@ class ColdEmailWriterTest {
     void aGoodDraftIsReturnedWithASubjectNamingTheRole() {
         answer(GOOD);
 
-        var draft = writer.write(user, job, sender, company).orElseThrow();
+        var draft = writer.write(user, job, sender, company);
 
         assertThat(draft.subject()).isEqualTo("Backend Engineer role at Acme");
         assertThat(draft.body()).isEqualTo(GOOD);
@@ -76,7 +77,7 @@ class ColdEmailWriterTest {
         String bad = GOOD.replace("My CV is attached.", "I can work part-time, see https://example.org. I also use Kubernetes.");
         answer(bad, GOOD);
 
-        var draft = writer.write(user, job, sender, company).orElseThrow();
+        var draft = writer.write(user, job, sender, company);
 
         assertThat(draft.body()).isEqualTo(GOOD);
         verify(chat, times(2)).complete(any());
@@ -88,16 +89,20 @@ class ColdEmailWriterTest {
     void twoBadDraftsGiveNoDraftSoTheTemplateIsUsed() {
         answer("What opportunities do you have?", "What opportunities do you have?");
 
-        assertThat(writer.write(user, job, sender, company)).isEmpty();
+        gives(AiUnavailable.NO_USE, () -> writer.write(user, job, sender, company));
     }
 
     @Test
     void theOfflineMockAndAFailedCallGiveNoDraft() {
         when(chat.complete(any())).thenReturn(new Reply("{\"body\": \"x\"}", "mock", "mock"));
-        assertThat(writer.write(user, job, sender, company)).isEmpty();
+        gives(AiUnavailable.NOT_SET_UP, () -> writer.write(user, job, sender, company));
 
         when(chat.complete(any())).thenThrow(new DownstreamException("llm-gateway", "down", "down"));
-        assertThat(writer.write(user, job, sender, company)).isEmpty();
+        gives(AiUnavailable.BUSY, () -> writer.write(user, job, sender, company));
+    }
+
+    private static void gives(String reason, org.assertj.core.api.ThrowableAssert.ThrowingCallable ask) {
+        assertThatThrownBy(ask).isInstanceOfSatisfying(AiUnavailable.class, e -> assertThat(e.reason()).isEqualTo(reason));
     }
 
     @Test

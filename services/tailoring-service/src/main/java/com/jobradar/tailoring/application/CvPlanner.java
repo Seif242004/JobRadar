@@ -29,8 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The model answers with references for skills and bullets, so it can only reorder what is
  * already there. The summary is the one piece it writes, and it is checked: it may name no skill
  * and no number the CV does not already have, and it must stay about as long as the old one so the
- * page does not grow. A summary that fails is dropped and the caller keeps its own. With no AI key
- * (only the offline mock answers) there is no plan and the caller's rules do the work.
+ * page does not grow. A summary that fails is dropped and the caller keeps its own. With no plan the
+ * caller's rules do the work, and {@link AiUnavailable} says why there is none.
  */
 public class CvPlanner {
 
@@ -116,30 +116,42 @@ public class CvPlanner {
     public record Plan(List<SkillLine> skills, List<EntryOrder> entries, String summary, String model,
             List<String> notes) {}
 
-    /** @return the plan, or empty when no real model could make one */
-    public Optional<Plan> plan(UUID userId, CvInput cv, JobInput job) {
+    /** @throws AiUnavailable when no real model could make a plan, with the reason */
+    public Plan plan(UUID userId, CvInput cv, JobInput job) {
         List<Message> messages = new ArrayList<>(List.of(Message.system(SYSTEM), Message.user(prompt(cv, job))));
         for (int attempt = 1; attempt <= 2; attempt++) {
             ChatGateway.Reply reply;
             try {
                 reply = chat.complete(new ChatGateway.Prompt(userId, PURPOSE, List.copyOf(messages), SCHEMA_NAME,
-                        SCHEMA, maxTokens));
+                        SCHEMA, tokensFor(cv)));
             } catch (DownstreamException e) {
                 log.info("No CV plan for user={}: {}", userId, e.reason());
-                return Optional.empty();
+                throw AiUnavailable.because(e);
             }
             if (reply.fromMock()) {
-                return Optional.empty();
+                throw AiUnavailable.notSetUp();
             }
             Optional<JsonNode> answer = parse(reply.content());
             if (answer.isPresent()) {
-                return Optional.of(resolve(answer.get(), cv, job, reply.model()));
+                return resolve(answer.get(), cv, job, reply.model());
             }
             messages.add(Message.assistant(reply.content() == null ? "" : reply.content()));
             messages.add(Message.user("That was not one JSON object in the asked shape. Reply with only that object."));
         }
         log.info("No CV plan for user={}: the model's answers were not valid JSON", userId);
-        return Optional.empty();
+        throw AiUnavailable.noUse();
+    }
+
+    /**
+     * Room for the answer: it names every skill and bullet once, each reference with its quotes, comma and line
+     * break. A full page has about 90 of them, which the fixed room cut off in the middle, and half an answer
+     * is no answer.
+     */
+    int tokensFor(CvInput cv) {
+        int references = cv.skills().stream().mapToInt(l -> l.items().size() + 4).sum()
+                + cv.entries().stream().mapToInt(e -> e.bullets().size() + 4).sum();
+        int summary = cv.summary() == null ? 0 : cv.summary().length() / 3;
+        return Math.clamp(200L + references * 12L + summary, maxTokens, 4_000);
     }
 
     String prompt(CvInput cv, JobInput job) {

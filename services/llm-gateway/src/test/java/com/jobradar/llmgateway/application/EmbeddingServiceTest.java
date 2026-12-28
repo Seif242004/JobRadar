@@ -10,6 +10,8 @@ import com.jobradar.llmgateway.application.Fakes.Harness;
 import com.jobradar.llmgateway.application.Fakes.ScriptedProvider;
 import com.jobradar.llmgateway.application.port.ProviderException;
 import com.jobradar.llmgateway.domain.Capability;
+import com.jobradar.llmgateway.domain.ChatMessage;
+import com.jobradar.llmgateway.domain.ChatRequest;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +76,31 @@ class EmbeddingServiceTest {
 
         assertThat(result.provider()).isEqualTo("fallback");
         assertThat(result.attempts()).hasSize(2);
+    }
+
+    /** Seen live: a retired embedding model failed on every posting, and tailoring got the mock instead of the AI. */
+    @Test
+    void anEmbeddingModelThatKeepsFailingDoesNotStopTheSameProvidersChat() {
+        Harness both = new Harness(List.of(
+                registered(primary, true, model("primary", "e1", 0, 0, Capability.EMBEDDING), model("primary", "c1", 0, 0)),
+                registered(fallback, true, model("fallback", "e2", 0, 0, Capability.EMBEDDING), model("fallback", "c2", 0, 0))),
+                Map.of("embedding", List.of("primary/e1", "fallback/e2"), "smart", List.of("primary/c1", "fallback/c2")),
+                BudgetLimitsSpec.NONE);
+        for (int i = 0; i < 30; i++) {
+            primary.fails(ProviderException.fromStatus("primary", 404, null));
+        }
+        for (int i = 0; i < 30; i++) {
+            both.embeddings.embed(new EmbedCommand("embedding", null, "embed", List.of("posting " + i), 4));
+        }
+        // Its own breaker opened: most of the 30 never reached the provider.
+        assertThat(primary.embeddingRequests).hasSizeLessThan(30);
+        primary.reset();
+        primary.answers("a plan");
+
+        ChatResult plan = both.chat.chat(new ChatCommand("smart", UUID.randomUUID(), "tailor-plan",
+                ChatRequest.of(List.of(ChatMessage.user("fit this")))));
+
+        assertThat(plan.provider()).isEqualTo("primary");
     }
 
     @Test

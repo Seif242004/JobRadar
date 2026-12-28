@@ -1,6 +1,7 @@
 package com.jobradar.tailoring.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -39,7 +40,7 @@ class LineRewriterTest {
         when(chat.complete(any())).thenReturn(reply("- Built a mobile app in Flutter with a team of 4.",
                 "Built a Flutter app with Firebase in a team of 4", "Developed a mobile app in Flutter in a team of 4"));
 
-        var out = rewriter.rewrite(user, line).orElseThrow();
+        var out = rewriter.rewrite(user, line);
 
         assertThat(out.options()).containsExactly("Built a mobile app in Flutter with a team of 4",
                 "Developed a mobile app in Flutter in a team of 4");
@@ -83,16 +84,20 @@ class LineRewriterTest {
         when(chat.complete(any())).thenReturn(reply("Led the build of an app for 900 users")).thenReturn(
                 new Reply("no", "nvidia/nemotron", "nvidia"));
 
-        assertThat(rewriter.rewrite(user, line)).isEmpty();
+        gives(AiUnavailable.NO_USE, () -> rewriter.rewrite(user, line));
         verify(chat, times(2)).complete(any());
     }
 
     @Test
     void theOfflineMockAndAGatewayThatIsDownGiveNothing() {
         when(chat.complete(any())).thenReturn(new Reply("{\"options\": [\"x\"]}", "mock", "mock"));
-        assertThat(rewriter.rewrite(user, line)).isEmpty();
+        gives(AiUnavailable.NOT_SET_UP, () -> rewriter.rewrite(user, line));
         when(chat.complete(any())).thenThrow(mock(DownstreamException.class));
-        assertThat(rewriter.rewrite(user, line)).isEmpty();
+        gives(AiUnavailable.BUSY, () -> rewriter.rewrite(user, line));
+    }
+
+    private static void gives(String reason, org.assertj.core.api.ThrowableAssert.ThrowingCallable ask) {
+        assertThatThrownBy(ask).isInstanceOfSatisfying(AiUnavailable.class, e -> assertThat(e.reason()).isEqualTo(reason));
     }
 
     @Test

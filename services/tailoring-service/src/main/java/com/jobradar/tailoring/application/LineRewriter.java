@@ -105,8 +105,11 @@ public class LineRewriter {
 
     public record Wordings(List<String> options, String model) {}
 
-    /** @return one to three wordings, or empty when no real model wrote one that keeps to the facts */
-    public Optional<Wordings> rewrite(UUID userId, Line line) {
+    /**
+     * @return one to three wordings
+     * @throws AiUnavailable when no real model wrote one that keeps to the facts, with the reason
+     */
+    public Wordings rewrite(UUID userId, Line line) {
         List<Message> messages = new ArrayList<>(List.of(
                 Message.system(SYSTEM.formatted(least(line), line.kind().most)), Message.user(prompt(line))));
         for (int attempt = 1; attempt <= 2; attempt++) {
@@ -116,10 +119,10 @@ public class LineRewriter {
                         SCHEMA, maxTokens));
             } catch (DownstreamException e) {
                 log.info("No CV wording for user={}: {}", userId, e.reason());
-                return Optional.empty();
+                throw AiUnavailable.because(e);
             }
             if (reply.fromMock()) {
-                return Optional.empty();
+                throw AiUnavailable.notSetUp();
             }
             Set<String> kept = new LinkedHashSet<>();
             Set<String> problems = new LinkedHashSet<>();
@@ -133,7 +136,7 @@ public class LineRewriter {
                 }
             }
             if (!kept.isEmpty()) {
-                return Optional.of(new Wordings(kept.stream().limit(MOST).toList(), reply.model()));
+                return new Wordings(kept.stream().limit(MOST).toList(), reply.model());
             }
             // The problems name only rules and single words, never the person's line.
             log.info("CV wording try {} rejected for {} reasons", attempt, problems.size());
@@ -142,7 +145,7 @@ public class LineRewriter {
                     ? "the answer was not one JSON object with options" : String.join("; ", problems))
                     + ". Reply with only the JSON object."));
         }
-        return Optional.empty();
+        throw AiUnavailable.noUse();
     }
 
     private static String prompt(Line line) {

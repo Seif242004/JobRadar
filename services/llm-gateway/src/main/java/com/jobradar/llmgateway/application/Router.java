@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
@@ -153,7 +154,7 @@ public class Router {
                 attempts.add(skipped(candidate, "budget"));
                 continue;
             }
-            CircuitBreaker breaker = breaker(candidate.provider().id());
+            CircuitBreaker breaker = breaker(candidate.provider().id(), spec.required());
             if (!breaker.tryAcquirePermission()) {
                 attempts.add(skipped(candidate, "circuit_open"));
                 continue;
@@ -198,6 +199,9 @@ public class Router {
         }
         if (called == 0 && budgetBlocked > 0) {
             throw LlmGatewayException.budgetExhausted(attempts);
+        }
+        if (called == 0 && attempts.stream().noneMatch(a -> "circuit_open".equals(a.reason()))) {
+            throw LlmGatewayException.noModelSetUp(attempts);
         }
         throw LlmGatewayException.noProviderAvailable(attempts);
     }
@@ -283,8 +287,17 @@ public class Router {
         return Attempt.skipped(candidate.wireRef(), reason);
     }
 
+    /** The breaker of a provider's chat models. */
     public CircuitBreaker breaker(String providerId) {
-        return breakers.circuitBreaker("llm-" + providerId);
+        return breaker(providerId, Set.of(Capability.CHAT));
+    }
+
+    /**
+     * Chat and embeddings of one provider fail apart: an embedding model that was taken down must not stop the
+     * chat models beside it, which the shared breaker did for as long as postings were being embedded.
+     */
+    CircuitBreaker breaker(String providerId, Set<Capability> required) {
+        return breakers.circuitBreaker("llm-" + providerId + (required.contains(Capability.EMBEDDING) ? "-embedding" : ""));
     }
 
     private static long elapsedMs(long startedNanos) {

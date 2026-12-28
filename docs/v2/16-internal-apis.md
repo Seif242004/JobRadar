@@ -130,7 +130,8 @@ returned with exactly `dimensions` floats (truncated or zero-padded and L2-norma
 pgvector column in the system is `vector(1024)`.
 
 `GET /v1/models` → providers, their enabled state, models and capabilities.
-Errors: `429 budget-exhausted`, `503 no-provider-available`, `400 invalid-request`.
+Errors: `429 budget-exhausted`, `503 no-model-set-up` (no provider of the route has a key),
+`503 no-provider-available` (the models that were asked failed), `400 invalid-request`.
 
 ## ranker-service (8090, Python)
 

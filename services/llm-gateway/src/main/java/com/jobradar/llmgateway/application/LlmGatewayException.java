@@ -23,6 +23,12 @@ public class LlmGatewayException extends ApiException {
                 "Today's LLM budget is spent and no free model is available for this request", attempts);
     }
 
+    /** No candidate could even be asked: no provider of this route has a key. Trying again does not help. */
+    public static LlmGatewayException noModelSetUp(List<Attempt> attempts) {
+        return new LlmGatewayException(HttpStatus.SERVICE_UNAVAILABLE, "no-model-set-up", "No AI model is set up",
+                "No provider of this route has a key", attempts);
+    }
+
     public static LlmGatewayException noProviderAvailable(List<Attempt> attempts) {
         return new LlmGatewayException(HttpStatus.SERVICE_UNAVAILABLE, "no-provider-available",
                 "No provider available", "No configured model could serve this request right now", attempts);
