@@ -1,5 +1,5 @@
 # Walks through the site at iPhone size, in Safari's engine, signed in as invented people on a server that
-# exists only for the run (frontend/e2e). The pictures go to the phone-pictures branch, one folder per run.
+# exists only for the run (frontend/e2e). The pictures are kept with the run for a week, under Artifacts.
 name: phone
 
 on:
@@ -17,8 +17,6 @@ concurrency:
 jobs:
   walk:
     name: Every screen at iPhone size
-    # Only for branches of this repository: a fork must never get a token that can write.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
@@ -80,37 +78,3 @@ jobs:
           path: frontend/e2e/pictures
           if-no-files-found: ignore
           retention-days: 7
-
-  pictures:
-    name: Put the pictures on their branch
-    needs: walk
-    if: always() && needs.walk.result != 'skipped' && needs.walk.result != 'cancelled'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # The one job that can write, and it runs nothing from the pull request.
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: pictures
-          path: pictures
-      - name: One folder for this run
-        env:
-          TOKEN: ${{ github.token }}
-          FOLDER: run-${{ github.run_number }}
-        run: |
-          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git clone -q --depth 1 --branch phone-pictures "$remote" out || { git init -q -b phone-pictures out && git -C out remote add origin "$remote"; }
-          cp -r pictures "out/$FOLDER"
-          cd out
-          git config user.name "Seif Tamer"
-          git config user.email "123273307+Seif242004@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Pictures of $FOLDER"
-          # Two runs can finish together; each only adds its own folder.
-          for i in 1 2 3 4 5; do
-            git push -q origin HEAD:refs/heads/phone-pictures && exit 0
-            git fetch -q origin phone-pictures && git rebase -q FETCH_HEAD
-          done
-          exit 1
