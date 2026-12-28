@@ -152,6 +152,21 @@ CV does not state. A failed draft is sent back once with the problems; a second 
 answers 503 and the web app writes the draft from its own template under the same rules. Copy and
 "Open in mail app" hand the draft to the person's own mail app.
 
+### Asking before a CV goes to a model
+
+No line of a CV goes to a model by itself until its owner says so. `aiConsent` in the preferences
+(`preferences.ai_consent_at`, null until they agree) is off for every account, and four places check it:
+
+| Where | With a yes | Without |
+|---|---|---|
+| Matching, closeness to the CV | each confirmed line is embedded once, and again when it changes | `WordFit` compares by shared words, in the service |
+| Matching, AI read of a posting | the nearest lines go with the posting | left out of the score |
+| Automatic and on-demand tailoring | all confirmed lines, to choose from | the built-in selector |
+| Copilot tools that show the CV | name, city, education and lines | the tool says the CV is not shared |
+
+"Fit with AI" and "Write with AI" say what they send and run only when pressed. Taking the word back stops
+new sending; earlier tool answers that hold the CV are left out of later messages.
+
 ### Prompts
 
 Prompts are versioned resource files (`prompts/agent-system.v3.st`) rendered with a small template

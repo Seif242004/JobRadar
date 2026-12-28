@@ -19,7 +19,9 @@ import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
+import { useAiConsent } from '@/features/ai/useAiConsent';
 import { useProfile } from '@/features/matches/useProfile';
+import { ai } from '@/i18n/ai';
 import { en } from '@/i18n/en';
 import { copilot as copilotText } from '@/i18n/copilot';
 import { fmt } from '@/i18n/fmt';
@@ -79,6 +81,7 @@ export function CopilotPage() {
     setChatsOpen(false);
   }, []);
   const profile = useProfile();
+  const consent = useAiConsent();
   const input = useRef<HTMLTextAreaElement>(null);
 
   // Switching conversations stops any answer still streaming into the old one. Moving from a new
@@ -294,6 +297,17 @@ export function CopilotPage() {
                 <Logo size={40} />
               </span>
               <p className="text-ink sm:text-lg">{mode === 'CV_BUILDER' ? t.cvBuilderLede : t.welcome}</p>
+              {consent.known && !consent.on && (
+                <p className="rounded-sm border border-line bg-raised px-3 py-2 text-sm text-ink-2">
+                  {ai.copilotOff}{' '}
+                  <Link
+                    to="/settings?tab=privacy#ai"
+                    className="font-medium text-ink underline underline-offset-2"
+                  >
+                    {ai.label}
+                  </Link>
+                </p>
+              )}
               <ul className="flex flex-col gap-2" aria-label="Suggested prompts">
                 {suggestions.map((s) => (
                   <li key={s}>

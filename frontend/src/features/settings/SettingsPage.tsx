@@ -19,6 +19,8 @@ import { BarChart } from '@/components/ui/BarChart';
 import { Button, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useAiConsent } from '@/features/ai/useAiConsent';
+import { ai as aiText } from '@/i18n/ai';
 import { Field, Input, PasswordInput, Select, Switch } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Page, Panel } from '@/components/ui/Page';
@@ -83,6 +85,7 @@ const TAB_OF_SECTION: Record<string, SettingsTab> = {
   channels: 'notifications',
   alerts: 'notifications',
   gmail: 'connections',
+  ai: 'privacy',
   usage: 'privacy',
   export: 'privacy',
   danger: 'privacy',
@@ -146,6 +149,7 @@ export function SettingsPage() {
         {tab === 'connections' && <GmailSection />}
         {tab === 'privacy' && (
           <>
+            <AiSection />
             <UsageSection isAdmin={isAdmin} />
             <ExportSection />
             <DeleteSection />
@@ -1120,6 +1124,34 @@ function AppSection() {
 }
 
 /** A copy to keep: everything as one file, or the applications as a table for a spreadsheet. */
+/** Whether the AI may read the CV: one switch, with who gets it and what is sent beside it. */
+function AiSection() {
+  const consent = useAiConsent();
+  if (!consent.known) return null;
+  return (
+    <Section id="ai" title={aiText.title}>
+      <div className="flex max-w-prose flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <span className="font-medium">{aiText.label}</span>
+          <Switch
+            checked={consent.on}
+            onChange={(on) => consent.set(on)}
+            label={aiText.label}
+            disabled={consent.busy}
+          />
+        </div>
+        <p className="text-sm text-ink-2">
+          {aiText.what} {aiText.copilot} {aiText.never}
+        </p>
+        <p className="text-sm text-ink-2">{aiText.off}</p>
+        <p className="text-sm text-ink-3">
+          {aiText.presses} {aiText.change}
+        </p>
+      </div>
+    </Section>
+  );
+}
+
 function ExportSection() {
   const toast = useToast();
   const day = new Date().toISOString().slice(0, 10);

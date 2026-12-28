@@ -59,7 +59,7 @@ export const help = {
     },
     {
       name: 'AI read of the posting',
-      body: 'A language model reads the posting against your CV, when a provider is set up.',
+      body: 'An AI model compares the posting with your CV. Only when you let the AI read your CV.',
     },
   ],
   shortcutsTitle: 'Keyboard shortcuts',
@@ -67,5 +67,7 @@ export const help = {
   goTo: 'g then {key}',
   privacyTitle: 'Your data',
   privacy:
-    'Your CV and applications stay in your account. You can download or delete everything under Settings, Privacy.',
+    'Your profile, saved jobs and applications are kept on JobRadar’s server, in your account. CV studio works on a copy in your browser. You can download or delete everything under Settings, Privacy.',
+  privacyAi:
+    'Lines of your CV go to an AI model run by NVIDIA only if you turn that on under Settings, Privacy, or press a button that says AI, which tells you what it sends. What you write to the Copilot goes to that model too, and so does a search by meaning.',
 } as const;
