@@ -32,7 +32,7 @@ class BusyFilterTest {
     });
 
     private static BusyFilter filter(int limit, Duration maxWait) {
-        return new BusyFilter(limit, maxWait, List.of(SITE));
+        return new BusyFilter(limit, maxWait, maxWait.multipliedBy(3), List.of(SITE));
     }
 
     private final List<Disposable> asked = new ArrayList<>();
@@ -64,6 +64,22 @@ class BusyFilterTest {
         waitFor("/api/a", "/api/b", "/api/c");
         working.get(0).tryEmitEmpty();
         waitFor("/api/a", "/api/b", "/api/c", "/api/d");
+    }
+
+    @Test
+    void whoeverOpensTheAppGoesFirstButNeverKeepsTheOthersOut() {
+        BusyFilter filter = filter(1, Duration.ofMinutes(1));
+        for (String path : List.of("/api/busy", "/api/page1", "/api/page2", "/api/opening?parts=matches", "/api/opening",
+                "/api/opening", "/api/opening", "/api/opening")) {
+            ask(filter, path);
+        }
+        for (int i = 0; i < 7; i++) {
+            int served = i;
+            await().atMost(Duration.ofSeconds(5)).until(() -> working.size() > served);
+            working.get(i).tryEmitEmpty();
+        }
+        waitFor("/api/busy", "/api/opening", "/api/opening", "/api/opening", "/api/page1", "/api/opening", "/api/opening",
+                "/api/page2");
     }
 
     @Test

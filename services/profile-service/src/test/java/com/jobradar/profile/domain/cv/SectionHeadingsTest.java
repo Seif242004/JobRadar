@@ -29,7 +29,14 @@ class SectionHeadingsTest {
         "المهارات, SKILL",
         "Honors and Awards, AWARD",
         "Certifications, AWARD",
-        "Volunteering, OTHER"
+        "Volunteering, OTHER",
+        "Summer Training, EXPERIENCE",
+        "Internships & Training, EXPERIENCE",
+        "Graduation Project, PROJECT",
+        "Educational Background, EDUCATION",
+        "Computer Skills, SKILL",
+        "Courses & Certifications, AWARD",
+        "Training Courses, OTHER"
     })
     void recognisesSectionsInManySpellings(String line, BulletSection expected) {
         assertThat(SectionHeadings.match(line)).contains(new HeadingKind.Section(expected));

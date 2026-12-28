@@ -211,6 +211,19 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = IdentityProblems.RefreshTokenReusedException.class)
     public TokenPair refresh(String rawRefreshToken) {
+        return renewed(rawRefreshToken).tokens();
+    }
+
+    /** {@link #refresh} for a caller that goes on to answer something else for the same person. */
+    @Transactional(noRollbackFor = IdentityProblems.RefreshTokenReusedException.class)
+    public Session renew(String rawRefreshToken) {
+        return renewed(rawRefreshToken);
+    }
+
+    /** A renewed session and whose it is. */
+    public record Session(UUID userId, TokenPair tokens) {}
+
+    private Session renewed(String rawRefreshToken) {
         Instant now = clock.instant();
         RefreshToken presented = refreshTokens.findByTokenHashForUpdate(hash(rawRefreshToken))
                 .orElseThrow(IdentityProblems::invalidRefreshToken);
@@ -237,7 +250,7 @@ public class AuthService {
         refreshTokens.save(presented);
         refreshTokens.save(successor);
         IssuedToken access = accessTokens.forUser(user);
-        return new TokenPair(access.value(), secret, access.expiresInSeconds());
+        return new Session(user.id(), new TokenPair(access.value(), secret, access.expiresInSeconds()));
     }
 
     /** Ends the session the token belongs to. Unknown tokens are ignored: logout is idempotent. */

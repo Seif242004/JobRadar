@@ -90,4 +90,15 @@ class ArbeitnowConnectorTests {
         assertThat(ArbeitnowConnector.jobTypeHint(List.of("Mid"))).isEqualTo("Mid");
         assertThat(ArbeitnowConnector.jobTypeHint(List.of())).isNull();
     }
+
+    @Test
+    void aRemoteJobWrittenInGermanIsForPeopleInGermany() {
+        String german = "Wir suchen dich für unser Team und bieten Homeoffice.";
+        assertThat(ArbeitnowConnector.place("Remote", german)).isEqualTo("Remote, Germany");
+        assertThat(ArbeitnowConnector.place("Homeoffice", german)).isEqualTo("Homeoffice, Germany");
+        assertThat(ArbeitnowConnector.place("Remote", german + " Weltweit möglich.")).isEqualTo("Remote");
+        assertThat(ArbeitnowConnector.place("Remote job", "We hire worldwide and love bugs.")).isEqualTo("Remote job");
+        assertThat(ArbeitnowConnector.place("Berlin", german)).isEqualTo("Berlin");
+        assertThat(ArbeitnowConnector.place(null, german)).isNull();
+    }
 }

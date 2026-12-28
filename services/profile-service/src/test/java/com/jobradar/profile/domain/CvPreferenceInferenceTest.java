@@ -114,7 +114,9 @@ class CvPreferenceInferenceTest {
 
         assertThat(r.fields()).containsExactly(CareerField.FINANCE);
         assertThat(r.roles()).containsExactly("Accountant", "Financial Analyst");
-        assertThat(r.jobTypes()).containsExactly(JobType.FULL_TIME);
+        // Graduated this year: a trainee programme fits as well as a job.
+        assertThat(r.levels()).containsExactlyInAnyOrder(Level.INTERN, Level.JUNIOR);
+        assertThat(r.jobTypes()).containsExactlyInAnyOrder(JobType.FULL_TIME, JobType.INTERNSHIP);
     }
 
     @Test

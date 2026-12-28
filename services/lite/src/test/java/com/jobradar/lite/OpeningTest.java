@@ -3,7 +3,9 @@ package com.jobradar.lite;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jobradar.gateway.ratelimit.RateLimitConfig.RateLimiters;
+import com.jobradar.starter.web.ApiException;
 import com.jobradar.starter.web.OpeningPart;
+import com.jobradar.starter.web.SessionRenewal;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.LocalDate;
@@ -14,6 +16,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.web.reactive.function.server.HandlerStrategies;
 import org.springframework.web.reactive.function.server.RouterFunctions;
@@ -52,13 +55,28 @@ class OpeningTest {
             }),
             service("matches", r -> r.seen() == null
                     ? Map.of("matches", List.of(r.postedWithinDays()))
-                    : Map.of("matchesTag", r.seen()))));
+                    : Map.of("matchesTag", r.seen())),
+            renewing()));
+
+    /** The identity service's part: one good token, any other is refused. */
+    private static GenericApplicationContext renewing() {
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.registerBean(JsonMapper.class, () -> JsonMapper.builder().build());
+        context.registerBean(SessionRenewal.class, () -> token -> {
+            if (!"good".equals(token)) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "invalid-refresh-token", "Signed out", "Sign in again");
+            }
+            return new SessionRenewal.Renewed(USER, Map.of("accessToken", "a", "refreshToken", "b"));
+        });
+        context.refresh();
+        return context;
+    }
 
     private WebTestClient client(boolean allowed) {
         RateLimiter<Object> limiter = new RateLimiter<>() {
             @Override
             public Mono<Response> isAllowed(String routeId, String id) {
-                assertThat(id).isEqualTo("user:" + USER);
+                assertThat(id).isIn("user:" + USER, "ip:1.2.3.4");
                 return Mono.just(new Response(allowed, Map.of()));
             }
 
@@ -84,7 +102,8 @@ class OpeningTest {
                 return Mono.just((T) (Principal) USER::toString);
             }
         });
-        return WebTestClient.bindToRouterFunction(opening.route(new RateLimiters(limiter, limiter)))
+        return WebTestClient.bindToRouterFunction(opening.route(new RateLimiters(limiter, limiter),
+                        exchange -> Mono.just("ip:1.2.3.4")))
                 .handlerStrategies(HandlerStrategies.builder().webFilter(signedIn).build())
                 .build();
     }
@@ -109,6 +128,32 @@ class OpeningTest {
         assertThat(ask("?parts=sources,matches&days=7")).isEqualTo("{\"matches\":[7]}");
         assertThat(ask("?parts=sources")).isEqualTo("{}");
         assertThat(ask("?parts=nothing")).isEqualTo("{}");
+    }
+
+    private WebTestClient.ResponseSpec comeBack(String query, String token, boolean allowed) {
+        return client(allowed).post().uri(Opening.RETURN_PATH + query).bodyValue(Map.of("refreshToken", token)).exchange();
+    }
+
+    @Test
+    void comingBackRenewsTheSessionAndOpensInOneAnswer() {
+        Map<?, ?> all = comeBack("?parts=profile,sources,matches", "good", true).expectStatus().isOk()
+                .expectHeader().valueEquals("Cache-Control", "no-store")
+                .expectBody(Map.class).returnResult().getResponseBody();
+        assertThat(all.get("accessToken")).isEqualTo("a");
+        assertThat(all.get("refreshToken")).isEqualTo("b");
+        Map<?, ?> opening = (Map<?, ?>) all.get("opening");
+        assertThat(opening.get("matches")).isEqualTo(List.of(OpeningPart.OWN_LIMIT));
+        assertThat(((Map<?, ?>) opening.get("profile")).get("id")).isEqualTo(USER.toString());
+        assertThat(opening.containsKey("sources")).isFalse();
+    }
+
+    @Test
+    void aRefusedSessionSaysSoAndAPlainRefreshIsLeftToItsService() {
+        comeBack("?parts=matches", "old", true).expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.type").isEqualTo(ApiException.TYPE_BASE + "invalid-refresh-token");
+        comeBack("?parts=matches&days=soon", "good", true).expectStatus().isBadRequest();
+        comeBack("?parts=matches", "good", false).expectStatus().isEqualTo(429);
+        comeBack("", "good", true).expectStatus().isNotFound();
     }
 
     @Test

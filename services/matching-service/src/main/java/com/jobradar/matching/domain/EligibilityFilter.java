@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -28,16 +27,19 @@ public final class EligibilityFilter {
     /** Egypt and its main employment hubs, in English and Arabic. */
     private static final Pattern EGYPT = Pattern.compile(
             "egypt|cairo|giza|alexandria|maadi|heliopolis|nasr city|zamalek|sheikh zayed|sheikh zaid|shaikh zayed|smart village"
-                    + "|6th of october|october city|new capital|mansoura|مصر|القاهرة|الجيزة|الإسكندرية|الاسكندرية");
+                    + "|6th of october|october city|new capital|mansoura"
+                    // Where the factories and the governorates' offices are; some boards leave out the country.
+                    + "|\\b(port said|suez|ismailia|tanta|zagazig|damietta|damanhour|beheira|shar[qk]ia|gharb[iy]+a|qal[iy]?ub\\w*|benha|banha|obour|10th of ramadan|sadat city|sokhna"
+                    + "|kafr el sheikh|m[eo]n[uo]ufia|monufia|fayoum|beni suef|minya|assiut|asyut|sohag|qena|luxor|aswan|hurghada|el gouna|sharm el sheikh|matrouh|dokki|mohandess?in)\\b|مصر|القاهرة|الجيزة|الإسكندرية|الاسكندرية");
 
-    private static final Pattern REMOTE = Pattern.compile("remote|work from home|wfh|anywhere|worldwide|عن بعد|عن بُعد");
+    private static final Pattern REMOTE = Pattern.compile("remote|work from home|home[- ]based|wfh|anywhere|worldwide|عن بعد|عن بُعد");
 
     /** Regions a remote role may name that still include Egypt. */
     private static final Pattern REMOTE_INCLUDES_EGYPT =
             Pattern.compile("worldwide|anywhere|global|emea|mena|middle east|africa");
 
     private static final Pattern SENIOR = Pattern.compile(
-            "\\b(senior|sr|staff|principal|lead|manager|head|director|architect|vp|chief)\\b|\\bsr\\.");
+            "\\b(senior|sr|staff|principal|lead(er)?|supervisor|manager|head|director|president|architect|vp|chief|phd)\\b|\\bsr\\.");
 
     private static final Pattern INTERNSHIP = Pattern.compile("\\bintern(ship)?\\b|trainee|تدريب|متدرب");
 
@@ -51,10 +53,6 @@ public final class EligibilityFilter {
     private static final Pattern MID_LEVEL =
             Pattern.compile("\\b(ii|iii|iv|mid[- ]?level|mid[- ]?senior|experienced|intermediate)\\b");
 
-    /** "3+ years", "5 years of experience", "minimum 4 yrs". The first number is the lower bound asked for. */
-    private static final Pattern YEARS = Pattern.compile(
-            "(\\d{1,2})\\s*(?:\\+|plus)?\\s*(?:-\\s*\\d{1,2}\\s*)?(?:years?|yrs?)\\b");
-
     /** Early-career wording in a title: internships, graduate and trainee programmes, junior roles, students. */
     private static final Pattern EARLY_CAREER_TITLE = Pattern.compile(
             "\\bintern(ship)?s?\\b|trainee|apprentice|\\bgrad(uate)?s?\\b|\\bjunior\\b|\\bjr\\b|entry[- ]level"
@@ -66,7 +64,8 @@ public final class EligibilityFilter {
     private static final Pattern EARLY_CAREER_TEXT = Pattern.compile(
             "fresh(er)?s? graduates?|recent graduates?|new graduates?|graduate (program|role|position|scheme)"
                     + "|entry[- ]level|\\bjunior\\b|\\binterns?\\b|internship|trainee|working student|werkstudent"
-                    + "|final[- ]year student|\\b0\\s*(?:-|to)\\s*[12]\\s*years?|no (prior )?experience (is )?(required|needed)"
+                    + "|final[- ]year student|\\b0\\s*(?:[-\\u2010-\\u2015]|to)\\s*[1-4]\\s*(years?|yrs?)"
+                    + "|(up to|less than|maximum( of)?) (1|2|one|two) years?|no (prior )?experience (is )?(required|needed)"
                     + "|currently (studying|enrolled)|حديث[يي] التخرج");
 
     /** Roles outside software and tech that the generic title words ("developer", "engineer") let through. */
@@ -80,7 +79,7 @@ public final class EligibilityFilter {
                     + "|bookkeep\\w*|book keeper|data entry|cashier|call cent(er|re)|telesales|tele-sales"
                     + "|copywriter|content writer|translator|interpreter|chef|cook|waiter|barista|housekeep\\w*"
                     + "|security guard|real estate|insurance|bank teller|merchandis\\w*|retail|store keeper"
-                    + "|storekeeper|logistics|civil engineer|mechanical engineer|site engineer|quantity surveyor"
+                    + "|storekeeper|logistics|civil engineer|mechanical engineer|site engineer|planning engineer|structural engineer|architectural|quantity surveyor"
                     + "|interior design\\w*|fashion|beauty|tutor"
                     // Business-side roles: account, client and partner work, PR and money admin.
                     + "|account manage\\w*|account executive|key account|customer success|client (relations|services)"
@@ -112,7 +111,7 @@ public final class EligibilityFilter {
             Map.entry("DIRECTOR", "LEAD"), Map.entry("EXECUTIVE", "LEAD"));
 
     /** Bump when a rule changes, so matches already on users' lists are checked again (EligibilityRecheck). */
-    public static final int VERSION = 2;
+    public static final int VERSION = 4;
 
     private EligibilityFilter() {}
 
@@ -185,27 +184,29 @@ public final class EligibilityFilter {
         // 3. An entry-level user is not shown senior, mid-level or experience-heavy roles.
         String title = lower(posting.title());
         if (user.entryLevelOnly()) {
-            if (SENIOR.matcher(title).find()) {
+            if (!TitleRank.beginner(title) && SENIOR.matcher(TitleRank.plain(title)).find()) {
                 return Eligibility.rejected("Senior role for an entry-level profile");
             }
             if (MID_LEVEL.matcher(title).find()) {
                 return Eligibility.rejected("Mid-level role for an entry-level profile");
             }
-            int years = yearsAsked(posting.description());
+            int years = YearsAsked.least(posting.description());
             if (years > user.maxYearsExperience() && !INTERNSHIP.matcher(title).find()) {
                 return Eligibility.rejected("Asks for " + years + "+ years of experience");
             }
         }
 
         // 3a. An entry-level profile needs a sign that the role is for early-career people: an
-        //     internship, graduate or junior wording in the title, or a phrase in the description.
+        //     internship, graduate, junior or associate wording in the title, a phrase in the description,
+        //     or a year of experience at most.
         //     Without one, plain "Software Engineer" postings are mid-level roles in disguise.
         //     A snippet-length description cannot show the level, so such a posting is kept and
         //     marked; posting.updated brings the full text later and the posting is judged again.
         String description = lower(posting.description());
         boolean levelUnknown = false;
         if (user.entryLevelOnly() && level == null && !EARLY_CAREER_TITLE.matcher(title).find()
-                && !EARLY_CAREER_TEXT.matcher(description).find()) {
+                && !TitleRank.firstStep(title) && !EARLY_CAREER_TEXT.matcher(description).find()
+                && !YearsAsked.aYearAtMost(description)) {
             if (description.length() >= THIN_DESCRIPTION) {
                 return Eligibility.rejected("No internship, graduate or junior signal in the posting");
             }
@@ -274,30 +275,6 @@ public final class EligibilityFilter {
         }
         String structured = label(postingJobType);
         return structured.isEmpty() || structured.equals("unknown") ? "full-time" : structured;
-    }
-
-    /**
-     * Smallest years-of-experience figure the description asks for, 0 when it names none. The
-     * minimum of all matches is used so "3+ years Java, 1 year Spring" counts as 1, which keeps the
-     * filter from rejecting a posting on a single demanding line.
-     */
-    static int yearsAsked(String description) {
-        if (description == null || description.isBlank()) {
-            return 0;
-        }
-        String text = description.toLowerCase(Locale.ROOT);
-        Matcher matcher = YEARS.matcher(text);
-        int min = Integer.MAX_VALUE;
-        while (matcher.find()) {
-            // Only figures that talk about experience count; "10 years in business" is company copy.
-            // A "+" ("3+ years") or the word "experience" within 40 characters either side qualifies.
-            int from = Math.max(0, matcher.start() - 40);
-            int to = Math.min(text.length(), matcher.end() + 40);
-            if (matcher.group().contains("+") || text.substring(from, to).contains("experience")) {
-                min = Math.min(min, Integer.parseInt(matcher.group(1)));
-            }
-        }
-        return min == Integer.MAX_VALUE ? 0 : min;
     }
 
     /** INTERN, JUNIOR, MID, SENIOR or LEAD; null for an unknown or missing level. */

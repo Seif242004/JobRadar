@@ -382,3 +382,55 @@ Preventive Maintenance
 Hydraulics
 Pneumatics
 !HVAC
+
+# Everyday skills of finance, business and factory work that postings in Egypt name most
+!ERP|enterprise resource planning
+Odoo
+Microsoft Dynamics|dynamics 365
+Xero
+Zoho
+!Bloomberg|bloomberg terminal
+Payroll
+Budgeting
+Forecasting|financial forecasting
+Taxation|tax returns|tax filing
+Cash Flow|cash flows|cash flow forecasting
+E-invoicing|e-invoice|e-invoices|electronic invoicing
+FP&A|financial planning and analysis
+PowerPoint|ms powerpoint
+Microsoft Office|ms office
+Google Sheets
+Negotiation|contract negotiation
+Customer Service|customer support
+E-commerce|ecommerce
+Copywriting
+Photoshop|adobe photoshop
+!Illustrator|adobe illustrator
+Event Planning|event management
+Recruitment|recruiting
+Logistics
+B2B Sales
+Cold Calling
+Account Management
+Merchandising
+Email Marketing
+Performance Marketing
+Primavera|primavera p6
+MS Project|microsoft project
+Revit
+Quality Control
+Root Cause Analysis
+!FMEA
+Kaizen
+!OEE
+!GMP
+!HACCP
+ISO 9001
+!CMMS
+Allen-Bradley|allen bradley
+Siemens S7|s7-1200|s7-1500|step 7
+GD&T
+!P&ID|p&ids
+Motor Control
+Calibration
+Troubleshooting

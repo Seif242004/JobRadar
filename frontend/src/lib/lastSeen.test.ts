@@ -70,7 +70,7 @@ describe('lastSeen', () => {
     saveLastSeen(visited(), NOW);
     const key = 'jobradar.lastSeen';
     const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
-    localStorage.setItem(key, JSON.stringify({ ...stored, build: 'older' }));
+    localStorage.setItem(key, JSON.stringify({ ...stored, shape: 'older' }));
     restoreLastSeen(next, NOW);
     expect(next.getQueryData(qk.profile)).toBeUndefined();
   });

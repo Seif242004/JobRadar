@@ -85,10 +85,10 @@ class JdbcUserProfileStore implements UserProfileStore {
     }
 
     @Override
-    public List<UserMatchingProfile> checkedUnderOtherRules(int version) {
+    public List<UserMatchingProfile> checkedUnderOlderRules(int version) {
         return jdbc.sql("""
                 select user_id, preferences, tracks, watchlist from user_matching_profile
-                where rules_version is distinct from :version order by user_id
+                where rules_version is null or rules_version < :version order by user_id
                 """)
                 .param("version", version)
                 .query((rs, n) -> map(rs))

@@ -9,8 +9,8 @@ import {
   type LoaderFunctionArgs,
   type RouteObject,
 } from 'react-router';
-import { startOpening } from '@/api/opening';
-import { profileApi, type Profile } from '@/api/profile';
+import { fromOpening, startOpening } from '@/api/opening';
+import { profileApi, profileSchema, type Profile } from '@/api/profile';
 import { qk } from '@/api/queryKeys';
 import { refreshSession } from '@/lib/http/client';
 import { session } from '@/lib/http/session';
@@ -56,18 +56,21 @@ async function requireSession({ request }: LoaderFunctionArgs, lastSeen: boolean
 function protectedLoader(queryClient: QueryClient) {
   return async (args: LoaderFunctionArgs) => {
     const known = queryClient.getQueryData<Profile>(qk.profile);
+    const path = appPath(new URL(args.request.url));
+    // Coming back to the radar: the new access token and what the radar shows arrive in one answer.
+    const comingBack = path === '/' && !session.isSignedIn && session.refreshToken !== null;
+    if (comingBack) startOpening(queryClient, known, { comingBack });
     await requireSession(args, Boolean(known?.preferences.onboardingCompletedAt));
     const profile = await queryClient.query({
       queryKey: qk.profile,
-      queryFn: () => profileApi.get(),
+      queryFn: () => fromOpening('profile', profileSchema, () => profileApi.get()),
       staleTime: 'static',
     });
-    const path = appPath(new URL(args.request.url));
     const onboarding = path.startsWith('/welcome');
     const copilot = path.startsWith('/copilot');
     // First run goes through the wizard; the copilot stays reachable for "build my CV in chat".
     if (!profile.preferences.onboardingCompletedAt && !onboarding && !copilot) throw redirect('/welcome');
-    if (path === '/') startOpening(queryClient, profile);
+    if (path === '/' && !comingBack) startOpening(queryClient, profile);
     return null;
   };
 }

@@ -88,12 +88,16 @@ class PostingNormalizerTests {
         assertThat(PostingNormalizer.level("Engineering Manager")).isIn(Level.LEAD, Level.UNKNOWN);
         assertThat(PostingNormalizer.level("Associate Director, Sales")).isNotEqualTo(Level.JUNIOR);
         assertThat(PostingNormalizer.level("Software Engineer")).isEqualTo(Level.UNKNOWN);
+        assertThat(PostingNormalizer.level("Staff Accountant")).isEqualTo(Level.UNKNOWN);
+        assertThat(PostingNormalizer.level("Lead Generation Specialist")).isEqualTo(Level.UNKNOWN);
+        assertThat(PostingNormalizer.level("Staff Engineer")).isEqualTo(Level.LEAD);
     }
 
     @Test
     void remotePolicyTrustsTheSourceFirstThenTheText() {
         assertThat(PostingNormalizer.remotePolicy(RemotePolicy.ONSITE, "Remote Engineer", null)).isEqualTo(RemotePolicy.ONSITE);
         assertThat(PostingNormalizer.remotePolicy(null, "Engineer", "Remote, Egypt")).isEqualTo(RemotePolicy.REMOTE);
+        assertThat(PostingNormalizer.remotePolicy(null, "Graduate Engineer", "Home based - Worldwide")).isEqualTo(RemotePolicy.REMOTE);
         assertThat(PostingNormalizer.remotePolicy(null, "Engineer (Hybrid)", "Cairo")).isEqualTo(RemotePolicy.HYBRID);
         assertThat(PostingNormalizer.remotePolicy(null, "مهندس", "عن بعد")).isEqualTo(RemotePolicy.REMOTE);
         assertThat(PostingNormalizer.remotePolicy(null, "Engineer", "Cairo")).isEqualTo(RemotePolicy.UNKNOWN);
@@ -103,6 +107,9 @@ class PostingNormalizerTests {
     void jobTypeComesFromTheHintThenTheTitle() {
         assertThat(PostingNormalizer.jobType("Full-time", "Engineer")).isEqualTo(JobType.FULL_TIME);
         assertThat(PostingNormalizer.jobType(null, "Summer Intern")).isEqualTo(JobType.INTERNSHIP);
+        assertThat(PostingNormalizer.jobType("INTERNSHIP", "Engineer")).isEqualTo(JobType.INTERNSHIP);
+        assertThat(PostingNormalizer.jobType(null, "Internal Auditor")).isEqualTo(JobType.UNKNOWN);
+        assertThat(PostingNormalizer.jobType("Full-time", "International Sales Executive")).isEqualTo(JobType.FULL_TIME);
         assertThat(PostingNormalizer.jobType("PART_TIME", null)).isEqualTo(JobType.PART_TIME);
         assertThat(PostingNormalizer.jobType("Contractor", null)).isEqualTo(JobType.CONTRACT);
         assertThat(PostingNormalizer.jobType(null, "Praktikum Data Engineering")).isEqualTo(JobType.INTERNSHIP);

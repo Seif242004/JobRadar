@@ -23,6 +23,7 @@ import java.time.ZoneOffset;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,6 +91,11 @@ public class MatchQueries {
     /** Changes whenever anything the lists and counts show for this user changes; see {@link MatchStore#stamp}. */
     public String stamp(UUID userId) {
         return matches.stamp(userId);
+    }
+
+    /** How old a job this person still wants to see, or nothing before their profile has arrived here. */
+    public OptionalInt ageLimitDays(UUID userId) {
+        return users.find(userId).map(u -> OptionalInt.of(u.preferences().maxPostingAgeDays())).orElse(OptionalInt.empty());
     }
 
     public MatchStats stats(UUID userId) {

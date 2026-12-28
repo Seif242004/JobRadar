@@ -14,9 +14,12 @@ public interface OpeningPart {
 
     /**
      * @param userId           the signed-in user
-     * @param postedWithinDays the age limit the radar asks its matches with
+     * @param postedWithinDays the age limit the radar asks its matches with, or {@link #OWN_LIMIT}
      * @param seen             the tag of the matches this browser still has, or null
      */
+    /** The browser does not know the person's age limit yet, on a first visit or after a new version. */
+    int OWN_LIMIT = 0;
+
     record Request(UUID userId, int postedWithinDays, String seen) {}
 
     /** The name the web app asks for this part by. */

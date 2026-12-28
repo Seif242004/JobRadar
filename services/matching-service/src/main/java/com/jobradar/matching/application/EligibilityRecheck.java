@@ -18,8 +18,8 @@ import org.springframework.stereotype.Component;
  * <p>Two things can happen to a match without anyone changing a profile. Time passes: its deadline goes by
  * or it outgrows the user's age limit, which one statement in the database settles for everyone. Or a new
  * release changes the rules (an office job shown on a software track): then, once per user and version of
- * the rules, every match they can see goes through the filters again. That second check reads each posting's
- * text, and the refresh job starts about 30 times a day, so it must not run at every start.
+ * the rules, every match they can see goes through the filters again, and the open postings that were turned
+ * down before get their chance. That second check reads each posting's text, and the refresh job starts about 30 times a day, so it must not run at every start.
  */
 @Component
 @ConditionalOnProperty(name = "jobradar.matching.eligibility-recheck.enabled", havingValue = "true",
@@ -31,12 +31,15 @@ class EligibilityRecheck implements ApplicationRunner {
     private final UserProfileStore users;
     private final MatchStore matches;
     private final MatchScorer scorer;
+    private final ProfileSync profiles;
     private final Clock clock;
 
-    EligibilityRecheck(UserProfileStore users, MatchStore matches, MatchScorer scorer, Clock clock) {
+    EligibilityRecheck(UserProfileStore users, MatchStore matches, MatchScorer scorer, ProfileSync profiles,
+            Clock clock) {
         this.users = users;
         this.matches = matches;
         this.scorer = scorer;
+        this.profiles = profiles;
         this.clock = clock;
     }
 
@@ -50,12 +53,14 @@ class EligibilityRecheck implements ApplicationRunner {
         int removed = 0;
         try {
             removed = matches.expire(clock.instant());
-            for (UserMatchingProfile user : users.checkedUnderOtherRules(EligibilityFilter.VERSION)) {
+            for (UserMatchingProfile user : users.checkedUnderOlderRules(EligibilityFilter.VERSION)) {
                 for (MatchStore.StoredMatch stored : matches.visible(user.userId())) {
                     if (scorer.recheckEligibility(user, stored)) {
                         removed++;
                     }
                 }
+                int looked = profiles.scoreNewlyAccepted(user);
+                log.info("Looked at {} more open postings for user {} under the new filters", looked, user.userId());
                 users.markChecked(user.userId(), EligibilityFilter.VERSION);
             }
             if (removed > 0) {

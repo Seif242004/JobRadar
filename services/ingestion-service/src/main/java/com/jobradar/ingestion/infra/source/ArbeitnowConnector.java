@@ -38,6 +38,10 @@ public class ArbeitnowConnector implements SourceConnector {
      */
     private static final Pattern PROMOTION =
             Pattern.compile("\\s*\\bFind\\b[^.\\n]{0,120}\\bon Arbeitnow\\.?\\s*$", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern ANYWHERE = Pattern.compile("(?i)\\s*(remote( job)?|home ?office)\\s*");
+    private static final Pattern GERMAN_TEXT = Pattern.compile("(?is)\\bwir\\b.*\\bund\\b|\\bund\\b.*\\bwir\\b");
+    private static final Pattern WORLDWIDE = Pattern.compile("(?i)worldwide|weltweit|work from anywhere|\\bemea\\b");
     private static final String BASE = "https://www.arbeitnow.com/api/job-board-api";
 
     private final JsonFetch json;
@@ -111,7 +115,7 @@ public class ArbeitnowConnector implements SourceConnector {
                 slug,
                 JsonText.text(job, "company_name"),
                 title,
-                JsonText.text(job, "location"),
+                place(JsonText.text(job, "location"), description),
                 job.path("remote").asBoolean(false) ? RemotePolicy.REMOTE : RemotePolicy.UNKNOWN,
                 text,
                 ApplyChannel.WEB,
@@ -119,6 +123,16 @@ public class ArbeitnowConnector implements SourceConnector {
                 null,
                 created > 0 ? Instant.ofEpochSecond(created) : null,
                 jobTypeHint(types));
+    }
+
+    /**
+     * A remote job written in German that names no place is a job for people in Germany; "Remote" alone would
+     * read as open to everyone.
+     */
+    static String place(String location, String description) {
+        return location != null && ANYWHERE.matcher(location).matches() && description != null
+                && GERMAN_TEXT.matcher(description).find() && !WORLDWIDE.matcher(description).find()
+                ? location.strip() + ", Germany" : location;
     }
 
     static String withoutPromotion(String description) {

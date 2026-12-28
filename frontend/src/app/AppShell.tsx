@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
-import { identityApi } from '@/api/identity';
+import { identityApi, userSchema } from '@/api/identity';
+import { FRESH_MS, fromOpening } from '@/api/opening';
 import { qk } from '@/api/queryKeys';
 import { Logo } from '@/components/domain/Logo';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -68,9 +69,8 @@ export function AppShell() {
   const queryClient = useQueryClient();
   const me = useQuery({
     queryKey: qk.me,
-    queryFn: ({ signal }) => identityApi.me(signal),
-    // Name and e-mail change only through Settings, which puts the new ones here itself.
-    staleTime: 12 * 60 * 60_000,
+    queryFn: ({ signal }) => fromOpening('me', userSchema, () => identityApi.me(signal)),
+    staleTime: FRESH_MS.me,
   });
   useLiveNotifications();
   const path = location.pathname + location.search;

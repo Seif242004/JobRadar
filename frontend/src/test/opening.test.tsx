@@ -8,7 +8,8 @@ import { createQueryClient } from '@/app/queryClient';
 import { createTestRouter } from '@/app/router';
 import { ToastProvider } from '@/components/ui/Toast';
 import { restoreLastSeen, saveLastSeen } from '@/lib/lastSeen';
-import { db } from '@/mocks/db';
+import { session } from '@/lib/http/session';
+import { db, DEMO_USER_ID, issueTokens } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { signInDemo } from './render';
 
@@ -91,6 +92,43 @@ describe('opening the app', () => {
         'notifications',
       ]);
     });
+  });
+
+  /** Only the refresh token outlives a closed tab. */
+  const closeTab = () => {
+    const refreshToken = session.refreshToken;
+    session.clear();
+    localStorage.setItem('jobradar.refreshToken', refreshToken ?? '');
+  };
+
+  it('comes back with one request for the session and the radar together', async () => {
+    closeTab();
+    const { client, view } = openApp();
+    await radarShown();
+    expect(asked.filter((path) => !path.includes('/stream'))).toEqual([
+      expect.stringMatching(/\/auth\/refresh\?parts=me%2Cprofile%2Csources%2Cnotifications%2Cmatches$/),
+    ]);
+    saveLastSeen(client);
+    view.unmount();
+
+    closeTab();
+    vi.setSystemTime(Date.now() + 40 * 60_000);
+    openApp();
+    await radarShown();
+    await waitFor(() => {
+      expect(asked.filter((path) => !path.includes('/stream'))).toEqual([
+        expect.stringMatching(/\/auth\/refresh\?parts=.*&days=\d+&seen=t\d+$/),
+      ]);
+    });
+  });
+
+  it('asks separately when the server only renews the session', async () => {
+    server.use(http.post('*/auth/refresh', () => HttpResponse.json(issueTokens(DEMO_USER_ID))));
+    closeTab();
+    openApp();
+    await radarShown();
+    expect(asked.filter((path) => path.includes('/auth/refresh'))).toHaveLength(1);
+    expect(reads().filter((path) => path.includes('/opening'))).toHaveLength(1);
   });
 
   it('works with a server that has no such address', async () => {
