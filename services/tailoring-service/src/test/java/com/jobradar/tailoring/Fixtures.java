@@ -108,7 +108,7 @@ public final class Fixtures {
                 List.of(new Track(id("71"), "Backend", List.of("Backend Engineer"), List.of("java", "spring"),
                                 BACKEND_CV, true),
                         new Track(id("72"), "Graphics", List.of("Graphics Engineer"), List.of("opengl"), GRAPHICS_CV,
-                                true)));
+                                true)), true);
     }
 
     public static Posting posting() {

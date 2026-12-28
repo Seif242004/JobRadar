@@ -3,7 +3,7 @@ description: The user asks why a posting scored 72; the agent explains from the 
 postingId: "0193e0a0-0000-7000-8000-0000000000a2"
 user: "Why did this one only get a 72?"
 services:
-  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"], cities: ["Cairo"]}}
+  "GET /profiles/me": {preferences: {aiConsent: true, roles: ["Backend Engineer"], cities: ["Cairo"]}}
   "GET /matches/0193e0a0-0000-7000-8000-0000000000a2":
     postingId: "0193e0a0-0000-7000-8000-0000000000a2"
     title: "Junior Java Engineer"

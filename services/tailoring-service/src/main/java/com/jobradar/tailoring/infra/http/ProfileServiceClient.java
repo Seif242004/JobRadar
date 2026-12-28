@@ -46,7 +46,7 @@ public class ProfileServiceClient implements ProfileDirectory {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileResponse(UUID userId, HeaderDto header, List<BulletDto> bullets, List<BaseCvDto> baseCvs,
-            List<TrackDto> tracks) {
+            List<TrackDto> tracks, PreferencesDto preferences) {
 
         Profile toProfile() {
             List<ProfileBullet> mapped = new ArrayList<>();
@@ -63,9 +63,12 @@ public class ProfileServiceClient implements ProfileDirectory {
                     orEmpty(tracks).stream().filter(t -> t.id() != null)
                             .map(t -> new Track(t.id(), t.name(), t.roles(), t.keywords(), t.baseCvId(),
                                     t.active() == null || t.active()))
-                            .toList());
+                            .toList(), preferences != null && Boolean.TRUE.equals(preferences.aiConsent()));
         }
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PreferencesDto(Boolean aiConsent) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record HeaderDto(String fullName, String headline, String email, String phone, String location,

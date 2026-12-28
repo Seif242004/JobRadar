@@ -28,17 +28,19 @@ public record PreferencesRequest(
         @Size(max = 200) List<@NotBlank @Size(max = 120) String> excludeKeywords,
         @Size(min = 1, max = 64) String timezone,
         @Min(1) @Max(100) Integer dailyApplicationCap,
-        Set<CareerField> fields) {
+        Set<CareerField> fields,
+        Boolean aiConsent) {
 
     PreferenceValues toValues() {
         return new PreferenceValues(roles, levels, cities, remote, jobTypes,
                 Objects.requireNonNullElse(maxPostingAgeDays, PreferenceValues.DEFAULT_MAX_POSTING_AGE_DAYS),
                 excludeKeywords, timezone,
-                Objects.requireNonNullElse(dailyApplicationCap, PreferenceValues.DEFAULT_DAILY_APPLICATION_CAP), fields);
+                Objects.requireNonNullElse(dailyApplicationCap, PreferenceValues.DEFAULT_DAILY_APPLICATION_CAP), fields,
+                Boolean.TRUE.equals(aiConsent));
     }
 
     PreferencesPatch toPatch() {
         return new PreferencesPatch(roles, levels, cities, remote, jobTypes, maxPostingAgeDays, excludeKeywords,
-                timezone, dailyApplicationCap, fields);
+                timezone, dailyApplicationCap, fields, aiConsent);
     }
 }

@@ -3,7 +3,7 @@ description: The user asks to tailor a CV and prepare the application; the agent
 postingId: "0193e0a0-0000-7000-8000-0000000000a1"
 user: "Tailor my CV for this and get the application ready."
 services:
-  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"]}}
+  "GET /profiles/me": {preferences: {aiConsent: true, roles: ["Backend Engineer"]}}
   "POST /cv-versions":
     id: "0193e0a0-0000-7000-8000-0000000000b1"
     postingId: "0193e0a0-0000-7000-8000-0000000000a1"

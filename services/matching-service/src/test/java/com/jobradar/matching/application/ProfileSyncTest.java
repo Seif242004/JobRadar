@@ -104,6 +104,18 @@ class ProfileSyncTest {
     }
 
     @Test
+    void withoutTheUsersWordTheirLinesAreStoredButNeverEmbedded() {
+        givenProfile(List.of(added), Fixtures.privateStudent());
+        when(embeddings.hasPendingBullets(userId)).thenReturn(true);
+
+        sync.onProfileChanged(userId, Set.of(ProfileSection.BULLETS));
+
+        verify(bullets).upsert(userId, added.id(), added.text(), Hashing.sha256(added.text()), NOW);
+        verify(embeddings, never()).ensureBullets(any());
+        verify(scorer).linesChanged(userId);
+    }
+
+    @Test
     void whenOnlyPreferencesChangedTheLlmVerdictsAreKept() {
         givenProfile(List.of(unchanged));
         when(bullets.hashes(userId)).thenReturn(Map.of(unchanged.id(), Hashing.sha256(unchanged.text())));
@@ -196,7 +208,7 @@ class ProfileSyncTest {
     private static MatchingPreferences excluding(String word) {
         var s = Fixtures.student();
         return new MatchingPreferences(s.roles(), s.levels(), s.cities(), s.remote(), s.jobTypes(), s.maxPostingAgeDays(),
-                List.of(word), s.titleKeywords(), s.maxYearsExperience(), s.timezone());
+                List.of(word), s.titleKeywords(), s.maxYearsExperience(), s.timezone(), s.fields(), s.aiConsent());
     }
 
     private StoredMatch match(PostingSnapshot posting) {

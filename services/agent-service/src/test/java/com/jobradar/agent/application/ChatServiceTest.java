@@ -31,6 +31,7 @@ import com.jobradar.agent.domain.MessageRole;
 import com.jobradar.agent.domain.RunStatus;
 import com.jobradar.agent.domain.StepKind;
 import com.jobradar.agent.domain.ToolRisk;
+import com.jobradar.agent.domain.chat.ChatMessage;
 import com.jobradar.agent.domain.chat.ChatRole;
 import com.jobradar.agent.testing.InMemoryStore;
 import com.jobradar.agent.testing.ScriptedLlmClient;
@@ -120,6 +121,17 @@ class ChatServiceTest {
 
     private Conversation conversation(ConversationMode mode) {
         return store.conversations.save(Conversation.start(UUID.randomUUID(), USER, null, mode, NOW.minusSeconds(600)));
+    }
+
+    @Test
+    void anEarlierLookAtTheCvIsLeftOutOnceItIsNoLongerShared() {
+        var history = List.of(ChatMessage.user("What is on my CV?"),
+                ChatMessage.assistant("", List.of(call("c1", "get_profile", "{}"), call("c2", "application_stats", "{}"))),
+                ChatMessage.tool("c1", "Built 15 REST services"), ChatMessage.tool("c2", "3 waiting"));
+
+        assertThat(ChatService.withoutCv(history)).extracting(ChatMessage::content)
+                .containsExactly("What is on my CV?", "", "(Left out: the user no longer shares their CV with the AI.)",
+                        "3 waiting");
     }
 
     @Test

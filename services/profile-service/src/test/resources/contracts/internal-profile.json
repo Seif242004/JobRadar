@@ -22,7 +22,8 @@
     "timezone": "Africa/Cairo",
     "dailyApplicationCap": 10,
     "onboardingCompletedAt": "2026-12-01T12:00:00Z",
-    "fields": ["TECH", "FINANCE"]
+    "fields": ["TECH", "FINANCE"],
+    "aiConsent": true
   },
   "bullets": [
     {

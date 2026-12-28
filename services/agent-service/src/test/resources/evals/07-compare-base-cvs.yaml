@@ -3,7 +3,7 @@ description: The user asks which base CV to use; the agent compares ATS scores a
 postingId: "0193e0a0-0000-7000-8000-0000000000a2"
 user: "Which of my CVs should I use for this job?"
 services:
-  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"]}}
+  "GET /profiles/me": {preferences: {aiConsent: true, roles: ["Backend Engineer"]}}
   "GET /ats/0193e0a0-0000-7000-8000-0000000000a2":
     postingId: "0193e0a0-0000-7000-8000-0000000000a2"
     results:

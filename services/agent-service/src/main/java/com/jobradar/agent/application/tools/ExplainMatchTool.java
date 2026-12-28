@@ -3,6 +3,7 @@ package com.jobradar.agent.application.tools;
 import com.jobradar.agent.application.port.DownstreamException;
 import com.jobradar.agent.application.port.IngestionApi;
 import com.jobradar.agent.application.port.MatchingApi;
+import com.jobradar.agent.application.port.ProfileApi;
 import com.jobradar.agent.application.tool.Args;
 import com.jobradar.agent.application.tool.Schemas;
 import com.jobradar.agent.application.tool.Tool;
@@ -28,10 +29,12 @@ final class ExplainMatchTool implements Tool {
 
     private final MatchingApi matching;
     private final IngestionApi ingestion;
+    private final ProfileApi profile;
 
-    ExplainMatchTool(MatchingApi matching, IngestionApi ingestion) {
+    ExplainMatchTool(MatchingApi matching, IngestionApi ingestion, ProfileApi profile) {
         this.matching = matching;
         this.ingestion = ingestion;
+        this.profile = profile;
     }
 
     @Override
@@ -66,6 +69,10 @@ final class ExplainMatchTool implements Tool {
         if (explanation.isObject()) {
             data.setAll(Json.pick(explanation, "reason", "signals", "weights", "bestBullets", "eligibility", "trust",
                     "degraded"));
+            // The score explains itself without the CV's own lines when the user keeps those from the AI.
+            if (data.has("bestBullets") && !AskFirst.agreed(profile)) {
+                data.remove("bestBullets");
+            }
         }
         try {
             JsonNode posting = ingestion.posting(postingId);

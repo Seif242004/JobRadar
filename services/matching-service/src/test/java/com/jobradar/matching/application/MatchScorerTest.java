@@ -63,7 +63,7 @@ class MatchScorerTest {
     void setUp() {
         var properties = Fixtures.properties();
         var reranker = new LlmReranker(chat, properties, JsonMapper.builder().build());
-        scorer = new MatchScorer(bullets, matches, ranker, reranker, new MatchRecorder(matches, events), properties,
+        scorer = new MatchScorer(bullets, new CvLines(bullets, Clock.fixed(NOW, ZoneOffset.UTC)), matches, ranker, reranker, new MatchRecorder(matches, events), properties,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -101,6 +101,29 @@ class MatchScorerTest {
             assertThat(e.rankerScore()).isCloseTo(60.0, within(1e-6));
             assertThat(e.reason()).isEqualTo("Spring Boot internship matches the Acme bullets.");
         });
+    }
+
+    @Test
+    void withoutTheUsersWordNoLineGoesToTheAiAndSharedWordsGiveTheFit() {
+        var quiet = new UserMatchingProfile(user.userId(), Fixtures.privateStudent(), List.of(backend), List.of());
+        when(bullets.lines(quiet.userId())).thenReturn(List.of(
+                new BulletStore.PendingBullet(UUID.randomUUID(), "Tools: Spring Boot, Java, PostgreSQL"),
+                new BulletStore.PendingBullet(UUID.randomUUID(), "Wrote a Java API with Spring tests"),
+                new BulletStore.PendingBullet(UUID.randomUUID(), "Languages: Java, SQL")));
+        var job = Fixtures.posting("Java Backend Intern", "Cairo", null, "Spring Boot, Java and SQL. Students welcome.");
+        rankerAnswers(0.6);
+
+        scorer.scoreForUsers(List.of(quiet), job, ScoreOptions.FRESH);
+        scorer.scoreForUser(quiet, List.of(job), Map.of(), ScoreOptions.FRESH);
+
+        verifyNoInteractions(chat);
+        verify(matches, times(2)).upsert(argThat(m -> m.embeddingFit() != null && m.embeddingFit() > 55
+                && m.llmFit() == null && m.explanation().reason().startsWith("Close to 3 lines")));
+        // Read once for both runs.
+        verify(bullets, times(1)).lines(quiet.userId());
+        scorer.linesChanged(quiet.userId());
+        scorer.scoreForUser(quiet, List.of(job), Map.of(), ScoreOptions.FRESH);
+        verify(bullets, times(2)).lines(quiet.userId());
     }
 
     @Test

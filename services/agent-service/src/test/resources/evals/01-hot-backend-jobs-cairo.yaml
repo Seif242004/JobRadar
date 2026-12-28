@@ -3,7 +3,7 @@ description: The user asks for fresh backend jobs in Cairo; the agent lists HOT 
 user: "Any hot backend jobs in Cairo today?"
 services:
   "GET /profiles/me":
-    preferences: {roles: ["Backend Engineer"], cities: ["Cairo"], levels: ["JUNIOR"]}
+    preferences: {aiConsent: true, roles: ["Backend Engineer"], cities: ["Cairo"], levels: ["JUNIOR"]}
   "GET /matches":
     items:
       - {postingId: "0193e0a0-0000-7000-8000-0000000000a1", title: "Backend Intern", companyName: "Instabug",

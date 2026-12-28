@@ -40,7 +40,7 @@ class ToolsTest {
     static final JsonNode PROFILE = json("""
             {"header": {"fullName": "Omar Hassan", "headline": "Backend engineer", "email": "omar@example.com",
                         "phone": "+20100", "education": [{"school": "GUC", "degree": "BSc CE", "start": "2021", "end": "2026"}]},
-             "preferences": {"roles": ["Backend Engineer"], "cities": ["Cairo"]},
+             "preferences": {"roles": ["Backend Engineer"], "cities": ["Cairo"], "aiConsent": true},
              "bullets": [
                {"id": "b1", "section": "EXPERIENCE", "group": "Acme — Backend Intern", "status": "ACTIVE",
                 "text": "Built 15 REST services with Spring Boot"},
@@ -55,6 +55,8 @@ class ToolsTest {
             """);
 
     final List<String> calls = new ArrayList<>();
+    /** Whether the user agreed that the AI may read their CV. */
+    boolean shared = true;
     final ScriptedLlmClient llm = new ScriptedLlmClient();
 
     final MatchingApi matching = new MatchingApi() {
@@ -81,7 +83,8 @@ class ToolsTest {
             return json("""
                     {"postingId": "%s", "title": "Junior Java Engineer", "companyName": "Valeo", "band": "WARM",
                      "fitScore": 72, "eligible": true,
-                     "explanation": {"reason": "Strong Java, no Kafka", "signals": {"embedding": 0.7}}}
+                     "explanation": {"reason": "Strong Java, no Kafka", "signals": {"embedding": 0.7},
+                                     "bestBullets": [{"id": "b1", "text": "Built 15 REST services"}]}}
                     """.formatted(postingId));
         }
 
@@ -101,7 +104,7 @@ class ToolsTest {
         @Override
         public JsonNode me() {
             calls.add("profile");
-            return PROFILE;
+            return shared ? PROFILE : json(PROFILE.toString().replace("\"aiConsent\":true", "\"aiConsent\":false"));
         }
 
         @Override
@@ -212,7 +215,7 @@ class ToolsTest {
     void explainMatchCombinesTheExplanationWithThePosting() {
         ToolResult r = run("explain_match", "{\"postingId\": \"" + POSTING + "\"}");
 
-        assertThat(calls).containsExactly("match " + POSTING, "posting " + POSTING);
+        assertThat(calls).containsExactly("match " + POSTING, "profile", "posting " + POSTING);
         assertThat(r.summary()).isEqualTo("fit 72 · Junior Java Engineer");
         assertThat(r.data().path("reason").asString()).isEqualTo("Strong Java, no Kafka");
         assertThat(r.data().path("posting").path("description").asString()).contains("Spring Boot");
@@ -241,6 +244,31 @@ class ToolsTest {
         assertThat(r.data().path("bullets").get(0).path("id").asString()).isEqualTo("b1");
         assertThat(r.data().path("baseCvs").get(0).path("bulletCount").asInt()).isEqualTo(1);
         assertThat(r.summary()).isEqualTo("2 bullets, 1 base CVs");
+    }
+
+    @Test
+    void withoutTheUsersWordNoToolShowsTheModelTheirCv() {
+        shared = false;
+        String posting = "{\"postingId\": \"" + POSTING + "\"}";
+        for (String tool : List.of("get_profile", "draft_application_email", "interview_prep")) {
+            ToolResult r = run(tool, tool.equals("get_profile") ? "{}" : posting);
+            assertThat(r.ok()).as(tool).isFalse();
+            assertThat(r.data().path("error").asString()).isEqualTo("cv_not_shared");
+            assertThat(r.data().toString()).doesNotContain("REST services").contains("Settings, Privacy");
+        }
+        ToolResult match = run("explain_match", posting);
+        assertThat(match.ok()).isTrue();
+        assertThat(match.data().toString()).contains("Strong Java").doesNotContain("REST services");
+
+        shared = true;
+        assertThat(run("explain_match", posting).data().toString()).contains("REST services");
+    }
+
+    @Test
+    void everyToolThatShowsTheCvIsNamed() {
+        assertThat(StandardTools.create(matching, ingestion, profile, tailoring, applications, prompter))
+                .filteredOn(t -> t instanceof AskFirst || t instanceof ExplainMatchTool).extracting(t -> t.name())
+                .containsExactlyInAnyOrderElementsOf(StandardTools.SHOW_THE_CV);
     }
 
     @Test
@@ -305,7 +333,8 @@ class ToolsTest {
         ToolResult r = run("suggest_bullet_improvements", """
                 {"items": [{"bulletId": "0193e0a0-0000-7000-8000-0000000000b1", "proposedText": "Designed 15 REST services"}]}""");
 
-        assertThat(calls).singleElement().asString().startsWith("suggest " + USER).contains("\"createdBy\":\"AGENT\"");
+        assertThat(calls).first().isEqualTo("profile");
+        assertThat(calls).hasSize(2).last().asString().startsWith("suggest " + USER).contains("\"createdBy\":\"AGENT\"");
         assertThat(r.summary()).isEqualTo("2 suggestions, 1 flagged");
     }
 

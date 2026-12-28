@@ -17,11 +17,18 @@ public final class Fixtures {
 
     private Fixtures() {}
 
-    /** A student graduating in 2027 who wants internships and full-time roles in Cairo, remote allowed. */
+    /** {@link #student()}, who has not agreed that the AI may read their CV. */
+    public static MatchingPreferences privateStudent() {
+        MatchingPreferences s = student();
+        return new MatchingPreferences(s.roles(), s.levels(), s.cities(), s.remote(), s.jobTypes(), s.maxPostingAgeDays(),
+                s.excludeKeywords(), s.titleKeywords(), s.maxYearsExperience(), s.timezone(), s.fields(), false);
+    }
+
+    /** A student graduating in 2027 who wants internships and full-time roles in Cairo, remote allowed, AI agreed to. */
     public static MatchingPreferences student() {
         return new MatchingPreferences(List.of("Backend Engineer"), List.of("INTERN", "JUNIOR"), List.of("Cairo"),
                 List.of("REMOTE", "HYBRID", "ONSITE"), List.of("INTERNSHIP", "FULL_TIME"), 7, List.of(), List.of(), 2,
-                "Africa/Cairo");
+                "Africa/Cairo", List.of(), true);
     }
 
     public static PostingSnapshot posting(String title, String location, String remotePolicy, String description) {
