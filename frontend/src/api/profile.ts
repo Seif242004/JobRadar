@@ -232,14 +232,14 @@ const enc = encodeURIComponent;
 
 export const profileApi = {
   get: (signal?: AbortSignal) => request(P, { schema: profileSchema, signal }),
-  /** Every search preference. PATCH, so that what a form does not show stays as it is. */
   savePreferences: (prefs: PreferencesInput) =>
     request(`${P}/preferences`, { method: 'PATCH', body: prefs, schema: preferencesSchema }),
-  saveAiConsent: (aiConsent: boolean) =>
-    request(`${P}/preferences`, { method: 'PATCH', body: { aiConsent }, schema: preferencesSchema }),
   /** Only the excluded words change; every other preference stays as it is. */
   saveExclusions: (excludeKeywords: string[]) =>
     request(`${P}/preferences`, { method: 'PATCH', body: { excludeKeywords }, schema: preferencesSchema }),
+  /** Whether the AI may read the CV. The other saves are PATCHes too, so none of them can change this. */
+  saveAiConsent: (aiConsent: boolean) =>
+    request(`${P}/preferences`, { method: 'PATCH', body: { aiConsent }, schema: preferencesSchema }),
   saveHeader: (header: CvHeader) =>
     request(`${P}/header`, { method: 'PUT', body: header, schema: headerSchema }),
   preferencesFromCv: (signal?: AbortSignal) =>
