@@ -38,4 +38,14 @@ describe('a CV as a Word file', () => {
       new DOMParser().parseFromString(xml ?? '', 'application/xml').querySelector('parsererror'),
     ).toBeNull();
   });
+
+  it('sets a cover letter under the same name, and nothing of the CV itself', async () => {
+    const cv = sampleResume();
+    const xml =
+      (await openZip(wordOf(cv, 'Dear team,\n\nI want to join.\n\nNour').buffer)('word/document.xml')) ?? '';
+    const said = [...xml.matchAll(/<w:t[^>]*>([^<]*)/g)].map((m) => m[1]);
+    expect(said[0]).toBe(cv.name);
+    expect(said.slice(-3)).toEqual(['Dear team,', 'I want to join.', 'Nour']);
+    expect(xml).not.toContain(cv.experience[0]?.bullets[0]);
+  });
 });

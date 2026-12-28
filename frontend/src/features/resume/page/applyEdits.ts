@@ -589,7 +589,7 @@ export function applyEdits({ faces, flow: source }: Setting, was: Resume, now: R
   /** Skills set one to a line stay one to a line. False when they are written in a row. */
   function skillList(a: string, b: string, e: EntryPlace): boolean {
     if (a === b) return true;
-    const split = (s: string) => s.split(/\s*[,;]\s*/).filter(Boolean);
+    const split = (s: string) => s.split(/\s*[,;]\s*(?![^()]*\))/).filter(Boolean);
     const [old, next] = [split(a), split(b)];
     let from = e.from;
     const places = old.map((item) => {

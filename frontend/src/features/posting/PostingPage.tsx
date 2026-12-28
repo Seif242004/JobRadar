@@ -51,6 +51,7 @@ import { shareJob, shareUrl } from './share';
 import { addDeadline } from './calendar';
 import { neighbours, placeBefore } from './trail';
 import { yearsAsked } from './yearsAsked';
+import { languagesAsked, licenceAsked, militaryAsked, shiftsAsked } from './asks';
 
 const t = en.posting;
 
@@ -624,6 +625,15 @@ function JobFacts({ posting: p, pay }: { posting: Posting; pay?: string | null |
   if (level) facts.push([f.level, labelOf(en.levels, level) ?? level]);
   const years = yearsAsked(p.description);
   if (years) facts.push([f.experience, years]);
+  const languages = languagesAsked(p.description);
+  if (languages.length) facts.push([f.languages, languages.join(', ')]);
+  const shifts = shiftsAsked(p.description);
+  if (shifts) facts.push([f.shifts, f.shiftKinds[shifts]]);
+  const also = [
+    militaryAsked(p.description) ? f.military : '',
+    licenceAsked(p.description) ? f.licence : '',
+  ].filter(Boolean);
+  if (also.length) facts.push([f.also, also.join(', ')]);
   if (type) facts.push([f.type, labelOf(en.jobTypes, type) ?? type]);
   const posted = p.postedAt ?? p.firstSeenAt;
   if (posted) facts.push([f.posted, formatAgeSince(posted)]);

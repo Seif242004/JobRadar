@@ -42,11 +42,9 @@ export function Stats() {
         ].map((item) => (
           <Panel as="div" key={item.label} className="flex flex-col justify-between gap-1 p-4 sm:p-5">
             <dt className="text-sm text-ink-2">{item.label}</dt>
-            <dd className="font-display text-2xl font-semibold figure sm:text-3xl">
+            <dd className="flex flex-wrap items-baseline gap-x-2 font-display text-2xl font-semibold figure sm:text-3xl">
               {item.value}
-              {item.note && (
-                <span className="block font-sans text-sm font-normal text-ink-3">{item.note}</span>
-              )}
+              {item.note && <span className="font-sans text-sm font-normal text-ink-3">{item.note}</span>}
             </dd>
           </Panel>
         ))}
@@ -84,7 +82,7 @@ export function Stats() {
             <tbody className="figure">
               {s.bySource.map((row) => (
                 <tr key={row.key} className="border-t border-line">
-                  <td className="py-1.5">{plainSourceName(row.key)}</td>
+                  <td className="py-1.5 font-sans">{plainSourceName(row.key)}</td>
                   <td className="py-1.5 text-right">{row.sent}</td>
                   <td className="py-1.5 text-right">
                     {row.sent < FEW

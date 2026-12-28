@@ -14,6 +14,7 @@ import { resume as resumeText } from '@/i18n/resume';
 import { deliverFile } from '@/lib/files/deliver';
 import { letterFor, wordCount } from './letter';
 import { letterPdf } from './letterPdf';
+import { WORD_TYPE, wordOf } from '@/features/resume/word/writeWord';
 
 /** A cover letter for one job from one of the person's one-page CVs, to edit, copy or download. */
 export function CoverLetterDialog({
@@ -54,13 +55,19 @@ export function CoverLetterDialog({
       toast.show(t.copyFailed, 'error');
     }
   };
+  const nameOf = (type: string) =>
+    `${cvBaseName(base?.resume.name ?? '', 'cover letter', posting.companyName)}.${type}`;
+  const word = async () => {
+    if (!base) return;
+    const how = await deliverFile(new Blob([wordOf(base.resume, text)], { type: WORD_TYPE }), nameOf('docx'));
+    if (how === 'needs-tap') toast.show(t.again);
+  };
   const download = async () => {
     if (!base) return;
     setMaking(true);
     try {
       const bytes = await letterPdf(base.resume, text);
-      const name = `${cvBaseName(base.resume.name, 'cover letter', posting.companyName)}.pdf`;
-      const how = await deliverFile(new Blob([bytes.slice()], { type: 'application/pdf' }), name);
+      const how = await deliverFile(new Blob([bytes.slice()], { type: 'application/pdf' }), nameOf('pdf'));
       if (how === 'needs-tap') toast.show(t.again);
     } catch {
       toast.show(t.failed, 'error');
@@ -80,6 +87,9 @@ export function CoverLetterDialog({
           <>
             <Button variant="ghost" icon="copy" onClick={() => void copy()}>
               {t.copy}
+            </Button>
+            <Button variant="ghost" icon="file" aria-label={t.wordLong} onClick={() => void word()}>
+              {t.word}
             </Button>
             <Button variant="primary" icon="download" loading={making} onClick={() => void download()}>
               {t.download}

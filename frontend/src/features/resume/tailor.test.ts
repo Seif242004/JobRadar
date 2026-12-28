@@ -141,6 +141,15 @@ describe('light tailoring', () => {
     expect(tools).not.toContain('.');
   });
 
+  it('keeps what stands in brackets with its skill', () => {
+    const base = backendCv();
+    base.skills = [
+      { id: 'skl-2', label: 'Tools', items: 'Excel (Power Query, pivot tables), Figma, Docker' },
+    ];
+    const { resume } = tailorResume(base, null, job);
+    expect(resume.skills[0]!.items).toBe('Docker, Excel (Power Query, pivot tables), Figma');
+  });
+
   it('puts the skills the job asks for first, and the lines with them higher', () => {
     const { resume } = tailorResume(backendCv(), mainCv(), job);
     const languages = resume.skills.find((s) => s.label === 'Languages')!;

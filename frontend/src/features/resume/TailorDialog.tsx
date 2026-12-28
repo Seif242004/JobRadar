@@ -23,6 +23,8 @@ import { PdfPages } from './PdfPages';
 import type { CvPage } from './page/makePage';
 import { useCvPage } from './page/useCvPage';
 import { cvFileName } from './fileName';
+import { deliverFile } from '@/lib/files/deliver';
+import { WORD_TYPE, wordOf } from './word/writeWord';
 import { saveResume } from './storage';
 import {
   asWritten,
@@ -162,6 +164,21 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
             >
               {t.useOriginal}
             </PdfButton>
+            <Button
+              variant="ghost"
+              icon="file"
+              aria-label={t.wordLong}
+              onClick={() =>
+                void deliverFile(
+                  new Blob([wordOf(tailored.resume)], { type: WORD_TYPE }),
+                  tailoredName.replace(/\.pdf$/, '.docx'),
+                ).then((how) => {
+                  if (how === 'needs-tap') toast.show(t.again);
+                })
+              }
+            >
+              {t.word}
+            </Button>
             <PdfButton
               variant="primary"
               icon="download"
@@ -191,7 +208,9 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
           <div className="flex flex-col gap-1">
             <p className="font-medium text-ink">{[p.title, p.companyName].filter(Boolean).join(' · ')}</p>
             <p className="figure text-sm text-ink-2">
-              {fmt(t.coverageChange, { before: tailored.coverageBefore, after: tailored.coverageAfter })}
+              {tailored.coverageBefore === tailored.coverageAfter
+                ? fmt(t.coverageSame, { n: tailored.coverageAfter })
+                : fmt(t.coverageChange, { before: tailored.coverageBefore, after: tailored.coverageAfter })}
             </p>
           </div>
 

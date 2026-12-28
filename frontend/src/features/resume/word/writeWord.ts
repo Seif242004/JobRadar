@@ -50,7 +50,8 @@ const row = (left: string, look: Look, right: string, style = 'Entry') =>
     ? para(style, run(left.trim(), look) + (right.trim() ? `<w:r><w:tab/></w:r>${run(right.trim())}` : ''))
     : '';
 
-export function wordOf(r: Resume): Uint8Array<ArrayBuffer> {
+/** With `letter`, a cover letter under the same name and contact line instead of the CV. */
+export function wordOf(r: Resume, letter?: string): Uint8Array<ArrayBuffer> {
   const links: string[] = [];
   const link = (label: string, url: string) => {
     if (!/^(https?:\/\/|mailto:)/i.test(url)) return run(label);
@@ -75,7 +76,9 @@ export function wordOf(r: Resume): Uint8Array<ArrayBuffer> {
     ...(r.headline.trim() ? [para('Contact', run(r.headline.trim()))] : []),
     para('Contact', contact.join(run('  |  '))),
   ];
-  for (const key of sectionOrder(r)) {
+  if (letter !== undefined)
+    for (const line of letter.split('\n')) body.push(line.trim() ? para('Letter', run(line.trim())) : '');
+  for (const key of letter === undefined ? sectionOrder(r) : []) {
     const own = (r.headings[key] ?? '').trim();
     const heading = own === '' ? (TITLES[key] ?? '') : own;
     const parts: string[] = [];
@@ -161,6 +164,7 @@ const STYLES = `${HEAD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFo
     '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="444444"/></w:pBdr><w:spacing w:before="140" w:after="60"/><w:outlineLvl w:val="0"/>',
     '<w:b/><w:caps/><w:sz w:val="23"/><w:szCs w:val="23"/>',
   ),
+  style('Letter', 'Letter', '<w:spacing w:before="0" w:after="200" w:line="276" w:lineRule="auto"/>'),
   style('Entry', 'Entry', `<w:keepNext/>${tab}<w:spacing w:before="50" w:after="0"/>`),
   style('Detail', 'Detail', `${tab}<w:spacing w:after="10"/>`),
   style(

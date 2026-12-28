@@ -14,7 +14,9 @@ export const coverLetter = {
   copy: 'Copy',
   copied: 'Letter copied',
   copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
+  word: 'Word',
+  wordLong: 'Word file',
   download: 'Download PDF',
-  again: 'Your letter is ready. Tap Download PDF once more.',
+  again: 'Your letter is ready. Tap the button once more.',
   failed: 'Couldn’t make the PDF. Copy the letter instead.',
 } as const;
