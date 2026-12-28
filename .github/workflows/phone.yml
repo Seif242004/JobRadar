@@ -28,6 +28,8 @@ jobs:
           POSTGRES_PASSWORD: check
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    env:
+      BROWSERS: mcr.microsoft.com/playwright:v1.63.0-noble
     defaults:
       run:
         working-directory: frontend
@@ -49,7 +51,9 @@ jobs:
             -e FRONTEND_ORIGIN=http://localhost:4173 \
             ghcr.io/seif242004/jobradar/jobradar-lite:latest
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps webkit
+      # Playwright's own image brings Safari's engine and what it needs; its tag is the package's version.
+      - name: Fetch Safari's engine
+        run: docker pull -q "$BROWSERS"
       - name: Build the site with the edges of an iPhone
         env:
           VITE_API_BASE_URL: http://localhost:8080/api
@@ -67,7 +71,7 @@ jobs:
           docker logs --tail 60 server
           exit 1
       - name: Walk through every screen
-        run: npm run test:phone
+        run: docker run --rm --network host --ipc=host -v "$PWD:/site" -w /site "$BROWSERS" npm run test:phone
       - uses: actions/checkout@v5
         if: always()
         with:
@@ -86,7 +90,7 @@ jobs:
           node e2e/phone-edges.mjs before/frontend/dist
           (cd before/frontend && nohup npx vite preview --port 4173 --strictPort > ../../site-before.log 2>&1 &)
           sleep 4
-          npm run test:phone
+          docker run --rm --network host --ipc=host -e ONLY_LOOK -e PICTURES -v "$PWD:/site" -w /site "$BROWSERS" npm run test:phone
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
