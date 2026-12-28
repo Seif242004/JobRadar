@@ -54,6 +54,16 @@ interface JpaApplicationRepository extends Repository<Application, UUID>, Applic
     List<Application> findApprovedWithSentLedger(int limit);
 
     @Override
+    @Query(value = """
+            select * from application
+            where status = 'INTERVIEW' and interview_at > :from and interview_at <= :to
+              and interview_reminded_for is distinct from interview_at
+            order by interview_at
+            limit :limit
+            """, nativeQuery = true)
+    List<Application> findInterviewsToRemind(Instant from, Instant to, int limit);
+
+    @Override
     @Modifying
     @Transactional
     @Query("delete from Application a where a.userId = :userId")

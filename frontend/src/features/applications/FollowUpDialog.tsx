@@ -25,6 +25,7 @@ export function FollowUpDialog({
   const name = useProfile().data?.header.fullName ?? '';
   const [edit, setEdit] = useState<EmailDraft | null>(null);
   const draft = about && (edit ?? followUpMessage(about, name));
+  const kind = about?.kind ? t.kinds[about.kind] : null;
   const close = () => {
     setEdit(null);
     onClose();
@@ -42,7 +43,7 @@ export function FollowUpDialog({
     <Dialog
       open={about !== null}
       onClose={close}
-      title={t.title}
+      title={kind ? kind.title : t.title}
       footer={
         draft && (
           <>
@@ -58,7 +59,7 @@ export function FollowUpDialog({
     >
       {draft && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm">{t.lede}</p>
+          <p className="text-sm">{kind ? kind.lede : t.lede}</p>
           <Field label={t.subject}>
             <Input value={draft.subject} onChange={(e) => setEdit({ ...draft, subject: e.target.value })} />
           </Field>

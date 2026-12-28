@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jobradar.application.application.InterviewReminder;
 import com.jobradar.contracts.DomainEvent;
 import com.jobradar.contracts.EventEnvelope;
 import com.jobradar.contracts.Topics;
@@ -18,6 +19,7 @@ import com.jobradar.contracts.events.ApplicationProposed;
 import com.jobradar.contracts.events.ApplicationSent;
 import com.jobradar.contracts.events.ApplicationStatusChanged;
 import com.jobradar.contracts.events.CvTailored;
+import com.jobradar.contracts.events.InterviewSoon;
 import com.jobradar.contracts.events.UserDeleted;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -34,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +109,9 @@ class ApplicationFlowIT {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    InterviewReminder interviews;
 
     @Autowired
     JdbcClient jdbc;
@@ -214,6 +220,13 @@ class ApplicationFlowIT {
                     .andExpect(jsonPath("$.approvedToday").value(1))
                     .andExpect(jsonPath("$.interviewsWithin21Days").value(1));
 
+            // An interview within a day is announced once, and one further off not yet.
+            assertThat(interviews.announceDue()).isZero();
+            mvc.perform(put("/applications/{id}/interview", first).with(user()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"at\": \"" + Instant.now().plus(Duration.ofHours(20)) + "\"}")).andExpect(status().isOk());
+            assertThat(interviews.announceDue()).isOne();
+            assertThat(interviews.announceDue()).isZero();
+
             // The outbox delivered the lifecycle to Kafka.
             List<String> types = new ArrayList<>();
             await().atMost(Duration.ofSeconds(30)).until(() -> {
@@ -221,6 +234,7 @@ class ApplicationFlowIT {
                         .get("type").asString()));
                 return types.stream().filter(ApplicationProposed.TYPE::equals).count() == 3
                         && types.contains(ApplicationSent.TYPE)
+                        && types.contains(InterviewSoon.TYPE)
                         && types.stream().filter(ApplicationApproved.TYPE::equals).count() == 2
                         && types.stream().filter(ApplicationStatusChanged.TYPE::equals).count() >= 2;
             });

@@ -23,20 +23,23 @@ export const landing = {
   facts: [
     {
       value: 'Job boards + careers pages',
-      label: 'Greenhouse, Lever, Ashby, Workable, SmartRecruiters and more, in one list',
+      label: 'Banks, factories, software houses and big firms with jobs in Egypt, in one list',
     },
     {
       value: 'Student filters',
       label: 'Internships, working-student roles and graduate programmes, by country',
     },
-    { value: 'You approve every send', label: 'Nothing goes to an employer without your yes' },
+    {
+      value: 'A CV score out of 100',
+      label: 'What costs you points, why, and one press to fix what can be fixed',
+    },
   ],
   howTitle: 'How it works',
   howLede: 'Three steps, then it runs on its own every day.',
   how: [
     {
       title: 'Add your CV',
-      body: 'Upload it or build it in a chat. JobRadar turns it into bullets you confirm.',
+      body: 'See its score, what holds it back and the fixes. No CV yet? Start from a page for your field.',
     },
     {
       title: 'Let the radar sweep',
@@ -44,7 +47,7 @@ export const landing = {
     },
     {
       title: 'Apply with a tailored CV',
-      body: 'Tailor your CV to one job, approve the application and track the replies.',
+      body: 'Fit your CV to one job, write the cover letter from it and practise the interview. Nothing is sent without your yes.',
     },
   ],
   insideTitle: 'What you can do inside',
@@ -72,13 +75,13 @@ export const landing = {
       to: '/cv',
       icon: 'file',
       name: 'CV studio',
-      body: 'Your bullets and the CV versions tailored to each job.',
+      body: 'A score with reasons and fixes, a PDF or Word file, and a version for each job.',
     },
     {
       to: '/applications',
       icon: 'briefcase',
       name: 'Applications',
-      body: 'The review queue, the tracker and follow-up reminders.',
+      body: 'Every application by stage, follow-up reminders and the messages to send.',
     },
     {
       to: '/copilot',

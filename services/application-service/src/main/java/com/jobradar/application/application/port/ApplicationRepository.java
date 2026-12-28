@@ -25,6 +25,9 @@ public interface ApplicationRepository {
     /** APPROVED applications whose ledger says the email went out: left over by a crash between the two writes. */
     List<Application> findApprovedWithSentLedger(int limit);
 
+    /** Planned interviews between the two times that the user has not been reminded of, soonest first. */
+    List<Application> findInterviewsToRemind(Instant from, Instant to, int limit);
+
     Application save(Application application);
 
     void deleteByUserId(UUID userId);

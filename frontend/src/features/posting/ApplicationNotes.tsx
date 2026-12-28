@@ -42,7 +42,7 @@ export function InterviewTime({ app }: { app: Application }) {
   const changed = value !== (app.interviewAt ? localInput(app.interviewAt) : '');
   return (
     <div className="flex flex-col gap-2">
-      <Field label={t.interview}>
+      <Field label={t.interview} hint={t.interviewHint}>
         <Input type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
       <div className="flex flex-wrap gap-2 empty:hidden">

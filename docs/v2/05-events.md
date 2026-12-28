@@ -78,6 +78,7 @@ only as the user's own feedback, `POST /matches/{postingId}/feedback` with kind 
 | `application.approved` | `userId, applicationId, postingId` |
 | `application.sent` | `userId, applicationId, postingId, sentAt` |
 | `application.status-changed` | `userId, applicationId, postingId, from, to` |
+| `application.interview-soon` | `userId, applicationId, postingId, interviewAt` |
 
 ## Schema evolution
 

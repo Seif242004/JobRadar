@@ -8,6 +8,7 @@ import { Panel } from '@/components/ui/Page';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { formFill as formText } from '@/i18n/formFill';
 import { linkedIn as linkedInText } from '@/i18n/linkedIn';
 import { resume as resumeText } from '@/i18n/resume';
 import { review as reviewText } from '@/i18n/review';
@@ -29,6 +30,9 @@ import { loadResume, saveResume, useResume } from './storage';
 import { useSaveToBank } from './useSaveToBank';
 
 const t = resumeText;
+const FormFillDialog = lazy(() =>
+  import('@/features/formFill/FormFillDialog').then((m) => ({ default: m.FormFillDialog })),
+);
 const LinkedInDialog = lazy(() =>
   import('@/features/linkedIn/LinkedInDialog').then((m) => ({ default: m.LinkedInDialog })),
 );
@@ -191,6 +195,7 @@ function PagePane({
   const blob = useMemo(() => (page ? new Blob([page.bytes], { type: 'application/pdf' }) : null), [page]);
   const read = resume.read;
   const [linkedIn, setLinkedIn] = useState(false);
+  const [filling, setFilling] = useState(false);
   const others: MenuItem[] = [
     {
       id: 'word',
@@ -214,6 +219,7 @@ function PagePane({
         );
       },
     },
+    { id: 'form', label: formText.menu, icon: 'list', onSelect: () => setFilling(true) },
     { id: 'linkedin', label: linkedInText.menu, icon: 'share', onSelect: () => setLinkedIn(true) },
   ];
   const notes = page
@@ -235,6 +241,11 @@ function PagePane({
       {linkedIn && (
         <Suspense fallback={null}>
           <LinkedInDialog resume={resume} onClose={() => setLinkedIn(false)} />
+        </Suspense>
+      )}
+      {filling && (
+        <Suspense fallback={null}>
+          <FormFillDialog resume={resume} onClose={() => setFilling(false)} />
         </Suspense>
       )}
       <div className="flex flex-wrap items-center gap-2">

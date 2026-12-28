@@ -410,6 +410,14 @@ export const en = {
       change: 'Heard back? Move it on',
       choose: 'Choose a stage…',
       followUp: 'Follow-up message',
+      offerTitle: 'Before you say yes',
+      offerChecks: [
+        'The pay, and whether it is before or after tax and insurance.',
+        'The start date, how long the probation is and the notice period.',
+        'Working hours, days off and days from home.',
+        'Social and medical insurance, and from which day.',
+        'Have it in writing before you leave another job or stop applying.',
+      ],
       undo: 'Undo the last change',
       notes: 'Your notes',
       notesHint: 'Only you see these.',
@@ -418,6 +426,7 @@ export const en = {
       saveNotes: 'Save notes',
       saveInterview: 'Save time',
       interview: 'When is the interview?',
+      interviewHint: 'JobRadar reminds you the day before.',
       interviewSaved: 'Interview saved for {when}.',
       interviewCleared: 'Interview time removed.',
       addInterview: 'Add to my calendar',
@@ -633,6 +642,50 @@ export const en = {
       offer:
         'I am still interested in the role. If you need anything else from me, or would like a short call, I can arrange it this week.',
       bye: 'Best regards,',
+      /** What to write at the later stages, by what it is for. */
+      kinds: {
+        reply: {
+          title: 'Answer their reply',
+          action: 'Write an answer',
+          lede: 'Says yes and offers your time. Add the days that suit you.',
+          subject: 'My {title} application',
+          lines: [
+            'Thank you for getting back to me about the {title} position. I would like to go ahead.',
+            'I am free for a call or an interview this week and can fit around your times.',
+          ],
+        },
+        thanks: {
+          title: 'Thank-you message',
+          action: 'Thank them',
+          lede: 'Best sent the same day. Add one thing you talked about, so it reads as yours.',
+          subject: 'Thank you for the {title} interview',
+          lines: [
+            'Thank you for taking the time to talk with me about the {title} position.',
+            'After our conversation I am even more interested in the role. If you need anything else from me, I can send it today.',
+          ],
+        },
+        offer: {
+          title: 'Answer the offer',
+          action: 'Ask for it in writing',
+          lede: 'Asks for the details in writing and a little time. It does not accept anything.',
+          subject: 'Your offer for the {title} position',
+          lines: [
+            'Thank you for offering me the {title} position. I am very pleased.',
+            'Could you send me the details in writing, with the pay, the start date and the type of contract? I will answer within two days of receiving them.',
+          ],
+        },
+        feedback: {
+          title: 'Ask what was missing',
+          action: 'Ask for feedback',
+          lede: 'One polite question. Not everyone answers, and the ones who do save you time.',
+          subject: 'Thank you, and one question',
+          lines: [
+            'Thank you for letting me know about the {title} position.',
+            'I would like to do better next time. What is the one thing that would have made my application stronger?',
+            'If another role comes up that fits me better, I would like to hear about it.',
+          ],
+        },
+      },
     },
     search: 'Search your applications',
     searchNone: 'No application matches “{q}”.',

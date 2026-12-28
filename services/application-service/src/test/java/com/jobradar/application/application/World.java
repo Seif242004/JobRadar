@@ -76,7 +76,8 @@ final class World {
             clock);
     final ErasureService erasure = new ErasureService(applications, history, followUps, ledger, gmailLinks,
             oauthStates, cvVersions, idempotencyKeys, gmail, processed);
-    final MaintenanceService maintenance = new MaintenanceService(followUpService, ledger, applications, steps,
+    final MaintenanceService maintenance = new MaintenanceService(followUpService,
+            new InterviewReminder(applications, applicationEvents, clock), ledger, applications, steps,
             idempotency, oauthStates, settings, clock);
 
     World() {

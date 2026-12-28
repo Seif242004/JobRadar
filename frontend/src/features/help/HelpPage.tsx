@@ -56,6 +56,18 @@ export function HelpPage() {
       </Panel>
 
       <Panel className="p-5">
+        <h2 className="mb-3 text-lg font-semibold">{t.extrasTitle}</h2>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {t.extras.map((s) => (
+            <div key={s.name}>
+              <dt className="font-medium">{s.name}</dt>
+              <dd className="text-sm text-ink-2">{s.body}</dd>
+            </div>
+          ))}
+        </dl>
+      </Panel>
+
+      <Panel className="p-5">
         <h2 className="mb-3 text-lg font-semibold">{t.scoreTitle}</h2>
         <dl className="grid gap-3 sm:grid-cols-3">
           {t.score.map((s) => (

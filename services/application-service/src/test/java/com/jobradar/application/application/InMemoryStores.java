@@ -85,6 +85,13 @@ final class InMemoryStores {
         }
 
         @Override
+        public List<Application> findInterviewsToRemind(Instant from, Instant to, int limit) {
+            return rows.values().stream().filter(Application::interviewReminderDue)
+                    .filter(a -> a.interviewAt().isAfter(from) && !a.interviewAt().isAfter(to))
+                    .sorted(Comparator.comparing(Application::interviewAt)).limit(limit).toList();
+        }
+
+        @Override
         public Application save(Application application) {
             rows.put(application.id(), application);
             return application;

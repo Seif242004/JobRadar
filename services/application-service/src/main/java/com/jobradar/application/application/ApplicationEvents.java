@@ -6,6 +6,7 @@ import com.jobradar.contracts.events.ApplicationProposed;
 import com.jobradar.contracts.events.ApplicationSent;
 import com.jobradar.contracts.events.ApplicationStatus;
 import com.jobradar.contracts.events.ApplicationStatusChanged;
+import com.jobradar.contracts.events.InterviewSoon;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +30,10 @@ public class ApplicationEvents {
     /** A step taken back: only the change itself, never the milestone again. */
     public void undone(Application a, ApplicationStatus from) {
         publisher.publishEvent(new ApplicationStatusChanged(a.userId(), a.id(), a.postingId(), from, a.status()));
+    }
+
+    public void interviewSoon(Application a) {
+        publisher.publishEvent(new InterviewSoon(a.userId(), a.id(), a.postingId(), a.interviewAt()));
     }
 
     /** One transition: always {@code status-changed}, plus the milestone event when there is one. */

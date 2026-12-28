@@ -2,6 +2,7 @@ package com.jobradar.notification.domain;
 
 import com.jobradar.contracts.events.ApplicationStatus;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -20,6 +21,7 @@ public final class NotificationTexts {
     /** A warm batch lists this many postings; the rest are a count and a link. */
     public static final int MAX_BATCH_LINES = 5;
 
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
 
     private static final Map<ApplicationStatus, String> STATUS_TITLES = new EnumMap<>(Map.of(
@@ -123,6 +125,15 @@ public final class NotificationTexts {
         return new NotificationDraft(NotificationKind.FOLLOW_UP, "Time to follow up: " + headline(info),
                 "Sent " + daysSinceSent + " days ago and no answer yet. A short, polite follow-up helps.",
                 "/applications?tab=tracker", postingId, "FOLLOW_UP:" + applicationId);
+    }
+
+    /** @param at when the interview is, in the user's own time zone */
+    public static NotificationDraft interviewSoon(UUID applicationId, UUID postingId, PostingInfo info,
+            LocalDateTime at) {
+        return new NotificationDraft(NotificationKind.INTERVIEW,
+                "Interview " + DAY.format(at) + " at " + TIME.format(at) + ": " + headline(info),
+                "Practise the questions this job may bring, and check the address or the call link.",
+                postingLink(postingId) + "?practise=1", postingId, "INTERVIEW:" + applicationId + ":" + at);
     }
 
     /** What POST /channels/{id}/test sends; never stored. */

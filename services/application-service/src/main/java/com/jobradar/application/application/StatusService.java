@@ -173,6 +173,9 @@ public class StatusService {
     public ApplicationView planInterview(UUID userId, UUID applicationId, Instant at) {
         Application application = find(userId, applicationId);
         application.planInterview(at);
+        if (at != null && at.isBefore(clock.instant().plus(InterviewReminder.JUST_SET))) {
+            application.interviewReminded();
+        }
         applications.save(application);
         return view(application);
     }
