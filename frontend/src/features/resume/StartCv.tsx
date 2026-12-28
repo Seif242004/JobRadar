@@ -52,7 +52,7 @@ export function StartCv({
       if (!quiet) toast.show(t.readDone, 'success');
       onPdf?.(file);
     } catch (e) {
-      const known: string[] = [t.readEmpty, t.readOldWord, t.readWordFailed];
+      const known: string[] = [t.readEmpty, t.readArabic, t.readOldWord, t.readWordFailed];
       toast.show(e instanceof Error && known.includes(e.message) ? e.message : t.readFailed, 'error');
     } finally {
       setReading(false);

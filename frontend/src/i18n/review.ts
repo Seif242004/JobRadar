@@ -13,6 +13,7 @@ export const review = {
     title: 'Take out {what}',
     why: 'Employers do not need it to decide, and it can work against you.',
     act: 'Remove this line',
+    clean: 'Use a clean page without it',
   },
   thin: {
     title: 'The page looks thin',

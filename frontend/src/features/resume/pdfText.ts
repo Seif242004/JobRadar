@@ -295,6 +295,9 @@ function lineOf(row: Row): ResumeLine {
   let size = 0;
   const links: { text: string; url: string }[] = [];
   let textX: number | null = null;
+  // The bold words the line opens with, until the first plain one.
+  let strong = '';
+  let mixed = false;
   for (const item of sorted) {
     const x = start(item);
     const charWidth = item.str.length ? item.width / item.str.length : 5;
@@ -307,6 +310,8 @@ function lineOf(row: Row): ResumeLine {
     prevEnd = x + item.width;
     const visible = item.str.trim();
     if (visible) {
+      if (item.bold && !mixed) strong = `${strong} ${visible}`.trim();
+      else if (!item.bold) mixed = true;
       chars += visible.length;
       if (item.bold) boldChars += visible.length;
       size = Math.max(size, item.height || Math.abs(item.transform[3] ?? 0));
@@ -328,6 +333,7 @@ function lineOf(row: Row): ResumeLine {
     right: last ? end(last) : 0,
     size,
     bold: chars > 0 && boldChars / chars > 0.6,
+    ...(strong && mixed ? { strong } : {}),
     links,
   };
 }

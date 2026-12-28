@@ -32,6 +32,8 @@ export interface ResumeLine {
   right?: number;
   size?: number;
   bold?: boolean;
+  /** The words a line opens with in bold, when the rest of it is not: "**Audit Intern** Lotus Audit". */
+  strong?: string;
   /** Hyperlinks on the line: the text they cover and where they point. */
   links?: { text: string; url: string }[];
 }
@@ -90,7 +92,7 @@ const HEADINGS: [SectionKind, RegExp][] = [
   [
     'skills',
     names(
-      '(?:technical |computer |software |it |soft |personal |professional |interpersonal |hard |key |core )?skills',
+      '(?:technical |computer |software |digital |it |soft |personal |professional |interpersonal |hard |key |core |top )?skills',
       'skills & (?:interests|tools|technologies|abilities|competencies)',
       '(?:technologies|tools)(?: & (?:technologies|tools|software))?',
       '(?:core )?competencies',
@@ -133,13 +135,18 @@ const HEADINGS: [SectionKind, RegExp][] = [
 
 const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
 const SEASON = '(?:spring|summer|fall|autumn|winter)';
-const DATE = `(?:(?:${MONTH}|${SEASON})\\s*\\d{4}|\\d{1,2}[/.]\\d{4}|\\d{4})`;
+const DATE = `(?:(?:${MONTH}|${SEASON})\\s*\\d{4}|(?:\\d{1,2}[/.])?\\d{1,2}[/.]\\d{4}|\\d{4})`;
 const END = `(?:${DATE}|present|current|now|today|ongoing)`;
 const NOTE = '(?:\\s*\\((?:expected|anticipated|planned)\\))?';
-const RANGE_AT_END = new RegExp(`(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END}${NOTE})\\s*$`, 'i');
+/** LinkedIn writes how long a job took after its dates: "(1 year 3 months)". */
+const LENGTH = '(?:\\s*\\((?:\\d+\\s*(?:years?|yrs?|months?|mos?)\\s*)+\\))?';
+const RANGE_AT_END = new RegExp(
+  `(${DATE})\\s*(?:[-–—]|to|until)\\s*(${END}${NOTE})${LENGTH}\\s*\\)?\\s*$`,
+  'i',
+);
 /** "Jul 2026 – Present   Accountant": dates in a column of their own, before what they belong to. */
 const DATES_FIRST = new RegExp(
-  `^((?:${DATE})\\s*(?:[-–—]|to|until)\\s*(?:${END}${NOTE})(?=\\t|\\s+\\p{Lu})|(?:${DATE})(?=\\t))\\s*[|:]?\\s*(\\p{L}.*)$`,
+  `^((?:${DATE})\\s*(?:[-–—]|to|until)\\s*(?:${END}${NOTE})(?=\\t|\\s+(?:\\p{Lu}|\\d+th\\s))|(?:${DATE})(?=\\t))\\s*[|:]?\\s*((?:\\p{L}|\\d+th\\s).*)$`,
   'iu',
 );
 const SINGLE_AT_END = new RegExp(
@@ -150,11 +157,14 @@ const SINGLE_AT_END = new RegExp(
 const BULLET =
   /^\s*(?:[•●▪◦‣∙·○■□➢➤➔►▸*✓✔✗✦★☆❖◆◇»\uF000-\uF0FF]\uFE0F?\s*)+|^\s*(?:[–-]|o)\s+(?=\S)|^\s*\(?\d{1,2}[.)]\s+(?=\p{L})/u;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
-const PHONE = /\+?\(?\d[\d\s().-]{7,}\d/;
+const PHONE = /\(?\+?\(?\d[\d\s().-]{7,}\d/;
 const BARE_URL =
   /\b(?:https?:\/\/[^\s|,;]+|(?:www\.)?(?:linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|kaggle\.com|leetcode\.com|medium\.com|[\w-]+\.(?:dev|io|me|app|ai|tech|site|page|github\.io|vercel\.app|netlify\.app))(?:\/[^\s|,;]*)?)/gi;
 const DEGREE =
   /\b(b\.?\s?sc|m\.?\s?sc|b\.?\s?eng|m\.?\s?eng|b\.?a\.?|b\.?s\.?|m\.?s\.?|ph\.?d|b\.?\s?com|bba|bachell?[oe]u?r|bachl?or|licentiate|master|diploma|associate|doctor|mba|high school|a-levels?|igcse|abitur)\b/i;
+
+/** A place to study, by its name or its initials: "Accounting" after a comma is a subject instead. */
+const SCHOOL = /universit|college|institut|academy|school|faculty|polytechnic/i;
 
 const flat = (s: string) => s.replace(/\t/g, ' ').replace(/ +/g, ' ').trim();
 const present = (s: string) =>
@@ -173,6 +183,7 @@ interface Line {
   right: number;
   size: number;
   bold: boolean;
+  strong: string;
   links: { text: string; url: string }[];
 }
 
@@ -286,7 +297,8 @@ function tidyHeading(text: string): string {
     .map((w, i) => {
       const plain = w.replace(/[^\p{L}]/gu, '');
       if (i > 0 && small.test(plain)) return w;
-      if (plain.length > 0 && plain.length <= 2 && !small.test(plain)) return w.toUpperCase();
+      if (plain.length > 0 && plain.length <= 2 && !small.test(plain) && plain !== 'me')
+        return w.toUpperCase();
       return w.replace(/\p{L}/u, (c) => c.toUpperCase());
     })
     .join(' ');
@@ -327,7 +339,7 @@ function splitDates(raw: string): { rest: string; start: string; end: string } {
   return { rest: raw.trim(), start: '', end: '' };
 }
 
-const trimSep = (s: string) => s.replace(/[\s|,–—(-]+$/, '').trim();
+const trimSep = (s: string) => s.replace(/[\s|,·–—(-]+$/, '').trim();
 
 /** "Role · Company" / "Role, Company" / "Role at Company" / "Role | Company" / "Role — Company". */
 function splitRole(s: string): [string, string] {
@@ -373,7 +385,9 @@ const looksLikeLocation = (s: string) => {
   const t = s.trim();
   return (
     t.length < 40 &&
-    (/^[\p{Lu}][\p{L}.' -]+,\s*[\p{Lu}][\p{L}.' -]+$/u.test(t) || /^(remote|hybrid|on-?site)$/i.test(t))
+    !DEGREE.test(t) &&
+    (/^(?:\p{Lu}|\d+th )[\p{L}.' -]+,\s*[\p{Lu}][\p{L}.' -]+$/u.test(t) ||
+      /^(remote|hybrid|on-?site)$/i.test(t))
   );
 };
 
@@ -414,12 +428,35 @@ function toLine(input: string | ResumeLine): Line {
     right: l.right ?? 0,
     size: l.size ?? 0,
     bold: l.bold ?? false,
+    strong: flat(l.strong ?? ''),
     links: (l.links ?? []).filter((k) => /^(https?:|mailto:)/i.test(k.url)),
   };
 }
 
+/**
+ * The lines with the person's name first. In a CV with a side column (LinkedIn's "Save to PDF"), that column
+ * is read first, and the name, by far the largest words on the page, comes in the middle: its block moves up.
+ */
+function nameFirst(lines: Line[]): Line[] {
+  const sizes = lines.map((l) => l.size).sort((a, b) => b - a);
+  const largest = sizes[0] ?? 0;
+  const at = lines.findIndex((l) => l.size === largest);
+  const name = lines[at];
+  if (!name || at < 4 || largest < (sizes[1] ?? 0) * 1.25) return lines;
+  if (headingOf(name.raw) || name.text.split(' ').length > 5 || /\d/.test(name.text)) return lines;
+  // Something has to come before it that is a section: a first page's title can stand under a photo.
+  if (!lines.slice(0, at).some((l) => headingOf(l.raw))) return lines;
+  // The main column first: what someone did says more than the side column's lists.
+  return [...lines.slice(at), ...lines.slice(0, at)];
+}
+
+/** "Phone number: … Email address: … Address: …" in one row, as Europass writes them, cut at each label. */
+const LABELS =
+  /\s+((?:date of birth|place of birth|nationality|gender|phone(?: number)?|mobile|e-?mail(?: address)?|address|website|linkedin|whatsapp messenger)\s*:)/gi;
+const labelsApart = (l: Line): Line => ({ ...l, raw: l.raw.replace(LABELS, '\t$1') });
+
 export function parseResumeText(input: (string | ResumeLine)[]): Resume {
-  const all = input.map(toLine).filter((l) => l.text);
+  const all = nameFirst(input.map(toLine).filter((l) => l.text));
   const geo = input.some(
     (l) => typeof l !== 'string' && typeof l.x === 'number' && typeof l.right === 'number',
   );
@@ -438,7 +475,7 @@ export function parseResumeText(input: (string | ResumeLine)[]): Resume {
 
   const r = emptyResume();
   r.origin = 'pdf';
-  readHeader(r, header, all);
+  readHeader(r, header.map(labelsApart), all);
   const seen = new Set<string>();
   for (const s of sections) {
     if (s.kind === 'contact') continue;
@@ -505,7 +542,7 @@ const CITY =
   /^(?:(?:new |greater )?cairo|giza|alexandria|mansoura|tanta|zagazig|ismailia|suez|port said|damietta|assiut|asyut|minya|sohag|aswan|luxor|hurghada|fayoum|beni suef|qena|banha|shebin el kom|kafr el sheikh|damanhour|6th of october(?: city)?|sheikh zayed|nasr city|maadi|heliopolis|riyadh|jeddah|dubai|abu dhabi|doha|kuwait|amman|beirut|berlin|munich|london)$/i;
 
 function readHeader(r: Resume, header: Line[], all: Line[]) {
-  const text = header.map((l) => l.text).join(' | ');
+  const text = header.map((l) => l.raw.replace(/\t/g, ' | ')).join(' | ');
   const mailto = header.flatMap((l) => l.links).find((k) => /^mailto:/i.test(k.url));
   r.email =
     mailto?.url.replace(/^mailto:/i, '').split('?')[0] ??
@@ -522,8 +559,10 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
   const nameLine = [...candidates].sort((a, b) => b.size - a.size)[0];
   const labelled = (label: RegExp) =>
     header
-      .map((l) => LABELLED.exec(l.text))
-      .find((m) => m?.[1] && label.test(m[1]))?.[2]
+      .flatMap((l) => l.raw.split('\t'))
+      .map((part) => LABELLED.exec(part.trim()))
+      // "Email" / "address: me@…" broken over two lines is no address.
+      .find((m) => m?.[1] && label.test(m[1]) && !EMAIL.test(m[2] ?? ''))?.[2]
       ?.trim() ?? '';
   r.name = tidyName([labelled(/name$/i), nameLine?.text].find(Boolean) ?? '');
 
@@ -535,13 +574,16 @@ function readHeader(r: Resume, header: Line[], all: Line[]) {
   r.phone = phone ?? '';
 
   r.links = headerLinks(header, r.email);
-  const parts = (cut: RegExp) => header.flatMap((l) => l.raw.split(cut)).map((p) => p.trim());
+  const parts = (cut: RegExp) =>
+    header.flatMap((l) => l.raw.replace(BARE_URL, ' | ').split(cut)).map((p) => p.trim());
   r.location =
     [
       parts(/\s*[|•·\t]\s*|\s{2,}/).find(
         (part) => looksLikeLocation(part) && !EMAIL.test(part) && part !== r.name,
       ),
-      labelled(/^(?:address|location|city|residence)$/i).replace(/\s+,/g, ','),
+      labelled(/^(?:address|location|city|residence)$/i)
+        .replace(/\s+,/g, ',')
+        .replace(/\s*\((?:home|work)\)$/i, ''),
       // "name@example.com - 0100 555 0142 - Cairo"
       parts(/\s*[|•·\t]\s*|\s{2,}|\s+[-–—]\s+|,\s+/).find((part) => CITY.test(part)),
     ].find(Boolean) ?? '';
@@ -708,7 +750,8 @@ function toExperience(e: Entry): Experience {
     const p = i > datedAt && own.end ? { rest: e.heads[i]?.raw ?? own.rest } : own;
     let loc = splitLocation(p.rest);
     // "Data Trainee, Rowad Schools" on the first line is a job, whatever its shape.
-    if (i === 0 && loc && !loc.rest) loc = null;
+    // Under a plain line, one that opens in bold is the job, so the plain one is its place.
+    if (i === 0 && loc && !loc.rest && !(e.heads[1]?.strong && !e.heads[0]?.bold)) loc = null;
     if (loc && place && loc.location !== place) loc = null;
     if (loc) place = loc.location;
     return {
@@ -726,7 +769,13 @@ function toExperience(e: Entry): Experience {
     out.role = named[1]?.text ?? '';
     used = 2;
   } else {
-    const [role, company] = splitRole(named[0]?.text ?? '');
+    const first = named[0];
+    // "**Audit Intern** Lotus Audit": bold and plain words say where one ends.
+    const strong = first?.line?.strong ?? '';
+    const [role, company] =
+      strong && first?.text.startsWith(`${strong} `)
+        ? [strong, first.text.slice(strong.length).replace(/^[\s,|·–—-]+/, '')]
+        : splitRole(first?.text ?? '');
     out.role = role;
     if (company) out.company = company;
     else if (named[1]) {
@@ -745,6 +794,8 @@ function toExperience(e: Entry): Experience {
   if (
     next &&
     !out.team &&
+    // Under dates on a line of their own comes what was done, not a team.
+    (datedAt <= 0 || texts.indexOf(next) < datedAt) &&
     next.text.length <= 60 &&
     !/[.!?;]$/.test(next.text) &&
     next.text.split(' ').length <= 8 &&
@@ -839,7 +890,11 @@ function toEducation(e: Entry): Education {
     const text = flat(loc ? loc.rest : d.rest);
     if (loc?.location && !out.location) out.location = loc.location;
     if (!text) continue;
-    if (!out.school) {
+    if (!out.school && h.strong && DEGREE.test(h.strong) && text.startsWith(`${h.strong} `)) {
+      // "**BSc Mechatronics** Corniche University".
+      out.degree = h.strong;
+      out.school = text.slice(h.strong.length).replace(/^[\s,|·–—-]+/, '');
+    } else if (!out.school) {
       // "University, BSc Computer Science" or "University – BSc …" on one line.
       const dot = /^(.*?)\s+·\s+(.*)$/.exec(text);
       const both = dot ?? /^(.*?)\s*(?:,|–|—|\||\s-\s)\s*(.*)$/.exec(text);
@@ -848,7 +903,12 @@ function toEducation(e: Entry): Education {
       if (left && right && DEGREE.test(right) && !DEGREE.test(left)) {
         out.school = left;
         out.degree = right;
-      } else if (left && right && DEGREE.test(left) && (dot || !DEGREE.test(right))) {
+      } else if (
+        left &&
+        right &&
+        DEGREE.test(left) &&
+        (dot || SCHOOL.test(right) || /^[A-Z]{2,6}$/.test(right))
+      ) {
         // "B.Sc. Computer Engineering · Alexandria University": degree first.
         out.degree = left;
         out.school = right;

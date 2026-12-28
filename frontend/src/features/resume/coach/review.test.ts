@@ -215,6 +215,17 @@ describe('the layout of an uploaded file', () => {
     const f = find(r, (x) => x.check === 'personal');
     expect(apply(r, f).dropped).toEqual(['Religion : Muslim']);
   });
+
+  it('never takes a phone number out along with a birth date in the same row', () => {
+    const line = 'Date of birth: 04/05/2003 Phone number: (+20) 1005550188';
+    const r = { ...sampleResume(), layout: { ...page, header: [line] } };
+    const f = find(r, (x) => x.check === 'personal');
+    expect(f.how).toMatchObject({ kind: 'act', safe: false });
+    const next = apply(r, f);
+    expect(next.dropped).toEqual([]);
+    expect(next.look).toBe('clean');
+    expect(find(next, (x) => x.check === 'personal')).toBeUndefined();
+  });
 });
 
 describe('reading dates', () => {

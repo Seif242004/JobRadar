@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseResumeText } from './parse';
+import { parseResumeText, type ResumeLine } from './parse';
+import { mostlyArabic } from './readPdf';
 
 // The text of a CV in Jake's layout, as the PDF reader gives it (a tab marks a right-aligned part).
 const JAKE = [
@@ -182,5 +183,115 @@ describe('CVs from outside tech', () => {
     expect(cv.education.map((e) => `${e.school} ${e.degree} ${e.details} ${e.start}`).join(' ')).toMatch(
       /Jan 2025/,
     );
+  });
+
+  /** A line as the PDF reader gives it. */
+  const at = (text: string, size = 10.5, more: Partial<ResumeLine> = {}): ResumeLine => ({
+    text,
+    x: 40,
+    textX: 40,
+    right: 40 + text.length * 5,
+    size,
+    ...more,
+  });
+
+  it('reads LinkedIn’s own PDF, whose side column comes before the name', () => {
+    // The main column stands to the right of the side one.
+    const main = (text: string, size = 10.5, bold = false) =>
+      at(text, size, { x: 220, textX: 220, right: 220 + text.length * 5, bold });
+    const cv = parseResumeText([
+      at('Contact', 13),
+      at('hana.fathy@example.com'),
+      at('Top Skills', 13),
+      at('Financial Analysis'),
+      at('Microsoft Excel'),
+      at('Languages', 13),
+      at('Arabic (Native or Bilingual)'),
+      main('Hana Fathy', 24),
+      main('Finance Student'),
+      main('Cairo, Egypt'),
+      main('Experience', 13),
+      main('Lotus Audit', 12, true),
+      main('Audit Intern', 11.5),
+      main('July 2026 - September 2026 (3 months)'),
+      main('Cairo, Egypt'),
+      main('Tested 60 expense claims against receipts and logged 9 exceptions.'),
+      main('Student Finance Club', 12, true),
+      main('Treasurer', 11.5),
+      main('October 2025 - Present (1 year 3 months)'),
+      main('Kept the accounts of a 40-member club.'),
+      main('Education', 13),
+      main('Nile Valley University', 12, true),
+      main('Bachelor of Commerce, Finance · (September 2023 - June 2027)'),
+    ]);
+    expect(cv.name).toBe('Hana Fathy');
+    expect(cv.location).toBe('Cairo, Egypt');
+    expect(cv.experience.map((e) => [e.company, e.role, e.start, e.end])).toEqual([
+      ['Lotus Audit', 'Audit Intern', 'July 2026', 'September 2026'],
+      ['Student Finance Club', 'Treasurer', 'October 2025', 'Present'],
+    ]);
+    expect(cv.experience[0]?.bullets).toEqual([
+      'Tested 60 expense claims against receipts and logged 9 exceptions.',
+    ]);
+    expect(cv.education[0]).toMatchObject({
+      school: 'Nile Valley University',
+      degree: 'Bachelor of Commerce, Finance',
+      start: 'September 2023',
+      end: 'June 2027',
+    });
+    expect(cv.skills[0]?.items).toBe('Financial Analysis, Microsoft Excel');
+  });
+
+  it('reads a Europass CV: labels in one row, whole dates first, the job in bold', () => {
+    const cv = parseResumeText([
+      at('Omar Zaki', 20),
+      at('Date of birth: 04/05/2003 Phone number: (+20) 1005550188 (Mobile) Email'),
+      at('address: omar.zaki@example.com Address: 10th of Ramadan, Egypt (Home)'),
+      at('WORK EXPERIENCE', 11.5),
+      at('01/07/2026 – 30/09/2026 10th of Ramadan, Egypt'),
+      at('MAINTENANCE TRAINEE DELTA PACKAGING', 10.5, { strong: 'MAINTENANCE TRAINEE' }),
+      at('• Replaced worn bearings on 4 packing lines'),
+      at('EDUCATION AND TRAINING', 11.5),
+      at('09/2022 – CURRENT Cairo, Egypt'),
+      at('BSC MECHATRONICS ENGINEERING Corniche University', 10.5, {
+        strong: 'BSC MECHATRONICS ENGINEERING',
+      }),
+    ]);
+    expect(cv).toMatchObject({
+      name: 'Omar Zaki',
+      email: 'omar.zaki@example.com',
+      phone: '(+20) 1005550188',
+      location: '10th of Ramadan, Egypt',
+    });
+    expect(cv.experience[0]).toMatchObject({
+      role: 'MAINTENANCE TRAINEE',
+      company: 'DELTA PACKAGING',
+      location: '10th of Ramadan, Egypt',
+      start: '01/07/2026',
+      end: '30/09/2026',
+    });
+    expect(cv.education[0]).toMatchObject({
+      school: 'Corniche University',
+      degree: 'BSC MECHATRONICS ENGINEERING',
+      end: 'Present',
+    });
+  });
+
+  it('keeps a degree’s subject with the degree, with the university on its own line', () => {
+    const cv = parseResumeText([
+      at('Mona Adel', 18),
+      at('Education', 13),
+      at('Bachelor of Commerce, Accounting'),
+      at('Zagazig University'),
+    ]);
+    expect(cv.education[0]).toMatchObject({
+      school: 'Zagazig University',
+      degree: 'Bachelor of Commerce, Accounting',
+    });
+  });
+
+  it('tells an Arabic CV from an English one with some Arabic in it', () => {
+    expect(mostlyArabic('سلمى حسين الخبرة العملية salma@example.com')).toBe(true);
+    expect(mostlyArabic('Salma Hussein سلمى, accountant in Cairo')).toBe(false);
   });
 });

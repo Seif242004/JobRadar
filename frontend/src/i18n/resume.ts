@@ -80,6 +80,8 @@ export const resume = {
   readOldWord:
     'That is an old Word file (.doc). In Word, choose Save as and pick .docx or PDF, then upload that.',
   readWordFailed: 'That Word file could not be read. Save it as a PDF from Word, then upload the PDF.',
+  readArabic:
+    'This CV is in Arabic, and JobRadar reads and rates CVs in English. Upload your English CV, or start from the template.',
   readEmpty: 'No text was found in that file. It may be a scan; start from the template instead.',
   readDone: 'Your CV is saved as you uploaded it.',
   sampleTitle: 'Use the template',

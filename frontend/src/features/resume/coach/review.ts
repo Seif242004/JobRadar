@@ -898,6 +898,9 @@ const byLine = (text: string, change: (s: string) => string) =>
     .map((l) => l.split('\t').map(change).join('\t'))
     .join('\n');
 
+const LOOK: Target = { at: 'look' };
+const CONTACT = /@|\b(?:e-?mail|phone|mobile|address)\b[^:]{0,12}:|\+\d{2}|\b01\d{9}\b/i;
+
 function personal(r: Resume, add: Add) {
   const kept: Kept[] = [
     ...r.extra.flatMap((x) =>
@@ -916,13 +919,15 @@ function personal(r: Resume, add: Add) {
         target: { at: 'skill', id: s.id },
       })),
     ),
-    ...(r.layout?.header ?? [])
+    // The clean page has no such lines: it is drawn from the contact details alone.
+    ...(r.look === 'clean' ? [] : (r.layout?.header ?? []))
       .filter((line) => !r.dropped.includes(line))
       .flatMap((line) =>
         PERSONAL.filter(([re]) => re.test(line)).map(([, what]): Kept => ({
           line,
           what,
-          target: { at: 'drop', text: line },
+          // A line that also holds the phone number or email must not go with it.
+          target: CONTACT.test(line) ? LOOK : { at: 'drop', text: line },
         })),
       ),
   ];
@@ -936,11 +941,13 @@ function personal(r: Resume, add: Add) {
       place: t.wholeCv,
       before: line,
       target,
-      how: { kind: 'act', label: t.personal.act, safe: true },
+      how:
+        target.at === 'look'
+          ? { kind: 'act', label: t.personal.clean, safe: false }
+          : { kind: 'act', label: t.personal.act, safe: true },
     });
 }
 
-const LOOK: Target = { at: 'look' };
 /** Stands for the photo in the list of what was taken out. */
 const PICTURE = '#picture';
 
