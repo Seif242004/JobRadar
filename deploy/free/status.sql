@@ -91,17 +91,6 @@ begin
         end loop;
     end if;
 
-    -- Which process has the key: the refresh pass (minutes 45 to 15) or the website's server (all the time).
-    if to_regclass('llm_gateway.usage_record') is not null then
-        for r in select date_trunc('minute', created_at) - make_interval(mins => extract(minute from created_at)::int % 5) as at,
-                        purpose, provider, outcome, count(*) as calls
-                 from llm_gateway.usage_record where created_at > now() - interval '14 hours'
-                  and (provider <> 'mock' or purpose in ('tailor-plan', 'cv-line', 'cold-email', 'agent'))
-                 group by 1, 2, 3, 4 order by 1 limit 200 loop
-            raise notice 'status AI at %: % % % x %', r.at, r.purpose, r.provider, r.outcome, r.calls;
-        end loop;
-    end if;
-
     -- Which sources keep rewriting jobs: each "changed" is one whole posting read, written and scored again.
     if to_regclass('ingestion.source_run') is not null then
         for r in select source_key, count(*) as runs, sum(fetched) as listed, sum(created) as added, sum(updated) as changed
