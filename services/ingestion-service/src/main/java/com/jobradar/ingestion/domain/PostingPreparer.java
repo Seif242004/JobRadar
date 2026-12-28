@@ -45,7 +45,8 @@ public final class PostingPreparer {
                 trust);
     }
 
+    /** One line, with the "&amp" that some boards leave in a title read as the "&" it stands for. */
     private static String singleLine(String value) {
-        return value == null ? null : HtmlText.blankToNull(value.replaceAll("\\s+", " "));
+        return value == null ? null : HtmlText.blankToNull(value.replaceAll("\\s+", " ").replaceAll("&amp;?(?= |$)", "&"));
     }
 }

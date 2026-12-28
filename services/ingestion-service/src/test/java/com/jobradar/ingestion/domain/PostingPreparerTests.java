@@ -33,6 +33,14 @@ class PostingPreparerTests {
     }
 
     @Test
+    void readsAnAmpersandThatABoardLeftEscaped() {
+        RawPosting raw = new RawPosting("workable", "x", "Lucidya", "Customer &amp Product Marketing Intern", "Egypt", null,
+                Postings.DESCRIPTION, ApplyChannel.WEB, "https://apply.workable.com/x/j/1", null, null, null);
+
+        assertThat(preparer.prepare(raw).title()).isEqualTo("Customer & Product Marketing Intern");
+    }
+
+    @Test
     void aScamIsStillPreparedButMarkedLowTrust() {
         RawPosting scam = new RawPosting("manual", "text:1", null, "Data entry from home",
                 null, null, "Pay a registration fee of 200 EGP, then message us on WhatsApp", null, null, null, null, null);

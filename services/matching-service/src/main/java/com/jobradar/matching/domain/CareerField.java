@@ -34,7 +34,7 @@ public enum CareerField {
 
     private static final Pattern BUSINESS_TITLE = Pattern.compile(
             "\\b(business(?! continuity)|marketing|sales|commercial|e-?commerce|brand|branding|account (manager|executive|coordinator|management)"
-                    + "|key accounts?|accounts? intern|vendor|inventory|stock controller|warehouse|area manager|facilities|customer (success|experience|insights?|service|support|care)|client (relations|services|success)"
+                    + "|key accounts?|accounts? intern|vendor|inventory|stock controller|warehouse|area manager|facilities|customer (success|experience|insights?|service|support|care|onboarding)|partner care|tenant acquisition|retention|fleet|client (relations|services|success)"
                     + "|hr|human (resources|capital)|recruit\\w*|talent acquisition|people (operations|partner|experience)|procurement"
                     + "|purchasing|buyer|sourcing|supply chain|logistics|planner|merchandis\\w*|trade marketing"
                     + "|market (research|insights?|analyst)|social media|content (creator|marketing|specialist|strategist)|copywriter|seo"
@@ -64,10 +64,12 @@ public enum CareerField {
                     + "|production support|site reliability");
 
     /** Work nobody here is looking for, whatever else its title says. */
-    private static final Pattern NEVER = Pattern.compile(
+    static final Pattern NEVER = Pattern.compile(
             "\\b(data entry|call cent(er|re)|contact cent(er|re)|tele-?sales|tele-?marketing|cashier|secretary|receptionist|real estate"
                     + "|property consultant|driver|waiter|barista|chef|cook|teller|promoter|store ?keeper|security guard"
-                    + "|teacher|lecturer|pharmacist|nurse|legal|lawyer|paralegal|counsel)\\b"
+                    + "|teacher|lecturer|pharmacist|nurse|legal|lawyer|paralegal|counsel|messenger"
+                    // Piecework for training AI models, sold as a job for any profession.
+                    + "|ai trainer|rater|annotators?|data annotation|audiobook|subject matter expert|physicians?)\\b"
                     + "|خدمة عملاء|كول سنتر|تيلي ?سيلز");
 
     /** A programme or an internship that names no department takes people from every field. */

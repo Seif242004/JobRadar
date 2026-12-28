@@ -12,8 +12,10 @@ import com.jobradar.ingestion.infra.http.JsonText;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -24,13 +26,14 @@ import tools.jackson.databind.JsonNode;
  * bearer token) only makes a refusal less likely.
  *
  * <p>Config: {@code country}, {@code pages}, and optionally {@code seniority} (for example
- * {@code Entry-level}), {@code employmentType} ({@code Intern}), {@code query}, {@code sort}
- * ({@code recent}) and {@code keywords}: the title must name one, since the feed covers every profession.
+ * {@code Entry-level}), {@code employmentType} ({@code Intern}), {@code queries}, {@code sort}
+ * ({@code recent}), {@code keywords} and {@code skipWords}. Each query is a search of its own with
+ * {@code pages} pages. The feed covers every profession, so a title must name a keyword and no skipped word.
  *
  * <p>Its terms: jobs may be shown in your own app, never forwarded to other job boards or
  * aggregators; show a visible source link; use the application link unchanged. So the apply URL is
  * the unchanged {@code applicationLink} and the description ends with a "Source: Himalayas" line.
- * The limit is 60 requests a minute and 10,000 a day; a run makes at most {@code pages} requests.
+ * The limit is 60 requests a minute and 10,000 a day; a run makes at most {@code pages} requests for each query.
  */
 public class HimalayasConnector implements SourceConnector {
 
@@ -58,24 +61,31 @@ public class HimalayasConnector implements SourceConnector {
         int pages = source.config().integer("pages", DEFAULT_PAGES);
         List<String> keywords = TextFilters.normalised(source.config().strings("keywords"));
         Map<String, String> headers = apiKey.isEmpty() ? Map.of() : Map.of("Authorization", "Bearer " + apiKey);
-        for (int page = 1; page <= pages; page++) {
-            JsonNode jobs = json.get(TYPE, pageUrl(source.config(), page), headers, source.rateLimitPerMinute()).path("jobs");
-            for (JsonNode job : jobs) {
-                RawPosting posting = map(job);
-                if (posting != null && TextFilters.anyKeyword(posting.title(), keywords)) {
-                    postings.add(posting);
+        List<String> skipWords = TextFilters.normalised(source.config().strings("skipWords"));
+        List<String> queries = source.config().strings("queries");
+        Set<String> seen = new HashSet<>();
+        for (String query : queries.isEmpty() ? List.of("") : queries) {
+            for (int page = 1; page <= pages; page++) {
+                JsonNode jobs = json.get(TYPE, pageUrl(source.config(), query, page), headers, source.rateLimitPerMinute())
+                        .path("jobs");
+                for (JsonNode job : jobs) {
+                    RawPosting posting = map(job);
+                    if (posting != null && TextFilters.anyKeyword(posting.title(), keywords)
+                            && !TextFilters.hasWord(posting.title(), skipWords) && seen.add(posting.externalId())) {
+                        postings.add(posting);
+                    }
                 }
-            }
-            if (jobs.size() < PAGE_SIZE) {
-                break;
+                if (jobs.size() < PAGE_SIZE) {
+                    break;
+                }
             }
         }
         return postings;
     }
 
-    static URI pageUrl(SourceConfig config, int page) {
+    static URI pageUrl(SourceConfig config, String query, int page) {
         StringBuilder url = new StringBuilder(BASE).append(GreenhouseConnector.encode(config.string("country", "Egypt")));
-        append(url, "q", config.string("query", ""));
+        append(url, "q", query);
         append(url, "seniority", config.string("seniority", ""));
         append(url, "employment_type", config.string("employmentType", ""));
         append(url, "sort", config.string("sort", ""));

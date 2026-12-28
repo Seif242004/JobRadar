@@ -117,4 +117,23 @@ class PostingFacetsTest {
         assertThat(facets("Engineer", "", "Remote", null, null).country()).isNull();
         assertThat(facets("Engineer", "", null, null, null).country()).isNull();
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Technical Support Engineer                          | INFRA
+            IT Specialist                                       | INFRA
+            IT Business Development Trainee                     | BUSINESS
+            Sales Engineer - Cairo                              | BUSINESS
+            Internship - Marketing & Mobile Flutter Development | SOFTWARE
+            SAP PP & QM Consultant                              | SOFTWARE
+            Solutions Architect                                 | SOFTWARE
+            Junior Merchandising Specialist                     | BUSINESS
+            Administrative Assistant                            | BUSINESS
+            Graphic Designer (Quality Control)                  | DESIGN
+            Site Engineer - Layout & Finishing                  | OTHER
+            Junior Planning Engineer                            | OTHER
+            """)
+    void officeItAndSiteRolesHaveTheirOwnField(String title, String field) {
+        assertThat(PostingFacets.fieldOf(title)).isEqualTo(field);
+    }
 }

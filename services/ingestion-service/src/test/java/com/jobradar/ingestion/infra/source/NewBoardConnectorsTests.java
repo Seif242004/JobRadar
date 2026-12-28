@@ -46,6 +46,22 @@ class NewBoardConnectorsTests {
     }
 
     @Test
+    void smartRecruitersAsksOnlyForTheTextOfWantedJobs() {
+        Fixtures.FakeHttp http = new Fixtures.FakeHttp()
+                .fixture("https://api.smartrecruiters.com/v1/companies/examplecorp/postings?limit=100&offset=0",
+                        "smartrecruiters/postings-page.json")
+                .fixture("https://api.smartrecruiters.com/v1/companies/examplecorp/postings/744000012345678",
+                        "smartrecruiters/posting-detail.json");
+        var connector = new SmartRecruitersConnector(Fixtures.jsonFetch(http));
+
+        List<RawPosting> postings = connector.fetch(Sources.of("smartrecruiters:examplecorp", "smartrecruiters",
+                java.util.Map.of("boardToken", "examplecorp", "companyName", "Example Corp", "keywords", "backend")));
+
+        assertThat(postings).extracting(RawPosting::title).containsExactly("Senior Backend Engineer (Java)");
+        assertThat(http.requested).hasSize(2);
+    }
+
+    @Test
     void smartRecruitersCanKeepABoardToOneCountry() {
         Fixtures.FakeHttp http = new Fixtures.FakeHttp()
                 .fixture("https://api.smartrecruiters.com/v1/companies/examplecorp/postings?limit=100&offset=0&country=eg",
