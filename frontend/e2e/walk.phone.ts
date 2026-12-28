@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, applyAround, PEOPLE, settle, tokensOf, type Seeded } from './people';
+import { ADMIN, applyAround, PEOPLE, settle, setUp, tokensOf, type Seeded } from './people';
 
 /**
  * Walks through every screen as four invented people and takes a picture of each. What a phone must never
@@ -52,6 +52,7 @@ async function shot(page: Page, name: string, full = false) {
         // What scrolls sideways on purpose may be wider.
         for (let p = e.parentElement; p && p !== document.body; p = p.parentElement)
           if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return false;
+        if (getComputedStyle(e).pointerEvents === 'none') return false;
         return true;
       })
       .slice(0, 3)
@@ -316,10 +317,14 @@ test('the tech graduate, every screen', async ({ page }) => {
     await page.getByRole('button', { name: /^Approve Full Stack/ }).click();
     await shot(page, 'queue-approve-email');
     await close(page);
-    await page.getByRole('button', { name: 'Skip' }).last().click();
-    await shot(page, 'queue-skipped');
     await page.getByRole('button', { name: /^Approve Junior Backend/ }).click();
     await shot(page, 'queue-approved');
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Data Engineer' })
+      .getByRole('button', { name: 'Skip' })
+      .click();
+    await shot(page, 'queue-skipped');
   });
   for (const tab of ['tracker', 'followUps', 'stats'])
     await step(tab, async () => {
@@ -506,7 +511,9 @@ test('the admin', async ({ page }) => {
   part = 'admin';
   n = 0;
   const me = seeded[0];
-  await signIn(page, { ...me, tokens: await tokensOf(ADMIN) });
+  const tokens = await tokensOf(ADMIN);
+  await setUp({ ...me.person, name: 'Admin' }, tokens);
+  await signIn(page, { ...me, tokens });
   for (const at of ['overview', 'people', 'invites', 'sources'])
     await step(`admin ${at}`, async () => {
       await go(page, `/admin/${at}`);
