@@ -1,0 +1,25 @@
+import{g as J,w as Q}from"./fonts-D1PQZM6p.js";const X=2;function Y(t){const a=t.lines.reduce((u,f)=>u+f.gap,0),p=t.lines[0]?.gap??0,o=a-t.bottom,l=t.pages===1&&o>0&&o<(a-p)*.06?1-o/(a-p):1,c=[];let i=[],$=0;return t.lines.forEach((u,f)=>{const F=f===0?u.gap:u.gap*l,M=u.rules.length>0?t.lines.slice(f+1,f+1+X).reduce((T,C)=>T+C.gap,0)*l:0;i.length>0&&$+F+M>t.bottom+.5&&(c.push(i),i=[],$=0),$=i.length===0?c.length===0?F:Math.min(p,60):$+F,i.push({line:u,y:$})}),i.length>0&&c.push(i),c}const r=t=>(Math.round(t*1e3)/1e3).toString(),A=t=>t.toString(16).padStart(4,"0").toUpperCase(),K=t=>[1,3,5].map(a=>r(parseInt(t.slice(a,a+2),16)/255)).join(" "),V=t=>`<FEFF${Array.from({length:t.length},(a,p)=>A(t.charCodeAt(p))).join("")}>`,Z=t=>`(${encodeURI(ee(t)).replace(/[\\()]/g,a=>`\\${a}`)})`;function ee(t){try{return decodeURI(t)}catch{return t}}async function te(t){if(typeof CompressionStream>"u")return null;const a=new CompressionStream("deflate"),p=a.writable.getWriter();p.write(t).then(()=>p.close());const o=[],l=a.readable.getReader();for(let c=await l.read();!c.done;c=await l.read())o.push(c.value);return D(o)}async function oe(t,a,p){const o=new TextEncoder,l=[],c=()=>l.push(null),i=(e,s)=>{l[e-1]=typeof s=="string"?o.encode(s):s},$=async(e,s,y="")=>{const b=await te(s),m=b??s,g=b?"/Filter/FlateDecode":"";i(e,D([o.encode(`<<${y}${g}/Length ${m.length}>>stream
+`),m,o.encode(`
+endstream`)]))},u=c(),f=c(),F=c(),R=new Map,M=e=>{let s=R.get(e);return s||(s={id:c(),label:`F${R.size+1}`,glyphs:new Map},R.set(e,s)),s},T=[],C=[];for(const e of Y(t)){const s=c(),y=c();T.push(s);const b=[],m=[];for(const{line:g,y:x}of e){const S=t.pageHeight-x;for(const n of g.rules)m.push(`${K(n.color)} rg ${r(n.x)} ${r(S-n.dy-n.thickness/2)} ${r(n.width)} ${r(n.thickness)} re f`);g.atoms.forEach((n,d)=>{const{face:h,ids:k,chars:P}=J(a,n.style,n.text),U=M(h);k.forEach((L,w)=>U.glyphs.set(L,P[w]??""));const H=Q(a,n.style,n.text),q=H>0?Math.min(1.25,Math.max(.8,n.width/H)):1,O=g.atoms[d+1],j=O&&!O.glued?h.glyph(32):0;j&&U.glyphs.set(j," ");const G=[...k,...j?[j]:[]].map(A).join("");if(m.push(`BT ${K(n.style.color)} rg /${U.label} ${r(n.style.size)} Tf ${r(q*100)} Tz 1 0 0 1 ${r(n.x)} ${r(S-n.dy)} Tm <${G}> Tj ET`),n.url){if(g.atoms[d-1]?.url===n.url)return;let w=n.x+n.width;for(let z=d+1;g.atoms[z]?.url===n.url;z++){const B=g.atoms[z];B&&(w=B.x+B.width)}const W=c(),N=S-n.style.size*.25;i(W,`<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[${r(n.x)} ${r(N)} ${r(w)} ${r(N+n.style.size*1.15)}]/A<</S/URI/URI${Z(n.url)}>>>>`),b.push(W)}})}C.push({id:y,page:s,body:m.join(`
+`),notes:b})}const _=`<</Font<<${[...R.values()].map(e=>`/${e.label} ${e.id} 0 R`).join("")}>>>>`;for(const e of C)await $(e.id,o.encode(e.body)),i(e.page,`<</Type/Page/Parent ${f} 0 R/MediaBox[0 0 ${r(t.pageWidth)} ${r(t.pageHeight)}]/Resources ${_}/Contents ${e.id} 0 R${e.notes.length?`/Annots[${e.notes.map(s=>`${s} 0 R`).join(" ")}]`:""}>>`);for(const[e,s]of R){const y=c(),b=c(),m=c(),g=c();await $(y,e.bytes,`/Length1 ${e.bytes.length}`),i(b,`<</Type/FontDescriptor/FontName/${e.name}/Flags 4/FontBBox[${e.bbox.join(" ")}]/ItalicAngle ${e.italicAngle}/Ascent ${r(e.ascent)}/Descent ${r(e.descent)}/CapHeight ${r(e.capHeight)}/StemV 80/FontFile2 ${y} 0 R>>`);const x=[...s.glyphs.keys()].sort((d,h)=>d-h);i(m,`<</Type/Font/Subtype/CIDFontType2/BaseFont/${e.name}/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>/FontDescriptor ${b} 0 R/DW 500/CIDToGIDMap/Identity/W[${x.map(d=>`${d}[${r(e.advance(d))}]`).join("")}]>>`);const S=x.map(d=>{const h=s.glyphs.get(d)??"";return`<${A(d)}><${Array.from({length:h.length},(k,P)=>A(h.charCodeAt(P))).join("")}>`}),n=[];for(let d=0;d<S.length;d+=100){const h=S.slice(d,d+100);n.push(`${h.length} beginbfchar
+${h.join(`
+`)}
+endbfchar`)}await $(g,o.encode(`/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo<</Registry(Adobe)/Ordering(UCS)/Supplement 0>> def /CMapName/Adobe-Identity-UCS def /CMapType 2 def 1 begincodespacerange <0000><FFFF> endcodespacerange
+${n.join(`
+`)}
+endcmap CMapName currentdict /CMap defineresource pop end end`)),i(s.id,`<</Type/Font/Subtype/Type0/BaseFont/${e.name}/Encoding/Identity-H/DescendantFonts[${m} 0 R]/ToUnicode ${g} 0 R>>`)}i(u,`<</Type/Catalog/Pages ${f} 0 R/Lang(en)/ViewerPreferences<</DisplayDocTitle true>>>>`),i(f,`<</Type/Pages/Count ${T.length}/Kids[${T.map(e=>`${e} 0 R`).join(" ")}]>>`),i(F,`<</Title${V(p.title)}${p.author?`/Author${V(p.author)}`:""}>>`);const I=[o.encode(`%PDF-1.7
+%âãÏÓ
+`)];let E=I[0]?.length??0;const v=[];return l.forEach((e,s)=>{v.push(E);const y=D([o.encode(`${s+1} 0 obj
+`),e??o.encode("null"),o.encode(`
+endobj
+`)]);I.push(y),E+=y.length}),I.push(o.encode(`xref
+0 ${l.length+1}
+0000000000 65535 f 
+${v.map(e=>`${String(e).padStart(10,"0")} 00000 n 
+`).join("")}trailer
+<</Size ${l.length+1}/Root ${u} 0 R/Info ${F} 0 R>>
+startxref
+${E}
+%%EOF
+`)),D(I)}function D(t){const a=new Uint8Array(t.reduce((o,l)=>o+l.length,0));let p=0;for(const o of t)a.set(o,p),p+=o.length;return a}export{Y as p,oe as w};
+//# sourceMappingURL=writePdf-BCPBSMSK.js.map
