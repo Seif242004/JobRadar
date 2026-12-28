@@ -38,7 +38,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/mocks/**'],
+    files: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/mocks/**', 'e2e/**'],
     rules: {
       'react-refresh/only-export-components': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',

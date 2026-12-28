@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest",
-    "test:server": "vitest run -c vitest.server.config.ts"
+    "test:server": "vitest run -c vitest.server.config.ts",
+    "test:phone": "playwright test -c e2e/playwright.config.ts"
   },
   "msw": {
     "workerDirectory": [
@@ -39,6 +40,7 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.10.0",

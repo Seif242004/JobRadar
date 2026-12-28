@@ -50,3 +50,7 @@ logs/
 
 # Downloaded helper binaries (cloudflared)
 /tools/
+
+# What the phone walk leaves behind (frontend/e2e)
+frontend/e2e/pictures/
+frontend/e2e/results/
