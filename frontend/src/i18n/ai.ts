@@ -5,7 +5,7 @@ export const ai = {
   /** The one sentence at the switch: who, and what. */
   what: 'The lines of your CV (jobs, projects, skills, headline) then go to an AI model run by NVIDIA, a company in the US, to compare them with jobs and pick lines for a CV fitted to a job.',
   copilot: 'The Copilot can then read them too, with your name, city and education.',
-  never: 'Your email address, phone number and password are not sent.',
+  never: 'Your email address and phone number are not sent, unless you typed them inside one of those lines.',
   off: 'Off: JobRadar compares your CV with jobs by the words they share, without AI. Matches can be less exact.',
   change:
     'You can change this at any time. Turning it off stops new sending; NVIDIA may keep what it already received under its own terms.',
