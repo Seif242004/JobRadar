@@ -5,7 +5,7 @@ description: >-
 postingId: "0193e0a0-0000-7000-8000-0000000000a3"
 user: "Is this posting a good fit for me?"
 services:
-  "GET /profiles/me": {preferences: {roles: ["Backend Engineer"]}}
+  "GET /profiles/me": {preferences: {aiConsent: true, roles: ["Backend Engineer"]}}
   "GET /matches/0193e0a0-0000-7000-8000-0000000000a3":
     postingId: "0193e0a0-0000-7000-8000-0000000000a3"
     title: "Backend Developer"

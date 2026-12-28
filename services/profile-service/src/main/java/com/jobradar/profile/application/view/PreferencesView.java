@@ -19,12 +19,13 @@ public record PreferencesView(
         String timezone,
         int dailyApplicationCap,
         Instant onboardingCompletedAt,
-        List<CareerField> fields) {
+        List<CareerField> fields,
+        boolean aiConsent) {
 
     public static PreferencesView of(PreferenceValues v, Instant onboardingCompletedAt) {
         return new PreferencesView(v.roles(), v.levels().stream().sorted().toList(), v.cities(),
                 v.remote().stream().sorted().toList(), v.jobTypes().stream().sorted().toList(),
                 v.maxPostingAgeDays(), v.excludeKeywords(), v.timezone(), v.dailyApplicationCap(),
-                onboardingCompletedAt, v.fields().stream().sorted().toList());
+                onboardingCompletedAt, v.fields().stream().sorted().toList(), v.aiConsent());
     }
 }

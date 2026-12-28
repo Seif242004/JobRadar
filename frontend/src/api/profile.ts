@@ -82,11 +82,13 @@ export const preferencesSchema = z.object({
   dailyApplicationCap: z.number().default(10),
   /** Empty means tech. Missing from a server that does not know fields yet: the choice is then not offered. */
   fields: z.array(careerFieldSchema).optional(),
+  /** The person agreed that the AI may read their CV. Missing from a server that does not ask yet. */
+  aiConsent: z.boolean().optional(),
   /** Set once onboarding completed; the router gates the wizard on it. */
   onboardingCompletedAt: z.string().nullish(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
-export type PreferencesInput = Omit<Preferences, 'onboardingCompletedAt'>;
+export type PreferencesInput = Omit<Preferences, 'onboardingCompletedAt' | 'aiConsent'>;
 
 export const baseCvSchema = z.object({
   id: z.string(),
@@ -237,10 +239,13 @@ export const profileApi = {
   saveFields: (fields: CareerField[]) =>
     request(`${P}/preferences`, { method: 'PATCH', body: { fields }, schema: preferencesSchema }),
   savePreferences: (prefs: PreferencesInput) =>
-    request(`${P}/preferences`, { method: 'PUT', body: prefs, schema: preferencesSchema }),
+    request(`${P}/preferences`, { method: 'PATCH', body: prefs, schema: preferencesSchema }),
   /** Only the excluded words change; every other preference stays as it is. */
   saveExclusions: (excludeKeywords: string[]) =>
     request(`${P}/preferences`, { method: 'PATCH', body: { excludeKeywords }, schema: preferencesSchema }),
+  /** Whether the AI may read the CV. The other saves are PATCHes too, so none of them can change this. */
+  saveAiConsent: (aiConsent: boolean) =>
+    request(`${P}/preferences`, { method: 'PATCH', body: { aiConsent }, schema: preferencesSchema }),
   saveHeader: (header: CvHeader) =>
     request(`${P}/header`, { method: 'PUT', body: header, schema: headerSchema }),
   preferencesFromCv: (signal?: AbortSignal) =>

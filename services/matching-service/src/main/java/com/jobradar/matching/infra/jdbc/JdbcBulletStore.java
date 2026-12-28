@@ -80,6 +80,14 @@ class JdbcBulletStore implements BulletStore {
     }
 
     @Override
+    public List<PendingBullet> lines(UUID userId) {
+        return jdbc.sql("select bullet_id, text from bullet_embedding where user_id = :user")
+                .param("user", userId)
+                .query((rs, n) -> new PendingBullet(rs.getObject("bullet_id", UUID.class), rs.getString("text")))
+                .list();
+    }
+
+    @Override
     public void saveEmbedding(UUID bulletId, float[] vector, String model, Instant now) {
         jdbc.sql("""
                 update bullet_embedding set embedding = cast(:vector as halfvec), embedding_model = :model, updated_at = :now
@@ -165,8 +173,10 @@ class JdbcBulletStore implements BulletStore {
     @Override
     public List<UUID> usersWithPending(String model) {
         return jdbc.sql("""
-                select distinct user_id from bullet_embedding
-                where embedding is null or (cast(:model as text) is not null and embedding_model is distinct from :model)
+                select distinct b.user_id from bullet_embedding b
+                join user_matching_profile u on u.user_id = b.user_id and (u.preferences ->> 'aiConsent')::boolean
+                where b.embedding is null
+                   or (cast(:model as text) is not null and b.embedding_model is distinct from :model)
                 """)
                 .param("model", model)
                 .query(UUID.class)

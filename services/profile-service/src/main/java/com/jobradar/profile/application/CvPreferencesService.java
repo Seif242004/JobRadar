@@ -107,7 +107,7 @@ public class CvPreferencesService {
         }
         if (!filled.isEmpty()) {
             prefs.apply(new PreferenceValues(roles, levels, v.cities(), v.remote(), jobTypes, v.maxPostingAgeDays(),
-                    v.excludeKeywords(), v.timezone(), v.dailyApplicationCap(), fields), clock.instant());
+                    v.excludeKeywords(), v.timezone(), v.dailyApplicationCap(), fields, v.aiConsent()), clock.instant());
             changes.record(userId, ProfileSection.PREFERENCES);
         }
         return new Filled(filled, s);

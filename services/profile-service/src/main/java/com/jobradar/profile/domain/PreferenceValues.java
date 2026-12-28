@@ -10,6 +10,7 @@ import java.util.Set;
 /**
  * The editable search preferences as one value. Empty lists mean "no restriction" (matching does not
  * filter on that dimension), which is why a freshly registered user still gets matches; no {@code fields} means tech.
+ * Nothing of the CV goes to an AI model by itself unless {@code aiConsent} is true.
  */
 public record PreferenceValues(
         List<String> roles,
@@ -21,7 +22,8 @@ public record PreferenceValues(
         List<String> excludeKeywords,
         String timezone,
         int dailyApplicationCap,
-        Set<CareerField> fields) {
+        Set<CareerField> fields,
+        boolean aiConsent) {
 
     public static final int DEFAULT_MAX_POSTING_AGE_DAYS = 21;
     public static final String DEFAULT_TIMEZONE = "Africa/Cairo";
@@ -54,6 +56,7 @@ public record PreferenceValues(
 
     public static PreferenceValues defaults() {
         return new PreferenceValues(List.of(), Set.of(), List.of(), Set.of(), Set.of(),
-                DEFAULT_MAX_POSTING_AGE_DAYS, List.of(), DEFAULT_TIMEZONE, DEFAULT_DAILY_APPLICATION_CAP, Set.of());
+                DEFAULT_MAX_POSTING_AGE_DAYS, List.of(), DEFAULT_TIMEZONE, DEFAULT_DAILY_APPLICATION_CAP, Set.of(),
+                false);
     }
 }

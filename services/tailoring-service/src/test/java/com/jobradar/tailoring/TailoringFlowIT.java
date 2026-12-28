@@ -251,7 +251,7 @@ class TailoringFlowIT {
         exchange.getRequestBody().readAllBytes();
         if (path.equals("/internal/profiles/" + USER)) {
             respond(exchange, 200, """
-                    {"userId":"%s",
+                    {"userId":"%s","preferences":{"aiConsent":true},
                      "header":{"fullName":"Jane Doe","headline":"Computer engineering student",
                        "email":"jane@example.com","location":"Cairo, Egypt",
                        "education":[{"school":"German University in Cairo","degree":"B.Sc. Computer Engineering",

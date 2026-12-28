@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -166,7 +167,12 @@ class ProfileFlowIT {
                     .andExpect(jsonPath("$.fields[0]").value("FINANCE"))
                     .andExpect(jsonPath("$.fields[1]").value("MECHATRONICS"))
                     .andExpect(jsonPath("$.dailyApplicationCap").value(4))
+                    .andExpect(jsonPath("$.aiConsent").value(false))
                     .andExpect(jsonPath("$.onboardingCompletedAt").isNotEmpty());
+            mvc.perform(patch("/profiles/me/preferences").with(user()).contentType("application/merge-patch+json")
+                            .content("{\"aiConsent\": true}"))
+                    .andExpect(jsonPath("$.aiConsent").value(true))
+                    .andExpect(jsonPath("$.dailyApplicationCap").value(4));
 
             // The outbox delivered profile.changed events for this user, one per committed change.
             List<JsonNode> received = new ArrayList<>();

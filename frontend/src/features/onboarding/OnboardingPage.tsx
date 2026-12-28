@@ -11,6 +11,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
+import { AskForCv } from '@/features/ai/AskForCv';
 import { DraftList } from '@/features/cv-studio/DraftList';
 import type { Resume } from '@/features/resume/model';
 import { StartCv } from '@/features/resume/StartCv';
@@ -790,6 +791,7 @@ function DoneStep() {
         {t.doneTitle}
       </h2>
       <p className="max-w-prose text-ink-2">{t.doneBody}</p>
+      <AskForCv />
       <ButtonLink to="/" variant="primary" icon="radar">
         {t.openRadar}
       </ButtonLink>

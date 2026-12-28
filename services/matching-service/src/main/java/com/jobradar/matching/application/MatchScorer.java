@@ -61,6 +61,7 @@ import org.springframework.stereotype.Service;
 public class MatchScorer {
 
     private final BulletStore bullets;
+    private final CvLines cvLines;
     private final MatchStore matches;
     private final RankerGateway ranker;
     private final LlmReranker reranker;
@@ -68,15 +69,21 @@ public class MatchScorer {
     private final MatchingProperties properties;
     private final Clock clock;
 
-    public MatchScorer(BulletStore bullets, MatchStore matches, RankerGateway ranker, LlmReranker reranker,
+    public MatchScorer(BulletStore bullets, CvLines cvLines, MatchStore matches, RankerGateway ranker, LlmReranker reranker,
             MatchRecorder recorder, MatchingProperties properties, Clock clock) {
         this.bullets = bullets;
+        this.cvLines = cvLines;
         this.matches = matches;
         this.ranker = ranker;
         this.reranker = reranker;
         this.recorder = recorder;
         this.properties = properties;
         this.clock = clock;
+    }
+
+    /** Call when the user's CV lines may have changed, before scoring them again. */
+    public void linesChanged(UUID userId) {
+        cvLines.forget(userId);
     }
 
     /**
@@ -102,7 +109,7 @@ public class MatchScorer {
         Map<UUID, List<NearBullet>> nearest = bullets.nearestByUser(
                 suited.stream().map(UserMatchingProfile::userId).toList(), posting.id(), properties.fit().topBullets());
         return FanOut.forEach(concerned, "posting " + posting.id() + " for user", user -> score(user, posting, options,
-                previous.get(user.userId()), nearest.getOrDefault(user.userId(), List.of())));
+                previous.get(user.userId()), near(user, posting, nearest.get(user.userId()))));
     }
 
     /** Scores several postings for one user; {@code previous} is what earlier scoring left, by posting. */
@@ -111,7 +118,16 @@ public class MatchScorer {
         Map<UUID, List<NearBullet>> nearest = bullets.nearestByPosting(user.userId(),
                 postings.stream().map(PostingSnapshot::id).toList(), properties.fit().topBullets());
         return FanOut.forEach(postings, "user " + user.userId() + " for posting", posting -> score(user, posting, options,
-                previous.get(posting.id()), nearest.getOrDefault(posting.id(), List.of())));
+                previous.get(posting.id()), near(user, posting, nearest.get(posting.id()))));
+    }
+
+    /** Without the user's word no AI model reads their lines, so shared words stand in for closeness of meaning. */
+    private List<NearBullet> near(UserMatchingProfile user, PostingSnapshot posting, List<NearBullet> byMeaning) {
+        if (byMeaning != null) {
+            return byMeaning;
+        }
+        return user.preferences().aiConsent() ? List.of()
+                : cvLines.nearest(user.userId(), posting, properties.fit().topBullets());
     }
 
     /**
@@ -201,6 +217,9 @@ public class MatchScorer {
         }
         if (options.reuseLlmVerdict() && previous != null && previous.llmFit() != null) {
             return new LlmResult(previous.llmFit(), previous.llmReason(), null);
+        }
+        if (!user.preferences().aiConsent()) {
+            return LlmResult.NONE;
         }
         Outcome outcome = reranker.rerank(user.userId(), posting, nearest);
         if (outcome.degraded() != null) {

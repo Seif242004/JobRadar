@@ -89,6 +89,7 @@ export function HelpPage() {
       <Panel className="p-5">
         <h2 className="mb-1 text-lg font-semibold">{t.privacyTitle}</h2>
         <p className="text-sm text-ink-2">{t.privacy}</p>
+        <p className="mt-2 text-sm text-ink-2">{t.privacyAi}</p>
       </Panel>
     </Page>
   );

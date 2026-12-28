@@ -112,7 +112,7 @@ public class EmbeddingService {
 
     /**
      * Embeds the user's bullets that were added or changed since they were last embedded, or that
-     * were embedded by another model than the current one.
+     * were embedded by another model than the current one. The caller has checked that the user agreed.
      */
     public void ensureBullets(UUID userId) {
         List<PendingBullet> pending = bullets.pending(userId, currentModel().orElse(null));
@@ -129,7 +129,7 @@ public class EmbeddingService {
         return !bullets.pending(userId, currentModel().orElse(null)).isEmpty();
     }
 
-    /** {@link #ensureBullets} for the users who need it, usually none; one user's failure leaves the others. */
+    /** {@link #ensureBullets} for the users who need it and agreed to it, usually none; one user's failure leaves the others. */
     public void ensureEveryonesBullets() {
         for (UUID userId : bullets.usersWithPending(currentModel().orElse(null))) {
             try {

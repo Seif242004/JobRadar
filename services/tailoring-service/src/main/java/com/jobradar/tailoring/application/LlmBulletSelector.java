@@ -34,7 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  * 36-character ID is easy for a model to garble, a short one is not, and it costs a tenth of the
  * tokens. Every reference is resolved back to a profile bullet and the result goes through the
  * no-invention {@link SelectionValidator}. An answer that fails is retried once with the problems
- * listed; a second failure (or an unavailable model) hands over to the deterministic selector.
+ * listed; a second failure (or an unavailable model) hands over to the deterministic selector. So does a
+ * user who has not agreed that an AI model may read their CV lines: then nothing is sent.
  */
 public class LlmBulletSelector {
 
@@ -89,6 +90,9 @@ public class LlmBulletSelector {
 
     public Outcome select(Profile profile, Posting posting, PostingKeywords keywords, Optional<BaseCv> baseCv,
             HeadlineOptions headlines) {
+        if (!profile.aiConsent()) {
+            return new Outcome.Unusable("llm:not-agreed");
+        }
         Catalog catalog = Catalog.of(profile, headlines);
         if (catalog.bullets().isEmpty()) {
             return new Outcome.Unusable("no-bullets");

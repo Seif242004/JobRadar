@@ -81,7 +81,9 @@ public class ProfileSync {
         Optional<UserMatchingProfile> before = users.findForUpdate(userId);
         boolean known = before.filter(user::equals).isPresent();
         boolean bulletsChanged = syncBullets(profile, now);
-        boolean settled = !bulletsChanged && !embeddings.hasPendingBullets(userId);
+        // Without their word, no line of the CV goes to the AI model: matching uses the built-in rules.
+        boolean aiMayRead = user.preferences().aiConsent();
+        boolean settled = !bulletsChanged && !(aiMayRead && embeddings.hasPendingBullets(userId));
         if (known && settled) {
             log.debug("Nothing new in profile {} since its last sync", userId);
             return;
@@ -97,9 +99,12 @@ public class ProfileSync {
             return;
         }
 
+        scorer.linesChanged(userId);
         List<String> degraded = new ArrayList<>();
         try {
-            embeddings.ensureBullets(userId);
+            if (aiMayRead) {
+                embeddings.ensureBullets(userId);
+            }
         } catch (DownstreamException e) {
             degraded.add("embedding:" + e.reason());
         }

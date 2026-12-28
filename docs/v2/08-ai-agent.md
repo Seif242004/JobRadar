@@ -154,12 +154,27 @@ answers 503 and the web app writes the draft from its own template under the sam
 
 ### Better wordings for a CV line
 
-CV studio rates and fixes a CV with rules in the browser. For a weak line the person can also ask the
-AI: they are told first that this line and the title above it go to the model, and nothing goes until
-they agree. It is never offered for the Main CV. `POST /api/cv-line` returns up to three wordings and
+CV studio rates and fixes a CV with rules in the browser. For a weak line the person can also press
+"Reword with AI", which says beside it that this line and the title above it go to the model. It is never
+offered for the Main CV. `POST /api/cv-line` returns up to three wordings and
 throws out any that adds a number, skill, name or result, or a bigger part in the work, that the line
 does not have. After two failed tries, or with no AI key, it answers 503 and the rules' own suggestion
 stays.
+
+### Asking before a CV goes to a model
+
+No line of a CV goes to a model by itself until its owner says so. `aiConsent` in the preferences
+(`preferences.ai_consent_at`, null until they agree) is off for every account, and four places check it:
+
+| Where | With a yes | Without |
+|---|---|---|
+| Matching, closeness to the CV | each confirmed line is embedded once, and again when it changes | `WordFit` compares by shared words, in the service |
+| Matching, AI read of a posting | the nearest lines go with the posting | left out of the score |
+| Automatic and on-demand tailoring | all confirmed lines, to choose from | the built-in selector |
+| Copilot tools that show the CV | name, city, education and lines | the tool says the CV is not shared |
+
+"Fit with AI", "Write with AI" and "Reword with AI" say what they send and run only when pressed. Taking the word back stops
+new sending; earlier tool answers that hold the CV are left out of later messages.
 
 ### Prompts
 

@@ -5,7 +5,7 @@ user: "I have an interview for this on Sunday. Help me prepare."
 services:
   "GET /profiles/me":
     header: {headline: "Backend engineer"}
-    preferences: {roles: ["Backend Engineer"]}
+    preferences: {aiConsent: true, roles: ["Backend Engineer"]}
     bullets:
       - {id: "b1", section: "EXPERIENCE", group: "Acme — Backend Intern", status: "ACTIVE",
          text: "Built 15 REST services with Spring Boot"}

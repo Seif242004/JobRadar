@@ -26,6 +26,9 @@ public interface BulletStore {
      */
     List<PendingBullet> pending(UUID userId, String model);
 
+    /** All of the user's lines, for matching them without vectors. */
+    List<PendingBullet> lines(UUID userId);
+
     void saveEmbedding(UUID bulletId, float[] vector, String model, Instant now);
 
     /** The user's {@code limit} bullets nearest to the posting's vector, of the same model; empty when either side has none. */
@@ -37,7 +40,7 @@ public interface BulletStore {
     /** {@link #nearest} for one user and many postings in one query; postings without a vector are missing. */
     Map<UUID, List<NearBullet>> nearestByPosting(UUID userId, Collection<UUID> postingIds, int limit);
 
-    /** Users with at least one {@link #pending} bullet. */
+    /** Users with at least one {@link #pending} bullet who agreed that an AI model may read their CV lines. */
     List<UUID> usersWithPending(String model);
 
     /** Texts of the given bullets, for explanations; missing ids are skipped. */

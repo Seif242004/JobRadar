@@ -20,6 +20,7 @@ import java.util.Set;
  * @param maxYearsExperience most years a posting may ask for while entry-level only
  * @param timezone           IANA zone, used for "today" in the stats
  * @param fields             TECH, FINANCE, BUSINESS, MECHATRONICS; empty means TECH, as before fields existed
+ * @param aiConsent          the user agreed that an AI model may read their CV lines; missing means no
  */
 public record MatchingPreferences(
         List<String> roles,
@@ -32,7 +33,8 @@ public record MatchingPreferences(
         List<String> titleKeywords,
         int maxYearsExperience,
         String timezone,
-        List<String> fields) {
+        List<String> fields,
+        Boolean aiConsent) {
 
     /** v1's default age limit: postings older than a week are hidden. */
     public static final int DEFAULT_MAX_AGE_DAYS = 7;
@@ -55,6 +57,7 @@ public record MatchingPreferences(
         maxYearsExperience = maxYearsExperience <= 0 ? DEFAULT_MAX_YEARS : maxYearsExperience;
         timezone = timezone == null || timezone.isBlank() ? "UTC" : timezone;
         fields = copy(fields).stream().map(MatchingPreferences::upper).toList();
+        aiConsent = Boolean.TRUE.equals(aiConsent);
     }
 
     /** Preferences that name no field: tech. */
@@ -62,7 +65,15 @@ public record MatchingPreferences(
             List<String> jobTypes, int maxPostingAgeDays, List<String> excludeKeywords, List<String> titleKeywords,
             int maxYearsExperience, String timezone) {
         this(roles, levels, cities, remote, jobTypes, maxPostingAgeDays, excludeKeywords, titleKeywords,
-                maxYearsExperience, timezone, List.of());
+                maxYearsExperience, timezone, List.of(), false);
+    }
+
+    /** Preferences of a user who has not agreed to the AI. */
+    public MatchingPreferences(List<String> roles, List<String> levels, List<String> cities, List<String> remote,
+            List<String> jobTypes, int maxPostingAgeDays, List<String> excludeKeywords, List<String> titleKeywords,
+            int maxYearsExperience, String timezone, List<String> fields) {
+        this(roles, levels, cities, remote, jobTypes, maxPostingAgeDays, excludeKeywords, titleKeywords,
+                maxYearsExperience, timezone, fields, false);
     }
 
     /** The fields the user looks in; never empty. A name this version does not know is left out. */
@@ -100,7 +111,7 @@ public record MatchingPreferences(
     public boolean onlyExcludesMoreThan(MatchingPreferences before) {
         return excludeKeywords.containsAll(before.excludeKeywords)
                 && new MatchingPreferences(roles, levels, cities, remote, jobTypes, maxPostingAgeDays,
-                        before.excludeKeywords, titleKeywords, maxYearsExperience, timezone, fields).equals(before);
+                        before.excludeKeywords, titleKeywords, maxYearsExperience, timezone, fields, aiConsent).equals(before);
     }
 
     private static List<String> copy(List<String> values) {
