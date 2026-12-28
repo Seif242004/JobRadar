@@ -113,6 +113,17 @@ class RouterTest {
     }
 
     @Test
+    void aRouteWithNoKeyAtAllSaysSoInsteadOfSoundingBusy() {
+        Harness h = new Harness(List.of(registered(paid, false, model("paid", "big", 3.0, 15.0))),
+                Map.of("smart", List.of("paid/big")), BudgetLimitsSpec.NONE);
+
+        assertThatThrownBy(() -> h.chat.chat(ask("smart", user))).isInstanceOfSatisfying(LlmGatewayException.class, e -> {
+            assertThat(e.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(e.type().toString()).endsWith("/no-model-set-up");
+        });
+    }
+
+    @Test
     void returns503WhenEveryCandidateFails() {
         Harness h = harness(BudgetLimitsSpec.NONE, true);
         paid.fails(ProviderException.fromStatus("paid", 500, null));

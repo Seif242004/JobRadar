@@ -2,10 +2,11 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { tailoringApi, type CvLineRequest } from '@/api/tailoring';
 import { Button } from '@/components/ui/Button';
+import { ai as aiText } from '@/i18n/ai';
 import { fmt } from '@/i18n/fmt';
 import { review as text } from '@/i18n/review';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http/errors';
+import { whyNoAnswer } from '@/lib/noAnswer';
 import type { Resume } from '../model';
 import { lineOf } from './aiLine';
 import { apply, review, type Finding } from './review';
@@ -42,13 +43,14 @@ export function AiWordings({
   if (!line) return null;
   const options = ask.data ?? [];
   const chosen = options[pick];
+  const why = whyNoAnswer(ask.error);
   const noWording =
     ask.isSuccess && options.length === 0
       ? t.none
       : ask.isError
-        ? ask.error instanceof ApiError && ask.error.status === 503
+        ? why === 'noUse'
           ? t.none
-          : t.failed
+          : `${aiText.noAnswer[why]} ${t.still}`
         : null;
 
   return (

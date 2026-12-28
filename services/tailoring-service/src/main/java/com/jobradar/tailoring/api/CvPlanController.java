@@ -1,7 +1,6 @@
 package com.jobradar.tailoring.api;
 
 import com.jobradar.starter.security.CurrentUser;
-import com.jobradar.starter.web.ApiException;
 import com.jobradar.tailoring.application.CvPlanner;
 import com.jobradar.tailoring.application.CvPlanner.CvInput;
 import com.jobradar.tailoring.application.CvPlanner.Entry;
@@ -20,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * An AI plan for fitting one of the caller's own CVs, which live on their device, to a job. Nothing
- * is stored. 503 when no AI model is set up, so the web app keeps its own rules.
+ * is stored. With no plan the web app keeps its own rules and shows the reason (AiUnavailable).
  */
 @RestController
 class CvPlanController {
@@ -63,7 +62,6 @@ class CvPlanController {
                 request.cv().entries().stream().map(e -> new Entry(e.key(), e.heading(), List.copyOf(e.bullets())))
                         .toList());
         JobInput job = new JobInput(request.job().title(), request.job().company(), request.job().text());
-        return planner.plan(user.id(), cv, job).orElseThrow(() -> ApiException.unavailable("no-ai",
-                "No AI model", "No AI model is set up, so the CV is fitted by the built-in rules."));
+        return planner.plan(user.id(), cv, job);
     }
 }

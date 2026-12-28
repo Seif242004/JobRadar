@@ -1,7 +1,6 @@
 package com.jobradar.tailoring.api;
 
 import com.jobradar.starter.security.CurrentUser;
-import com.jobradar.starter.web.ApiException;
 import com.jobradar.tailoring.application.ColdEmailWriter;
 import com.jobradar.tailoring.application.ColdEmailWriter.CompanyInput;
 import com.jobradar.tailoring.application.ColdEmailWriter.Draft;
@@ -48,7 +47,6 @@ class ColdEmailController {
         Sender sender = new Sender(s.name(), s.headline(), s.summary(), s.skills(), s.highlights());
         JobInput job = new JobInput(request.job().title(), request.job().company(), request.job().text());
         CompanyInput company = new CompanyInput(request.company() == null ? null : request.company().note());
-        return writer.write(user.id(), job, sender, company).orElseThrow(() -> ApiException.unavailable("no-ai",
-                "No AI model", "No AI model is set up, so the draft comes from the built-in template."));
+        return writer.write(user.id(), job, sender, company);
     }
 }

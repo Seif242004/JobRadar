@@ -9,12 +9,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jobradar.tailoring.application.AiUnavailable;
 import com.jobradar.tailoring.application.LineRewriter;
 import com.jobradar.tailoring.application.LineRewriter.Kind;
 import com.jobradar.tailoring.application.LineRewriter.Line;
 import com.jobradar.tailoring.application.LineRewriter.Wordings;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -39,7 +39,7 @@ class LineRewriteControllerTests {
     @Test
     void returnsTheWordings() throws Exception {
         given(rewriter.rewrite(eq(USER), eq(new Line(Kind.BULLET, "worked on an app", "Trainee, Orbit Trading"))))
-                .willReturn(Optional.of(new Wordings(List.of("Built an app"), "nvidia/nemotron")));
+                .willReturn(new Wordings(List.of("Built an app"), "nvidia/nemotron"));
 
         mvc.perform(post("/cv-line").with(user()).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
@@ -49,10 +49,11 @@ class LineRewriteControllerTests {
 
     @Test
     void withNoWordingItIs503SoTheRulesSuggestionStays() throws Exception {
-        given(rewriter.rewrite(eq(USER), any())).willReturn(Optional.empty());
+        given(rewriter.rewrite(eq(USER), any())).willThrow(AiUnavailable.noUse());
 
         mvc.perform(post("/cv-line").with(user()).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.type").value("https://jobradar.dev/problems/ai-no-use"));
     }
 
     @Test

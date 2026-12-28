@@ -75,6 +75,22 @@ begin
         end loop;
     end if;
 
+    -- AI calls of the last 7 days by what they were for, and how they ended. Tailoring on request, cold e-mails
+    -- and the Copilot run only on the website's server, so calls answered by "mock" there mean that server has
+    -- no AI key, and timeouts mean it has one but the model was too slow.
+    if to_regclass('llm_gateway.usage_record') is not null then
+        for r in select purpose, provider, model, outcome, cached, count(*) as calls,
+                        round(percentile_cont(0.5) within group (order by latency_ms)::numeric / 1000, 1) as usual,
+                        round(max(latency_ms) / 1000.0, 1) as longest, max(output_tokens) as tokens,
+                        date_trunc('hour', max(created_at)) as last_call
+                 from llm_gateway.usage_record where created_at > now() - interval '7 days'
+                 group by 1, 2, 3, 4, 5 order by 1, calls desc limit 60 loop
+            raise notice 'status AI %: % x % from %/%, usually % s, longest % s, up to % tokens, last %',
+                r.purpose, r.calls, case when r.cached then 'kept answer' else r.outcome end, r.provider, r.model,
+                r.usual, r.longest, r.tokens, r.last_call;
+        end loop;
+    end if;
+
     -- Which sources keep rewriting jobs: each "changed" is one whole posting read, written and scored again.
     if to_regclass('ingestion.source_run') is not null then
         for r in select source_key, count(*) as runs, sum(fetched) as listed, sum(created) as added, sum(updated) as changed

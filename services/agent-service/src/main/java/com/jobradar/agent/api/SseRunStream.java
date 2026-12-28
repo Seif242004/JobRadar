@@ -105,11 +105,12 @@ final class SseRunStream implements RunListener {
         String slug = outcome.problemType() == null ? "agent-error" : outcome.problemType();
         int status = switch (slug) {
             case "budget-exhausted" -> 429;
-            case "no-provider-available", "gateway-unreachable" -> 503;
+            case "no-model-set-up", "no-provider-available", "gateway-unreachable" -> 503;
             default -> 502;
         };
         String title = switch (slug) {
             case "budget-exhausted" -> "AI budget used up for today";
+            case "no-model-set-up" -> "No AI model is set up";
             case "no-provider-available", "gateway-unreachable" -> "No AI model is available right now";
             default -> "The copilot could not answer";
         };

@@ -16,7 +16,7 @@ final class Downstream {
         try {
             return request.get();
         } catch (RestClientResponseException e) {
-            throw new DownstreamException(service, reason(e.getStatusCode().value()),
+            throw new DownstreamException(service, reason(e),
                     "HTTP " + e.getStatusCode().value(), e);
         } catch (ResourceAccessException e) {
             // Connection refused, timeout: the service is not there right now.
@@ -24,6 +24,12 @@ final class Downstream {
         } catch (RestClientException e) {
             throw new DownstreamException(service, DownstreamException.ERROR, e.getMessage(), e);
         }
+    }
+
+    private static String reason(RestClientResponseException e) {
+        // The slug of the gateway's problem; any other body leaves the status to speak.
+        return e.getResponseBodyAsString().contains("/problems/no-model-set-up")
+                ? DownstreamException.NOT_SET_UP : reason(e.getStatusCode().value());
     }
 
     static String reason(int status) {

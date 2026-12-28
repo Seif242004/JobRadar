@@ -22,4 +22,15 @@ export const ai = {
   saved: { on: 'The AI may read your CV now.', off: 'The AI no longer reads your CV.' },
   copilotOff:
     'The Copilot can’t see your CV. What you type here goes to the AI at NVIDIA, with your job search preferences.',
+  /** Why there is no AI answer (lib/noAnswer.ts); what was used instead follows it. */
+  noAnswer: {
+    notSetUp: 'JobRadar’s server has no key for an AI model. Whoever runs the server can add one.',
+    busy: 'The AI model is too busy or slow right now.',
+    limit: 'Today’s AI answers are used up. New ones come tomorrow.',
+    noUse: 'The AI’s answer didn’t keep to the facts, so it isn’t used.',
+    offline: 'JobRadar’s server can’t be reached right now.',
+    refused: 'The AI can’t read this CV and job as they are.',
+    failed: 'The AI didn’t answer this time.',
+  },
+  tryAgain: 'Try again',
 } as const;

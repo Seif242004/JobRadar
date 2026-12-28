@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
 import { renderRoute, signInDemo } from '@/test/render';
 
 import { sampleResume } from './samples';
@@ -193,6 +195,33 @@ describe('CV studio: three steps', () => {
     await user.click(screen.getByRole('button', { name: 'Original' }));
     expect(screen.getByRole('button', { name: 'Download original' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says why the AI gave nothing, and asks again when that can help', async () => {
+    signInDemo();
+    saveResume(sampleResume());
+    let asked = 0;
+    server.use(
+      http.post('*/cv-plan', () => {
+        asked += 1;
+        return HttpResponse.json(
+          { type: `https://jobradar.dev/problems/${asked === 1 ? 'ai-busy' : 'ai-limit'}`, title: 'x' },
+          { status: 503 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoute('/cv?tab=versions');
+    await user.click((await screen.findAllByRole('button', { name: 'Tailor CV' }))[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Fit with AI' }));
+    expect(
+      await screen.findByText(/too busy or slow right now\. The built-in rules fitted this CV/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/key for an AI model/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Today’s AI answers are used up/)).toBeInTheDocument();
+    // Asking again today would not help, so only the rules are offered.
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('warns about a weak CV before it is sent, and takes a skill the person has into it', async () => {

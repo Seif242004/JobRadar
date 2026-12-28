@@ -63,6 +63,37 @@ class LlmGatewayClientTest {
     }
 
     @Test
+    void aGatewayWithNoKeyIsToldApartFromOneWhoseModelsFailed() {
+        server.expect(requestTo("http://llm-gateway/v1/chat")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body("{\"type\":\"https://jobradar.dev/problems/no-model-set-up\"}"));
+        assertThatThrownBy(() -> client.complete(prompt)).isInstanceOfSatisfying(DownstreamException.class,
+                e -> assertThat(e.reason()).isEqualTo(DownstreamException.NOT_SET_UP));
+        server.reset();
+        server.expect(requestTo("http://llm-gateway/v1/chat")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        assertThatThrownBy(() -> client.complete(prompt)).isInstanceOfSatisfying(DownstreamException.class,
+                e -> assertThat(e.reason()).isEqualTo(DownstreamException.UNAVAILABLE));
+    }
+
+    @Test
+    void theMockStandingInForAModelThatFailedIsAFailureNotAMissingModel() {
+        server.expect(requestTo("http://llm-gateway/v1/chat")).andRespond(withSuccess(mock("""
+                {"provider":"nvidia","outcome":"timeout","latencyMs":25000},"""), MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.complete(prompt)).isInstanceOfSatisfying(DownstreamException.class,
+                e -> assertThat(e.reason()).isEqualTo(DownstreamException.UNAVAILABLE));
+        server.reset();
+        server.expect(requestTo("http://llm-gateway/v1/chat")).andRespond(withSuccess(mock("""
+                {"provider":"nvidia","outcome":"skipped","reason":"disabled","latencyMs":0},"""), MediaType.APPLICATION_JSON));
+        assertThat(client.complete(prompt).fromMock()).isTrue();
+    }
+
+    private static String mock(String attempts) {
+        return """
+                {"provider":"mock","model":"echo","message":{"role":"assistant","content":"{}"},
+                 "attempts":[%s{"provider":"mock","outcome":"ok","latencyMs":1}]}""".formatted(attempts);
+    }
+
+    @Test
     void aResponseWithoutAMessageIsAnError() {
         server.expect(requestTo("http://llm-gateway/v1/chat"))
                 .andRespond(withSuccess("{\"model\":\"qwen\"}", MediaType.APPLICATION_JSON));

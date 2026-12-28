@@ -62,11 +62,22 @@ describe('AI wordings for one line', () => {
   });
 
   it('says so when the AI has nothing better, and keeps its own suggestion', async () => {
-    answer(() => HttpResponse.json({ title: 'No AI wording' }, { status: 503 }));
+    answer(() =>
+      HttpResponse.json({ type: 'https://jobradar.dev/problems/ai-no-use', title: 'x' }, { status: 503 }),
+    );
     const user = await openWeakLine();
     await user.click(screen.getByRole('button', { name: 'Reword with AI' }));
     expect(await screen.findByText(/No AI wording this time/)).toBeInTheDocument();
     expect(loadResume()?.experience[0]?.bullets[0]).toBe(WEAK);
+  });
+
+  it('says that the model is busy when it is, not that it had nothing better', async () => {
+    answer(() =>
+      HttpResponse.json({ type: 'https://jobradar.dev/problems/ai-busy', title: 'x' }, { status: 503 }),
+    );
+    const user = await openWeakLine();
+    await user.click(screen.getByRole('button', { name: 'Reword with AI' }));
+    expect(await screen.findByText(/too busy or slow right now/)).toBeInTheDocument();
   });
 
   it('is never offered for the Main CV', async () => {

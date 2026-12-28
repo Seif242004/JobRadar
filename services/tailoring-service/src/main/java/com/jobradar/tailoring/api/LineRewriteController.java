@@ -1,7 +1,6 @@
 package com.jobradar.tailoring.api;
 
 import com.jobradar.starter.security.CurrentUser;
-import com.jobradar.starter.web.ApiException;
 import com.jobradar.tailoring.application.LineRewriter;
 import com.jobradar.tailoring.application.LineRewriter.Kind;
 import com.jobradar.tailoring.application.LineRewriter.Line;
@@ -33,8 +32,6 @@ class LineRewriteController {
     @PostMapping("/cv-line")
     @Operation(summary = "Up to three AI wordings of one CV line, with no fact added; nothing is stored")
     Wordings rewrite(CurrentUser user, @Valid @RequestBody LineRequest request) {
-        return rewriter.rewrite(user.id(), new Line(request.kind(), request.text(), request.title()))
-                .orElseThrow(() -> ApiException.unavailable("no-ai", "No AI wording",
-                        "No AI wording kept to what the line says, or no AI model is set up."));
+        return rewriter.rewrite(user.id(), new Line(request.kind(), request.text(), request.title()));
     }
 }

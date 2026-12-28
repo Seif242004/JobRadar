@@ -44,7 +44,7 @@ export const resume = {
       turnOn: 'Fit with AI',
       turnOff: 'Use rules only',
       working: 'The AI is reading the job…',
-      unavailable: 'No AI model is set up yet, so the built-in rules fitted this CV.',
+      instead: 'The built-in rules fitted this CV.',
       done: 'Fitted with AI ({model}). Every word is still from your CV.',
       summaryKept: 'Its summary named something your CV does not, so your own summary stays.',
     },

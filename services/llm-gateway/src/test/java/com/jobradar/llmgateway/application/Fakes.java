@@ -69,6 +69,11 @@ final class Fakes {
             return this;
         }
 
+        /** Drops what is still planned, so the next call gets the default answer. */
+        void reset() {
+            script.clear();
+        }
+
         ScriptedProvider fails(RuntimeException error) {
             script.add(r -> error);
             return this;

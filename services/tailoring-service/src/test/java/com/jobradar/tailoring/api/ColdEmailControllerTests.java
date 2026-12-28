@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jobradar.tailoring.application.AiUnavailable;
 import com.jobradar.tailoring.application.ColdEmailWriter;
 import com.jobradar.tailoring.application.ColdEmailWriter.Draft;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -38,7 +38,7 @@ class ColdEmailControllerTests {
     @Test
     void returnsTheDraft() throws Exception {
         given(writer.write(eq(USER), any(), any(), any()))
-                .willReturn(Optional.of(new Draft("Backend Engineer role at Acme", "Hi Acme team,", "nvidia/nemotron")));
+                .willReturn(new Draft("Backend Engineer role at Acme", "Hi Acme team,", "nvidia/nemotron"));
 
         mvc.perform(post("/cold-email").with(user()).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
@@ -49,10 +49,11 @@ class ColdEmailControllerTests {
 
     @Test
     void withNoAiModelItIs503SoTheWebAppUsesItsTemplate() throws Exception {
-        given(writer.write(eq(USER), any(), any(), any())).willReturn(Optional.empty());
+        given(writer.write(eq(USER), any(), any(), any())).willThrow(AiUnavailable.notSetUp());
 
         mvc.perform(post("/cold-email").with(user()).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.type").value("https://jobradar.dev/problems/no-model-set-up"));
     }
 
     @Test

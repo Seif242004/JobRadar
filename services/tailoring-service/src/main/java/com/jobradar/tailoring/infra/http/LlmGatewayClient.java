@@ -39,7 +39,20 @@ public class LlmGatewayClient implements ChatGateway {
         if (body == null || body.message() == null) {
             throw new DownstreamException(SERVICE, DownstreamException.ERROR, "chat response without a message");
         }
-        return new Reply(body.message().content(), body.model(), body.provider());
+        Reply reply = new Reply(body.message().content(), body.model(), body.provider());
+        if (reply.fromMock() && body.attempts() != null) {
+            // The mock stands last in the route: when a real model was there and failed, say that, not "no model".
+            for (ChatAttempt a : body.attempts()) {
+                if ("budget".equals(a.reason())) {
+                    throw new DownstreamException(SERVICE, DownstreamException.BUDGET_EXHAUSTED, "budget spent");
+                }
+                if (!"mock".equals(a.provider()) && (!"skipped".equals(a.outcome()) || "circuit_open".equals(a.reason()))) {
+                    throw new DownstreamException(SERVICE, DownstreamException.UNAVAILABLE,
+                            a.provider() + " " + a.outcome());
+                }
+            }
+        }
+        return reply;
     }
 
     record ChatRequest(String profile, UUID userId, String purpose, List<ChatMessage> messages,
@@ -51,5 +64,9 @@ public class LlmGatewayClient implements ChatGateway {
     record ResponseFormat(String type, String name, Map<String, Object> schema) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ChatResponse(String id, String provider, String model, ChatMessage message, String finishReason) {}
+    record ChatResponse(String id, String provider, String model, ChatMessage message, String finishReason,
+            List<ChatAttempt> attempts) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ChatAttempt(String provider, String outcome, String reason) {}
 }

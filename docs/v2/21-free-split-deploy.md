@@ -118,6 +118,9 @@ answers and shows one line, "Starting the server", instead of errors (`frontend/
 4. Environment variables:
    - `DATABASE_URL`: the same Supabase session pooler URI
    - `FRONTEND_ORIGIN`: `https://seif242004.github.io`
+   - `NVIDIA_API_KEY` (or another AI key from step 4): **the key set as a GitHub secret does not reach
+     Render.** The secret serves the hourly refresh; tailoring a CV, rewording a line, cold e-mails and
+     the Copilot run here and need it here too.
 5. Health check path: `/actuator/health`. Create the service and copy its `onrender.com` address.
 
 Render sets `PORT` itself. Render does not redeploy when a new image is pushed; use **Manual
@@ -139,7 +142,7 @@ the API. Without them the app uses its built-in fallbacks.
 | Name | What it adds |
 |---|---|
 | `JSEARCH_API_KEY` | LinkedIn, Indeed and Glassdoor jobs through JSearch (refresh job only) |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, … | Real LLM answers for the agent, tailoring and embeddings (see [08](08-ai-agent.md)). The Copilot needs at least one: without a key it says that no AI model is connected. A Gemini key from Google AI Studio is free and needs no billing account. |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, … | Real LLM answers for the agent, tailoring and embeddings (see [08](08-ai-agent.md)). The Copilot needs at least one: without a key it says that no AI model is connected. The refresh log's `status AI` lines show which model answered: `mock` for `tailor-plan` means that Render has no key. A Gemini key from Google AI Studio is free and needs no billing account. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push alerts on phones and browsers for new strong matches (see [Phone alerts](#phone-alerts)). Set all three in both places, with the same values. |
 | `FRONTEND_URL` | Render only: `https://seif242004.github.io/JobRadar`, so a tapped alert opens the job on the website. The refresh job sets it by itself. |
 | `JOBRADAR_SECRET` | Root for the internal service secrets. By default it is derived from the database password, so Render and the refresh job agree without it. Set the same value in both places if you set it. |

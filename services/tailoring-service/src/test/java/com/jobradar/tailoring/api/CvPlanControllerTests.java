@@ -9,12 +9,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jobradar.tailoring.application.AiUnavailable;
 import com.jobradar.tailoring.application.CvPlanner;
 import com.jobradar.tailoring.application.CvPlanner.EntryOrder;
 import com.jobradar.tailoring.application.CvPlanner.Plan;
 import com.jobradar.tailoring.application.CvPlanner.SkillLine;
+import com.jobradar.tailoring.application.port.DownstreamException;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -40,9 +41,9 @@ class CvPlanControllerTests {
 
     @Test
     void returnsThePlan() throws Exception {
-        given(planner.plan(eq(USER), any(), any())).willReturn(Optional.of(new Plan(
+        given(planner.plan(eq(USER), any(), any())).willReturn(new Plan(
                 List.of(new SkillLine("Languages", List.of("Java", "Python"))), List.of(new EntryOrder("job-1", List.of(0))),
-                null, "nvidia/nemotron", List.of())));
+                null, "nvidia/nemotron", List.of()));
 
         mvc.perform(post("/cv-plan").with(user()).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
@@ -52,11 +53,13 @@ class CvPlanControllerTests {
     }
 
     @Test
-    void withNoAiModelItIs503SoTheWebAppKeepsItsRules() throws Exception {
-        given(planner.plan(eq(USER), any(), any())).willReturn(Optional.empty());
+    void aModelThatDidNotAnswerIsNotCalledMissing() throws Exception {
+        given(planner.plan(eq(USER), any(), any())).willThrow(AiUnavailable.because(
+                new DownstreamException("llm-gateway", DownstreamException.UNAVAILABLE, "too slow")));
 
         mvc.perform(post("/cv-plan").with(user()).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.type").value("https://jobradar.dev/problems/ai-busy"));
     }
 
     @Test
