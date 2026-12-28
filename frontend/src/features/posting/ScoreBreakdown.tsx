@@ -27,7 +27,10 @@ export function ScoreBreakdown({
   });
   const totalWeight = rows.reduce((s, x) => s + x.weight, 0) || 1;
   const bestBullets = explanation?.bestBullets ?? [];
-  const degraded = explanation?.degraded ?? [];
+  // A part whose bar is right above was scored, if only by its starting value.
+  const degraded = (explanation?.degraded ?? []).filter(
+    (d) => !rows.some((r) => r.key === d.split(':', 1)[0]),
+  );
   const reason = match.reason ?? explanation?.reason;
   const matched = keywords?.matched ?? [];
   const missing = keywords?.missing ?? [];

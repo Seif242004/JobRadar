@@ -17,7 +17,9 @@ describe('ScoreBreakdown', () => {
 
     render(<ScoreBreakdown match={match} />);
 
-    expect(screen.getByText(/Scored without some signals \(AI read of the posting\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Not everything could be scored yet \(AI read of the posting\)/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/\(llm\)/)).not.toBeInTheDocument();
   });
 });

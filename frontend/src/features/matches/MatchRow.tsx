@@ -70,7 +70,8 @@ export function MatchRow({
   const skipped = match.feedback === 'SKIPPED';
   const hidden = match.feedback === 'HIDDEN';
   const opened = useOpened().has(match.postingId);
-  const remote = labelOf(en.remote, match.remotePolicy);
+  // "Not stated" is no reason to cut the company's name short.
+  const remote = match.remotePolicy === 'UNKNOWN' ? null : labelOf(en.remote, match.remotePolicy);
   const tags = facetTags(match);
   const queryClient = useQueryClient();
   // Doherty threshold: start loading the posting once a mouse or the focus rests on the card. Not at

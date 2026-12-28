@@ -406,12 +406,12 @@ function Stat({ to, value, label, dot }: { to: string; value: ReactNode; label: 
     <li>
       <Link
         to={to}
-        className="flex h-full flex-col justify-between gap-2 rounded-lg border border-line bg-surface p-3 shadow-[var(--edge)] transition-colors hover:border-line-strong active:bg-raised"
+        className="flex h-full flex-col justify-between gap-2 rounded-lg border border-line bg-surface p-3 shadow-[var(--edge)] transition-colors hover:border-line-strong active:bg-raised max-sm:px-2.5"
       >
         <span className="figure text-2xl leading-none font-semibold text-ink">
           {value === null ? <Skeleton className="h-6 w-8" /> : value}
         </span>
-        <span className="flex items-center gap-1.5 text-xs leading-tight text-ink-2">
+        <span className="flex items-center gap-1.5 text-xs leading-tight whitespace-nowrap text-ink-2">
           <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: dot }} />
           {label}
         </span>
@@ -580,7 +580,7 @@ function PickedCard({
   onFocus: () => void;
 }) {
   const saved = match.feedback === 'SAVED';
-  const remote = labelOf(en.remote, match.remotePolicy);
+  const remote = match.remotePolicy === 'UNKNOWN' ? null : labelOf(en.remote, match.remotePolicy);
   const where = [match.companyName, match.location, remote];
   return (
     <article

@@ -1,9 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi } from '@/api/tailoring';
+import { Panel } from '@/components/ui/Page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { en } from '@/i18n/en';
+
+/** The job page's card for it, there once there is a base CV to compare: most people never make one. */
+export function AtsPanel({ postingId }: { postingId: string }) {
+  const ats = useQuery({
+    queryKey: qk.ats(postingId),
+    queryFn: ({ signal }) => tailoringApi.ats(postingId, signal),
+  });
+  if (!ats.data?.results.length) return null;
+  return (
+    <Panel className="flex flex-col gap-3 p-5" id="ats">
+      <h2 className="font-sans text-base font-semibold tracking-normal">{en.posting.atsTitle}</h2>
+      <AtsComparison postingId={postingId} />
+    </Panel>
+  );
+}
 
 /** Every base CV scored against one posting by the ATS keyword report, best first. */
 export function AtsComparison({ postingId }: { postingId: string }) {

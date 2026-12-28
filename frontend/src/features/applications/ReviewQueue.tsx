@@ -10,6 +10,8 @@ import {
 } from '@/api/applications';
 import { labelOf, type CursorPage } from '@/api/common';
 import { qk } from '@/api/queryKeys';
+import type { CvVersion } from '@/api/tailoring';
+import { TailoredCvDialog } from '@/components/domain/TailoredCvDialog';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { HoldButton } from '@/components/ui/Craft';
 import { Dialog } from '@/components/ui/Dialog';
@@ -19,6 +21,7 @@ import { Textarea } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
+import { useTailor } from '@/features/cv-studio/useTailor';
 import { en } from '@/i18n/en';
 import { fmt, plural } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
@@ -41,6 +44,14 @@ export function ReviewQueue() {
     queryFn: ({ signal }) => applicationsApi.stats(signal),
   });
   const approve = useBulkApprove();
+  const queryClient = useQueryClient();
+  // The server attaches a CV to its application a moment after it is made, so the list is asked again.
+  const [attached, setAttached] = useState<CvVersion | null>(null);
+  const attach = useTailor((cv) => {
+    setAttached(cv);
+    for (const wait of [0, 1_500, 5_000])
+      setTimeout(() => void queryClient.invalidateQueries({ queryKey: qk.applications.all }), wait);
+  });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<{ data: BulkApprove; apps: Map<string, Application> } | null>(null);
@@ -83,9 +94,23 @@ export function ReviewQueue() {
           setSelected(new Set(data.results.filter(stillWaiting).map((r) => r.id)));
           const done = data.results.filter((r) => r.outcome === 'SENT' || r.outcome === 'APPROVED').length;
           const problems = data.results.length - done;
+          // One job names itself and carries its next step, wherever in the list it was pressed.
+          const only = data.results.length === 1 && !problems ? data.results[0] : undefined;
+          const app = only && (only.application ?? apps.get(only.id));
+          const site = app && !isEmail(app) ? (app.applyUrl ?? app.target) : null;
           toast.show(
-            problems ? fmt(t.resultMixed, { done, problems }) : fmt(t.approvedResult, { n: done }),
+            problems
+              ? fmt(t.resultMixed, { done, problems })
+              : app?.postingTitle
+                ? fmt(t.approvedResultOne, { title: app.postingTitle })
+                : fmt(t.approvedResult, { n: done }),
             problems ? 'error' : 'success',
+            site
+              ? {
+                  durationMs: 10_000,
+                  action: { label: t.applyNow, onClick: () => window.open(site, '_blank', 'noopener') },
+                }
+              : {},
           );
         },
         onError: (e) => toast.show(messageOf(e), 'error'),
@@ -191,6 +216,8 @@ export function ReviewQueue() {
                 app={a}
                 busy={approve.isPending || (isEmail(a) && remaining === 0)}
                 onApprove={() => approveOne(a)}
+                onAttach={() => attach.mutate(a.postingId)}
+                attaching={attach.isPending && attach.variables === a.postingId}
                 checked={live.has(a.id)}
                 onCheck={(on) => {
                   const next = new Set(live);
@@ -236,6 +263,7 @@ export function ReviewQueue() {
           </p>
         )}
       </Dialog>
+      <TailoredCvDialog cv={attached} onClose={() => setAttached(null)} />
     </div>
   );
 }
@@ -244,12 +272,17 @@ function QueueRow({
   app: a,
   busy,
   onApprove,
+  onAttach,
+  attaching,
   checked,
   onCheck,
 }: {
   app: Application;
   busy: boolean;
   onApprove: () => void;
+  /** Fits a CV to the job and attaches it; only asked of email applications without one. */
+  onAttach: () => void;
+  attaching: boolean;
   checked: boolean;
   onCheck: (on: boolean) => void;
 }) {
@@ -358,21 +391,28 @@ function QueueRow({
         )}
       </div>
       {!editing && (
-        <div className="col-start-2 -ml-2 flex flex-wrap gap-1 sm:col-start-3 sm:row-start-1 sm:ml-0 sm:justify-end">
-          <Button
-            size="sm"
-            icon="check"
-            className="mr-1 max-sm:ml-2"
-            disabled={busy}
-            aria-label={fmt(t.approveOne, { title, company: a.companyName ?? '' })}
-            onClick={onApprove}
-          >
-            {t.approve}
-          </Button>
-          <Button size="sm" variant="ghost" icon="pen" onClick={() => setEditing(true)}>
+        <div className="col-start-2 mt-1 -ml-2 flex flex-wrap gap-1 sm:col-start-3 sm:row-start-1 sm:ml-0 sm:justify-end">
+          {isEmail(a) && !a.cvVersionId ? (
+            // Approving it could only end in a refusal, so the row does the step that comes first.
+            <Button size="sm" icon="file" className="mr-1 max-sm:ml-2" loading={attaching} onClick={onAttach}>
+              {t.addCv}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              icon="check"
+              className="mr-1 max-sm:ml-2"
+              disabled={busy}
+              aria-label={fmt(t.approveOne, { title, company: a.companyName ?? '' })}
+              onClick={onApprove}
+            >
+              {t.approve}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" className="max-sm:px-2.5" onClick={() => setEditing(true)}>
             {a.coverNote ? t.editNote : t.addNote}
           </Button>
-          <Button size="sm" variant="ghost" icon="skip" onClick={skip}>
+          <Button size="sm" variant="ghost" className="max-sm:px-2.5" onClick={skip}>
             {t.skip}
           </Button>
         </div>

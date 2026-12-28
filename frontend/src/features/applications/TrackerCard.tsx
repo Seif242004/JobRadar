@@ -36,8 +36,8 @@ export function Card({ app, onMove, onRetry, retrying, grip }: CardProps & { gri
       <select
         id={`move-${app.id}`}
         className={cn(
-          'h-8 rounded-sm border border-line bg-surface px-2 text-sm text-ink-2 pointer-coarse:h-11 pointer-coarse:text-base',
-          !grip && 'w-28 shrink-0',
+          'select h-8 rounded-sm border border-line bg-surface pr-8 pl-3 text-sm text-ink-2 pointer-coarse:h-11 pointer-coarse:text-base',
+          !grip && 'w-32 shrink-0',
         )}
         value=""
         onChange={(e) => {

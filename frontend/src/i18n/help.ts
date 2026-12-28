@@ -67,7 +67,7 @@ export const help = {
     },
     {
       name: 'More on a job’s page',
-      body: 'Press ⋯ beside Tailor CV to write a cover letter (PDF or Word) or a cold email, practise the interview, share the job or hide the company.',
+      body: 'Beside Tailor CV are a cover letter (PDF or Word), a cold email and interview practice. Press ⋯ to share the job, copy your details for the form or hide the company.',
     },
     {
       name: 'More on your CV',

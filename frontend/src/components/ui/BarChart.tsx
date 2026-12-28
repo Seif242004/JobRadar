@@ -43,7 +43,7 @@ export function BarChart({
   return (
     <figure className={cn('flex flex-col gap-3', className)}>
       <div
-        className="relative flex items-end gap-0.5"
+        className="relative mt-3 flex items-end gap-0.5"
         style={{ height }}
         onMouseLeave={() => setActive(null)}
       >
@@ -56,7 +56,7 @@ export function BarChart({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-line"
         />
-        <span aria-hidden className="absolute -top-2.5 right-0 bg-surface pl-1 text-xs text-ink-3 figure">
+        <span aria-hidden className="absolute right-0 -top-5 text-xs text-ink-3 figure">
           {format(max)}
         </span>
         {data.map((d) => {
@@ -133,7 +133,7 @@ export function BarChart({
         )}
         <button
           type="button"
-          className="ml-auto text-sm font-medium text-accent-strong hover:underline"
+          className="ml-auto -my-2 py-2 text-sm font-medium text-accent-strong hover:underline pointer-coarse:min-h-11"
           aria-expanded={showTable}
           onClick={() => setShowTable((s) => !s)}
         >

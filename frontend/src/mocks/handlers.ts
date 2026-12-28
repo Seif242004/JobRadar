@@ -1121,6 +1121,12 @@ function tailoredCvRequest(v: CvVersion, userId: string): CvRenderRequest {
   };
 }
 
+/** As the server does: a waiting application gets the CV made for its job. */
+function attachCv(v: CvVersion) {
+  const waiting = db.applications.find((a) => a.postingId === v.postingId && a.status === 'PROPOSED');
+  if (waiting) waiting.cvVersionId = v.id;
+}
+
 /** Turns a PENDING version READY once its time has come (the tailoring worker finishing). */
 function settle(v: CvVersion): CvVersion {
   const readyAt = db.pendingCv.get(v.id);
@@ -1130,6 +1136,7 @@ function settle(v: CvVersion): CvVersion {
     v.pageCount = 1;
     v.updatedAt = now();
     db.pendingCv.delete(v.id);
+    attachCv(v);
   }
   return v;
 }
@@ -1184,6 +1191,7 @@ const tailoring: HttpHandler[] = [
       };
       db.cvVersions.unshift(version);
       if (pending) db.pendingCv.set(id, Date.now() + mockConfig.latencyMs * 12);
+      else attachCv(version);
       if (key) tailorKeys.set(key, id);
       return HttpResponse.json(version, { status: pending ? 202 : 201 });
     }),

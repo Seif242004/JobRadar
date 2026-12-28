@@ -2,7 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { db } from '@/mocks/db';
+import { sampleResume } from '@/features/resume/samples';
+import { saveResume } from '@/features/resume/storage';
+import { db, DEMO_USER_ID, profileFor } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { renderWithProviders, signInDemo } from '@/test/render';
 import { ReviewQueue } from './ReviewQueue';
@@ -76,7 +78,7 @@ describe('ReviewQueue', () => {
       await screen.findByRole('checkbox', { name: `${site.postingTitle ?? ''}, ${site.companyName ?? ''}` }),
     );
     await user.click(screen.getByRole('button', { name: 'Approve selected' }));
-    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved: /)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
   });
@@ -91,7 +93,7 @@ describe('ReviewQueue', () => {
         name: `Approve ${site.postingTitle ?? ''}, ${site.companyName ?? ''}`,
       }),
     );
-    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved: /)).toBeInTheDocument();
     expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
   });
 
@@ -119,7 +121,7 @@ describe('ReviewQueue', () => {
     renderWithProviders(<ReviewQueue />);
     const name = `Approve ${site.postingTitle ?? ''}, ${site.companyName ?? ''}`;
     await user.click(await screen.findByRole('button', { name }));
-    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved: /)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull());
   });
 
@@ -183,6 +185,30 @@ describe('ReviewQueue', () => {
       '/settings#gmail',
     );
     expect(db.applications.find((a) => a.id === email.id)?.status).toBe('PROPOSED');
+  });
+
+  it('attaches a CV from the row of an email that has none, and then lets it be approved', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const email = proposed().find((a) => a.channel === 'EMAIL')!;
+    email.cvVersionId = null;
+    // An account from before sign-up kept the education: only the CV in this browser has it.
+    const profile = profileFor(DEMO_USER_ID);
+    profile.header.education = [];
+    const cv = { ...sampleResume(), name: 'Farida Zein', projects: [] };
+    cv.experience = cv.experience.map((e) => ({ ...e, bullets: ['Answered 40 customers a day by phone.'] }));
+    saveResume(cv);
+    renderWithProviders(<ReviewQueue />);
+    const row = (await screen.findByRole('link', { name: email.postingTitle! })).closest('li')!;
+    expect(within(row).queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'Attach a CV' }));
+
+    // The CV opens, so nobody sends one they have not seen.
+    expect(await screen.findByRole('dialog', {}, { timeout: 10_000 })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(row).getByRole('button', { name: /^Approve/, hidden: true })).toBeEnabled(),
+    );
+    expect(profileFor(DEMO_USER_ID).header.education[0]?.school).toBe(cv.education[0]?.school);
   });
 });
 

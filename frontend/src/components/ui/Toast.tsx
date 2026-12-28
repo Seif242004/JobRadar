@@ -120,11 +120,13 @@ function ToastCard({
         t.tone === 'error' ? 'border-danger' : t.tone === 'success' ? 'border-success' : 'border-line-strong',
       )}
     >
-      <span>{t.message}</span>
+      <span className={cn(t.tone !== 'error' && !t.action && 'pointer-coarse:py-1 pointer-coarse:pr-2')}>
+        {t.message}
+      </span>
       {t.action && (
         <button
           type="button"
-          className="rounded-sm px-2 py-1 text-sm font-semibold text-accent-strong hover:bg-raised pointer-coarse:min-h-11"
+          className="shrink-0 rounded-sm px-2 py-1 text-sm font-semibold whitespace-nowrap text-accent-strong hover:bg-raised pointer-coarse:min-h-11"
           onClick={() => {
             pressed.current = true;
             t.action?.onClick();
@@ -137,6 +139,8 @@ function ToastCard({
       <IconButton
         icon="x"
         size="sm"
+        // On a phone a short message goes by itself; what needs reading or an answer keeps its X.
+        className={cn(t.tone !== 'error' && !t.action && 'pointer-coarse:hidden')}
         label={en.app.close}
         onClick={() => {
           onDrop(t.id);

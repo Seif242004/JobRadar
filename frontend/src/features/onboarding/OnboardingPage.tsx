@@ -212,7 +212,7 @@ function CvStep({ profile, onNext }: { profile: Profile; onNext: () => void }) {
   const [, setHeaderDraft] = useDraft<Partial<CvHeader> | null>('onboarding.header', () => null);
   const [resume, setResume] = useResume();
   const [replacing, setReplacing] = useState(false);
-  const bank = useSaveToBank(resume, profile);
+  const bank = useSaveToBank(resume, profile, { quiet: true });
   const score = useMemo(() => (resume ? review(resume).score : 0), [resume]);
   const unused = resume && !replacing && !bank.blocked ? bank.pending : 0;
 
@@ -402,6 +402,8 @@ function HeaderStep({
     mutationFn: () =>
       profileApi.saveHeader({
         ...profile.header,
+        // Not asked for here, but the CV has it: what someone studied, and until when, goes on tailored CVs.
+        education: profile.header.education.length ? profile.header.education : (imported?.education ?? []),
         fullName: form.fullName.trim(),
         headline: form.headline.trim() || null,
         email: form.email.trim() || null,
