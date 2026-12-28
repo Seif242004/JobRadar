@@ -50,6 +50,7 @@ export const cv = {
   reject: 'Reject',
   accepted: 'Bullet updated.',
   acceptedNew: 'Bullet added.',
+  was: 'Now it says:',
   noSuggestions:
     'No suggestions right now. They appear after the copilot or a tailoring run spots a weak bullet.',
   before: 'Before',

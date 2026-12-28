@@ -1,0 +1,20 @@
+/** The words of one part of the app, loaded with it (see en.ts). */
+export const coverLetter = {
+  title: 'Cover letter',
+  menu: 'Write a cover letter',
+  lede: 'Written on this device from your own CV lines. Change anything that does not sound like you.',
+  basedOn: 'Written from',
+  noCv: 'Add a one-page CV in CV studio first. The letter is written from it.',
+  openStudio: 'Open CV studio',
+  body: 'Letter',
+  words: '{n} words. Most forms and readers like 150 to 300.',
+  why: 'Why this company? One sentence in your own words',
+  whyHint: 'Optional, and it helps most. It goes before the last paragraph.',
+  rewrite: 'Start over',
+  copy: 'Copy',
+  copied: 'Letter copied',
+  copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
+  download: 'Download PDF',
+  again: 'Your letter is ready. Tap Download PDF once more.',
+  failed: 'Couldn’t make the PDF. Copy the letter instead.',
+} as const;

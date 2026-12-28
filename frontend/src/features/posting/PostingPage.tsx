@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { labelOf } from '@/api/common';
 import { ingestionApi, type Posting } from '@/api/ingestion';
 import { levelOf, matchingApi, type FeedbackKind, type MatchDetail } from '@/api/matching';
@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
 import { cv as cvText } from '@/i18n/cv';
+import { coverLetter as letterText } from '@/i18n/coverLetter';
+import { interview as interviewText } from '@/i18n/interview';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
 import { ApiError, messageOf } from '@/lib/http/errors';
@@ -48,6 +50,13 @@ import { neighbours, placeBefore } from './trail';
 import { yearsAsked } from './yearsAsked';
 
 const t = en.posting;
+
+const CoverLetterDialog = lazy(() =>
+  import('@/features/coverLetter/CoverLetterDialog').then((m) => ({ default: m.CoverLetterDialog })),
+);
+const InterviewDialog = lazy(() =>
+  import('@/features/interview/InterviewDialog').then((m) => ({ default: m.InterviewDialog })),
+);
 
 /** Keyed by the job, so "Next job" starts a fresh page: no dialog or half-asked question carries over. */
 export function PostingPage() {
@@ -139,6 +148,12 @@ function Job({ postingId }: { postingId: string }) {
   const tailorLocally = useCanTailorLocally();
   const [tailoringHere, setTailoringHere] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [lettering, setLettering] = useState(false);
+  // In the address, so the next-interview card and a reminder can open it straight away.
+  const [params, setParams] = useSearchParams();
+  const practising = params.has('practise');
+  const practise = (on: boolean) =>
+    setParams(on ? { practise: '1' } : {}, { replace: true, preventScrollReset: true });
   const bar = useActionBar<HTMLDivElement>(!wide);
   // This page has no Page frame, so it names the tab, the history entry and the app switcher itself.
   const shownJob = posting.data ?? knownMatch(queryClient, postingId);
@@ -306,6 +321,8 @@ function Job({ postingId }: { postingId: string }) {
                   },
                 ]
               : []),
+            { id: 'practise', label: interviewText.menu, icon: 'clock', onSelect: () => practise(true) },
+            { id: 'cover-letter', label: letterText.menu, icon: 'pen', onSelect: () => setLettering(true) },
             { id: 'cold-email', label: t.coldEmail, icon: 'mail', onSelect: () => setEmailing(true) },
             { id: 'skip', label: t.skip, icon: 'skip', onSelect: () => dismiss('SKIPPED') },
             { id: 'hide', label: t.hide, icon: 'eyeOff', onSelect: () => dismiss('HIDDEN'), tone: 'danger' },
@@ -534,6 +551,16 @@ function Job({ postingId }: { postingId: string }) {
       </div>
 
       <TailorDialog postingId={tailoringHere ? postingId : null} onClose={() => setTailoringHere(false)} />
+      {p && practising && (
+        <Suspense fallback={null}>
+          <InterviewDialog posting={p} pay={m?.salary} open onClose={() => practise(false)} />
+        </Suspense>
+      )}
+      {p && lettering && (
+        <Suspense fallback={null}>
+          <CoverLetterDialog posting={p} open onClose={() => setLettering(false)} />
+        </Suspense>
+      )}
       {p && <ColdEmailDialog posting={p} open={emailing} onClose={() => setEmailing(false)} />}
       <TailoredCvDialog
         cv={viewing}

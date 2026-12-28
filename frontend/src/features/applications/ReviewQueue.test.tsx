@@ -80,6 +80,35 @@ describe('ReviewQueue', () => {
     expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
   });
 
+  it('approves one job from its own row', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const site = proposed().find((a) => a.channel !== 'EMAIL')!;
+    renderWithProviders(<ReviewQueue />);
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Approve ${site.postingTitle ?? ''}, ${site.companyName ?? ''}`,
+      }),
+    );
+    expect(await screen.findByText('Approved 1.')).toBeInTheDocument();
+    expect(db.applications.find((a) => a.id === site.id)?.status).toBe('APPROVED');
+  });
+
+  it('asks before one email goes out from its row', async () => {
+    signInDemo();
+    const user = userEvent.setup();
+    const email = proposed().find((a) => a.channel === 'EMAIL')!;
+    renderWithProviders(<ReviewQueue />);
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Approve ${email.postingTitle ?? ''}, ${email.companyName ?? ''}`,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+    expect(db.applications.find((a) => a.id === email.id)?.status).toBe('PROPOSED');
+  });
+
   it('marks select-all as indeterminate for a partial selection', async () => {
     signInDemo();
     const user = userEvent.setup();
@@ -99,7 +128,7 @@ describe('ReviewQueue', () => {
     await screen.findByText('9 of 10 application emails sent today');
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Only 1 more email can go out today');
-    expect(screen.getByRole('button', { name: /^Approve/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Approve \d+$/ })).toBeDisabled();
   });
 
   it('keeps email applications in the queue when Gmail is not connected', async () => {

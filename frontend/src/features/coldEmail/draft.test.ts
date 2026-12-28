@@ -129,7 +129,7 @@ describe('hasGraduated', () => {
 describe('headlineOf', () => {
   it.each([
     ['Bachelor of Commerce, Accounting (English Section), Very Good', 'Accounting student'],
-    ['BSc Business Administration, Finance', 'Business Administration, Finance student'],
+    ['BSc Business Administration, Finance', 'Business Administration (Finance) student'],
     ['Bachelor of Business Administration, Marketing, GPA 3.4 of 4.0', 'Marketing student'],
     ['B.Sc. in Mechatronics Engineering', 'Mechatronics Engineering student'],
     ['Banking and Finance', 'Banking and Finance student'],

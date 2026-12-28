@@ -109,7 +109,7 @@ function studyOf(degree: string): string {
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part && !GRADE.test(part))
-    .join(', ');
+    .reduce((field, part) => (field ? `${field} (${part})` : part), '');
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -129,9 +129,9 @@ export function hasGraduated(end: string, now = new Date()): boolean {
 export function headlineOf(resume: Resume, now = new Date()): string {
   const current = resume.experience.find((e) => e.role.trim() && PRESENT.test(e.end));
   if (current) {
-    return current.company.trim()
-      ? `${current.role.trim()} at ${current.company.trim()}`
-      : current.role.trim();
+    // "Teaching Assistant, Computer Programming Lab": in a sentence, the role alone.
+    const role = current.role.split(/,\s/)[0]?.trim() ?? '';
+    return current.company.trim() ? `${role} at ${current.company.trim()}` : role;
   }
   const school = resume.education.find((e) => e.degree.trim() || e.school.trim());
   if (school) {
@@ -157,6 +157,8 @@ interface Highlight {
   where: string;
 }
 
+const name = (project: string) => project.split(/\s+[·•|]\s+/)[0]?.trim() ?? '';
+
 /** The CV's bullets that speak most to the job, best first. */
 export function highlightsFor(resume: Resume, job: JobForTailoring, max = 8): Highlight[] {
   const keywords = jobKeywords(job);
@@ -176,7 +178,8 @@ export function highlightsFor(resume: Resume, job: JobForTailoring, max = 8): Hi
     for (const b of filled(p.bullets)) {
       all.push({
         text: b,
-        where: p.name.trim() ? `In my ${p.name.trim()} project` : '',
+        // "Parcel Tracker · Java, Docker": the name alone.
+        where: name(p.name) ? `In my ${name(p.name)} project` : '',
         score: relevance(b, keywords),
         order: order++,
       });

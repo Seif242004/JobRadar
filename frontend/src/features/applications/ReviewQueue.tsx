@@ -64,12 +64,12 @@ export function ReviewQueue() {
     if (selectAllRef.current) selectAllRef.current.indeterminate = live.size > 0 && !allSelected;
   }, [live.size, allSelected]);
 
-  const run = () => {
+  const run = (list: Application[] = chosen) => {
     setConfirming(false);
     setResult(null);
-    const apps = new Map(chosen.map((a) => [a.id, a]));
+    const apps = new Map(list.map((a) => [a.id, a]));
     approve.mutate(
-      chosen.map((a) => a.id),
+      list.map((a) => a.id),
       {
         onSuccess: (data) => {
           setResult({ data, apps });
@@ -85,6 +85,13 @@ export function ReviewQueue() {
         onError: (e) => toast.show(messageOf(e), 'error'),
       },
     );
+  };
+
+  // One job on its own: the same steps, without ticking it first.
+  const approveOne = (a: Application) => {
+    setSelected(new Set([a.id]));
+    if (isEmail(a)) setConfirming(true);
+    else run([a]);
   };
 
   if (queue.isPending) return <SkeletonList rows={3} />;
@@ -133,23 +140,27 @@ export function ReviewQueue() {
             <span className="text-sm text-ink-3" aria-live="polite">
               {approve.isPending
                 ? fmt(t.approving, { n: chosen.length })
-                : fmt(t.selectedCount, { n: live.size })}
+                : live.size > 0
+                  ? fmt(t.selectedCount, { n: live.size })
+                  : ''}
             </span>
-            <Button
-              className="ml-auto"
-              size="sm"
-              variant="primary"
-              icon="check"
-              disabled={live.size === 0 || overCap || approve.isPending}
-              loading={approve.isPending}
-              onClick={() => {
-                // Emails go out the moment they are approved: confirm the exact list first.
-                if (emails.length > 0) setConfirming(true);
-                else run();
-              }}
-            >
-              {emails.length > 0 ? fmt(t.approveAndSend, { n: live.size }) : t.approveSelected}
-            </Button>
+            {live.size > 0 && (
+              <Button
+                className="ml-auto"
+                size="sm"
+                variant="primary"
+                icon="check"
+                disabled={overCap || approve.isPending}
+                loading={approve.isPending}
+                onClick={() => {
+                  // Emails go out the moment they are approved: confirm the exact list first.
+                  if (emails.length > 0) setConfirming(true);
+                  else run();
+                }}
+              >
+                {emails.length > 0 ? fmt(t.approveAndSend, { n: live.size }) : t.approveSelected}
+              </Button>
+            )}
           </div>
           {overCap && (
             <p role="alert" className="border-b border-line px-4 py-2 text-sm text-warm">
@@ -172,6 +183,8 @@ export function ReviewQueue() {
               <QueueRow
                 key={a.id}
                 app={a}
+                busy={approve.isPending || (isEmail(a) && remaining === 0)}
+                onApprove={() => approveOne(a)}
                 checked={live.has(a.id)}
                 onCheck={(on) => {
                   const next = new Set(live);
@@ -197,7 +210,7 @@ export function ReviewQueue() {
               icon="send"
               label={plural(emails.length, t.confirmSendOne, t.confirmSend)}
               holdingLabel={t.holdToSend}
-              onConfirm={run}
+              onConfirm={() => run()}
             />
           </>
         }
@@ -223,10 +236,14 @@ export function ReviewQueue() {
 
 function QueueRow({
   app: a,
+  busy,
+  onApprove,
   checked,
   onCheck,
 }: {
   app: Application;
+  busy: boolean;
+  onApprove: () => void;
   checked: boolean;
   onCheck: (on: boolean) => void;
 }) {
@@ -336,6 +353,16 @@ function QueueRow({
       </div>
       {!editing && (
         <div className="col-start-2 -ml-2 flex flex-wrap gap-1 sm:col-start-3 sm:row-start-1 sm:ml-0 sm:justify-end">
+          <Button
+            size="sm"
+            icon="check"
+            className="mr-1 max-sm:ml-2"
+            disabled={busy}
+            aria-label={fmt(t.approveOne, { title, company: a.companyName ?? '' })}
+            onClick={onApprove}
+          >
+            {t.approve}
+          </Button>
           <Button size="sm" variant="ghost" icon="pen" onClick={() => setEditing(true)}>
             {a.coverNote ? t.editNote : t.addNote}
           </Button>

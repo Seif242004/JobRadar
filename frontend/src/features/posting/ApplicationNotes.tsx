@@ -74,7 +74,13 @@ export function InterviewTime({ app }: { app: Application }) {
             {t.addInterview}
           </Button>
         )}
-        <ButtonLink size="sm" icon="chat" to={`/copilot?postingId=${encodeURIComponent(app.postingId)}`}>
+        <ButtonLink
+          size="sm"
+          icon="check"
+          to={`/postings/${app.postingId}?practise=1`}
+          replace
+          preventScrollReset
+        >
           {t.prepare}
         </ButtonLink>
         {app.interviewAt && (

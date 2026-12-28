@@ -25,6 +25,18 @@ describe('SuggestionDiff', () => {
     );
   });
 
+  it('shows a line that changed a lot on its own, with the old one under it', () => {
+    const s = {
+      ...plain,
+      originalText: 'Compared the result with 6 peers and wrote a two-page note that explained the gap.',
+      proposedText: 'Compared the result with 6 peers and explained the 12% gap in a two-page note.',
+    };
+    renderWithProviders(<SuggestionDiff suggestion={s} />);
+    const [now, was] = screen.getByTestId('suggestion-diff').querySelectorAll('p');
+    expect(now?.textContent).toBe(s.proposedText);
+    expect(was?.textContent).toContain(s.originalText);
+  });
+
   it('renders no marks for a suggestion without flags', () => {
     renderWithProviders(<SuggestionDiff suggestion={plain} />);
     expect(screen.getByTestId('suggestion-diff').querySelector('mark')).toBeNull();
