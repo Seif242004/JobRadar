@@ -6,6 +6,7 @@ import { FitMark } from '@/components/domain/FitMark';
 import { levelOf } from '@/api/matching';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
+import { formatAge } from '@/lib/time';
 
 const t = en.posting.sameCompany;
 const MOST = 3;
@@ -41,8 +42,13 @@ export function SameCompany({ postingId, company }: { postingId: string; company
                 to={`/postings/${m.postingId}`}
                 className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 hover:bg-raised"
               >
-                <span dir="auto" className="min-w-0 truncate font-medium text-ink">
-                  {m.title}
+                <span className="min-w-0">
+                  <span dir="auto" className="block truncate font-medium text-ink">
+                    {m.title}
+                  </span>
+                  <span className="block truncate text-sm text-ink-3">
+                    {[m.location, formatAge(m.ageMinutes)].filter(Boolean).join(' · ')}
+                  </span>
                 </span>
                 <span className="shrink-0">
                   <FitMark level={levelOf(m)} />

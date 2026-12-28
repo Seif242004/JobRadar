@@ -82,7 +82,19 @@ export const resume = {
   readWordFailed: 'That Word file could not be read. Save it as a PDF from Word, then upload the PDF.',
   readArabic:
     'This CV is in Arabic, and JobRadar reads and rates CVs in English. Upload your English CV, or start from the template.',
-  readEmpty: 'No text was found in that file. It may be a scan; start from the template instead.',
+  readEmpty:
+    'That file is a picture of a CV, so there is no text to read. Google Docs can turn it into text: open the file there from Google Drive, download it as Word, and upload that.',
+  readLocked: 'That PDF has a password. Open it, save or print it as a new PDF without one, and upload that.',
+  paste: {
+    open: 'Paste the text',
+    title: 'Paste your CV',
+    lede: 'Copy everything from your CV, LinkedIn or an old application, and paste it here. JobRadar finds the parts, rates them, and sets them on a clean page.',
+    label: 'The text of your CV',
+    placeholder:
+      'Your name\nEmail, phone, city\n\nExperience\nAccountant, Company, Jan 2025 - Present\n- What you did',
+    read: 'Read it',
+    short: 'That is too little to be a CV. Paste all of it.',
+  },
   readDone: 'Your CV is saved as you uploaded it.',
   sampleTitle: 'Use the template',
   sampleBody: 'A filled-in sample in the classic one-page layout. Replace the text with yours.',

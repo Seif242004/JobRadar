@@ -7,11 +7,13 @@ describe('siteName', () => {
     expect(siteName('https://wuzzuf.net/jobs/p/abc')).toBe('Wuzzuf');
     expect(siteName('https://boards.greenhouse.io/acme/jobs/1')).toBe('Greenhouse');
     expect(siteName('https://jobs.lever.co/acme/2')).toBe('Lever');
+    expect(siteName('https://career5.successfactors.eu/career?company=x')).toBe('SAP SuccessFactors');
     expect(siteName('https://apply.workable.com/acme/j/3')).toBe('Workable');
   });
 
   it('falls back to the host of a company careers page', () => {
-    expect(siteName('https://www.careers.acme.example/jobs/42')).toBe('careers.acme.example');
+    expect(siteName('https://www.careers.acme.example/jobs/42')).toBe('acme.example');
+    expect(siteName('https://jobs.example/42')).toBe('jobs.example');
   });
 
   it('does not match a board name in the middle of another host', () => {

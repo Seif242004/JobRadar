@@ -12,6 +12,7 @@ import {
   headingOf,
 } from '../model';
 import { skillsNamed } from '../keywords';
+import { sameEndings, slips } from './slips';
 import {
   ODD_CHARS,
   PRONOUNS,
@@ -64,7 +65,8 @@ export type Target =
   | { at: 'bullet'; list: EntryList; id: string; i: number }
   | { at: 'addBullet'; list: EntryList; id: string }
   | { at: 'contact'; field: 'name' | 'email' | 'phone' | 'location' }
-  | { at: 'link' }
+  /** With `i`, the link that stands there; without, a new one. */
+  | { at: 'link'; i?: number }
   | { at: 'dates'; list: DatedList; id: string }
   | { at: 'order'; list: DatedList }
   | { at: 'field'; list: DatedList; id: string; field: string }
@@ -77,6 +79,7 @@ export type Target =
   | { at: 'addEntry'; kind: EntryDraft['kind'] }
   | { at: 'heading'; key: string }
   | { at: 'capitals' }
+  | { at: 'stops' }
   | { at: 'look' };
 
 export type How =
@@ -225,6 +228,8 @@ export function review(r: Resume): Review {
   dates(r, add);
   texts(r, lines, add);
   capitals(r, add);
+  for (const s of slips(r, (list, id) => placeOf(r, list, id), capital(headingOf(r, 'skills').toLowerCase())))
+    add(s);
   personal(r, add);
 
   const words = resumeToText(r).split(/\s+/).filter(Boolean).length;
@@ -1111,7 +1116,10 @@ export function apply(r: Resume, f: Finding, value?: string): Resume {
     case 'link': {
       if (!text) return r;
       const label = text.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '');
-      next.links.push({ label, url: /^https?:/i.test(text) ? text : `https://${text}` });
+      next.links.splice(target.i ?? next.links.length, target.i === undefined ? 0 : 1, {
+        label,
+        url: /^https?:/i.test(text) ? text : `https://${text}`,
+      });
       return next;
     }
     case 'dates': {
@@ -1179,6 +1187,8 @@ export function apply(r: Resume, f: Finding, value?: string): Resume {
         next.extra = next.extra.map((x) => (x.id === target.key ? { ...x, heading: text } : x));
       else next.headings[target.key] = text;
       return next;
+    case 'stops':
+      return sameEndings(next);
     case 'capitals':
       return inNormalLetters(next);
     case 'look':

@@ -1,5 +1,5 @@
 import { chosenFields } from '@/features/onboarding/careerFields';
-import { useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { Profile } from '@/api/profile';
 import { Button } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -13,6 +13,8 @@ import { saveOriginal } from './originalFile';
 import { resumeFromPdf } from './readPdf';
 import { asPdf, CV_FILES } from './word/asPdf';
 
+const PasteCv = lazy(() => import('./PasteCv').then((m) => ({ default: m.PasteCv })));
+
 const t = resumeText;
 
 /** The ways to start a CV: your own file, the template, your profile, or a blank page. */
@@ -24,7 +26,7 @@ export function StartCv({
   quiet = false,
 }: {
   profile?: Profile | undefined;
-  onStart: (resume: Resume, how: 'pdf' | 'sample' | 'profile' | 'blank') => void;
+  onStart: (resume: Resume, how: 'pdf' | 'text' | 'sample' | 'profile' | 'blank') => void;
   /** Also gets the file once it was read here, for example to have the server read it too. */
   onPdf?: (file: File) => void;
   compact?: boolean;
@@ -34,6 +36,7 @@ export function StartCv({
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const field = chosenFields(profile?.preferences.fields)[0];
   const fromProfile = profile ? resumeFromProfile(profile) : null;
   const profileUsable =
@@ -53,7 +56,13 @@ export function StartCv({
       onPdf?.(file);
     } catch (e) {
       const known: string[] = [t.readEmpty, t.readArabic, t.readOldWord, t.readWordFailed];
-      toast.show(e instanceof Error && known.includes(e.message) ? e.message : t.readFailed, 'error');
+      const why =
+        e instanceof Error && e.name === 'PasswordException'
+          ? t.readLocked
+          : e instanceof Error && known.includes(e.message)
+            ? e.message
+            : t.readFailed;
+      toast.show(why, 'error');
     } finally {
       setReading(false);
     }
@@ -89,9 +98,14 @@ export function StartCv({
                   e.target.value = '';
                 }}
               />
-              <Button variant="primary" loading={reading} onClick={() => input.current?.click()}>
-                {reading ? t.reading : t.uploadAction}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" loading={reading} onClick={() => input.current?.click()}>
+                  {reading ? t.reading : t.uploadAction}
+                </Button>
+                <Button variant="ghost" onClick={() => setPasting(true)}>
+                  {t.paste.open}
+                </Button>
+              </div>
             </>
           }
         />
@@ -117,6 +131,17 @@ export function StartCv({
           }
         />
       </Panel>
+      {pasting && (
+        <Suspense fallback={null}>
+          <PasteCv
+            onClose={() => setPasting(false)}
+            onRead={(resume) => {
+              setPasting(false);
+              onStart(resume, 'text');
+            }}
+          />
+        </Suspense>
+      )}
       <p className="flex items-center gap-2 text-sm text-ink-3">
         <Icon name="info" size={16} />
         {t.savedLocallyHint}

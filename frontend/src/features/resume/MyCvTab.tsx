@@ -67,12 +67,12 @@ function ActiveCv({ profile, onCheck }: { profile?: Profile | undefined; onCheck
   const save = (next: Resume) => {
     if (!setResume(withRead(next, resume))) toast.show(t.saveFailed, 'error', { durationMs: 10000 });
   };
-  const start = (next: Resume, how: 'pdf' | 'sample' | 'profile' | 'blank') => {
+  const start = (next: Resume, how: 'pdf' | 'text' | 'sample' | 'profile' | 'blank') => {
     const previous = resume;
     setResume(next);
     setStarting(false);
     // A file is read and rated; a page to fill in starts with the form.
-    setView(how === 'pdf' ? 'fixes' : 'edit');
+    setView(how === 'pdf' || how === 'text' ? 'fixes' : 'edit');
     if (previous) {
       toast.show(t.replaced, 'info', { action: { label: en.app.undo, onClick: () => setResume(previous) } });
     }

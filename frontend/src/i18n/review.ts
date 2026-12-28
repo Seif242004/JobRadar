@@ -50,6 +50,35 @@ export const review = {
       placeholder: 'Cairo, Egypt',
     },
   },
+  slips: {
+    mail: {
+      title: 'Your email address looks mistyped',
+      why: 'An answer sent there would never reach you. Check it letter by letter.',
+    },
+    phone: {
+      title: 'This phone number cannot be right',
+      why: 'An Egyptian mobile number has 11 digits and starts with 010, 011, 012 or 015.',
+    },
+    link: {
+      title: 'This link goes to the front page',
+      why: 'It opens the site and not your profile. Copy the address from your own profile page.',
+    },
+    backwards: {
+      title: 'It ends before it starts',
+      why: 'The first date is later than the second. One of them has a slip.',
+    },
+    twice: {
+      title: 'The same line twice',
+      why: 'It takes the place of something else you did.',
+      act: 'Remove this one',
+    },
+    stops: {
+      title: 'Some lines end with a full stop, others do not',
+      why: '{n} of your {all} lines have one. Either way is fine, as long as they are all the same.',
+      act: 'End them all the same way',
+    },
+    skill: { title: 'A skill named twice', why: 'Once is enough for a system to find it.' },
+  },
   link: {
     title: 'No LinkedIn or portfolio link',
     why: 'Recruiters look you up. A link makes sure they find the right person.',
