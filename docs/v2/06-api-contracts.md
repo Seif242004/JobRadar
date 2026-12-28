@@ -14,6 +14,7 @@ The web app only talks to the gateway. The gateway strips the `/api/<service>` p
 | `/api/matches/**`, `/api/search/**` | matching-service | JWT |
 | `/api/cv/**`, `/api/ats/**` | tailoring-service `/cv-versions/**`, `/ats/**` | JWT |
 | `/api/cv-plan`, `/api/cv-render` | tailoring-service `/cv-plan` (AI plan for a CV the browser holds), `/cv-render` (draws such a CV as a PDF; stores nothing) | JWT |
+| `/api/cv-line` | tailoring-service `/cv-line` (up to three AI wordings of one CV line, no fact added; stores nothing; 503 with no AI model) | JWT |
 | `/api/cold-email` | tailoring-service `/cold-email` (AI draft of a cold e-mail about one job from a CV the browser holds; sends and stores nothing; 503 with no AI model) | JWT |
 | `/api/applications/**` | application-service | JWT |
 | `/api/notifications/**`, `/api/channels/**` | notification-service | JWT |

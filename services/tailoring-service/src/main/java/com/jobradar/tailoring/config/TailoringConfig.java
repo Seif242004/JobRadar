@@ -5,6 +5,7 @@ import com.jobradar.tailoring.application.AutoTailoring;
 import com.jobradar.tailoring.application.ColdEmailWriter;
 import com.jobradar.tailoring.application.CvPlanner;
 import com.jobradar.tailoring.application.CvVersionQueries;
+import com.jobradar.tailoring.application.LineRewriter;
 import com.jobradar.tailoring.application.LlmBulletSelector;
 import com.jobradar.tailoring.application.OnDemandTailoring;
 import com.jobradar.tailoring.application.PageFitter;
@@ -131,6 +132,11 @@ public class TailoringConfig {
             TailoringProperties properties) {
         return new ColdEmailWriter(chat, skills, json, Math.max(600, properties.llm().maxTokens()),
                 properties.llm().maxPostingChars());
+    }
+
+    @Bean
+    LineRewriter lineRewriter(ChatGateway chat, SkillDictionary skills, JsonMapper json) {
+        return new LineRewriter(chat, skills, json, 400);
     }
 
     @Bean

@@ -152,6 +152,15 @@ CV does not state. A failed draft is sent back once with the problems; a second 
 answers 503 and the web app writes the draft from its own template under the same rules. Copy and
 "Open in mail app" hand the draft to the person's own mail app.
 
+### Better wordings for a CV line
+
+CV studio rates and fixes a CV with rules in the browser. For a weak line the person can also ask the
+AI: they are told first that this line and the title above it go to the model, and nothing goes until
+they agree. It is never offered for the Main CV. `POST /api/cv-line` returns up to three wordings and
+throws out any that adds a number, skill, name or result, or a bigger part in the work, that the line
+does not have. After two failed tries, or with no AI key, it answers 503 and the rules' own suggestion
+stays.
+
 ### Prompts
 
 Prompts are versioned resource files (`prompts/agent-system.v3.st`) rendered with a small template
