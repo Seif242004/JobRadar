@@ -25,9 +25,11 @@ import { withRead } from './model';
 import { PdfPages } from './PdfPages';
 import type { CvPage } from './page/makePage';
 import { useCvPage } from './page/useCvPage';
+import { useOnePage } from './useOnePage';
+import type { LeftOut } from './onePage';
 import { cvFileName } from './fileName';
 import { deliverFile } from '@/lib/files/deliver';
-import { WORD_TYPE, wordOf } from './word/writeWord';
+import { WORD_TYPE } from './word/writeWord';
 import { saveResume } from './storage';
 import {
   asWritten,
@@ -109,10 +111,19 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
     staleTime: Infinity,
   });
   const planData = ai ? (plan.data ?? null) : null;
-  const tailored = useMemo(
-    () => (base?.resume && job ? tailorResume(base.resume, main, job, planData) : null),
+  const toTailor = useMemo(
+    () => (base?.resume && job ? { base: base.resume, main, job, plan: planData } : null),
     [base, main, job, planData],
   );
+  const original = useVersionFile(base);
+  const fitted = useOnePage(toTailor, original);
+  // What it says comes at once; the page follows, and with it whatever had to be left out.
+  const quick = useMemo(
+    () => (toTailor ? tailorResume(toTailor.base, toTailor.main, toTailor.job, toTailor.plan) : null),
+    [toTailor],
+  );
+  const tailored = fitted.busy ? quick : (fitted.made ?? quick);
+  const tailoredName = cvFileName(tailored?.resume.name, p?.companyName);
   const chooseAi = (on: boolean) => {
     rememberAi(on);
     setAi(on);
@@ -132,20 +143,16 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
   };
   const baseScore = useMemo(() => (base?.resume ? review(base.resume).score : 100), [base]);
   const [view, setView] = useState<'tailored' | 'original'>('tailored');
-  const original = useVersionFile(base);
   const nameOf = (v: CvVersionEntry) => versionName(v, versions.indexOf(v), resumeText.library.first);
 
-  // Both PDFs are made as soon as the CV is on screen, so a tap can open the iPhone share sheet. The
-  // tailored one keeps the look of the person's own file, with only the changed lines set anew.
-  const tailoredName = cvFileName(tailored?.resume.name, p?.companyName);
-  const drawn = useMemo(
-    () => (tailored && base?.resume ? withRead(tailored.resume, base.resume) : null),
-    [tailored, base],
-  );
-  const tailoredPage = useCvPage(drawn, original);
+  // The files are made as soon as the CV is on screen, so a tap can open the iPhone share sheet. The
+  // tailored PDF keeps the look of the person's own file, with only the changed lines set anew.
   const basePage = useCvPage(base?.resume ?? null, original);
   const baseName = cvFileName(base?.resume.name, 'CV');
-  const shown = view === 'tailored' ? tailoredPage : basePage;
+  const shown =
+    view === 'tailored'
+      ? { page: fitted.made?.page ?? null, failed: fitted.failed && !fitted.busy }
+      : basePage;
 
   const open = postingId !== null;
   return (
@@ -173,14 +180,16 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               variant="ghost"
               icon="file"
               aria-label={t.wordLong}
-              onClick={() =>
+              disabled={!fitted.made || fitted.busy}
+              onClick={() => {
+                if (!fitted.made) return;
                 void deliverFile(
-                  new Blob([wordOf(tailored.resume)], { type: WORD_TYPE }),
+                  new Blob([fitted.made.word], { type: WORD_TYPE }),
                   tailoredName.replace(/\.pdf$/, '.docx'),
                 ).then((how) => {
                   if (how === 'needs-tap') toast.show(t.again);
-                })
-              }
+                });
+              }}
             >
               {t.word}
             </Button>
@@ -188,8 +197,8 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               variant="primary"
               icon="download"
               filename={tailoredName}
-              blob={blobOf(tailoredPage.page)}
-              disabled={!tailoredPage.page || tailoredPage.busy}
+              blob={blobOf(fitted.made?.page ?? null)}
+              disabled={!fitted.made || fitted.busy}
             >
               {t.download}
             </PdfButton>
@@ -269,6 +278,13 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               <div className="aspect-[1/1.414] animate-pulse rounded-sm border border-line bg-raised" />
             )
           )}
+
+          {!fitted.busy && fitted.made && fitted.made.page.pages > 1 && (
+            <p className="text-sm text-ink-2" role="status">
+              {t.stillLong}
+            </p>
+          )}
+          {!fitted.busy && fitted.made && <LeftOutList items={fitted.made.leftOut} />}
 
           <Changes changes={tailored.changes} />
 
@@ -377,6 +393,27 @@ function AiRow({
         </Button>
       )}
     </div>
+  );
+}
+
+/** What had to go so the CV stays on one page, so nothing goes unseen. */
+function LeftOutList({ items }: { items: LeftOut[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="tailor-left-out">
+      <h3 id="tailor-left-out" className="text-sm font-medium text-ink-2">
+        {t.leftOutTitle}
+      </h3>
+      <ul className="flex flex-col divide-y divide-line rounded-sm border border-line">
+        {items.map((x, i) => (
+          <li key={i} className="flex flex-col gap-1 px-3 py-2.5 text-sm">
+            <p className="font-medium text-ink">{x.where}</p>
+            <p className="whitespace-pre-line text-ink-2">{x.text}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-ink-3">{t.leftOutHint}</p>
+    </section>
   );
 }
 

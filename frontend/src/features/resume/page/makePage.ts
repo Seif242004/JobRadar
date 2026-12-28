@@ -7,7 +7,7 @@ import { bare } from './editFlow';
 import { familyOf, loadFaces, type Faces } from './fonts';
 import { lineText, type Flow, type LayoutProblems, type TextStyle } from './model';
 import { readPages } from './readPage';
-import { writePdf } from './writePdf';
+import { paginate, writePdf } from './writePdf';
 
 /**
  * The CV as a PDF, made in this browser: the uploaded file itself while nothing has changed, the same page
@@ -24,6 +24,7 @@ export interface CvPage {
   otherFonts: string[];
   /** Sections that had to be set anew because their words could not be found on the page. */
   reset: string[];
+  pages: number;
 }
 
 interface FileRead {
@@ -124,30 +125,69 @@ type Fetch = Parameters<typeof loadFaces>[1];
 const plainStyles = (r: Resume) => stylesOf(plainLook(undefined, r.design));
 const stylesIn = (flow: Flow): TextStyle[] => flow.lines.flatMap((l) => l.atoms.map((a) => a.style));
 
-export async function makePage(
+export interface PageOptions {
+  get?: Fetch;
+  read?: (bytes: ArrayBuffer) => Promise<FileRead>;
+  /** For a CV that has to be one page: the lines of a longer file may move up onto the first page too. */
+  onePage?: boolean;
+}
+
+/** The CV set on its page, before it is written out; `flow` is null while the file stays as it is. */
+interface Laid {
+  flow: Flow | null;
+  faces: Faces | null;
+  source: FileRead | null;
+  reset: string[];
+}
+
+async function layOut(
   resume: Resume,
   file: ArrayBuffer | null,
-  { get, read = readFile }: { get?: Fetch; read?: (bytes: ArrayBuffer) => Promise<FileRead> } = {},
-): Promise<CvPage> {
-  const about = { title: `${resume.name || 'CV'} CV`, author: resume.name };
-  const clean = async (): Promise<CvPage> => {
+  { get, read = readFile, onePage = false }: PageOptions,
+): Promise<Laid> {
+  const clean = async (): Promise<Laid> => {
     const faces = await loadFaces(plainStyles(resume), get);
-    const bytes = await writePdf(plainFlow(faces, resume), faces, about);
-    return { bytes: bytes.slice().buffer, untouched: false, clean: true, otherFonts: [], reset: [] };
+    return { flow: plainFlow(faces, resume), faces, source: null, reset: [] };
   };
   if (!file || resume.look === 'clean') return clean();
-  if (resume.origin === 'pdf' && (!resume.read || contentOf(resume.read) === contentOf(resume)))
-    return { bytes: file, untouched: true, clean: false, otherFonts: [], reset: [] };
+  const same = resume.origin === 'pdf' && (!resume.read || contentOf(resume.read) === contentOf(resume));
+  // How many pages the file has is only asked for a CV that has to be one.
+  if (same && !onePage) return { flow: null, faces: null, source: null, reset: [] };
   const source = await read(file);
+  if (same) return { flow: null, faces: null, source, reset: [] };
   const was = baselineOf(resume, source);
   if (!was || source.problems.columns || untitledPage(source.flow)) return clean();
-  if (contentOf(was) === contentOf(resume))
-    return { bytes: file, untouched: true, clean: false, otherFonts: [], reset: [] };
+  if (contentOf(was) === contentOf(resume)) return { flow: null, faces: null, source, reset: [] };
 
   const used = [...stylesIn(source.flow), ...stylesOf(lookOf(source.flow, was))];
   const faces: Faces = await loadFaces(used, get);
   const { flow, reset } = applyEdits({ faces, flow: source.flow }, was, resume);
+  return { flow: onePage ? { ...flow, pages: 1 } : flow, faces, source, reset };
+}
+
+const pagesOf = ({ flow, source }: Laid) => (flow ? paginate(flow).length : (source?.problems.pages ?? 1));
+
+/** How many pages the CV takes, without writing the file. */
+export async function countPages(resume: Resume, file: ArrayBuffer | null, options: PageOptions = {}) {
+  return pagesOf(await layOut(resume, file, options));
+}
+
+export async function makePage(
+  resume: Resume,
+  file: ArrayBuffer | null,
+  options: PageOptions = {},
+): Promise<CvPage> {
+  const about = { title: `${resume.name || 'CV'} CV`, author: resume.name };
+  const laid = await layOut(resume, file, options);
+  const { flow, faces, source, reset } = laid;
+  const pages = pagesOf(laid);
+  if (!flow || !faces) {
+    if (!file) throw new Error('no page');
+    return { bytes: file, untouched: true, clean: false, otherFonts: [], reset: [], pages };
+  }
   const bytes = await writePdf(flow, faces, about);
+  if (!source)
+    return { bytes: bytes.slice().buffer, untouched: false, clean: true, otherFonts: [], reset: [], pages };
   // A font used for a word or two is not worth a remark.
   const amount = new Map<string, number>();
   let total = 0;
@@ -157,7 +197,7 @@ export async function makePage(
       amount.set(fontName(a.style.font), (amount.get(fontName(a.style.font)) ?? 0) + a.text.length);
   }
   const otherFonts = [...amount].filter(([name, n]) => name && n > total * 0.05).map(([name]) => name);
-  return { bytes: bytes.slice().buffer, untouched: false, clean: false, otherFonts, reset };
+  return { bytes: bytes.slice().buffer, untouched: false, clean: false, otherFonts, reset, pages };
 }
 
 /** "ABCDEF+Trebuchet-BoldMT" as "Trebuchet". */

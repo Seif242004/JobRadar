@@ -31,6 +31,10 @@ export const resume = {
     coverageSame: 'Covers {n}% of the job’s keywords',
     coverageChange: 'Covers {before}% → {after}% of the job’s keywords',
     changesTitle: 'What changed',
+    stillLong:
+      'Even its shortest form takes more than one page. Shorten the summary, education or skills in CV studio.',
+    leftOutTitle: 'Left out to stay on one page',
+    leftOutHint: 'These lines say the least about this job. They are still in your own CV.',
     noChanges: 'Your CV already reads well for this job, so nothing was changed.',
     kinds: {
       skills: 'Skills order',
@@ -67,7 +71,7 @@ export const resume = {
     openStudio: 'Open CV studio',
     loading: 'Reading the job…',
     howTitle: 'How tailoring works',
-    how: 'It keeps your CV and its layout. It moves the skills the job asks for to the front, names the role in your summary, and may swap a weaker line for a stronger one about the same job from your Main CV. With AI on, the AI chooses the order and may rewrite the summary, and anything it names that your CV does not is thrown out. It never invents anything and never adds a line to the page.',
+    how: 'It keeps your CV and its layout. It moves the skills the job asks for to the front, names the role in your summary, and may swap a weaker line for a stronger one about the same job from your Main CV. With AI on, the AI chooses the order and may rewrite the summary, and anything it names that your CV does not is thrown out. It never invents anything. The result is always one page: if your CV is too long, the lines that say the least about the job are left out and listed here.',
   },
   savedLocally: 'Saved in this browser',
   savedLocallyHint: 'Your CV stays on this device until you choose to send it anywhere.',

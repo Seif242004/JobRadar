@@ -274,7 +274,12 @@ const DESIGN: Record<
 };
 
 /** JobRadar's own page: one column, standard headings, nothing a reader or a parser trips over. */
-export function plainLook(base = 10.5, design: Design | null | undefined = 'standard', air = 1): Look {
+export function plainLook(
+  base = 10.5,
+  design: Design | null | undefined = 'standard',
+  air = 1,
+  margin = MARGIN,
+): Look {
   const d = DESIGN[design ?? 'standard'];
   const size = base * d.scale;
   const plain = (s: number, more: Partial<TextStyle> = {}): TextStyle => ({
@@ -294,11 +299,11 @@ export function plainLook(base = 10.5, design: Design | null | undefined = 'stan
     heading: {
       style: plain(size * (d.caps ? 1.1 : 1.2), { bold: true, color: d.color }),
       rules: [
-        { x: MARGIN, width: LETTER_WIDTH - 2 * MARGIN, dy: size * 0.32, thickness: 0.6, color: d.color },
+        { x: margin, width: LETTER_WIDTH - 2 * margin, dy: size * 0.32, thickness: 0.6, color: d.color },
       ],
       caps: d.caps,
       centred: false,
-      x: MARGIN,
+      x: margin,
       mark: null,
       end: '',
     },
@@ -307,7 +312,7 @@ export function plainLook(base = 10.5, design: Design | null | undefined = 'stan
     tail: plain(size),
     body,
     label: plain(size, { bold: true }),
-    bullet: { mark: '•', style: body, x: MARGIN + 9, textX: MARGIN + 20 },
+    bullet: { mark: '•', style: body, x: margin + 9, textX: margin + 20 },
     joined: null,
     gaps: {
       heading: size * (d.caps ? 1.75 : 1.95) * air ** 2,
@@ -337,27 +342,35 @@ export const stylesOf = (look: Look): TextStyle[] => [
   ...(look.bullet ? [look.bullet.style] : []),
 ];
 
-/** Type size and room between lines, tried from the roomiest: a short CV fills more of its page. */
+/** Type size, room between lines and side margin, tried from the roomiest: a short CV fills more of its page. */
 const FITS = [
-  [11.5, 1.3],
-  [11, 1.2],
-  [10.5, 1.1],
-  [10.5, 1],
-  [10, 1],
-  [9.5, 1],
+  [11.5, 1.3, MARGIN],
+  [11, 1.2, MARGIN],
+  [10.5, 1.1, MARGIN],
+  [10.5, 1, MARGIN],
+  [10, 1, MARGIN],
+  [9.5, 1, MARGIN],
+] as const;
+/** For a page that is just too full: as tight as people set a full one-page CV themselves, never below 9 pt. */
+const TIGHT = [
+  [9.5, 0.95, 36],
+  [9.2, 0.95, 34],
+  [9, 0.93, 32],
 ] as const;
 
-/** A whole CV on a clean page. Type is made a little smaller, never below 9.5, to keep it to one page. */
+const heightOf = (flow: Flow) => flow.lines.reduce((s, l) => s + l.gap, 0);
+
+/** A whole CV on a clean page, on one page when any of the settings allows it. */
 export function plainFlow(faces: Setting['faces'], r: Resume): Flow {
-  let best: Flow | null = null;
-  for (const [size, air] of FITS) {
-    const look = plainLook(size, r.design, air);
+  let readable: Flow | null = null;
+  for (const [size, air, margin] of [...FITS, ...TIGHT]) {
+    const look = plainLook(size, r.design, air, margin);
     const flow: Flow = {
       pageWidth: LETTER_WIDTH,
       pageHeight: LETTER_HEIGHT,
-      left: MARGIN,
-      right: LETTER_WIDTH - MARGIN,
-      bottom: LETTER_HEIGHT - 34,
+      left: margin,
+      right: LETTER_WIDTH - margin,
+      bottom: LETTER_HEIGHT - margin * 0.8,
       pages: 1,
       leading: 1.2 * air,
       lines: [],
@@ -367,12 +380,12 @@ export function plainFlow(faces: Setting['faces'], r: Resume): Flow {
       ...headerLines(set, look, r, 34 + look.name.size * 0.75),
       ...sectionOrder(r).flatMap((key) => sectionLines(set, look, r, key)),
     ];
-    best ??= flow;
-    if (flow.lines.reduce((s, l) => s + l.gap, 0) <= flow.bottom) return flow;
-    best = flow;
+    if (heightOf(flow) <= flow.bottom) return flow;
+    // What needs a second page anyway is set in a size that reads well.
+    if (size >= 9.5 && margin === MARGIN) readable = flow;
   }
   return (
-    best ?? {
+    readable ?? {
       pageWidth: LETTER_WIDTH,
       pageHeight: LETTER_HEIGHT,
       left: MARGIN,

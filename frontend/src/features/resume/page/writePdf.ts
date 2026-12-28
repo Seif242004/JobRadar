@@ -29,7 +29,8 @@ export function paginate(flow: Flow): PlacedLine[][] {
   flow.lines.forEach((line, i) => {
     const gap = i === 0 ? line.gap : line.gap * squeeze;
     const heading = line.rules.length > 0;
-    const need = heading ? flow.lines.slice(i + 1, i + 1 + KEEP).reduce((s, l) => s + l.gap, 0) || 0 : 0;
+    // At the page's own spacing: counted at the full one, the last heading of a tightened page went to the next.
+    const need = heading ? flow.lines.slice(i + 1, i + 1 + KEEP).reduce((s, l) => s + l.gap, 0) * squeeze : 0;
     if (page.length > 0 && y + gap + need > flow.bottom + 0.5) {
       pages.push(page);
       page = [];
