@@ -7,7 +7,7 @@ import {
   problemSchema,
 } from './errors';
 import { session, type Tokens } from './session';
-import { fetchAwake } from './wake';
+import { fetchAwake, pause } from './wake';
 
 /**
  * The single HTTP client for the gateway. Every call:
@@ -172,6 +172,11 @@ async function send(path: string, options: RequestOptions<unknown>, accept: stri
   if (auth && !session.accessToken && session.refreshToken && !(await refreshSession()))
     throw new SessionExpiredError();
   let res = await fetchAwake(`${API_BASE}${path}`, buildInit(options, accept));
+  // Asked for too much at once (quick taps, a few tabs). The server did nothing, so ask again shortly.
+  for (let tries = 0; res.status === 429 && auth && tries < 3; tries++) {
+    await pause(1000 + tries * 1000, options.signal);
+    res = await fetchAwake(`${API_BASE}${path}`, buildInit(options, accept));
+  }
   if (res.status === 401 && auth) {
     const refreshed = await refreshSession();
     if (!refreshed) throw new SessionExpiredError();

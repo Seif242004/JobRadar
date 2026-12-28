@@ -13,12 +13,23 @@ export const problemSchema = z.object({
 });
 export type Problem = z.infer<typeof problemSchema>;
 
+/** What to tell a person when the server gave a status and no words, as its front door does. */
+function plainStatus(status: number): string {
+  if (status === 403) return 'Your account is not allowed to do this.';
+  if (status === 404) return 'This is no longer there. Reload the page to see what is.';
+  if (status === 409) return 'Something changed in the meantime. Reload the page and try again.';
+  if (status === 413) return 'That file is too big.';
+  if (status === 429) return 'Too many tries in a row. Wait a minute, then try again.';
+  if (status >= 500) return 'JobRadar had a problem just now. Try again in a moment.';
+  return 'That did not work. Reload the page and try again.';
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem;
 
   constructor(status: number, problem: Problem) {
-    super(problem.detail ?? problem.title ?? `Request failed with status ${status}`);
+    super(problem.detail ?? problem.title ?? plainStatus(status));
     this.name = 'ApiError';
     this.status = status;
     this.problem = problem;
@@ -70,7 +81,8 @@ export const newToServer = (error: unknown) =>
 
 export function messageOf(error: unknown): string {
   if (error instanceof ApiError || error instanceof SessionExpiredError) return error.message;
-  if (error instanceof ContractError) return 'The server sent something this app does not understand yet.';
+  if (error instanceof ContractError)
+    return 'That may have worked, but the answer could not be read. Reload to see where things stand.';
   if (error instanceof TypeError) return 'Cannot reach JobRadar. Check your connection and try again.';
   if (error instanceof Error) return error.message;
   return 'Something went wrong.';

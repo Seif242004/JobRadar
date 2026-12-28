@@ -15,7 +15,8 @@
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest"
+    "test": "vitest",
+    "test:server": "vitest run -c vitest.server.config.ts"
   },
   "msw": {
     "workerDirectory": [

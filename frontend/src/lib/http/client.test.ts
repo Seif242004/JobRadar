@@ -145,6 +145,25 @@ describe('api client', () => {
     expect((error as ApiError).message).toBe('Try tomorrow.');
   });
 
+  it('waits and asks again when the front door says too many at once', async () => {
+    session.set({ accessToken: 'fresh', refreshToken: 'r1' });
+    let asked = 0;
+    server.use(
+      http.get('/api/thing', () => {
+        asked += 1;
+        return asked === 1 ? new HttpResponse(null, { status: 429 }) : HttpResponse.json({ ok: true });
+      }),
+    );
+    await expect(request('/thing', { schema: okSchema })).resolves.toEqual({ ok: true });
+    expect(asked).toBe(2);
+  });
+
+  it('says something a person can use when the answer has no words', async () => {
+    session.set({ accessToken: 'fresh', refreshToken: 'r1' });
+    server.use(http.get('/api/thing', () => new HttpResponse(null, { status: 403 })));
+    await expect(request('/thing')).rejects.toThrow('Your account is not allowed to do this.');
+  });
+
   it('fails loudly when a response breaks its contract', async () => {
     session.set({ accessToken: 'fresh', refreshToken: 'r1' });
     server.use(http.get('/api/thing', () => HttpResponse.json({ ok: 'yes' })));
