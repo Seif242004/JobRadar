@@ -2,6 +2,8 @@
 export const coldEmail = {
   title: 'Cold email',
   site: 'Company website',
+  siteOpen: 'See what the company says it does',
+  siteRead: '{company}’s site is read',
   siteHint: 'Read once to see what the company says it does. Nothing is stored.',
   check: 'Check site',
   checking: 'Checking…',
@@ -13,7 +15,7 @@ export const coldEmail = {
   noCv: 'Add a one-page CV in CV studio first. The email is written from it.',
   openStudio: 'Open CV studio',
   to: 'To',
-  toHint: 'Only addresses the posting or the company site lists. Leave it empty to fill it in your mail app.',
+  toHint: 'Leave it empty to pick the address in your mail app.',
   subject: 'Subject',
   body: 'Email',
   rewrite: 'Start over',
@@ -21,11 +23,10 @@ export const coldEmail = {
   copied: 'Email copied',
   copyFailed: 'Couldn’t copy. Select the text and copy it yourself.',
   open: 'Open in mail app',
-  attach: 'Attach your {cv} CV before you send. Your Main CV is never used or attached.',
+  attach: 'Attach “{cv}” before you send. Your Main CV is never used or attached.',
   neverSends: 'JobRadar only drafts. You send it from your own mail app.',
   ai: {
-    offHint:
-      'Turn on AI to have the email written for this job and company. It sends this CV (never your Main CV) to the AI model.',
+    offHint: 'AI can write it for this job. That sends this CV to the AI model, never your Main CV.',
     turnOn: 'Write with AI',
     turnOff: 'Use the template',
     working: 'The AI is writing the email…',

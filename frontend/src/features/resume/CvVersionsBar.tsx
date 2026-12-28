@@ -179,7 +179,7 @@ function VersionDialog({
     <Dialog open onClose={onClose} title={mode === 'add' ? t.addTitle : t.rename}>
       <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
         <Field label={t.nameLabel} hint={words.cvNameHint}>
-          <Input value={name} autoFocus maxLength={40} onChange={(e) => setName(e.target.value)} />
+          <Input value={name} data-autofocus maxLength={40} onChange={(e) => setName(e.target.value)} />
         </Field>
         {mode === 'add' && (
           <ChoiceGroup<CvKind>

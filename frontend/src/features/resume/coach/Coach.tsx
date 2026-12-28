@@ -1,4 +1,5 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Textarea } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
@@ -166,10 +167,11 @@ export function Coach({
       )}
 
       {skipped.length > 0 && (
-        <details className="group rounded-lg border border-line bg-surface">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium md:px-5">
-            {fmt(t.skipped, { n: skipped.length })}
-          </summary>
+        <Disclosure
+          className="rounded-lg border border-line bg-surface"
+          summaryClass="px-4 text-sm font-medium md:px-5"
+          summary={fmt(t.skipped, { n: skipped.length })}
+        >
           <p className="px-4 pb-2 text-sm text-ink-3 md:px-5">{t.skippedHint}</p>
           <ul className="divide-y divide-line border-t border-line">
             {skipped.map((f) => (
@@ -188,7 +190,7 @@ export function Coach({
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
 
       <Checks left={result.left} />
@@ -199,8 +201,11 @@ export function Coach({
 /** Every check with what it has of its points, so a good score can be looked into as well. */
 function Checks({ left }: { left: Record<CheckId, number> }) {
   return (
-    <details className="rounded-lg border border-line bg-surface">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium md:px-5">{t.checks}</summary>
+    <Disclosure
+      className="rounded-lg border border-line bg-surface"
+      summaryClass="px-4 text-sm font-medium md:px-5"
+      summary={t.checks}
+    >
       <ul className="grid gap-x-6 border-t border-line px-4 py-2 text-sm sm:grid-cols-2 md:px-5">
         {(Object.keys(POINTS) as CheckId[]).map((id) => {
           const full = POINTS[id] - left[id] < 0.05;
@@ -221,7 +226,7 @@ function Checks({ left }: { left: Record<CheckId, number> }) {
           );
         })}
       </ul>
-    </details>
+    </Disclosure>
   );
 }
 

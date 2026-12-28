@@ -1,0 +1,80 @@
+# Walks through the site at iPhone size, in Safari's engine, signed in as invented people on a server that
+# exists only for the run (frontend/e2e). The pictures are kept with the run for a week, under Artifacts.
+name: phone
+
+on:
+  pull_request:
+    paths: ["frontend/**", ".github/workflows/phone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    name: Every screen at iPhone size
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: check
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    env:
+      BROWSERS: mcr.microsoft.com/playwright:v1.63.0-noble
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the server that is live now, on an empty database
+        run: |
+          docker run -d --name server --network host \
+            -e DATABASE_URL=postgresql://postgres:check@localhost:5432/postgres \
+            -e JOBRADAR_SECRET=check-only -e JOBRADAR_INVITE_CODES=test-only \
+            -e JOBRADAR_ADMIN_EMAIL=admin@example.com -e JOBRADAR_ADMIN_PASSWORD=Invented-Pass-123 \
+            -e FRONTEND_ORIGIN=http://localhost:4173 \
+            ghcr.io/seif242004/jobradar/jobradar-lite:latest
+      - run: npm ci --no-audit --no-fund
+      # Playwright's own image brings Safari's engine and what it needs; its tag is the package's version.
+      - name: Fetch Safari's engine
+        run: docker pull -q "$BROWSERS"
+      - name: Build the site with the edges of an iPhone
+        env:
+          VITE_API_BASE_URL: http://localhost:8080/api
+        run: |
+          npm run build
+          node e2e/phone-edges.mjs dist
+          nohup npx vite preview --port 4173 --strictPort > site.log 2>&1 &
+      - name: Wait for the server
+        run: |
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health || true)
+            [ "$code" = "200" ] && exit 0
+            sleep 2
+          done
+          docker logs --tail 60 server
+          exit 1
+      - name: Walk through every screen
+        run: docker run --rm --network host --ipc=host -v "$PWD:/site" -w /site "$BROWSERS" npm run test:phone
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: frontend/e2e/pictures
+          if-no-files-found: ignore
+          retention-days: 7

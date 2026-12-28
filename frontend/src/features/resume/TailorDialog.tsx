@@ -7,6 +7,7 @@ import { qk } from '@/api/queryKeys';
 import { PdfButton } from '@/components/domain/PdfButton';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { Select } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/toastContext';
 import { en } from '@/i18n/en';
@@ -152,18 +153,20 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
       title={t.title}
       wide
       footer={
-        tailored && (
+        tailored &&
+        (view === 'original' ? (
+          <PdfButton
+            variant="primary"
+            icon="download"
+            title={t.useOriginalHint}
+            filename={basePage.page?.untouched && original ? original.name : baseName}
+            blob={blobOf(basePage.page)}
+            disabled={!basePage.page}
+          >
+            {t.useOriginal}
+          </PdfButton>
+        ) : (
           <>
-            <PdfButton
-              variant="ghost"
-              icon="file"
-              title={t.useOriginalHint}
-              filename={basePage.page?.untouched && original ? original.name : baseName}
-              blob={blobOf(basePage.page)}
-              disabled={!basePage.page}
-            >
-              {t.useOriginal}
-            </PdfButton>
             <Button
               variant="ghost"
               icon="file"
@@ -189,7 +192,7 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
               {t.download}
             </PdfButton>
           </>
-        )
+        ))
       }
     >
       {!p ? (
@@ -227,14 +230,6 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
             </label>
           )}
 
-          <AiRow
-            on={ai}
-            state={plan.isFetching ? 'working' : plan.isError ? 'unavailable' : plan.data ? 'done' : 'idle'}
-            model={plan.data?.model ?? null}
-            summaryKept={plan.data?.notes.includes('summary-rejected') ?? false}
-            onChange={chooseAi}
-          />
-
           {baseScore < WEAK && (
             <p className="text-sm text-ink-2">
               {fmt(t.weak, { score: baseScore })}{' '}
@@ -242,6 +237,35 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
                 {t.weakFix}
               </Link>
             </p>
+          )}
+
+          <div
+            role="group"
+            aria-label={t.title}
+            className="grid grid-cols-2 rounded-sm border border-line-strong p-0.5 sm:w-72"
+          >
+            {(['tailored', 'original'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  'h-9 rounded-xs text-sm font-medium transition-colors duration-[var(--duration-fast)]',
+                  view === v ? 'bg-raised text-ink' : 'text-ink-2 hover:text-ink',
+                )}
+              >
+                {t.view[v]}
+              </button>
+            ))}
+          </div>
+          {shown.failed && <p className="text-sm text-ink-3">{reviewText.page.failed}</p>}
+          {shown.page ? (
+            <PdfPages bytes={shown.page.bytes} label={t.view[view]} />
+          ) : (
+            !shown.failed && (
+              <div className="aspect-[1/1.414] animate-pulse rounded-sm border border-line bg-raised" />
+            )
           )}
 
           <Changes changes={tailored.changes} />
@@ -273,39 +297,21 @@ export function TailorDialog({ postingId, onClose }: { postingId: string | null;
             </section>
           )}
 
-          <details className="text-sm text-ink-3">
-            <summary className="cursor-pointer font-medium text-ink-2">{t.howTitle}</summary>
-            <p className="mt-1.5 max-w-prose">{t.how}</p>
-          </details>
+          <AiRow
+            on={ai}
+            state={plan.isFetching ? 'working' : plan.isError ? 'unavailable' : plan.data ? 'done' : 'idle'}
+            model={plan.data?.model ?? null}
+            summaryKept={plan.data?.notes.includes('summary-rejected') ?? false}
+            onChange={chooseAi}
+          />
 
-          <div
-            role="group"
-            aria-label={t.title}
-            className="grid grid-cols-2 rounded-sm border border-line-strong p-0.5 sm:w-72"
+          <Disclosure
+            className="border-t border-line text-sm"
+            summaryClass="font-medium text-ink-2"
+            summary={t.howTitle}
           >
-            {(['tailored', 'original'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={cn(
-                  'h-9 rounded-xs text-sm font-medium transition-colors duration-[var(--duration-fast)]',
-                  view === v ? 'bg-raised text-ink' : 'text-ink-2 hover:text-ink',
-                )}
-              >
-                {t.view[v]}
-              </button>
-            ))}
-          </div>
-          {shown.failed && <p className="text-sm text-ink-3">{reviewText.page.failed}</p>}
-          {shown.page ? (
-            <PdfPages bytes={shown.page.bytes} label={t.view[view]} />
-          ) : (
-            !shown.failed && (
-              <div className="aspect-[1/1.414] animate-pulse rounded-sm border border-line bg-raised" />
-            )
-          )}
+            <p className="max-w-prose pb-2 text-ink-3">{t.how}</p>
+          </Disclosure>
         </div>
       )}
     </Dialog>
@@ -331,9 +337,9 @@ function AiRow({
 }) {
   if (!on) {
     return (
-      <div className="flex flex-col gap-2 rounded-sm border border-line bg-raised px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between gap-3 rounded-md bg-raised py-2.5 pr-2.5 pl-3">
         <p className="text-sm text-ink-2">{t.ai.offHint}</p>
-        <Button variant="secondary" className="shrink-0" onClick={() => onChange(true)}>
+        <Button size="sm" variant="secondary" className="shrink-0" onClick={() => onChange(true)}>
           {t.ai.turnOn}
         </Button>
       </div>

@@ -17,7 +17,7 @@ import { Logo } from '@/components/domain/Logo';
 import { Button, IconButton } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Icon } from '@/components/ui/Icon';
-import { Sheet } from '@/components/ui/Sheet';
+import { Dialog } from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/toastContext';
 import { useAiConsent } from '@/features/ai/useAiConsent';
@@ -221,7 +221,7 @@ export function CopilotPage() {
   );
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--chrome-h,3.5rem)-4.5rem-env(safe-area-inset-bottom)-var(--vv-lift,0px))] w-full max-w-7xl md:h-[calc(100dvh-var(--chrome-h,3.5rem))]">
+    <div className="mx-auto flex h-[calc(100dvh-var(--chrome-h,3.5rem)-4.5rem-var(--safe-b)-var(--vv-lift,0px))] w-full max-w-7xl md:h-[calc(100dvh-var(--chrome-h,3.5rem))]">
       <aside
         aria-label={t.conversations}
         className="hidden w-64 shrink-0 flex-col border-r border-line lg:flex"
@@ -261,9 +261,9 @@ export function CopilotPage() {
             </Button>
           </div>
         </div>
-        <Sheet open={chatsOpen} onClose={closeChats} title={t.conversations}>
+        <Dialog open={chatsOpen} onClose={closeChats} title={t.conversations}>
           {chats}
-        </Sheet>
+        </Dialog>
 
         {posting.data && (
           <p className="border-b border-line bg-raised px-4 py-2 text-sm text-ink-2 md:px-6">

@@ -79,7 +79,7 @@ describe('ColdEmailDialog', () => {
     expect(body.value).not.toContain('Secret Co');
     expect(screen.getByLabelText('To')).toHaveValue('jobs@acme.com');
     expect(screen.getByLabelText('Company website')).toHaveValue('https://acme.com');
-    expect(screen.getByText(/Attach your Backend CV/)).toBeInTheDocument();
+    expect(screen.getByText(/Attach “Backend” before/)).toBeInTheDocument();
     const open = screen.getByRole('link', { name: 'Open in mail app' });
     expect(open.getAttribute('href')).toMatch(
       /^mailto:jobs@acme\.com\?subject=Backend%20Engineer%20role%20at%20Acme/,

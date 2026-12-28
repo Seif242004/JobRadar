@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { en } from '@/i18n/en';
 import { cn } from '@/lib/cn';
 import { useHoldToConfirm } from '@/lib/motion';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 
 /**
@@ -119,8 +121,9 @@ export interface MenuItem {
 }
 
 /**
- * A small overflow menu that grows out of its button (origin-aware). A disclosure with buttons, so
- * Tab walks the items; Escape or a click outside closes it and focus returns to the button.
+ * A small overflow menu. On a computer it grows out of its button; on a phone it is a list in a sheet, where
+ * every line is a thumb tall and a long menu cannot run off the top of the screen. A disclosure with buttons,
+ * so Tab walks the items; Escape or a click outside closes it and focus returns to the button.
  */
 export function OverflowMenu({
   label,
@@ -136,6 +139,7 @@ export function OverflowMenu({
   align?: 'left' | 'right';
   children?: ReactNode;
 }) {
+  const phone = useMediaQuery('(width < 48rem)');
   const [open, setOpen] = useState(false);
   const [upward, setUpward] = useState(false);
   // Where the menu starts from the button's left edge, so that it stays inside a narrow screen.
@@ -145,7 +149,7 @@ export function OverflowMenu({
   const id = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
@@ -162,7 +166,7 @@ export function OverflowMenu({
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onDown);
     };
-  }, [open]);
+  }, [open, phone]);
 
   return (
     <div className="relative">
@@ -196,7 +200,37 @@ export function OverflowMenu({
           </>
         )}
       </button>
-      {open && (
+      {phone && (
+        <Dialog
+          open={open}
+          onClose={() => {
+            setOpen(false);
+          }}
+          title={label}
+        >
+          <ul id={id} className="-mx-5 -mt-2">
+            {items.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    item.onSelect();
+                  }}
+                  className={cn(
+                    'flex min-h-13 w-full items-center gap-4 px-5 py-2.5 text-left active:bg-raised',
+                    item.tone === 'danger' ? 'text-danger' : 'text-ink',
+                  )}
+                >
+                  <Icon name={item.icon} size={20} className="shrink-0" />
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+      {open && !phone && (
         <div
           ref={panel}
           id={id}

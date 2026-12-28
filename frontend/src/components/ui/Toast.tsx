@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
 import { en } from '@/i18n/en';
 import { IconButton } from './Button';
+import { messageBox } from './messageHost';
 import { ToastContext, type ToastAction, type ToastOptions, type ToastTone as Tone } from './toastContext';
 
 interface Toast {
@@ -44,27 +46,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {/* Above the phone's bottom bar and any bar of buttons on top of it (useActionBar). */}
-      <div
-        aria-live="polite"
-        onPointerEnter={() => {
-          setHeld(true);
-        }}
-        onPointerLeave={() => {
-          setHeld(false);
-        }}
-        onFocus={() => {
-          setHeld(true);
-        }}
-        onBlur={() => {
-          setHeld(false);
-        }}
-        className="toast-stack pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
-      >
-        {toasts.map((t) => (
-          <ToastCard key={t.id} toast={t} held={held} onDrop={drop} />
-        ))}
-      </div>
+      {/* Above the phone's bottom bar and any bar of buttons on top of it (useActionBar), or in the open window. */}
+      {createPortal(
+        <div
+          aria-live="polite"
+          onPointerEnter={() => {
+            setHeld(true);
+          }}
+          onPointerLeave={() => {
+            setHeld(false);
+          }}
+          onFocus={() => {
+            setHeld(true);
+          }}
+          onBlur={() => {
+            setHeld(false);
+          }}
+          className="toast-stack pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
+        >
+          {toasts.map((t) => (
+            <ToastCard key={t.id} toast={t} held={held} onDrop={drop} />
+          ))}
+        </div>,
+        messageBox(),
+      )}
     </ToastContext.Provider>
   );
 }
