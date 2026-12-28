@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { familyOf } from './fonts';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { apply, applySafe, review } from '../coach/review';
@@ -57,6 +58,22 @@ const change = (r: Resume, edit: (r: Resume) => void) => {
 };
 
 const ONE_COLUMN = ['word-one-page', 'jake-links', 'dense-a', 'dense-b', 'drawn-bullets', 'word-export'];
+
+describe('the fonts of a file', () => {
+  it.each([
+    ['Inter-Bold', 'inter'],
+    ['BAAAAA+Inter', 'inter'],
+    ['Inter_18pt-Regular', 'inter'],
+    ['International', 'sans'],
+    ['CMR10', 'cmu'],
+    ['LMRoman10-Regular', 'cmu'],
+    ['LMSans8-Regular', 'cmu'],
+    ['BAAAAA+Calibri-Bold', 'carlito'],
+    ['SFProText-Regular', 'inter'],
+  ])('%s is drawn in %s', (font, family) => {
+    expect(familyOf({ font, serif: false }).id).toBe(family);
+  });
+});
 
 describe('a CV that was uploaded', () => {
   it('is the file itself until something changes', async () => {
