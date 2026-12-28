@@ -170,7 +170,8 @@ export function lookOf(flow: Flow, r: Resume): Look {
   const marked = lines.find((l, i) => isMarked(l) && jobs.some((e) => i > e.head && i <= e.to));
   const [mark, afterMark] = marked?.atoms ?? [];
   const unmarked = jobs.flatMap((e) => e.bullets).find((b) => b !== null);
-  const headFont = head?.atoms[0]?.style ?? { ...bold, size: body.size * 1.1 };
+  const headMark = head && isMarked(head) ? head.atoms[0] : undefined;
+  const headFont = head?.atoms[headMark ? 1 : 0]?.style ?? { ...bold, size: body.size * 1.1 };
   const headText = head ? lineText(head.atoms) : '';
   const titled = lines[entries[0]?.from ?? -1];
   const tail = titled ? tailAt(titled, flow.right) : 0;
@@ -194,6 +195,10 @@ export function lookOf(flow: Flow, r: Resume): Look {
       caps: headText !== '' && headText === headText.toUpperCase(),
       centred: Boolean(head && x > flow.left + 12),
       x: x > flow.left + 12 ? flow.left : x,
+      mark: headMark
+        ? { text: headMark.text, style: headMark.style, glued: head?.atoms[1]?.glued ?? false }
+        : null,
+      end: /\s*:$/.exec(headText)?.[0] ?? '',
     },
     title: titled?.atoms[0]?.style ?? bold,
     sub: under ? (styleAt(under.head) ?? body) : body,
@@ -482,8 +487,10 @@ export function applyEdits({ faces, flow: source }: Setting, was: Resume, now: R
         (e, gap) => experienceLines(set, look, e, gap),
         (a, b, e) =>
           [
-            change(a.role, b.role, e.from, e.head),
-            change(a.company, b.company, e.from, e.head),
+            // A company that was not named goes beside the role, on the same line.
+            ...(a.company || !b.company
+              ? [change(a.role, b.role, e.from, e.head), change(a.company, b.company, e.from, e.head)]
+              : [change(a.role, `${b.role}${look.joined ?? ', '}${b.company}`, e.from, e.head)]),
             change(a.team, b.team, e.from, e.head),
             a.location === b.location ||
               (a.location ? change(a.location, b.location, e.from, e.head) : false),

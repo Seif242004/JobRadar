@@ -22,7 +22,17 @@ export interface Look {
   centred: boolean;
   name: TextStyle;
   contact: TextStyle;
-  heading: { style: TextStyle; rules: Rule[]; caps: boolean; centred: boolean; x: number };
+  heading: {
+    style: TextStyle;
+    rules: Rule[];
+    caps: boolean;
+    centred: boolean;
+    x: number;
+    /** A star or tick the file puts before each heading. */
+    mark: { text: string; style: TextStyle; glued: boolean } | null;
+    /** What ends each heading: " :" or nothing. */
+    end: string;
+  };
   title: TextStyle;
   sub: TextStyle;
   tail: TextStyle;
@@ -185,12 +195,13 @@ export function textLines(set: Setting, look: Look, text: string, gap: number): 
 export function headingLines(set: Setting, look: Look, text: string, gap = look.gaps.heading): FlowLine[] {
   const h = look.heading;
   const shown = h.caps ? text.toUpperCase() : text;
-  const [line] = setWords(
-    wordsIn(shown, h.style),
-    set,
-    { x: h.x, hang: h.x, right: Infinity },
-    { gap, rules: [] },
-  );
+  const words = wordsIn(shown + h.end, h.style);
+  const first = words[0];
+  if (first && h.mark) {
+    first.glued = h.mark.glued;
+    words.unshift({ text: h.mark.text, style: h.mark.style, glued: false, url: undefined });
+  }
+  const [line] = setWords(words, set, { x: h.x, hang: h.x, right: Infinity }, { gap, rules: [] });
   if (!line) return [];
   if (h.centred) centre(line, set.flow);
   line.rules = h.rules.map((r) => ({ ...r }));
@@ -264,6 +275,8 @@ export function plainLook(size = 10.5): Look {
       caps: true,
       centred: false,
       x: MARGIN,
+      mark: null,
+      end: '',
     },
     title: plain(size, { bold: true }),
     sub: plain(size, { italic: true }),

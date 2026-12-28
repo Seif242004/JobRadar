@@ -56,6 +56,12 @@ export const review = {
     placeholder: 'linkedin.com/in/…',
   },
   missing: {
+    employer: {
+      title: 'Which company was it?',
+      why: 'A job counts once its employer is named. If you worked for yourself, write Self-employed.',
+      label: 'Name of the company',
+      placeholder: 'For example Orbit Trading, Cairo',
+    },
     education: { title: 'No Education section', why: 'It is the first thing checked for a graduate role.' },
     experience: {
       title: 'No experience or projects',

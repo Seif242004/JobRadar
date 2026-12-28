@@ -3,7 +3,7 @@ import { familyOf } from './fonts';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { apply, applySafe, review } from '../coach/review';
-import { emptyExperience, emptySkillGroup, resumeToText, type Resume } from '../model';
+import { emptyExperience, emptyProject, emptySkillGroup, resumeToText, type Resume } from '../model';
 import { parseResumeText } from '../parse';
 import { readDoc } from '../pdfText';
 import { layoutOf, makePage, withIdsOf } from './makePage';
@@ -204,5 +204,24 @@ describe('matching the lines of two versions', () => {
     const { resume } = await load('dense-a');
     const again = (await load('dense-a')).resume;
     expect(withIdsOf(again, resume).experience.map((e) => e.id)).toEqual(resume.experience.map((e) => e.id));
+  });
+
+  it('names the company on the line that left it out, and keeps the marks of the headings', async () => {
+    const { resume, page } = await load('badly-written');
+    const f = review(resume).findings.find((x) => x.target.at === 'field' && x.target.field === 'company');
+    if (!f) throw new Error('nothing asks for the company');
+    const next = apply(resume, f, 'Orbit Trading');
+    const made = await page(next);
+    expect(made.reset).toEqual([]);
+    const lines = made.again.flow.lines.map((l) => lineText(l.atoms));
+    expect(lines).toContain('Trainee, Orbit Trading');
+    expect(made.again.resume.experience[0]).toMatchObject({ role: 'Trainee', company: 'Orbit Trading' });
+
+    const added = {
+      ...next,
+      projects: [{ ...emptyProject(), name: 'Stock sheet', bullets: ['Counted 80 items'] }],
+    };
+    const again = (await page(added)).again.flow.lines.map((l) => lineText(l.atoms));
+    expect(again.find((l) => /projects/i.test(l))).toMatch(/^★ Projects ?:$/i);
   });
 });

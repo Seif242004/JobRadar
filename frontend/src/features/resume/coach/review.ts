@@ -297,6 +297,15 @@ function contact(r: Resume, add: Add) {
     });
 }
 
+const SOME = '(?:an?|the|my|some|one|private|local|big|small|well-known|\\s)*';
+const VAGUE = new RegExp(
+  `^${SOME}\\s*(?:company|factory|store|shop|bank|office|firm|organi[sz]ation|clinic|school)$`,
+  'i',
+);
+const VAGUE_AT = new RegExp(`[\\s,–-]+(?:in|at|for|with)\\s+${VAGUE.source.slice(1)}`, 'i');
+const OWN_WORK =
+  /\b(?:freelanc\w*|self.?employed|volunteer\w*|independent|private (?:tutor|lessons)|own business|founder)\b/i;
+
 function sections(r: Resume, add: Add) {
   const each = POINTS.sections / 3;
   const missing = (key: string, words: { title: string; why: string }) =>
@@ -311,6 +320,21 @@ function sections(r: Resume, add: Add) {
     });
   if (r.education.length === 0) missing('education', t.missing.education);
   if (r.experience.length + r.projects.length === 0) missing('experience', t.missing.experience);
+  // "Trainee in a company" cannot be checked by anyone, so it counts for little.
+  for (const e of r.experience) {
+    const named = e.company.trim() && !VAGUE.test(e.company.trim());
+    if (named || OWN_WORK.test(`${e.role} ${e.company}`)) continue;
+    add({
+      check: 'sections',
+      cost: each / r.experience.length,
+      title: t.missing.employer.title,
+      why: t.missing.employer.why,
+      place: placeOf(r, 'experience', e.id),
+      before: [e.role, e.company].filter(Boolean).join(', '),
+      target: { at: 'field', list: 'experience', id: e.id, field: 'company' },
+      how: { kind: 'write', label: t.missing.employer.label, placeholder: t.missing.employer.placeholder },
+    });
+  }
   if (r.skills.every((s) => !s.items.trim())) {
     // Only what the CV already names: nothing is added that the person did not write.
     const seen = skillsNamed(resumeToText(r));
@@ -1014,6 +1038,7 @@ export function apply(r: Resume, f: Finding, value?: string): Resume {
     case 'field': {
       const e = next[target.list].find((x) => x.id === target.id);
       if (e && target.field in e) Object.assign(e, { [target.field]: text });
+      if (e && 'role' in e && target.field === 'company') e.role = e.role.replace(VAGUE_AT, '');
       return next;
     }
     case 'summary':

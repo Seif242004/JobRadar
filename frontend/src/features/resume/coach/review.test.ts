@@ -154,7 +154,9 @@ describe('fixing', () => {
                   ? 'linkedin.com/in/youssef'
                   : f.target.at === 'contact'
                     ? 'Alexandria, Egypt'
-                    : `${['Counted', 'Checked', 'Packed', 'Labelled'][i % 4] ?? ''} the stock of the branch every week and reported ${i + 2} gaps to the manager`
+                    : f.target.at === 'field' && f.target.field === 'company'
+                      ? 'Nile Stores'
+                      : `${['Counted', 'Checked', 'Packed', 'Labelled'][i % 4] ?? ''} the stock of the branch every week and reported ${i + 2} gaps to the manager`
                 : undefined;
       const next = apply(r, f, answer);
       expect(next, f.title).not.toEqual(r);
