@@ -264,13 +264,13 @@ test('the tech graduate, every screen', async ({ page }) => {
       await scrollIn(page, y);
       await shot(page, `tailor-${String(y)}`);
     }
-    // One page, never two, and the real reason when the AI gives nothing: this server has no key.
+    // One page, never two. This server has no AI key, so the rules do the work and the window says why.
     const pages = await page.locator('dialog [role=document] canvas').count();
     if (pages !== 1) throw new Error(`the tailored CV is drawn on ${String(pages)} pages`);
     await page.locator('dialog').getByRole('button', { name: 'Fit with AI' }).click();
-    await page.getByText(/has no key for an AI model/).waitFor();
+    await page.getByText(/The built-in rules fitted this CV/).waitFor();
     await shot(page, 'tailor-no-ai');
-    await page.locator('dialog').getByRole('button', { name: 'Use rules only' }).click();
+    await page.evaluate(() => localStorage.removeItem('jobradar.tailor.ai'));
     await close(page);
   });
 
