@@ -343,6 +343,12 @@ What you get
 - Private health insurance
 ${j.mail ? `\nSend your CV to ${j.mail}.` : ''}`;
 
+/** The account the throwaway server makes for itself (JOBRADAR_ADMIN_EMAIL in phone.yml). */
+export const ADMIN = 'admin@example.com';
+
+export const tokensOf = (email: string) =>
+  call<Seeded['tokens']>(null, 'POST', '/auth/login', { email, password: PASSWORD });
+
 export interface Seeded {
   person: Person;
   tokens: { accessToken: string; refreshToken: string };

@@ -72,25 +72,6 @@ jobs:
           exit 1
       - name: Walk through every screen
         run: docker run --rm --network host --ipc=host -v "$PWD:/site" -w /site "$BROWSERS" npm run test:phone
-      - uses: actions/checkout@v5
-        if: always()
-        with:
-          ref: cded2663369e672d6836325226525091fd56666d
-          path: frontend/before
-          persist-credentials: false
-      - name: The same walk through the site as it was before
-        if: always()
-        env:
-          VITE_API_BASE_URL: http://localhost:8080/api
-          ONLY_LOOK: "1"
-          PICTURES: e2e/pictures/before
-        run: |
-          pkill -f "vite preview" || true
-          (cd before/frontend && npm ci --no-audit --no-fund && npm run build)
-          node e2e/phone-edges.mjs before/frontend/dist
-          (cd before/frontend && nohup npx vite preview --port 4173 --strictPort > ../../site-before.log 2>&1 &)
-          sleep 4
-          docker run --rm --network host --ipc=host -e ONLY_LOOK -e PICTURES -v "$PWD:/site" -w /site "$BROWSERS" npm run test:phone
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
