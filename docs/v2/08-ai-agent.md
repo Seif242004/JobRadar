@@ -61,16 +61,40 @@ pinned `provider/model`. Each profile is an ordered list of candidates:
 
 ```yaml
 jobradar.llm.routes:
-  smart:     [anthropic/claude-sonnet, openai/gpt-4.1, gemini/gemini-2.5-pro, nvidia/gpt-oss-120b]
-  fast:      [groq/llama-3.3-70b-versatile, gemini/gemini-2.5-flash, nvidia/gpt-oss-20b, ollama/qwen3]
-  cheap:     [nvidia/gpt-oss-20b, ollama/qwen3]
+  smart:     [anthropic/claude-sonnet, openai/gpt-4.1, gemini/gemini-2.5-pro, nvidia/nemotron-lightning, nvidia/gpt-oss-120b]
+  fast:      [groq/llama-3.3-70b-versatile, gemini/gemini-2.5-flash, nvidia/nemotron-lightning, ollama/qwen3]
+  cheap:     [nvidia/nemotron-lightning, nvidia/gpt-oss-20b, ollama/qwen3]
   embedding: [nvidia/nemotron-embed, openai/text-embedding-3-small, ollama/nomic-embed-text]
 ```
 
 The router walks the list and skips a candidate when the provider is disabled, its circuit breaker is
 open, it lacks a capability the request needs (tools, JSON schema), or the request would exceed the
 caller's budget. On a retryable failure (429, 5xx, timeout) it moves to the next candidate; on a
-non-retryable one (400 bad request) it fails fast. Every attempt is recorded.
+non-retryable one (400 bad request) it fails fast. Every attempt is recorded. A model its provider no
+longer has (404 or 410) is left out for an hour and does not count against the breaker, so one retired
+model never stops the provider's others.
+
+With only an NVIDIA key, every text answer comes from `nvidia/nemotron-3.5-lightning-30b-a3b`, with its
+thinking turned off: the answers pick from a list or word one line, and thinking would take the whole
+time limit. Thinking that a model sends anyway is never read (`OpenAiCompatibleProvider`).
+
+Vectors come from `nvidia/nemotron-3.5-embed-1b` at 1024 values. It follows `nemotron-3-embed-1b`, which
+NVIDIA retired on 23 November 2026. After a change of embedding model the website's server embeds and
+scores the open postings again, 32 a minute; on a copy with 1,560 postings and 3 people that read about
+2.6 kB per posting from the database.
+
+### What leaves for a provider
+
+llm-gateway takes email addresses, phone numbers and LinkedIn, GitHub, GitLab and Behance links out of
+every message and every text to embed (`ContactDetails`), so this holds for CV lines, postings and what
+people type to the Copilot. No prompt is given the person's name; a cold email is signed after the model
+wrote it. A name or street address typed inside a CV line still goes, and the consent text says so.
+
+NVIDIA's free API is a trial service. Its terms (version of 19 September 2025) allow testing and
+evaluation, not production, say that no personal information about an identifiable person may be
+uploaded, and say that content may be used to improve NVIDIA's products. CV lines are about a person even
+without a name. So before JobRadar is opened to other people with the AI switch, use a provider or plan
+whose terms allow it.
 
 ### Budgets, metering and caching
 
