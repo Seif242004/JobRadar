@@ -87,7 +87,9 @@ class LlmConfigurationTest {
         ModelSpec embed = registry.resolve(ModelRef.parse("nvidia/nemotron-embed")).orElseThrow();
 
         assertThat(embed.capabilities()).contains(Capability.EMBEDDING);
+        assertThat(embed.id()).isEqualTo("nvidia/nemotron-3.5-embed-1b");
         assertThat(embed.dimensions()).isEqualTo(2048);
+        assertThat(embed.requestDimensions()).isTrue();
         assertThat(embed.extraBody()).containsEntry("input_type", "passage");
         assertThat(registry.find("openrouter").orElseThrow().models()).allSatisfy(m ->
                 assertThat(m.priceIn()).isNotNull());

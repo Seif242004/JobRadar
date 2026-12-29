@@ -163,6 +163,25 @@ class RouterTest {
         assertThat(paid.chatRequests).hasSize(2);
     }
 
+    /** Seen live: NVIDIA answered 410 for a retired model on every call. */
+    @Test
+    void aRetiredModelIsLeftOutWithoutStoppingItsProvider() {
+        Harness h = new Harness(List.of(registered(paid, true, model("paid", "old", 0, 0), model("paid", "new", 0, 0))),
+                Map.of("smart", List.of("paid/old", "paid/new")), BudgetLimitsSpec.NONE);
+        paid.fails(ProviderException.fromStatus("paid", 410, null)).answers("one").answers("two").answers("three");
+
+        ChatResult first = h.chat.chat(ask("smart", user));
+        h.chat.chat(ask("smart", user));
+        ChatResult third = h.chat.chat(ask("smart", user));
+
+        assertThat(first.message().content()).isEqualTo("one");
+        assertThat(first.attempts().getFirst().reason()).isEqualTo("http_410");
+        assertThat(third.message().content()).isEqualTo("three");
+        assertThat(third.attempts().getFirst().reason()).isEqualTo("model_gone");
+        assertThat(paid.chatRequests).extracting(ChatRequest::model).containsExactly("old", "new", "new", "new");
+        assertThat(h.router.breaker("paid").getMetrics().getNumberOfFailedCalls()).isZero();
+    }
+
     @Test
     void whenTheBudgetIsSpentOnlyFreeCandidatesRemain() {
         Harness h = harness(new BudgetLimitsSpec(null, 0.01, null), true);

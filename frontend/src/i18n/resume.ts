@@ -44,7 +44,8 @@ export const resume = {
       order: 'Moved a line to the top',
     },
     ai: {
-      offHint: 'AI can aim it closer. That sends this CV to the AI model, never your Main CV.',
+      offHint:
+        'AI can aim it closer. That sends this CV’s lines to an AI model run by NVIDIA, which logs them. Your name, contact details and Main CV are not sent.',
       turnOn: 'Fit with AI',
       turnOff: 'Use rules only',
       working: 'The AI is reading the job…',

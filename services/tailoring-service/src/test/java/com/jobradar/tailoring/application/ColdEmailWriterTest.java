@@ -39,7 +39,7 @@ class ColdEmailWriterTest {
     private static final String GOOD = """
             Hi Acme team,
 
-            I'm Nour, a computer engineering student, and I would like to be considered for the Backend Engineer \
+            I'm a computer engineering student, and I would like to be considered for the Backend Engineer \
             position.
 
             I recently wrote a Spring Boot API on PostgreSQL that 3 teams use, and Java is the language I work in \
@@ -126,11 +126,32 @@ class ColdEmailWriterTest {
         assertThat(ColdEmailWriter.subject(new JobInput("Data Analyst", " ", ""))).isEqualTo("Data Analyst role");
     }
 
+    /** The model is never told the name, so it may leave a gap for it or make one up. */
+    @Test
+    void theNameIsAddedHereWhateverStandsUnderTheClosing() {
+        String unsigned = GOOD.substring(0, GOOD.length() - "\nNour".length());
+        for (String under : List.of("", "\n", "\nThe candidate", "\nJamie Doe\nComputer engineering student")) {
+            assertThat(ColdEmailWriter.signed(unsigned + under, sender)).isEqualTo(GOOD);
+        }
+        assertThat(writer.problems(unsigned + "\n[Your Name]", job, sender, company)).anyMatch(p -> p.contains("placeholder"));
+        assertThat(writer.problems(GOOD.replace("My CV", "Write to [contact hidden]. My CV"), job, sender, company))
+                .anyMatch(p -> p.contains("placeholder"));
+    }
+
+    @Test
+    void aNameInsideTheCvsOwnLinesIsNotSentEither() {
+        Sender named = new Sender("Nour Adel", "Engineer", "NOUR ADEL builds web APIs.", List.of("Java"),
+                List.of("Thesis of Nour Adel on search."));
+
+        assertThat(writer.prompt(job, named, company)).doesNotContainIgnoringCase("nour adel")
+                .contains("the candidate builds web APIs");
+    }
+
     @Test
     void thePromptCarriesTheCvTheNoteAndTheRoleButNoMore() {
         String prompt = writer.prompt(job, sender, company);
 
         assertThat(prompt).contains("ROLE\nBackend Engineer at Acme").contains("COMPANY NOTE")
-                .contains("Wrote a Spring Boot API").contains("Name: Nour Adel");
+                .contains("Wrote a Spring Boot API").doesNotContain("Nour");
     }
 }

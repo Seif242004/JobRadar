@@ -78,6 +78,14 @@ class EmbeddingServiceTest {
         assertThat(result.attempts()).hasSize(2);
     }
 
+    @Test
+    void sendsNoContactDetails() {
+        embed(4, "Built an API, nour@example.com, +20 100 000 0000");
+
+        assertThat(primary.embeddingRequests).singleElement().satisfies(r ->
+                assertThat(r.inputs()).containsExactly("Built an API, [contact hidden], [contact hidden]"));
+    }
+
     /** Seen live: a retired embedding model failed on every posting, and tailoring got the mock instead of the AI. */
     @Test
     void anEmbeddingModelThatKeepsFailingDoesNotStopTheSameProvidersChat() {
@@ -87,7 +95,7 @@ class EmbeddingServiceTest {
                 Map.of("embedding", List.of("primary/e1", "fallback/e2"), "smart", List.of("primary/c1", "fallback/c2")),
                 BudgetLimitsSpec.NONE);
         for (int i = 0; i < 30; i++) {
-            primary.fails(ProviderException.fromStatus("primary", 404, null));
+            primary.fails(ProviderException.fromStatus("primary", 503, null));
         }
         for (int i = 0; i < 30; i++) {
             both.embeddings.embed(new EmbedCommand("embedding", null, "embed", List.of("posting " + i), 4));

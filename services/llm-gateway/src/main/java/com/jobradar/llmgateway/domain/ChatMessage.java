@@ -41,6 +41,12 @@ public record ChatMessage(Role role, String content, List<ToolCall> toolCalls, S
         return new ChatMessage(Role.TOOL, content, List.of(), toolCallId);
     }
 
+    /** The same message without email addresses, phone numbers and profile links. Tool calls are the model's own words. */
+    public ChatMessage withoutContactDetails() {
+        String hidden = ContactDetails.hide(content);
+        return hidden.equals(content) ? this : new ChatMessage(role, hidden, toolCalls, toolCallId);
+    }
+
     public boolean hasToolCalls() {
         return !toolCalls.isEmpty();
     }

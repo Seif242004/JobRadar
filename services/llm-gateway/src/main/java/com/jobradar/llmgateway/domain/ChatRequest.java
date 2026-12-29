@@ -33,6 +33,12 @@ public record ChatRequest(String model, List<ChatMessage> messages, List<ToolDef
         return new ChatRequest(modelId, messages, tools, toolChoice, responseFormat, temperature, maxTokens);
     }
 
+    /** The same request without email addresses, phone numbers and profile links in any message. */
+    public ChatRequest withoutContactDetails() {
+        return new ChatRequest(model, messages.stream().map(ChatMessage::withoutContactDetails).toList(), tools,
+                toolChoice, responseFormat, temperature, maxTokens);
+    }
+
     public boolean usesTools() {
         return !tools.isEmpty() && toolChoice.mode() != ToolChoice.Mode.NONE;
     }

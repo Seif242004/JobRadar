@@ -36,7 +36,8 @@ public class ProviderException extends RuntimeException {
         Kind kind = switch (status) {
             case 400, 413, 422 -> Kind.BAD_REQUEST;
             case 401, 403 -> Kind.AUTH;
-            case 404 -> Kind.NOT_FOUND;
+            // 410 is how NVIDIA answers for a model it has retired.
+            case 404, 410 -> Kind.NOT_FOUND;
             case 408 -> Kind.TIMEOUT;
             case 429 -> Kind.RATE_LIMITED;
             default -> status >= 500 ? Kind.SERVER_ERROR : Kind.PROTOCOL;

@@ -13,11 +13,14 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
@@ -33,10 +36,18 @@ import org.slf4j.LoggerFactory;
  * provider) is recorded and the next candidate is tried; a bad request fails fast, because every provider
  * would reject it. Every real attempt is written to the usage ledger and every considered candidate is
  * returned to the caller.
+ *
+ * <p>A model its provider no longer has (HTTP 404 or 410) is left out for {@link #GONE_FOR} and does not count
+ * against the breaker: one retired model must not stop the provider's other models.
  */
 public class Router {
 
     private static final Logger log = LoggerFactory.getLogger(Router.class);
+
+    /** How long a model the provider no longer has is left out before it is asked for once more. */
+    static final Duration GONE_FOR = Duration.ofHours(1);
+
+    private static final String GONE = "model_gone";
 
     private final ProviderRegistry registry;
     private final RoutingTable routes;
@@ -45,6 +56,8 @@ public class Router {
     private final CircuitBreakerRegistry breakers;
     private final LlmMetrics metrics;
     private final Clock clock;
+    /** Models their provider answered 404 or 410 for, and until when they are left out. */
+    private final Map<ModelRef, Instant> gone = new ConcurrentHashMap<>();
 
     public Router(ProviderRegistry registry, RoutingTable routes, BudgetGuard budget, UsageLedger ledger,
             CircuitBreakerRegistry breakers, LlmMetrics metrics, Clock clock) {
@@ -142,6 +155,10 @@ public class Router {
                 attempts.add(skipped(candidate, skip.get()));
                 continue;
             }
+            if (isGone(candidate)) {
+                attempts.add(skipped(candidate, GONE));
+                continue;
+            }
             Optional<Served<T>> hit = cacheLookup.apply(candidate);
             if (hit.isPresent()) {
                 Usage usage = hit.get().tokens().withCost(BigDecimal.ZERO);
@@ -183,7 +200,13 @@ public class Router {
                     breaker.onSuccess(latencyMs, TimeUnit.MILLISECONDS);
                     throw LlmGatewayException.invalidRequest(e.getMessage(), attempts);
                 }
-                breaker.onError(latencyMs, TimeUnit.MILLISECONDS, e);
+                if (e.kind() == ProviderException.Kind.NOT_FOUND) {
+                    // The provider answered; it is this model that is gone.
+                    breaker.onSuccess(latencyMs, TimeUnit.MILLISECONDS);
+                    gone.put(candidate.wireRef(), clock.instant().plus(GONE_FOR));
+                } else {
+                    breaker.onError(latencyMs, TimeUnit.MILLISECONDS, e);
+                }
                 log.warn("LLM candidate failed, trying the next one: provider={} model={} reason={}",
                         candidate.provider().id(), candidate.model().id(), e.reason());
             } catch (RuntimeException e) {
@@ -200,10 +223,22 @@ public class Router {
         if (called == 0 && budgetBlocked > 0) {
             throw LlmGatewayException.budgetExhausted(attempts);
         }
-        if (called == 0 && attempts.stream().noneMatch(a -> "circuit_open".equals(a.reason()))) {
+        if (called == 0 && attempts.stream().noneMatch(a -> "circuit_open".equals(a.reason()) || GONE.equals(a.reason()))) {
             throw LlmGatewayException.noModelSetUp(attempts);
         }
         throw LlmGatewayException.noProviderAvailable(attempts);
+    }
+
+    private boolean isGone(Candidate candidate) {
+        Instant until = gone.get(candidate.wireRef());
+        if (until == null) {
+            return false;
+        }
+        if (clock.instant().isBefore(until)) {
+            return true;
+        }
+        gone.remove(candidate.wireRef(), until);
+        return false;
     }
 
     private Optional<String> skipReason(Candidate candidate, RouteSpec spec) {

@@ -1143,6 +1143,7 @@ function AiSection() {
         <p className="text-sm text-ink-2">
           {aiText.what} {aiText.copilot} {aiText.never}
         </p>
+        <p className="text-sm text-ink-2">{aiText.logged}</p>
         <p className="text-sm text-ink-2">{aiText.off}</p>
         <p className="text-sm text-ink-3">
           {aiText.presses} {aiText.change}
