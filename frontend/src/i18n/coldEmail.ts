@@ -26,7 +26,8 @@ export const coldEmail = {
   attach: 'Attach “{cv}” before you send. Your Main CV is never used or attached.',
   neverSends: 'JobRadar only drafts. You send it from your own mail app.',
   ai: {
-    offHint: 'AI can write it for this job. That sends this CV to the AI model, never your Main CV.',
+    offHint:
+      'AI can write it for this job. That sends this CV’s lines to an AI model run by NVIDIA, which logs them. Your name, contact details and Main CV are not sent.',
     turnOn: 'Write with AI',
     turnOff: 'Use the template',
     working: 'The AI is writing the email…',

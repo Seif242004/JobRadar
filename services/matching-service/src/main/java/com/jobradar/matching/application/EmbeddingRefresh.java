@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Moves stored vectors to the real embedding model once one answers, on a background thread: the
- * users' bullets first, then open postings in small paced batches, rescoring each posting so its
+ * users' bullets first, then open postings, newest first, 32 a minute (a few thousand take some hours and leave the
+ * small server and the free database room for people), rescoring each posting so its
  * fit uses the new vectors. Until a posting is done it keeps its old score. With no AI key only the
  * mock answers and this does nothing.
  */
@@ -38,7 +39,7 @@ class EmbeddingRefresh implements ApplicationRunner {
 
     EmbeddingRefresh(EmbeddingService embeddings, PostingStore postings, UserProfileStore users, MatchScorer scorer,
             @Value("${jobradar.matching.embedding-refresh.initial-delay:PT1M}") Duration initialDelay,
-            @Value("${jobradar.matching.embedding-refresh.pause:PT3S}") Duration pause,
+            @Value("${jobradar.matching.embedding-refresh.pause:PT1M}") Duration pause,
             @Value("${jobradar.matching.embedding-refresh.idle:PT30M}") Duration idle) {
         this.embeddings = embeddings;
         this.postings = postings;

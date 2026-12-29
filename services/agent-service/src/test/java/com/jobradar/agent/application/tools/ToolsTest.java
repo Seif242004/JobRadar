@@ -329,6 +329,18 @@ class ToolsTest {
     }
 
     @Test
+    void aMarkWhereAContactDetailWasTakenOutNeverReachesTheCv() {
+        ToolResult drafts = run("draft_bullets", """
+                {"bullets": [{"section": "PROJECT", "text": "Built a shop, see [contact hidden]"}]}""");
+        ToolResult suggestion = run("suggest_bullet_improvements", """
+                {"items": [{"bulletId": "0193e0a0-0000-7000-8000-0000000000b1", "proposedText": "Built it [contact hidden]"}]}""");
+
+        assertThat(drafts.ok()).isFalse();
+        assertThat(suggestion.ok()).isFalse();
+        assertThat(calls).noneMatch(c -> c.startsWith("drafts") || c.startsWith("suggest"));
+    }
+
+    @Test
     void suggestionsCountTheFlaggedOnes() {
         ToolResult r = run("suggest_bullet_improvements", """
                 {"items": [{"bulletId": "0193e0a0-0000-7000-8000-0000000000b1", "proposedText": "Designed 15 REST services"}]}""");
@@ -358,6 +370,8 @@ class ToolsTest {
         // The posting reached the task prompt as delimited data, and only active bullets were offered as facts.
         String system = llm.taskRequests.getFirst().messages().getFirst().content();
         assertThat(system).contains("<tool_result name=\"posting\">").contains("[b1]").doesNotContain("[b2]");
+        assertThat(system).doesNotContain("Omar Hassan");
+        assertThat(r.data().toString()).doesNotContain("Omar Hassan");
         assertThat(llm.taskRequests.getFirst().purpose()).isEqualTo("email-draft");
     }
 

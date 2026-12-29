@@ -273,6 +273,9 @@ public class CvPlanner {
         if (summary.length() > Math.max(current.length() * MAX_SUMMARY_GROWTH, current.length() + 20)) {
             return Optional.of("longer than the current summary");
         }
+        if (summary.contains("[contact")) {
+            return Optional.of("repeats the mark that stands where a contact detail was");
+        }
         String cvText = cvText(cv);
         // A role and company named in the posting may be named ("for the Backend Engineer role at Acme").
         String allowed = cvText + "\n" + job.title() + "\n" + (job.company() == null ? "" : job.company());

@@ -65,6 +65,9 @@ final class SuggestBulletImprovementsTool implements Tool {
 
     @Override
     public ToolResult execute(JsonNode arguments, ToolContext context) {
+        if (Json.hasHiddenContact(arguments.path("items"), "proposedText")) {
+            return ToolResult.error("contact-hidden", Json.HIDDEN_CONTACT);
+        }
         ObjectNode body = Json.object();
         ArrayNode items = body.putArray("items");
         arguments.path("items").forEach(i -> items.add(Json.pick(i, "bulletId", "proposedText", "rationale")));

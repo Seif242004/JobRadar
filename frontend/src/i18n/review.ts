@@ -348,8 +348,10 @@ export const review = {
     ai: {
       ask: 'Reword with AI',
       again: 'Try again',
-      sends: 'Sends this line and the title above it to an AI model run by NVIDIA. Nothing else in your CV.',
-      sendsSummary: 'Sends your summary to an AI model run by NVIDIA. Nothing else in your CV.',
+      sends:
+        'Sends this line and the title above it to an AI model run by NVIDIA, which logs it. Nothing else in your CV.',
+      sendsSummary:
+        'Sends your summary to an AI model run by NVIDIA, which logs it. Nothing else in your CV.',
       pick: 'AI wordings. Check that every word is true.',
       worth: '+{n}',
       none: 'No AI wording this time that is better and keeps to your facts. The suggestion above still works.',

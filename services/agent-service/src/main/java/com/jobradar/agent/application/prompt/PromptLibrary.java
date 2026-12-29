@@ -17,7 +17,7 @@ public final class PromptLibrary {
 
     public static final String AGENT_SYSTEM = "agent-system.v1";
     public static final String CV_BUILDER = "cv-builder.v1";
-    public static final String EMAIL_DRAFT = "email-draft.v1";
+    public static final String EMAIL_DRAFT = "email-draft.v2";
     public static final String INTERVIEW_PREP = "interview-prep.v1";
 
     private final String basePath;

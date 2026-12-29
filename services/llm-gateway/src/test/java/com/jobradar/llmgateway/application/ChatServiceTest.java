@@ -50,6 +50,20 @@ class ChatServiceTest {
     }
 
     @Test
+    void sendsNoContactDetailsInAnyMessage() {
+        ChatRequest request = new ChatRequest(null, List.of(ChatMessage.system("CV of nour@example.com"),
+                ChatMessage.user("call +20 100 000 0000"), ChatMessage.tool("t1", "{\"to\":\"hr@example.com\"}")),
+                List.of(), null, null, null, null);
+        // The history of a tool call needs a model with tools, so ask without that message first.
+        h.chat.chat(new ChatCommand("fast", user, "test", new ChatRequest(null, request.messages().subList(0, 2), List.of(),
+                null, null, null, null)));
+
+        assertThat(first.chatRequests.getFirst().messages()).extracting(ChatMessage::content)
+                .containsExactly("CV of [contact hidden]", "call [contact hidden]");
+        assertThat(request.withoutContactDetails().messages().getLast().content()).isEqualTo("{\"to\":\"[contact hidden]\"}");
+    }
+
+    @Test
     void doesNotCacheNonDeterministicRequests() {
         ChatRequest warm = new ChatRequest(null, List.of(ChatMessage.user("hi")), List.of(), null, null, 0.7, null);
 

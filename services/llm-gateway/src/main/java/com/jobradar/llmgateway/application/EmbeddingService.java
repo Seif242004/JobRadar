@@ -3,6 +3,7 @@ package com.jobradar.llmgateway.application;
 import com.jobradar.llmgateway.application.port.ProviderException;
 import com.jobradar.llmgateway.application.port.ResponseCache;
 import com.jobradar.llmgateway.domain.Capability;
+import com.jobradar.llmgateway.domain.ContactDetails;
 import com.jobradar.llmgateway.domain.EmbeddingRequest;
 import com.jobradar.llmgateway.domain.EmbeddingResponse;
 import com.jobradar.llmgateway.domain.TokenEstimator;
@@ -38,13 +39,15 @@ public class EmbeddingService {
     }
 
     public EmbeddingResult embed(EmbedCommand command) {
-        List<String> inputs = command.inputs() == null ? List.of() : command.inputs();
-        if (inputs.isEmpty() || inputs.size() > MAX_INPUTS) {
+        List<String> received = command.inputs() == null ? List.of() : command.inputs();
+        if (received.isEmpty() || received.size() > MAX_INPUTS) {
             throw LlmGatewayException.invalidRequest("inputs must hold between 1 and " + MAX_INPUTS + " texts");
         }
-        if (inputs.stream().anyMatch(t -> t == null || t.isBlank())) {
+        if (received.stream().anyMatch(t -> t == null || t.isBlank())) {
             throw LlmGatewayException.invalidRequest("inputs must not contain blank texts");
         }
+        // Contact details say nothing about fit, and the provider may log what it receives.
+        List<String> inputs = received.stream().map(ContactDetails::hide).toList();
         int dimensions = command.dimensions() <= 0 ? EmbedCommand.DEFAULT_DIMENSIONS : command.dimensions();
         if (dimensions > MAX_DIMENSIONS) {
             throw LlmGatewayException.invalidRequest("dimensions must be at most " + MAX_DIMENSIONS);

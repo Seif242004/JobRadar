@@ -28,7 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
  * can give and what they want, in a few lines; the role named exactly, never "what opportunities do
  * you have"; no part-time, full-time or hours; no links. The draft may state only what the CV sent
  * here says, so every skill and number in it is checked against that CV. A draft that breaks a rule
- * is sent back once with the problems; a second bad draft, or no AI key (only the offline mock
+ * is sent back once with the problems; the candidate's name is never sent and is added to the finished draft here.
+ * A second bad draft, or no AI key (only the offline mock
  * answers), gives no draft and the web app writes one from its own template.
  */
 public class ColdEmailWriter {
@@ -42,9 +43,10 @@ public class ColdEmailWriter {
             You write a short cold e-mail from a candidate to a company about one specific role. It must read \
             like the candidate wrote it: plain, precise and confident, never needy, never flattering, never \
             stiff. Asking to be considered is fine; begging, apologising or overselling is not.
-            Shape: a greeting line ("Hi <company> team,"), then three short paragraphs, then "Best regards," \
-            and the candidate's first name on its own line. 70 to 140 words in all.
-            1. Who the candidate is in one sentence, and that they would like to be considered for the role, \
+            Shape: a greeting line ("Hi <company> team,"), then three short paragraphs, then "Best regards," on \
+            its own line and nothing after it. 70 to 140 words in all. You are not told the candidate's name, so \
+            write none and leave no placeholder for it.
+            1. Who the candidate is in one sentence, such as their field and degree, and that they would like to be considered for the role, \
             naming the role exactly as the posting does.
             2. What they can give: one or two facts from their CV that match what the job asks for. If a \
             company note is given you may say in a few words why the company's work interests them, using only \
@@ -67,6 +69,12 @@ public class ColdEmailWriter {
     private static final Pattern JSON_OBJECT = Pattern.compile("\\{.*}", Pattern.DOTALL);
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
     private static final Pattern LINK = Pattern.compile("https?://|www\\.|\\bgithub\\b", Pattern.CASE_INSENSITIVE);
+    /** "[Your Name]", or the mark the gateway leaves where a contact detail was. */
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\[[^\\]\\n]{1,40}]");
+    /** The closing line and whatever stands under it: the name goes there. */
+    private static final Pattern CLOSING = Pattern.compile(
+            "\\n+(?:best|kind|warm)?\\s*regards,?[ \\t]*(?:\\n[^\\n]{0,60}){0,2}$|\\n+(?:sincerely|best),[ \\t]*(?:\\n[^\\n]{0,60}){0,2}$",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern HOURS = Pattern.compile(
             "\\b(?:part|full)[- ]?time\\b|\\bhours?\\b|\\bsalary\\b|\\bavailab(?:le|ility) (?:to start|from)\\b",
             Pattern.CASE_INSENSITIVE);
@@ -179,7 +187,7 @@ public class ColdEmailWriter {
         if (company != null && company.note() != null && !company.note().isBlank()) {
             out.append("\n\nCOMPANY NOTE (from its own website)\n").append(company.note().strip());
         }
-        out.append("\n\nCANDIDATE CV\nName: ").append(blankAs(sender.name(), "(not given)"));
+        out.append("\n\nCANDIDATE CV");
         if (sender.headline() != null && !sender.headline().isBlank()) {
             out.append("\nHeadline: ").append(sender.headline().strip());
         }
@@ -187,7 +195,15 @@ public class ColdEmailWriter {
         out.append("\nSkills: ").append(sender.skills().isEmpty() ? "(none)" : String.join(", ", sender.skills()));
         out.append("\nHighlights:\n");
         sender.highlights().forEach(h -> out.append("- ").append(h).append('\n'));
-        return out.toString();
+        return withoutName(out.toString(), sender);
+    }
+
+    /** The name may stand in the summary or a highlight too. */
+    private static String withoutName(String text, Sender sender) {
+        String name = sender.name() == null ? "" : sender.name().strip();
+        return name.length() < 3 ? text
+                : Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(name) + "(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE
+                        | Pattern.UNICODE_CASE).matcher(text).replaceAll("the candidate");
     }
 
     /** Why the draft may not be shown, one reason a line; empty when it keeps every rule. */
@@ -196,6 +212,9 @@ public class ColdEmailWriter {
         int words = body.split("\\s+").length;
         if (words < MIN_WORDS || words > MAX_WORDS) {
             problems.add("it has " + words + " words, keep it between " + MIN_WORDS + " and " + MAX_WORDS);
+        }
+        if (PLACEHOLDER.matcher(body).find()) {
+            problems.add("it has a placeholder in square brackets");
         }
         if (LINK.matcher(body).find()) {
             problems.add("it has a link or web address");
@@ -265,14 +284,13 @@ public class ColdEmailWriter {
                 .strip();
     }
 
-    /** Ends with the sender's first name, which the model sometimes leaves off. */
+    /** Ends with the sender's first name. The model doesn't know it, so whatever stands under its closing line goes. */
     static String signed(String body, Sender sender) {
         String first = sender.firstName();
         if (first == null) {
             return body;
         }
-        String tail = body.substring(Math.max(0, body.length() - 60));
-        return tail.contains(first) ? body : body + "\n\nBest regards,\n" + first;
+        return CLOSING.matcher(body.strip()).replaceFirst("").stripTrailing() + "\n\nBest regards,\n" + first;
     }
 
     private static String blankAs(String value, String fallback) {

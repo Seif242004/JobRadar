@@ -166,6 +166,9 @@ public class LineRewriter {
         if (words < least(line) || words > line.kind().most) {
             problems.add("one has " + words + " words, keep to " + least(line) + " to " + line.kind().most);
         }
+        if (text.contains("[contact")) {
+            problems.add("one has a mark where a contact detail was taken out");
+        }
         if (FIRST_PERSON.matcher(text).find()) {
             problems.add("one is in the first person");
         }

@@ -47,6 +47,19 @@ final class Json {
         return items.isArray() ? items : array();
     }
 
+    /** Whether a model repeated the mark llm-gateway puts where it took a contact detail out. */
+    static boolean hasHiddenContact(JsonNode items, String field) {
+        for (JsonNode item : items) {
+            if (item.path(field).asString("").contains("[contact")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static final String HIDDEN_CONTACT = "A text holds a mark where an email address, phone number or link was taken "
+            + "out before you saw it. Leave that part out; the user keeps contact details in the CV studio.";
+
     static String cut(String text, int max) {
         if (text == null || text.length() <= max) {
             return text;

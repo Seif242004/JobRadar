@@ -69,6 +69,9 @@ final class DraftBulletsTool implements Tool {
 
     @Override
     public ToolResult execute(JsonNode arguments, ToolContext context) {
+        if (Json.hasHiddenContact(arguments.path("bullets"), "text")) {
+            return ToolResult.error("contact-hidden", Json.HIDDEN_CONTACT);
+        }
         ObjectNode body = Json.object();
         ArrayNode bullets = body.putArray("bullets");
         for (JsonNode b : arguments.path("bullets")) {

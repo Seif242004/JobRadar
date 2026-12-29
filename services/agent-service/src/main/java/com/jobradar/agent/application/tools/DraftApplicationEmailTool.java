@@ -91,7 +91,6 @@ final class DraftApplicationEmailTool implements Tool {
         String postingText = Json.text(posting, "title") + " at " + Json.text(posting, "companyName") + "\n"
                 + Json.cut(Json.text(posting, "description"), 2500);
         TaskPrompter.Answer answer = prompter.completeJson(PromptLibrary.EMAIL_DRAFT, Map.of(
-                        "fullName", nonNull(Json.text(me.path("header"), "fullName")),
                         "tone", Args.optionalString(arguments, "tone").orElse("formal"),
                         "language", Args.optionalString(arguments, "language").orElse("en"),
                         "facts", ProfileFacts.render(facts),
@@ -138,7 +137,8 @@ final class DraftApplicationEmailTool implements Tool {
         }
         data.put("body", body.toString().strip());
         data.put("untraceable", untraceable);
-        data.put("note", "Draft only. Nothing was sent; the user copies or edits it themselves.");
+        data.put("note", "Draft only. Nothing was sent; the user copies or edits it themselves, and adds "
+                + "their name under the closing line, because you are not told it.");
         return data;
     }
 
@@ -148,7 +148,4 @@ final class DraftApplicationEmailTool implements Tool {
                 : "draft ready, " + open + " sentence" + (open == 1 ? "" : "s") + " to check";
     }
 
-    private static String nonNull(String value) {
-        return value == null ? "" : value;
-    }
 }

@@ -32,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -98,7 +99,7 @@ public class OpenAiCompatibleProvider implements ChatProvider, EmbeddingProvider
         }
         FinishReason finish = finishReason(Json.text(choice.path("finish_reason")), !toolCalls.isEmpty());
         return new ChatResponse(Json.text(response.path("id")), Json.text(response.path("model")),
-                ChatMessage.assistant(content(message.path("content")), toolCalls), finish, usage(response.path("usage")));
+                ChatMessage.assistant(withoutThinking(content(message.path("content"))), toolCalls), finish, usage(response.path("usage")));
     }
 
     @Override
@@ -245,6 +246,17 @@ public class OpenAiCompatibleProvider implements ChatProvider, EmbeddingProvider
             }
         }
         return headers;
+    }
+
+    /** A server without a reasoning parser puts the model's thinking in front of the answer, in these tags. */
+    private static final Pattern THINKING = Pattern.compile("^\\s*<think>.*?</think>\\s*", Pattern.DOTALL);
+
+    /**
+     * Only the answer. Thinking that comes in its own field ({@code reasoning_content}) is never read, here or in
+     * a stream, so it can't end up in a CV or an email.
+     */
+    private static String withoutThinking(String content) {
+        return content.contains("</think>") ? THINKING.matcher(content).replaceFirst("") : content;
     }
 
     private static String content(JsonNode content) {

@@ -51,6 +51,7 @@ export function AskForCv() {
           <p>
             {ai.what} {ai.copilot} {ai.never}
           </p>
+          <p>{ai.logged}</p>
           <p>
             {ai.off} {ai.more}
           </p>

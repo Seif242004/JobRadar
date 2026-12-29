@@ -168,6 +168,30 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test
+    void neverReturnsTheModelsThinking() {
+        stub.json(200, """
+                {"id": "c1", "model": "m", "choices": [{"finish_reason": "stop", "message": {"role": "assistant",
+                 "reasoning_content": "The person seems junior", "content": "<think>Let me see {x}</think>\\n{\\"ok\\": 1}"}}]}""");
+
+        String answer = provider(Map.of()).chat(new ChatRequest("m", List.of(ChatMessage.user("hi")), List.of(), null,
+                null, null, null)).message().content();
+
+        assertThat(answer).isEqualTo("{\"ok\": 1}");
+    }
+
+    @Test
+    void neverStreamsTheModelsThinking() {
+        stub.sse("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hmm\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\ndata: [DONE]\n\n");
+
+        try (Stream<ChatChunk> stream = provider(Map.of()).stream(
+                new ChatRequest("m", List.of(ChatMessage.user("hi")), List.of(), null, null, null, null))) {
+            assertThat(stream).filteredOn(ChatChunk.Token.class::isInstance)
+                    .extracting(c -> ((ChatChunk.Token) c).text()).containsExactly("Hello");
+        }
+    }
+
+    @Test
     void omitsDimensionsForModelsThatRejectThem() {
         stub.fixture("openai/embeddings.json");
 

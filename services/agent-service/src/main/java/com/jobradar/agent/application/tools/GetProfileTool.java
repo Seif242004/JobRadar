@@ -14,8 +14,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The user's profile as the agent needs it: headline, education, preferences, bullets with their IDs,
- * base CVs and tracks. Contact details (email, phone) are left out: no tool needs them, so the model
- * never holds them.
+ * base CVs and tracks. The name and contact details (email, phone) are left out: no tool needs them, so the
+ * model never holds them.
  */
 final class GetProfileTool implements Tool {
 
@@ -65,7 +65,7 @@ final class GetProfileTool implements Tool {
 
     static ObjectNode view(JsonNode me) {
         ObjectNode data = Json.object();
-        data.set("header", Json.pick(me.path("header"), "fullName", "headline", "location", "education", "languages"));
+        data.set("header", Json.pick(me.path("header"), "headline", "location", "education", "languages"));
         data.set("preferences", me.path("preferences"));
         ArrayNode bullets = Json.array();
         for (JsonNode b : Json.items(me.path("bullets"))) {

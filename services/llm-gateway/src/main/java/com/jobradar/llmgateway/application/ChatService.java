@@ -38,8 +38,9 @@ public class ChatService {
         this.settings = settings;
     }
 
-    public ChatResult chat(ChatCommand command) {
-        validate(command.request());
+    public ChatResult chat(ChatCommand received) {
+        validate(received.request());
+        ChatCommand command = received.withoutContactDetails();
         RouteSpec spec = spec(command, false);
         boolean cacheable = settings.cacheEnabled() && CacheKeys.cacheable(command.request(), false);
         String key = cacheable ? CacheKeys.chatKey(command.profile(), command.request()) : null;
@@ -72,8 +73,9 @@ public class ChatService {
      * Streams a chat answer to the listener. Falls back to the next candidate only while nothing has been
      * sent yet; once tokens are out, a failure ends the stream with an error event.
      */
-    public void stream(ChatCommand command, ChatStreamListener listener) {
+    public void stream(ChatCommand received, ChatStreamListener listener) {
         Router.Routed<Stream<ChatChunk>> routed;
+        ChatCommand command = received.withoutContactDetails();
         try {
             validate(command.request());
             routed = router.routeDeferred(spec(command, true), candidate -> Router.Served.fresh(

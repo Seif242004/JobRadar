@@ -78,17 +78,20 @@ jobradar:
             price-in: 0
             price-out: 0
             context: 131072
-            # Reasoning models otherwise spend the whole budget thinking (seen in v1).
+            # Reasoning models otherwise spend the whole budget thinking (seen in v1). The answers here pick from
+            # a list or word one line, which needs no long thinking.
             extra-body:
               chat_template_kwargs:
                 enable_thinking: false
-          # Returns 2048 values and rejects "dimensions"; the gateway truncates to 1024 and renormalises.
-          - id: nvidia/nemotron-3-embed-1b
+          # Follows nemotron-3-embed-1b, which NVIDIA retired on 23 November 2026 (HTTP 410). 2048 values, or
+          # any size from 128 up on request, already of length 1. It refuses a call without input_type.
+          - id: nvidia/nemotron-3.5-embed-1b
             alias: nemotron-embed
             capabilities: [embedding]
             price-in: 0
             price-out: 0
             dimensions: 2048
+            request-dimensions: true
             extra-body:
               input_type: passage
 
