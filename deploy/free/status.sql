@@ -68,8 +68,11 @@ begin
                    coalesce(f.preferences ->> 'aiConsent', 'false') as ai, coalesce(f.preferences ->> 'maxPostingAgeDays', '-') as days,
                    (select count(*) from matching.bullet_embedding b where b.user_id = u.id) as lines,
                    m.listed, m.inside, m.unscored, m.dealt, m.hidden, m.closed, m.last_scored,
-                   (select round(extract(epoch from now() - max(t.issued_at)) / 3600) from identity.refresh_token t
-                    where t.user_id = u.id) as seen
+                   (select round(extract(epoch from now() - max(t.issued_at)) / 3600, 1) from identity.refresh_token t
+                    where t.user_id = u.id) as seen,
+                   (select string_agg(h.day || ': ' || h.n, ', ' order by h.day)
+                    from (select to_char(b.created_at, 'MM-DD HH24"h"') as day, count(*) as n from matching.feedback b
+                          where b.user_id = u.id and b.kind = 'HIDDEN' group by 1 order by 1 desc limit 8) h) as hid
             from identity.app_user u
             left join profile.preferences p on p.user_id = u.id
             left join matching.user_matching_profile f on f.user_id = u.id
@@ -86,9 +89,9 @@ begin
                 from matching.match m join matching.posting_embedding q on q.posting_id = m.posting_id
                 where m.user_id = u.id) m on true
             order by 1 loop
-            raise notice 'status account %: % listed (% inside its % days), % without a fit, % dealt with, % hidden, % closed; last scored % h ago; matching knows it %, set up %, AI %, % CV lines; last seen % h ago',
+            raise notice 'status account %: % listed (% inside its % days), % without a fit, % dealt with, % hidden, % closed; last scored % h ago; matching knows it %, set up %, AI %, % CV lines; last seen % h ago; hid jobs on %',
                 r.nr, r.listed, r.inside, r.days, r.unscored, r.dealt, r.hidden, r.closed, r.last_scored, r.known, r.set_up,
-                r.ai, r.lines, r.seen;
+                r.ai, r.lines, r.seen, coalesce(r.hid, '-');
         end loop;
     end if;
     -- Tailored CVs of the last 7 days: how many finished, how the bullets were chosen and which renderer
