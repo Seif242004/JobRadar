@@ -57,6 +57,40 @@ begin
           into n, recent from matching.match;
         raise notice 'status matches: % (% scored in the last 3 hours)', n, recent;
     end if;
+    -- What each account's Radar and Matches would show, so an empty screen can be told from an empty list.
+    -- Accounts are numbered by age and never named.
+    if to_regclass('matching.match') is not null and to_regclass('matching.user_matching_profile') is not null
+       and to_regclass('identity.app_user') is not null and to_regclass('profile.preferences') is not null
+       and to_regclass('matching.bullet_embedding') is not null then
+        for r in
+            select row_number() over (order by u.created_at) as nr,
+                   f.preferences is not null as known, p.onboarding_completed_at is not null as set_up,
+                   coalesce(f.preferences ->> 'aiConsent', 'false') as ai, coalesce(f.preferences ->> 'maxPostingAgeDays', '-') as days,
+                   (select count(*) from matching.bullet_embedding b where b.user_id = u.id) as lines,
+                   m.listed, m.inside, m.unscored, m.dealt, m.hidden, m.closed, m.last_scored,
+                   (select round(extract(epoch from now() - max(t.issued_at)) / 3600) from identity.refresh_token t
+                    where t.user_id = u.id) as seen
+            from identity.app_user u
+            left join profile.preferences p on p.user_id = u.id
+            left join matching.user_matching_profile f on f.user_id = u.id
+            left join lateral (
+                select count(*) filter (where m.eligible and q.closed_at is null and m.last_feedback is distinct from 'HIDDEN') as listed,
+                       count(*) filter (where m.eligible and q.closed_at is null and m.last_feedback is distinct from 'HIDDEN'
+                           and coalesce(q.posted_at, q.first_seen_at)
+                               > now() - make_interval(days => coalesce((f.preferences ->> 'maxPostingAgeDays')::int, 21))) as inside,
+                       count(*) filter (where m.eligible and m.fit_score is null) as unscored,
+                       count(*) filter (where m.last_feedback in ('SKIPPED', 'APPLIED')) as dealt,
+                       count(*) filter (where m.last_feedback = 'HIDDEN') as hidden,
+                       count(*) filter (where q.closed_at is not null) as closed,
+                       round(extract(epoch from now() - max(m.scored_at)) / 3600) as last_scored
+                from matching.match m join matching.posting_embedding q on q.posting_id = m.posting_id
+                where m.user_id = u.id) m on true
+            order by 1 loop
+            raise notice 'status account %: % listed (% inside its % days), % without a fit, % dealt with, % hidden, % closed; last scored % h ago; matching knows it %, set up %, AI %, % CV lines; last seen % h ago',
+                r.nr, r.listed, r.inside, r.days, r.unscored, r.dealt, r.hidden, r.closed, r.last_scored, r.known, r.set_up,
+                r.ai, r.lines, r.seen;
+        end loop;
+    end if;
     -- Tailored CVs of the last 7 days: how many finished, how the bullets were chosen and which renderer
     -- drew the PDF, and the reasons of the failed ones (fixed sentences written by tailoring-service).
     if to_regclass('tailoring.cv_version') is not null then
