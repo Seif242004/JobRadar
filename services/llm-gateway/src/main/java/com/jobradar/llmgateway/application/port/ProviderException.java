@@ -1,6 +1,9 @@
 package com.jobradar.llmgateway.application.port;
 
 import com.jobradar.llmgateway.domain.Attempt;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * A provider call failed. The {@link Kind} decides what the router does next: a {@code BAD_REQUEST} is the
@@ -12,6 +15,9 @@ import com.jobradar.llmgateway.domain.Attempt;
 public class ProviderException extends RuntimeException {
 
     public enum Kind { RATE_LIMITED, SERVER_ERROR, TIMEOUT, CONNECTION, BAD_REQUEST, AUTH, NOT_FOUND, PROTOCOL }
+
+    private static final List<String> KNOWN_WORDS = List.of("degraded", "input_type", "dimensions",
+            "encoding_format", "truncate", "token", "long", "maximum", "batch", "schema", "model", "account");
 
     private final String provider;
     private final Kind kind;
@@ -34,7 +40,9 @@ public class ProviderException extends RuntimeException {
     /** Maps an HTTP error status to a kind. 422 counts as a bad request because the body was understood but invalid. */
     public static ProviderException fromStatus(String provider, int status, String detail) {
         Kind kind = switch (status) {
-            case 400, 413, 422 -> Kind.BAD_REQUEST;
+            // NVIDIA answers 400 "DEGRADED function cannot be invoked" while a hosted model is down.
+            case 400 -> detail != null && detail.contains("DEGRADED") ? Kind.SERVER_ERROR : Kind.BAD_REQUEST;
+            case 413, 422 -> Kind.BAD_REQUEST;
             case 401, 403 -> Kind.AUTH;
             // 410 is how NVIDIA answers for a model it has retired.
             case 404, 410 -> Kind.NOT_FOUND;
@@ -76,8 +84,18 @@ public class ProviderException extends RuntimeException {
         };
     }
 
+    /**
+     * Which known words the provider's message holds, for the log. The message itself stays out of it: it can
+     * repeat what was sent.
+     */
+    public String about() {
+        String message = String.valueOf(getMessage()).toLowerCase(Locale.ROOT);
+        String found = KNOWN_WORDS.stream().filter(message::contains).collect(Collectors.joining(","));
+        return found.isEmpty() ? "-" : found;
+    }
+
     /** A short machine-readable reason for the attempt list, such as {@code http_503} or {@code timeout}. */
     public String reason() {
-        return status > 0 ? "http_" + status : kind.name().toLowerCase(java.util.Locale.ROOT);
+        return status > 0 ? "http_" + status : kind.name().toLowerCase(Locale.ROOT);
     }
 }

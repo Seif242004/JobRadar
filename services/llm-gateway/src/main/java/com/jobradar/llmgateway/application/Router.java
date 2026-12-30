@@ -34,8 +34,9 @@ import org.slf4j.LoggerFactory;
  * request needs, the budget does not allow it, or its provider's circuit breaker is open. A call that fails
  * with a retryable error (rate limit, 5xx, timeout, connection error, auth or unknown model at that
  * provider) is recorded and the next candidate is tried; a bad request fails fast, because every provider
- * would reject it. Every real attempt is written to the usage ledger and every considered candidate is
- * returned to the caller.
+ * would reject it. Embeddings are the exception: they are plain texts every model takes, so a rejection is about
+ * that model, and a posting left without a vector would lose its fit. Every real attempt is written to the usage
+ * ledger and every considered candidate is returned to the caller.
  *
  * <p>A model its provider no longer has (HTTP 404 or 410) is left out for {@link #GONE_FOR} and does not count
  * against the breaker: one retired model must not stop the provider's other models.
@@ -198,6 +199,11 @@ public class Router {
                 if (!e.retryable()) {
                     // The provider is healthy; the request is wrong. Do not count it against the breaker.
                     breaker.onSuccess(latencyMs, TimeUnit.MILLISECONDS);
+                    log.warn("LLM candidate rejected the request: provider={} model={} reason={} about={}",
+                            candidate.provider().id(), candidate.model().id(), e.reason(), e.about());
+                    if (spec.required().contains(Capability.EMBEDDING)) {
+                        continue;
+                    }
                     throw LlmGatewayException.invalidRequest(e.getMessage(), attempts);
                 }
                 if (e.kind() == ProviderException.Kind.NOT_FOUND) {
@@ -207,8 +213,8 @@ public class Router {
                 } else {
                     breaker.onError(latencyMs, TimeUnit.MILLISECONDS, e);
                 }
-                log.warn("LLM candidate failed, trying the next one: provider={} model={} reason={}",
-                        candidate.provider().id(), candidate.model().id(), e.reason());
+                log.warn("LLM candidate failed, trying the next one: provider={} model={} reason={} about={}",
+                        candidate.provider().id(), candidate.model().id(), e.reason(), e.about());
             } catch (RuntimeException e) {
                 // An adapter bug or an unparseable answer: treat like a provider error and move on.
                 long latencyMs = elapsedMs(started);

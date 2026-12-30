@@ -1,7 +1,8 @@
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/mocks/server';
-import { BUSY_LIMIT_MS, WAKE_LIMIT_MS, fetchAwake, wakeState } from './wake';
+import { ServerUnavailableError } from './errors';
+import { ANSWER_LIMIT_MS, BUSY_LIMIT_MS, WAKE_LIMIT_MS, fetchAwake, wakeState } from './wake';
 
 const starting = () =>
   HttpResponse.json(
@@ -98,5 +99,93 @@ describe('fetchAwake', () => {
     );
     expect(res.status).toBe(503);
     expect(wakeState.wakingSince).toBeNull();
+  });
+});
+
+describe('a request the phone lost', () => {
+  const see = (state: 'hidden' | 'visible') => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  let leaving = new AbortController();
+  afterEach(() => {
+    leaving.abort();
+    leaving = new AbortController();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Never answers the first `lost` requests, like a connection that was dropped while the app slept. */
+  function losing(lost: number) {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      calls.push(url as string);
+      if (calls.length > lost) return Promise.resolve(HttpResponse.json({ ok: true }));
+      return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('gone', 'AbortError'));
+        });
+      });
+    });
+    return calls;
+  }
+
+  it('is asked again when the app comes back into view', async () => {
+    vi.useFakeTimers();
+    const calls = losing(1);
+    const answer = fetchAwake('/api/matches');
+    see('hidden');
+    vi.setSystemTime(Date.now() + 18 * 60 * 60_000);
+    see('visible');
+    expect((await answer).status).toBe(200);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('is left alone after a quick look at another app', async () => {
+    vi.useFakeTimers();
+    const calls = losing(2);
+    const { signal } = leaving;
+    void fetchAwake('/api/matches', { signal }).catch(() => undefined);
+    void fetchAwake('/api/auth/refresh', { method: 'POST', signal }).catch(() => undefined);
+    see('hidden');
+    vi.setSystemTime(Date.now() + 10_000);
+    see('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('asks for a new token again only when the first try can no longer be answered', async () => {
+    vi.useFakeTimers();
+    const calls = losing(1);
+    const answer = fetchAwake('/api/auth/refresh', { method: 'POST' });
+    see('hidden');
+    vi.setSystemTime(Date.now() + 60_000);
+    see('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+    see('hidden');
+    vi.setSystemTime(Date.now() + ANSWER_LIMIT_MS);
+    see('visible');
+    expect((await answer).status).toBe(200);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('ends with "did not answer" instead of waiting for good', async () => {
+    vi.useFakeTimers();
+    losing(9);
+    const answer = expect(fetchAwake('/api/matches')).rejects.toBeInstanceOf(ServerUnavailableError);
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT_MS);
+    await answer;
+  });
+
+  it('never repeats what must happen once', async () => {
+    vi.useFakeTimers();
+    const calls = losing(9);
+    void fetchAwake('/api/tailor', { method: 'POST' });
+    see('hidden');
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    see('visible');
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT_MS * 2);
+    expect(calls).toHaveLength(1);
   });
 });

@@ -57,6 +57,28 @@ begin
           into n, recent from matching.match;
         raise notice 'status matches: % (% scored in the last 3 hours)', n, recent;
     end if;
+    -- What each account's Radar would show, so an empty screen can be told from an empty list. This log is
+    -- public: accounts are numbered by age, and only counts are named.
+    if to_regclass('matching.match') is not null and to_regclass('identity.app_user') is not null then
+        for r in
+            select row_number() over (order by u.created_at) as nr,
+                   count(m.posting_id) filter (where m.last_feedback is null or m.last_feedback = 'SAVED') as waiting,
+                   count(m.posting_id) filter (where m.last_feedback in ('SKIPPED', 'APPLIED')) as dealt,
+                   count(m.posting_id) filter (where m.last_feedback = 'HIDDEN') as hidden,
+                   count(m.posting_id) filter (where m.fit_score is null) as unscored
+            from identity.app_user u
+            left join (matching.match m join matching.posting_embedding q on q.posting_id = m.posting_id and q.closed_at is null)
+                on m.user_id = u.id and m.eligible
+            group by u.id, u.created_at order by 1 loop
+            raise notice 'status account %: % open jobs waiting, % dealt with, % hidden, % without a fit',
+                r.nr, r.waiting, r.dealt, r.hidden, r.unscored;
+        end loop;
+    end if;
+    -- The health check answers even when nobody can get through, so also: when did somebody last?
+    if to_regclass('identity.refresh_token') is not null then
+        execute 'select round(extract(epoch from now() - max(issued_at)) / 3600, 1) from identity.refresh_token' into r;
+        raise notice 'status last time a signed-in visitor got an answer: % h ago', r.round;
+    end if;
     -- Tailored CVs of the last 7 days: how many finished, how the bullets were chosen and which renderer
     -- drew the PDF, and the reasons of the failed ones (fixed sentences written by tailoring-service).
     if to_regclass('tailoring.cv_version') is not null then
