@@ -8,6 +8,7 @@ import { FRESH_MS, fromOpening, matchesFromOpening, radarDays } from '@/api/open
 import { qk } from '@/api/queryKeys';
 import { fitColor, isNewJob } from '@/components/domain/bands';
 import { FitMark } from '@/components/domain/FitMark';
+import { KeptNote } from '@/components/domain/KeptNote';
 import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
 import { GlidePills } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -25,6 +26,7 @@ import { useProfile } from '@/features/matches/useProfile';
 import { en } from '@/i18n/en';
 import { fmt } from '@/i18n/fmt';
 import { cn } from '@/lib/cn';
+import { keptState } from '@/lib/kept';
 import { useLastVisit } from '@/lib/motion';
 import { useMediaQuery, usePrefersReducedMotion } from '@/lib/useMediaQuery';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
@@ -187,6 +189,12 @@ export function RadarPage() {
     );
   }, [path, ranked, feed]);
 
+  // An empty radar has to say why: an old list, a server that does not answer, or every job dealt with.
+  const kept = keptState(radar);
+  const keptFrom = formatAgeSince(new Date(radar.dataUpdatedAt).toISOString());
+  const hiddenJobs = stats.data?.hidden ?? 0;
+  const wentThrough = all.length === 0 && (hiddenJobs > 0 || (radar.data?.items.length ?? 0) > 0);
+
   const today = useMemo(() => all.filter((m) => isNewJob(m.ageMinutes)).length, [all]);
   const best = useMemo(() => [...all].sort(byFit)[0] ?? null, [all]);
 
@@ -194,7 +202,11 @@ export function RadarPage() {
   const lastVisit = useLastVisit('radar');
   const lede = useMemo(() => {
     if (!radar.data) return t.lede;
-    if (all.length === 0) return justSetUp(setUpAt) ? t.firstLede : t.quiet;
+    if (all.length === 0) {
+      if (kept !== 'current') return kept === 'asking' ? t.keptLede : t.silentLede;
+      if (justSetUp(setUpAt)) return t.firstLede;
+      return wentThrough ? t.doneLede : t.quiet;
+    }
     if (lastVisit === null) return fmt(t.sinceFirst, { n: all.length });
     const now = Date.now();
     const fresh = all.filter((m) => now - m.ageMinutes * 60_000 > lastVisit).length;
@@ -203,7 +215,7 @@ export function RadarPage() {
     return best
       ? fmt(t.sinceLastBest, { title: best.title, company: best.companyName ?? '' })
       : t.sinceLastNone;
-  }, [lastVisit, all, radar.data, best, setUpAt]);
+  }, [lastVisit, all, radar.data, best, setUpAt, kept, wentThrough]);
 
   // When the sources last ran, so a quiet radar reads as "checked, nothing new" and not as broken.
   const sweep = useMemo(() => {
@@ -230,6 +242,7 @@ export function RadarPage() {
       wide
     >
       <PullIndicator pull={pull} />
+      {all.length > 0 && <KeptNote query={radar} />}
       {tracks.length > 1 && (
         <GlidePills
           label={t.trackFilter}
@@ -276,10 +289,34 @@ export function RadarPage() {
 
           {radar.isPending ? (
             <Skeleton className="mx-auto aspect-square w-full max-w-[22rem] rounded-full sm:max-w-[30rem]" />
-          ) : radar.isError && !radar.data ? (
+          ) : radar.isError && (!radar.data || (all.length === 0 && kept === 'failed')) ? (
             <ErrorState error={radar.error} onRetry={() => void radar.refetch()} />
+          ) : all.length === 0 && kept === 'asking' ? (
+            <EmptyState icon="radar" title={t.keptTitle} body={fmt(t.keptBody, { ago: keptFrom })} />
           ) : all.length === 0 && justSetUp(setUpAt) ? (
             <EmptyState icon="radar" title={t.firstTitle} body={t.firstBody} />
+          ) : wentThrough ? (
+            <EmptyState
+              icon="radar"
+              title={t.doneTitle}
+              body={
+                hiddenJobs > 0
+                  ? fmt(hiddenJobs === 1 ? t.doneHiddenOne : t.doneHidden, { n: hiddenJobs })
+                  : t.doneHandled
+              }
+              action={
+                <div className="flex flex-wrap gap-2">
+                  {hiddenJobs > 0 && (
+                    <ButtonLink to="/matches?band=HIDDEN" size="sm" variant="primary">
+                      {t.seeHidden}
+                    </ButtonLink>
+                  )}
+                  <ButtonLink to="/settings#preferences" size="sm">
+                    {t.emptyAction}
+                  </ButtonLink>
+                </div>
+              }
+            />
           ) : all.length === 0 ? (
             <EmptyState
               icon="radar"

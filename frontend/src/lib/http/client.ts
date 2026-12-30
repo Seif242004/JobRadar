@@ -7,7 +7,7 @@ import {
   problemSchema,
 } from './errors';
 import { session, type Tokens } from './session';
-import { fetchAwake, pause } from './wake';
+import { ANSWER_LIMIT_MS, fetchAwake, pause } from './wake';
 
 /**
  * The single HTTP client for the gateway. Every call:
@@ -99,7 +99,19 @@ async function askForTokens(query?: string): Promise<{ tokens: Tokens; opening: 
 function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
   if (!locks?.request) return fn();
-  return locks.request('jobradar-refresh', () => fn()) as Promise<T>;
+  // A tab the phone froze in the middle of its turn never gives it up; say so instead of waiting for good.
+  const patience = new AbortController();
+  const timer = setTimeout(() => {
+    patience.abort(new ServerUnavailableError());
+  }, ANSWER_LIMIT_MS);
+  return locks
+    .request('jobradar-refresh', { signal: patience.signal }, () => {
+      clearTimeout(timer);
+      return fn();
+    })
+    .finally(() => {
+      clearTimeout(timer);
+    }) as Promise<T>;
 }
 
 let refreshFn: RefreshFn = defaultRefresh;

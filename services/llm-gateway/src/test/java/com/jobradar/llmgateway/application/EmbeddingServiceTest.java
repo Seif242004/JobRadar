@@ -69,6 +69,27 @@ class EmbeddingServiceTest {
     }
 
     @Test
+    void aModelThatRejectsTheTextLeavesItToTheNextOne() {
+        primary.fails(ProviderException.fromStatus("primary", 400, "input_type is required"));
+
+        EmbeddingResult result = embed(4, "java");
+
+        assertThat(result.provider()).isEqualTo("fallback");
+        assertThat(result.attempts().getFirst().reason()).isEqualTo("http_400");
+    }
+
+    @Test
+    void aHostedModelThatIsDownIsNotTheCallersFault() {
+        ProviderException down = ProviderException.fromStatus("primary", 400,
+                "Function id 'x': DEGRADED function cannot be invoked");
+        assertThat(down.kind()).isEqualTo(ProviderException.Kind.SERVER_ERROR);
+        assertThat(down.about()).isEqualTo("degraded");
+        // What was sent never reaches the log, only the known words.
+        assertThat(ProviderException.fromStatus("primary", 422, "bad dimensions for 'Led a team'").about())
+                .isEqualTo("dimensions");
+    }
+
+    @Test
     void fallsBackToTheNextModelWhenTheFirstFails() {
         primary.fails(ProviderException.fromStatus("primary", 503, null));
 

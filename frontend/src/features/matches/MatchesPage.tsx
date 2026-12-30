@@ -6,6 +6,7 @@ import { MATCH_SORTS, matchingApi, type MatchSort } from '@/api/matching';
 import { qk } from '@/api/queryKeys';
 import { tailoringApi } from '@/api/tailoring';
 import { bandColor, fitColor } from '@/components/domain/bands';
+import { KeptNote } from '@/components/domain/KeptNote';
 import { Button } from '@/components/ui/Button';
 import { ExpandingSearch } from '@/components/ui/Craft';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -345,6 +346,7 @@ export function MatchesPage() {
               )
             )}
           </div>
+          <KeptNote query={list} />
           {list.isPending ? (
             <SkeletonList />
           ) : list.isError && !list.data ? (
