@@ -103,6 +103,8 @@ const isRefresh = (url: string) => url.includes('/auth/refresh');
 
 /** Asking twice does no harm. The rest (sending, tailoring) is asked once, and a live stream stays open. */
 function repeatable(url: string, init: RequestInit): boolean {
+  // Without a page (the checks against a real server) nothing puts the app to sleep.
+  if (typeof document === 'undefined') return false;
   if (new Headers(init.headers).get('Accept') === 'text/event-stream') return false;
   return (init.method ?? 'GET') === 'GET' || isRefresh(url);
 }
