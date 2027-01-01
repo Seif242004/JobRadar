@@ -5,11 +5,16 @@
  *
  * It is a door, not an open proxy: it knows one server (SERVER in wrangler.jsonc) and lets through only what the
  * website uses. It keeps nothing: answers are streamed through as they come, never cached and never logged.
- * Sign-in, permissions and limits stay where they were, in the server.
+ * Sign-in and permissions stay where they were, in the server. Only the limits on signing in are counted here as
+ * well, per visitor: see sign-in-limit.js.
  *
  * Opening the Worker's own address shows whether the phone in your hand reaches it, and whether it reaches the
  * server. See README.md for the setup.
  */
+
+import { countCall, visitorOf } from './sign-in-limit.js';
+
+export { SignInLimit } from './sign-in-limit.js';
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 const HEALTH = '/actuator/health';
@@ -17,22 +22,35 @@ const HEALTH = '/actuator/health';
 const ROUTE = 'X-JobRadar-Route';
 
 /** What a visitor could write to pass for somebody else, or what only Cloudflare's own side needs. */
-const DROPPED = /^(cf-|x-forwarded-|x-real-ip$|true-client-ip$|forwarded$)/i;
+const DROPPED = /^(cf-|x-forwarded-|x-real-ip$|true-client-ip$|forwarded$|x-jobradar-visitor$|x-jobradar-route-key$)/i;
+
+/** The API's own addresses. A sign-in spelt another way ("/api/%61uth/login") would pass the limits uncounted. */
+const API = /^\/api\/[a-z][a-z-]*(\/|$)/;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/' && request.method === 'GET') return checkPage(env);
     // The address is already tidied here, so "/api/../secret" has become "/secret" and is refused.
-    const known = url.pathname.startsWith('/api/') || (url.pathname === HEALTH && request.method === 'GET');
+    const known = API.test(url.pathname) || (url.pathname === HEALTH && request.method === 'GET');
     if (!known || !METHODS.has(request.method)) return problem(request, env, 404, 'Not found', 'Nothing here.');
-    return passOn(request, env, url);
+    const count = await countCall(request, env, url.pathname);
+    if (count?.tooManyTries)
+      return wait(request, env, count.tooManyTries, 'too-many-login-attempts', 'Too many login attempts', 'Too many failed logins.');
+    if (count?.tooManyCalls)
+      return wait(request, env, count.tooManyCalls, 'rate-limited', 'Too many requests', 'Too many tries in a row.');
+    return passOn(request, env, url, count);
   },
 };
 
-async function passOn(request, env, url) {
+async function passOn(request, env, url, count) {
   const headers = new Headers();
   for (const [name, value] of request.headers) if (!DROPPED.test(name)) headers.append(name, value);
+  // With the same key on both sides the server believes this Worker, and counts per visitor too.
+  if (env.ROUTE_KEY) {
+    headers.set('X-JobRadar-Visitor', visitorOf(request));
+    headers.set('X-JobRadar-Route-Key', env.ROUTE_KEY);
+  }
   let answer;
   try {
     answer = await fetch(new URL(url.pathname + url.search, env.SERVER), {
@@ -46,16 +64,27 @@ async function passOn(request, env, url) {
       duplex: 'half',
     });
   } catch {
+    await count?.answered(502);
     return problem(request, env, 502, 'The server did not answer', 'JobRadar could not be reached just now. Try again in a moment.');
   }
+  await count?.answered(answer.status);
   // The body goes through as it arrives, which live notifications and the Copilot's replies need.
   const passed = new Response(answer.body, answer);
   passed.headers.set(ROUTE, 'cloudflare');
   return passed;
 }
 
+/** Says how long to wait, the way the server does. */
+function wait(request, env, ms, type, title, detail) {
+  const minutes = Math.ceil(ms / 60_000);
+  const answer = problem(request, env, 429, title, `${detail} Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`, type);
+  answer.headers.set('Retry-After', String(Math.ceil(ms / 1000)));
+  answer.headers.set('Access-Control-Expose-Headers', 'Retry-After');
+  return answer;
+}
+
 /** An answer of the Worker's own, which the website may read like the server's. */
-function problem(request, env, status, title, detail) {
+function problem(request, env, status, title, detail, type = 'about:blank') {
   const headers = new Headers({
     'Content-Type': 'application/problem+json',
     'Cache-Control': 'no-store',
@@ -66,7 +95,7 @@ function problem(request, env, status, title, detail) {
     headers.set('Access-Control-Allow-Origin', env.SITE);
     headers.set('Access-Control-Allow-Credentials', 'true');
   }
-  return new Response(JSON.stringify({ type: 'about:blank', title, status, detail }), { status, headers });
+  return new Response(JSON.stringify({ type, title, status, detail }), { status, headers });
 }
 
 async function checkPage(env) {

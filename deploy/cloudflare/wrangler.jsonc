@@ -7,6 +7,9 @@
   "preview_urls": false,
   // Nothing about a request is kept: addresses can name jobs and searches.
   "observability": { "enabled": false },
+  // One small counter per visitor, for the limits on signing in (sign-in-limit.js). Part of the free plan.
+  "durable_objects": { "bindings": [{ "name": "SIGN_INS", "class_name": "SignInLimit" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignInLimit"] }],
   "vars": {
     // The only server this Worker talks to.
     "SERVER": "https://jobradar-lite-latest.onrender.com",
