@@ -6,6 +6,11 @@
 # gateway's https://<host>/api to point the same site at the real backend. The demo is then
 # published beside it at https://<owner>.github.io/<repo>/demo/: same app, sample data, no API
 # calls, so visitors can look around without an account and without using the backend.
+#
+# With API_PROXY_URL set as well (the address of the Cloudflare Worker in deploy/cloudflare), the site makes
+# its calls there instead, for visitors whose provider cannot reach the backend's host. Publishing stops when
+# that address does not answer, and the site stays as it was. Delete the variable and run this workflow to go
+# back. Everything else (keep-awake, refresh) goes on using API_BASE_URL.
 name: pages
 
 on:
@@ -34,11 +39,18 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Choose the address the site calls
+        id: api
+        env:
+          DIRECT: ${{ vars.API_BASE_URL }}
+          PROXY: ${{ vars.API_BASE_URL != '' && vars.API_PROXY_URL || '' }}
+        working-directory: .
+        run: bash deploy/cloudflare/choose-address.sh "$DIRECT" "$PROXY" >> "$GITHUB_OUTPUT"
       - run: npm ci --no-audit --no-fund
       - name: Build
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ steps.api.outputs.address }}
           # Shared links show a picture, which needs the site's full address (frontend/preview.ts).
           VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           VITE_API_MOCK: ${{ vars.API_BASE_URL == '' && 'true' || 'false' }}

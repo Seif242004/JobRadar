@@ -1,0 +1,32 @@
+# Tests the Cloudflare Worker that passes the website's API calls on (deploy/cloudflare). It deploys nothing:
+# Cloudflare builds the Worker itself from main, see deploy/cloudflare/README.md.
+name: cloudflare
+
+on:
+  pull_request:
+    paths: ["deploy/cloudflare/**", ".github/workflows/cloudflare.yml"]
+  push:
+    branches: [main]
+    paths: ["deploy/cloudflare/**", ".github/workflows/cloudflare.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Cloudflare Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --test worker.test.mjs choose-address.test.mjs
+      - name: Build it as Cloudflare does
+        run: npx --yes wrangler@4 deploy --dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"

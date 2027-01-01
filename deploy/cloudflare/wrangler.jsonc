@@ -1,0 +1,16 @@
+{
+  // The Worker's name in the Cloudflare dashboard has to be the same, or its build fails.
+  "name": "jobradar",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nothing about a request is kept: addresses can name jobs and searches.
+  "observability": { "enabled": false },
+  "vars": {
+    // The only server this Worker talks to.
+    "SERVER": "https://jobradar-lite-latest.onrender.com",
+    // The website, which has to be able to read the Worker's own errors.
+    "SITE": "https://seif242004.github.io"
+  }
+}
