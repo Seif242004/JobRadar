@@ -134,6 +134,10 @@ name `API_BASE_URL`, value the Render address followed by `/api`, for example
 `https://jobradar-lite.onrender.com/api`. Then run the **Pages** workflow once. While the variable
 is empty, the site keeps running its built-in demo data.
 
+When visitors' providers cannot reach Render's address, as in Egypt since 29 December 2026, the site can make
+its calls through a free Cloudflare Worker instead: see [deploy/cloudflare](../../deploy/cloudflare/README.md).
+The variable `API_PROXY_URL` names it and only the website uses it; keep `API_BASE_URL` as it is.
+
 ### 4. Optional keys
 
 Add any of these as repository secrets for the refresh job, and as Render environment variables for
