@@ -11,7 +11,7 @@ phone in Egypt  →  Cloudflare Worker  →  the API on Render
 
 - **It reaches one server only**, the one named in `wrangler.jsonc`, and lets through `/api/` and the health check.
 - **It keeps nothing.** Answers are passed on as they arrive, never cached, and its logs are off.
-- **Sign-in, permissions and limits stay in the server.** The Worker adds no key and knows no secret.
+- **Sign-in and permissions stay in the server.** The Worker only counts sign-ins, per visitor (see below).
 - **Merging this changes nothing by itself.** The site uses the Worker once the `API_PROXY_URL` variable names it.
 
 ## Setup, from a phone
@@ -35,6 +35,29 @@ Safari is enough. If a page looks cut off, tap **aA > Request Desktop Website**.
 The part before `.workers.dev` is public. Cloudflare picks it for the account; **Workers & Pages > Your
 subdomain > Change** changes it. Do that before step 6, since it changes the address.
 
+## Limits on signing in
+
+The server sees everybody who comes this way at Cloudflare's address. By itself it would count all their wrong
+passwords together, and 50 in 15 minutes would pause signing in for everyone. So the Worker counts per visitor first,
+by the address Cloudflare saw (an IPv6 home or phone counts as one):
+
+- **10 wrong passwords** in 15 minutes: that visitor waits, nobody else does.
+- **20 calls about the account** a minute (signing in, staying signed in, signing up): the same.
+
+People who are signed in stay signed in and never notice. The counters are Durable Objects, which the free plan
+includes; each forgets its visitor after 15 quiet minutes. If they can't be reached, sign-in still works.
+
+**From many addresses at once** (five or more visitors, each with 10 wrong passwords) somebody could still fill the
+server's shared count. The server can tell those apart too once both sides know the same key:
+
+1. Make up a long random value, 24 characters or more, in a password manager. Never put it in the repository.
+2. On Render: environment variable `CLOUDFLARE_ROUTE_KEY` with that value, then deploy the latest image.
+3. In Cloudflare: the Worker's **Settings > Variables and Secrets > Add**, type **Secret**, name `ROUTE_KEY`, the
+   same value, then **Deploy**. Later builds keep it.
+
+The server believes an address only together with the key, so nobody can make one up. Until then everything works as
+described above.
+
 ## Going back
 
 Delete the `API_PROXY_URL` variable and run the **pages** workflow once. The site then calls Render directly again.
@@ -45,13 +68,10 @@ Delete the `API_PROXY_URL` variable and run the **pages** workflow once. The sit
   waiting not included ([limits](https://developers.cloudflare.com/workers/platform/limits/)). Past that,
   Cloudflare answers with an error until the next day; nothing is charged. A live notification stream is one request.
 - **A starting server** still answers with its "starting" message, and the site waits through it as before.
-- **Everyone may share one address in the server's eyes**, because the calls come from Cloudflare. Signed-in
-  limits count per account and don't change. Sign-in limits count per address too: 50 wrong passwords in 15
-  minutes from all visitors together would pause signing in for 15 minutes. Passing the visitor's own address on
-  safely needs a change in the server, so that it believes the Worker and nobody else.
 - **What still needs Render itself** isn't helped: its dashboard, and so a manual deploy.
 - **Google sign-in for Gmail alerts** comes back to the address in `GOOGLE_REDIRECT_URI` on Render. If that is the
   `onrender.com` one, connecting Gmail needs it changed to the Worker's, here and in Google's console.
+- **Somebody flooding the address** could use up those 100,000 requests, and the route then stops until midnight UTC.
 - Each merge to `main` builds the Worker again. To build it only when this folder changes, set the build watch
   path `deploy/cloudflare/*` in the Worker's build settings.
 
